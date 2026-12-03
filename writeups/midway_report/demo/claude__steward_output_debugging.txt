@@ -1,0 +1,122 @@
+$ uv run python -m catalog_steward.demo steward --example change_daily_revenue_filter
+ STEWARD · LIVE RUN
+  model openai/gpt-6-luna, reasoning effort low, at most 12 turns (frozen config 1.2.0); response cache off; key from this checkout's .env
+  building a fresh copy of the example (change_daily_revenue_filter): dbt seed, run, parse …
+  built in 4.4 s
+
+  Paste the task. The steward takes two inputs, a trigger and an asset scope; it builds the model's message itself
+  from those and the evidence it collects.
+steward> Trigger: change_review
+     ... Asset scope: ["daily_revenue"]
+
+  passed to the steward: trigger=change_review, asset_scope=["daily_revenue"]
+
+[  0.0s] harness collecting evidence for ['daily_revenue']
+[  0.0s] harness get_catalog_metadata(daily_revenue)  → description: 'Completed-order revenue at one row per order da…
+[  0.1s] harness get_dbt_schema(daily_revenue)  → 3 documented columns; tests: not_null, unique
+[  0.1s] harness get_model_sql(daily_revenue)  → where status != 'cancelled'; group by order_date
+[  0.1s] harness get_sql_facts(daily_revenue)  → filters ["status <> 'cancelled'"], group by ['order_date'], joins 0
+[  0.1s] harness get_manifest_node(daily_revenue)  → node model.catalog_steward_fixture.daily_revenue
+[  0.1s] harness get_lineage(daily_revenue, max_hops=1)  → upstream ['stg_orders']; downstream ['not_null_daily_reven…
+[  0.1s] harness profile_model(daily_revenue)  → 4 rows sampled, 3 columns profiled
+[  0.1s] harness get_change_diff()  → -where status = 'completed' | +where status != 'cancelled'
+[  0.1s] harness evidence bundle ready: 8 items, each with a stable ID
+[  0.1s] model   turn 1: openai/gpt-6-luna is thinking…
+[  8.8s] model   turn 1 reply after 8.7 s: malformed, sent back to the model  → response has no "type" key; top-level…
+[  8.8s] model   turn 2: openai/gpt-6-luna is thinking…
+[ 12.7s] model   turn 2 reply after 3.8 s: returns its plan (1 finding)
+[ 12.7s] harness plan validator accepts the plan  → schema, scope, evidence IDs, allowed actions
+[ 12.7s] verify  propose sql_metadata_drift on daily_revenue: proposed  → action allowed by issue contract; all cited…
+
+  finding  sql_metadata_drift on daily_revenue: The catalog and dbt description say the model includes
+      completed orders and excludes refunded and cancelled orders. The defining SQL instead includes every row
+      whose status is not cancelled; this does not establish that refunded or other non-completed orders are
+      excluded.
+  action   PROPOSE (request_review): Review the intended status filter against the supported business
+      definition. The repository diff shows the SQL filter changed from status = 'completed' to status !=
+      'cancelled'; do not change SQL or rewrite the description until the intended treatment of refunded and
+      other statuses is confirmed.
+  asks     Should daily_revenue include only orders with status 'completed', or all non-cancelled
+      statuses?
+  asks     Does the source contain refunded or other non-cancelled statuses, and should those be
+      excluded?
+
+  done in 12.7 s (2 model calls, none cached)
+  result: .runs/demo/change_daily_revenue_filter/steward.json
+  plan:   .runs/demo/change_daily_revenue_filter/steward_artifacts/steward/plan.json
+
+
+
+make doctor-live
+└─ uv run python -m catalog_steward.config --require-live
+   └─ config.main()                              config.py:126
+      ├─ argparse: --require-live → True
+      ├─ load_settings()
+      │   ├─ load_dotenv(REPO_ROOT/.env, override=False)   # real env vars win over .env
+      │   └─ Settings.from_mapping(os.environ)   # CATALOG_STEWARD_* vars, with defaults
+      ├─ settings.validate(require_live=True)    # fails if OPENROUTER_API_KEY is missing
+      └─ print(settings.report())                # JSON; only says whether the key is set, never prints it
+
+
+
+demo_commands.sh steward
+└─ uv run python -m catalog_steward.demo steward --example change_daily_revenue_filter
+   └─ demo.main() → run_steward_shell(example)                      demo.py:~387
+      ├─ evaluation.load_config()        # frozen model, temperature, max_turns, reasoning effort
+      ├─ episode_by_id(manifest, example)
+      ├─ load_key()                      # env → .env → primary checkout's .env
+      ├─ reset_episode(..., build=True)  # fresh copy of the example: dbt seed/run/parse
+      │
+      ├─ read_task(out, stdin)                                      demo.py:209   ◀── YOUR INPUT
+      │   loop: shows "steward> " for the first line, "     ... " after that
+      │         appends each line, then tries parse_task("\n".join(lines))
+      │         returns as soon as both fields parse; a blank line on failure clears the input and asks again
+      │   └─ parse_task(text)                                       demo.py:179
+      │       ├─ text starts with "{" → json.loads; reads "trigger" and "asset_scope"
+      │       └─ otherwise checks each line against two regexes:
+      │            _TRIGGER_LINE  ^\W*trigger\s*[:=]\s*`?([a-z_]+)`?
+      │            _SCOPE_LINE    ^\W*asset[ _]scope\s*[:=]\s*(.+)$
+      │               scope value: json.loads, falling back to a comma split
+      │       ├─ trigger must be one of TRIGGERS, scope must be a non-empty list of strings
+      │       └─ StewardTask(trigger="change_review", asset_scope=["daily_revenue"])
+      │
+      ├─ prints "passed to the steward: trigger=…, asset_scope=…"
+      │   (adds "nothing else you pasted was passed on" if you pasted more than 2 lines,
+      │    and a yellow note if your task differs from the example's own task)
+      │
+      ├─ run = LiveStewardRun(workspace, task, out)                 demo.py:~290
+      │   ├─ StewardRun.__init__ → self.episode = the manifest entry for the example
+      │   ├─ ★ self.episode = {**episode, "mode": task.trigger, "asset_scope": task.asset_scope}
+      │   │     your two values overwrite the manifest's; this is the only place they enter
+      │   └─ _instrument(): wraps each EvidenceStore method so every call prints a "harness …" line
+      │
+      ├─ model = LiveModel(LM(..., cache=False))   # wrapper that prints "model turn N" lines
+      │
+      └─ run.run(model, max_turns)                                  steward.py:111
+          ├─ collect_evidence()                                     steward.py:86
+          │   for asset in episode["asset_scope"][:max_assets]:
+          │       catalog_metadata, dbt_schema, model_sql, sql_facts,
+          │       manifest_node, lineage(max_hops=1), profile_model
+          │   if episode["mode"] == "change_review": change_diff()   ◀── trigger decides whether the diff is collected
+          │
+          ├─ _prompt(evidence)                                      steward.py:169
+          │   user message = "Inspect, prioritize, and plan…" + json.dumps({
+          │       "trigger": episode["mode"],
+          │       "asset_scope": episode["asset_scope"],
+          │       "evidence": [...8 items with IDs...],
+          │       "collection_errors": [...] })
+          │   (the episode ID and evaluation labels are deliberately left out)
+          ├─ _system_prompt()   # issue contract plus the plan JSON schema
+          │
+          ├─ AgentSession(model, evidence_tools(store), config,
+          │               final_validator=_validate_plan).send(prompt)   agent.py:92
+          │   loop up to max_turns:
+          │     raw = model(messages)
+          │     parse_response(raw)          # protocol.py
+          │     ├─ error → send {"type":"protocol_error",...} back      ◀── your turn 1 ("no 'type' key")
+          │     ├─ tool_call → run a read-only evidence tool, return its result
+          │     └─ final → final_validator(content); one repair allowed if it fails
+          │
+          ├─ _validate_plan(text)  # schema, assets inside asset_scope, evidence IDs exist, action allowed
+          ├─ write artifacts/plan.json
+          └─ _execute_finding(f) for each finding   # PROPOSE → "proposed"; PATCH → apply, then dbt parse
