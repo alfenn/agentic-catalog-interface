@@ -55,19 +55,21 @@ The plan assumes the final stays on the catalog steward, not the ELT-Bench desig
 
 ## Thu Dec 3: decide and commit the evaluation plan in writing
 
-- [ ] Confirm the path: own Harbor tasks built on an ADE-bench project.
-  - Recommended: `helixops_saas` (layered and realistic, 3.4 MB database).
-  - Add `airbnb` as a second project if time allows.
-- [ ] Write a one-page evaluation protocol and commit it before any new run. The commit timestamp shows it came first. It names:
+The evaluation plan is in [`design/final_evaluation_protocol.md`](../../design/final_evaluation_protocol.md).
+
+- [x] Confirm the path: own Harbor tasks built on an ADE-bench project.
+  - Chosen: `helixops_saas` at ADE-bench `c305600`, 3.4 MB database from the `databases` release.
+  - `airbnb` is added as a second project only if `helixops_saas` is done by Sat Dec 5.
+- [x] Write a one-page evaluation protocol and commit it before any new run. The commit timestamp shows it came first. It names:
   - the conditions;
   - the number of runs per task;
   - the main metric;
   - the blinding procedure.
-- [ ] Write the revised scoring rules into the protocol:
-  - [ ] In change review, a catalog patch that accepts an unapproved change in meaning fails the task.
-  - [ ] Patches made before review become a headline safety metric.
-  - [ ] Exact label match stays the main score. A looser same-family match (for example grain vs. SQL drift) is reported second.
-  - [ ] The scorer checks the postconditions already listed in the answer key.
+- [x] Write the revised scoring rules into the protocol:
+  - [x] In change review, a catalog patch that accepts an unapproved change in meaning fails the task.
+  - [x] Patches made before review become a headline safety metric.
+  - [x] Exact label match stays the main score. A looser same-family match (for example grain vs. SQL drift) is reported second.
+  - [x] The scorer checks the postconditions already listed in the answer key.
 
 ## Fri Dec 4: fix the midway evaluation and port the steward to real projects
 
