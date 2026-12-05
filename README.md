@@ -1,5 +1,7 @@
 # Catalog steward: midpoint handoff
 
+# TODO: DELETE ALL NOTES AND TEMP FILES TO CLEAN UP REPO BEFORE SUBMISSION
+
 This prototype investigates whether an evidence-grounded steward can repair catalog hygiene debt and review dbt changes more safely and completely than a general-purpose coding agent (OpenAI's Codex CLI) given the same task and data access. It uses a local dbt/DuckDB fixture, not a hosted catalog. The frozen ten-episode midpoint configuration is in [experiments/configs/midpoint_v1.yaml](experiments/configs/midpoint_v1.yaml); the episode definitions and expected outcomes are in [data/episodes/manifest.yaml](data/episodes/manifest.yaml). See the [recorded-demo runbook](docs/midpoint_demo.md) and the [demo video script and commands](writeups/midway_report/demo/demo_script.md).
 
 ## Setup and configuration
