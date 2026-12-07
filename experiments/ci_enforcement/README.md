@@ -88,7 +88,7 @@ There were two runs on the same base (`dcb7cc4`), the same four scenarios, and t
 also the pusher. With run 1's setting, no PR can ever count an approval, so the clean merge cannot be exercised.
 Stale approvals stay covered in run 2 by `dismiss_stale_reviews_on_push`, which is what
 `stale-approval` tests. Even so, run 2 does not demonstrate the separate protection where a reviewer's own push can't satisfy their approval.
-In both runs the PRs were closed, and the `policy-sandbox/*` branches and the ruleset were deleted afterwards.
+After each run the open PRs were closed (run 2's #8 had merged into the sandbox base), and the `policy-sandbox/*` branches and the ruleset were deleted afterwards.
 
 ### Run 1: ruleset as printed (`evidence/enforcement_20261207T201955+0000.json`)
 
