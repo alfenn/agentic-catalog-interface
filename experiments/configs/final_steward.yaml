@@ -25,6 +25,7 @@ provider:
   max_retries: 4
 budget:
   # Checked once before a run starts (llm.preflight_budget); never aborts a started run.
+  # The reserves are provisional until dev cost is measured at F2.
   mode: preflight
   per_run_reserve_usd:
     openai/gpt-6-luna: 0.25
@@ -53,6 +54,11 @@ arms:
 codex:
   # Codex keeps the midway argv and isolation flags (codex_baseline_v1.yaml); only the
   # agent-phase cap is taken from this file so both families share one value.
+  # Audit (Dec 7): `codex exec` argv carries no turn, step or token cap, and Codex CLI
+  # 0.167.0 exposes none; the only stop is the 1,800 s subprocess timeout (kill on
+  # expiry). Codex's internal model turns, retries and context compaction are not
+  # observable: only the --json item stream (commands, messages) is recorded, so no
+  # Codex "turn count" is reported as a model-turn measure.
   base_config: experiments/configs/codex_baseline_v1.yaml
   arms:
     codex-luna:

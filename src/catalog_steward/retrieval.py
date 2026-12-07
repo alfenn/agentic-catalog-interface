@@ -808,6 +808,9 @@ class RetrievalGate:
 
         native = getattr(self.store, "key_probe", None)
         if callable(native):
+            ref = self.resolver.resolve(asset)
+            if ref is not None:
+                asset = ref.unique_id if getattr(self.store, "v2", False) else ref.name
             return native(asset, columns)
         return self.probe_key(asset, columns)
 

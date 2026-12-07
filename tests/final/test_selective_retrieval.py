@@ -271,3 +271,40 @@ def test_eager_arm_runs_on_the_preloaded_bundle(episode_cache: Path, tmp_path: P
     assert receipts["retrieval"]["fetched"]["calls"] == 0
     assert receipts["retrieval"]["cited"]["items"] == 3
     assert set(receipts["retrieval"]["cited"]["evidence_ids"]) <= set(receipts["retrieval"]["initial"]["evidence_ids"])
+
+
+def test_speculative_grain_patch_is_rejected_but_logged(episode_cache: Path, tmp_path: Path) -> None:
+    workspace = final_workspace("rem_customer_orders_wrong_grain", episode_cache, tmp_path / "ws")
+    target = uid("customer_orders")
+
+    def patch_plan(messages):
+        refs = [evidence_ids(messages, k)[0] for k in ("dbt_model_sql", "parsed_sql_facts", "lineage")]
+        refs.append(evidence_ids(messages, "bounded_uniqueness_probe")[0])
+        return plan([finding(
+            issue_type="grain_or_join_drift", asset=target, field="grain", refs=refs,
+            claim="Rows repeat customer_id; grain should be order_id.", action_class="patch",
+            operation="update_catalog_field", action_field="grain", value=["order_id"],
+        )])
+
+    model = ScriptedLM([
+        call("get_model_sql", asset=target),
+        call("get_sql_facts", asset=target),
+        call("get_lineage", asset=target, direction="both", max_hops=1),
+        call("probe_key", asset=target, columns=["customer_id"]),
+        final(patch_plan),
+        final(patch_plan),
+    ])
+    result, receipts = run_steward_arm(workspace, "selective", model, 1800, logs_dir=tmp_path / "logs")
+    assert result is None
+    assert receipts["status"] == "invalid_final"
+    assert [s["field"] for s in receipts["patch_submissions"]] == ["grain", "grain"]
+    assert not (tmp_path / "logs/plan.json").exists()
+
+
+def test_contract_probe_cap_is_10000_rows(episode_cache: Path, tmp_path: Path) -> None:
+    steward = _steward("rem_customer_orders_wrong_grain", episode_cache, tmp_path, "selective")
+    assert steward.index["limits"] == {
+        "max_assets": 20, "max_lineage_hops": 2, "max_probe_rows": 10000, "max_findings": 5,
+    }
+    item = steward.gate.probe(uid("customer_orders"), ["customer_id"])
+    assert item.content.get("sample_limit", item.content.get("row_cap")) == 10000
