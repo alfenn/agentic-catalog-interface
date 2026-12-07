@@ -16,6 +16,7 @@ from typing import Any
 
 import jsonschema
 
+from catalog_steward import authorization as authz
 from catalog_steward.agent import AgentConfig, AgentResult, AgentSession, validator_from
 from catalog_steward.config import REPO_ROOT, load_settings
 from catalog_steward.contract import issue_by_id, load_contract
@@ -33,6 +34,7 @@ from catalog_steward.llm import ChatModel, LM
 
 PLAN_SCHEMA_PATH = REPO_ROOT / "design/steward_plan.schema.json"
 LEDGER_NAME = "steward_ledger.jsonl"
+AUDIT_PATH = Path("trusted/write_audit.jsonl")
 ALLOWED_PATCH_FIELDS = {"description", "owner", "lifecycle", "grain", "canonical"}
 STEWARD_PROMPT_VERSION = "specialized-steward-v3"
 
@@ -73,6 +75,7 @@ class StewardRun:
         *,
         manifest: dict[str, Any] | None = None,
         contract: dict[str, Any] | None = None,
+        audit: authz.WriteAudit | None = None,
     ) -> None:
         self.workspace = workspace
         self.manifest = manifest or load_manifest()
@@ -82,6 +85,9 @@ class StewardRun:
         self.bundle_errors: list[str] = []
         self.session: AgentSession | None = None
         self.agent_result: AgentResult | None = None
+        # Trusted write audit, outside the project the agent's patches can reach.
+        self.audit = audit or authz.WriteAudit(workspace.root / AUDIT_PATH, run_key=workspace.episode_id)
+        self._submissions: dict[str, int] = {}
 
     def collect_evidence(self) -> list[EvidenceItem]:
         """Systematically collect bounded facts without using evaluation labels."""
@@ -122,7 +128,7 @@ class StewardRun:
         self.agent_result = agent_result
         if agent_result.status != "done":
             raise RuntimeError(f"steward planning did not finish: {agent_result.status}: {agent_result.text}")
-        plan = self._validate_plan(agent_result.text)
+        plan = self._check_plan(agent_result.text)
         artifacts = self.workspace.root / "artifacts"
         artifacts.mkdir(exist_ok=True)
         plan_path = artifacts / "plan.json"
@@ -180,6 +186,29 @@ class StewardRun:
         )
 
     def _validate_plan(self, text: str) -> dict[str, Any]:
+        """Audit every structured patch in a submitted plan, then validate it."""
+
+        self._audit_submissions(text)
+        return self._check_plan(text)
+
+    def _audit_submissions(self, text: str) -> None:
+        try:
+            plan = json.loads(text)
+        except json.JSONDecodeError:
+            return
+        findings = plan.get("findings") if isinstance(plan, dict) else None
+        for finding in findings if isinstance(findings, list) else []:
+            if isinstance(finding, dict) and authz.is_write(finding.get("action")):
+                row = self.audit.record_submission(
+                    self.episode["mode"],
+                    self.episode["asset_scope"],
+                    finding,
+                    contract=self.contract,
+                    source={"finding_key": self._safe_key(finding)},
+                )
+                self._submissions[self._safe_key(finding)] = row["seq"]
+
+    def _check_plan(self, text: str) -> dict[str, Any]:
         try:
             plan = json.loads(text)
         except json.JSONDecodeError as exc:
@@ -209,7 +238,21 @@ class StewardRun:
                 raise ValueError(
                     f"finding {finding['issue_type']} lacks required evidence kinds: {sorted(missing)}"
                 )
+            decision = self._decide(finding)
+            if decision["decision"] != "allow":
+                raise ValueError(f"write policy denies this patch: {decision['reason']}")
         return plan
+
+    def _decide(self, finding: dict[str, Any]) -> dict[str, str]:
+        return authz.decide(
+            self.episode["mode"], self.episode["asset_scope"], finding, finding.get("action"), contract=self.contract
+        )
+
+    def _safe_key(self, finding: dict[str, Any]) -> str:
+        try:
+            return self._finding_key(finding)
+        except (KeyError, TypeError):
+            return hashlib.sha256(json.dumps(finding, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
     def _execute_finding(self, finding: dict[str, Any], artifacts: Path) -> FindingOutcome:
         finding_key = self._finding_key(finding)
@@ -226,13 +269,19 @@ class StewardRun:
 
         action = finding["action"]
         patch_path: Path | None = None
-        if action["class"] == "patch":
+        decision = self._decide(finding)
+        if authz.is_write(action) and decision["decision"] != "allow":
+            status = "denied"
+            verification = {"passed": False, "checks": [f"write policy denies this patch: {decision['reason']}"]}
+            self._audit_execution(finding, decision, "denied")
+        elif action["class"] == "patch":
             status, verification, patch_path = self._apply_catalog_patch(
                 finding_key,
                 finding["asset"],
                 action,
                 artifacts,
             )
+            self._audit_execution(finding, decision, "applied" if verification["passed"] else "reverted")
         elif action["class"] == "propose":
             status = "proposed"
             verification = {
@@ -256,6 +305,21 @@ class StewardRun:
         )
         self._append_ledger(finding, outcome)
         return outcome
+
+    def _audit_execution(self, finding: dict[str, Any], decision: dict[str, str], outcome: str) -> None:
+        action = finding["action"]
+        self.audit.record(
+            stage="execution",
+            outcome=outcome,
+            decision=decision,
+            asset=finding["asset"],
+            field=action.get("field"),
+            value=action.get("value"),
+            has_value="value" in action,
+            operation=action.get("operation"),
+            source={"finding_key": self._safe_key(finding)},
+            submission_seq=self._submissions.get(self._safe_key(finding)),
+        )
 
     def _apply_catalog_patch(
         self,
