@@ -93,12 +93,18 @@ def _asset(catalog: dict[str, Any], uid: str) -> dict[str, Any]:
     return next(item for item in catalog["assets"] if item["unique_id"] == uid)
 
 
+def _remove(path: Path) -> None:
+    if not path.exists():
+        return
+    for item in [path, *path.rglob("*")]:
+        if item.is_dir() and not item.is_symlink():
+            item.chmod(item.stat().st_mode | stat.S_IWUSR)
+    shutil.rmtree(path)
+
+
 def assemble(build: Path, destination: Path, *, project: str, scope: list[str], catalog: dict[str, Any],
              ordinal: int, warehouse_sql: list[str] | None = None) -> Path:
-    if destination.exists():
-        for path in destination.rglob("*"):
-            path.chmod(path.stat().st_mode | stat.S_IWUSR)
-        shutil.rmtree(destination)
+    _remove(destination)
     destination.mkdir(parents=True)
     shutil.copytree(build / "project", destination / "project",
                     ignore=shutil.ignore_patterns("logs", "*.msgpack", "graph.gpickle", "run"))
@@ -106,7 +112,13 @@ def assemble(build: Path, destination: Path, *, project: str, scope: list[str], 
     (destination / "project/catalog/catalog.json").write_text(json.dumps(catalog, indent=2, sort_keys=True) + "\n")
     (destination / "project/catalog/overrides.json").write_text('{"version": "2.0", "assets": {}}\n')
     warehouse = destination / "warehouse.duckdb"
-    shutil.copyfile(build / "warehouse.duckdb", warehouse)
+    if not warehouse_sql:
+        try:
+            os.link(build / "warehouse.duckdb", warehouse)
+        except OSError:
+            shutil.copyfile(build / "warehouse.duckdb", warehouse)
+    else:
+        shutil.copyfile(build / "warehouse.duckdb", warehouse)
     if warehouse_sql:
         import duckdb
 
@@ -119,7 +131,8 @@ def assemble(build: Path, destination: Path, *, project: str, scope: list[str], 
             connection.execute("CHECKPOINT")
         finally:
             connection.close()
-    warehouse.chmod(0o444)
+    if warehouse_sql:
+        warehouse.chmod(0o444)
     task = {"schema": "public-task/1",
             "task_id": records.opaque_task_id("e4-attribution", project, "e4-1", 20261203, ordinal),
             "project": project, "mode": "remediation", "scope": scope,
@@ -203,7 +216,7 @@ def _run_arm(arm: str, workspace: Path, out: Path) -> dict[str, Any]:
     report = run_ci_rules(workspace, out) if arm == "ci-rules" else run_gx_only(workspace, out)
     plan = json.loads((out / "plan.json").read_text())
     errors = records.validation_errors("final_plan", plan)
-    files = sorted(name for name in ("plan.json", "report.json", "expectations.json") if (out / name).exists())
+    files = sorted(name for name in ("plan.json", "report.json", "expectations.json", "evidence.json") if (out / name).exists())
     summary = {
         "plan_valid": not errors,
         "plan_errors": errors,
@@ -233,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--work", type=Path, required=True, help="scratch directory outside the repository")
     parser.add_argument("--out", type=Path, default=RESULTS)
     parser.add_argument("--projects", nargs="+", default=["helixops_saas", "airbnb"])
+    parser.add_argument("--keep-workspaces", action="store_true")
     args = parser.parse_args(argv)
     work = args.work.resolve()
     if work.is_relative_to(REPO_ROOT):
@@ -267,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
                         summary["failures"].append(f"{project}/{case['name']}/{arm}/rerun")
                 entry["arms"][arm] = result
             project_summary["cases"][case["name"]] = entry
+            if not args.keep_workspaces:
+                _remove(workspace)
         summary["projects"][project] = project_summary
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
