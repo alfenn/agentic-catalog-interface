@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alfenn/agentic-catalog-interface/design/final/run_record.schema.json",
+  "title": "Run record v1",
+  "description": "Trusted record of one attempt of one slot. Every attempt gets its own record; only infra_error is retried (max 2 retries) and exactly one attempt per slot is accepted.",
+  "type": "object",
+  "required": [
+    "schema", "run_key", "run_id", "accepted", "status", "error", "model", "effort", "limits", "versions",
+    "artifacts", "reward", "scores"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "run-record/1"},
+    "run_key": {"$ref": "#/$defs/run_key"},
+    "run_id": {"$ref": "#/$defs/run_id"},
+    "accepted": {"type": "boolean"},
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed", "invalid_final", "timeout", "cancelled", "context_limit", "output_limit",
+        "provider_error", "infra_error"
+      ]
+    },
+    "error": {"type": ["string", "null"]},
+    "model": {"type": ["string", "null"], "description": "Provider model id; null for deterministic and acceptance arms."},
+    "effort": {"type": ["string", "null"]},
+    "limits": {
+      "type": "object",
+      "required": ["agent_timeout_sec", "max_turns"],
+      "properties": {
+        "agent_timeout_sec": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "max_turns": {"type": "null", "description": "No turn cap in the final study."},
+        "setup_timeout_sec": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "verifier_timeout_sec": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "provider": {"type": "object", "description": "Effective provider limits observed or configured (context, max output tokens)."}
+      }
+    },
+    "versions": {
+      "type": "object",
+      "required": ["git_sha"],
+      "properties": {"git_sha": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}},
+      "additionalProperties": {"type": ["string", "null"]}
+    },
+    "artifacts": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sha256"}},
+    "reward": {"type": ["integer", "null"], "enum": [0, 1, null], "description": "Harbor reward (v3 with pending extras as 0); null when no scored outcome exists (infra_error)."},
+    "scores": {
+      "type": "object",
+      "description": "Component scores keyed by scoring version.",
+      "propertyNames": {"enum": ["midpoint-score-v1", "final-score-v2", "final-score-v3", "harbor-reward"]},
+      "additionalProperties": {"type": "object"}
+    },
+    "retry_of": {"anyOf": [{"$ref": "#/$defs/run_id"}, {"type": "null"}], "description": "run_id of the infra_error attempt this attempt retries."},
+    "started_at": {"type": ["string", "null"], "format": "date-time"},
+    "ended_at": {"type": ["string", "null"], "format": "date-time"},
+    "agent_seconds": {"type": ["number", "null"], "minimum": 0},
+    "usage": {"type": ["object", "null"], "description": "Token/cost usage where measured; zero LLM calls for deterministic arms."},
+    "diagnostics": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "infra_error"}}}, "then": {"properties": {"reward": {"const": null}}}},
+    {"if": {"properties": {"status": {"not": {"enum": ["completed", "infra_error"]}}}}, "then": {"properties": {"reward": {"const": 0}}}}
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "run_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+    "condition": {
+      "type": "string",
+      "enum": [
+        "steward-eager-luna", "steward-toolsonly-luna", "steward-selective-luna", "codex-luna",
+        "steward-selective-sol", "codex-sol", "ci-rules", "gx-only", "oracle", "empty-plan", "nop"
+      ]
+    },
+    "run_key": {
+      "type": "object",
+      "required": ["study", "project", "task_id", "task_revision", "input_hash", "condition", "replicate", "attempt"],
+      "additionalProperties": false,
+      "properties": {
+        "study": {"const": "final-v1"},
+        "project": {"$ref": "public_task.schema.json#/$defs/project"},
+        "task_id": {"$ref": "public_task.schema.json#/$defs/task_id"},
+        "task_revision": {"type": "string", "minLength": 1},
+        "input_hash": {"$ref": "#/$defs/sha256"},
+        "condition": {"$ref": "#/$defs/condition"},
+        "replicate": {"type": "integer", "minimum": 1},
+        "attempt": {"type": "integer", "minimum": 1, "maximum": 3}
+      }
+    }
+  }
+}
