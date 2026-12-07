@@ -349,6 +349,45 @@ def check_build(record: BuildRecord, warehouse: Path, expected_model_nodes: int 
     return problems
 
 
+def rebuild_in_place(
+    *,
+    project: str,
+    project_dir: Path,
+    raw_database: Path,
+    warehouse: Path,
+    frozen_now: str,
+    overlay: Path | None = None,
+    delete: list[str] | None = None,
+    record_path: Path | None = None,
+) -> BuildRecord:
+    """Apply an overlay/deletions to a built project and rebuild it from the raw snapshot."""
+
+    for relative in delete or []:
+        target = (project_dir / relative).resolve()
+        if project_dir.resolve() not in target.parents:
+            raise BuildError(f"refusing to delete outside the project: {relative}")
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink(missing_ok=True)
+    if overlay is not None:
+        shutil.copytree(overlay, project_dir, dirs_exist_ok=True, ignore=_ignore)
+    shutil.rmtree(project_dir / "target", ignore_errors=True)
+    shutil.rmtree(project_dir / "logs", ignore_errors=True)
+    if warehouse.exists():
+        warehouse.chmod(0o644)
+        warehouse.unlink()
+    Path(f"{warehouse}.wal").unlink(missing_ok=True)
+    return build_dir(
+        project=project,
+        project_dir=project_dir,
+        raw_database=raw_database,
+        warehouse=warehouse,
+        frozen_now=frozen_now,
+        record_path=record_path,
+    )
+
+
 def _dbt_version() -> str:
     from importlib.metadata import version
 
@@ -436,6 +475,15 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--package", action="append", default=[], metavar="NAME=ARCHIVE")
     prep.add_argument("--overlay", type=Path)
     prep.add_argument("--default-warehouse", default="/workspace/warehouse.duckdb")
+    again = sub.add_parser("rebuild", help="apply an overlay to a built project and rebuild from the raw DB")
+    again.add_argument("--project", required=True)
+    again.add_argument("--project-dir", type=Path, required=True)
+    again.add_argument("--raw-database", type=Path, required=True)
+    again.add_argument("--warehouse", type=Path, required=True)
+    again.add_argument("--frozen-now", required=True)
+    again.add_argument("--overlay", type=Path)
+    again.add_argument("--delete", action="append", default=[], metavar="RELATIVE_PATH")
+    again.add_argument("--record", type=Path)
     show = sub.add_parser("inspect", help="summarize a finished build directory")
     show.add_argument("destination", type=Path)
     args = parser.parse_args(argv)
@@ -452,6 +500,18 @@ def main(argv: list[str] | None = None) -> int:
                 warehouse=args.warehouse,
                 frozen_now=args.frozen_now,
                 expected_model_nodes=args.expected_model_nodes,
+                record_path=args.record,
+            )
+            print(json.dumps({"model_nodes": len(record.model_nodes), "tests": record.test_summary}, indent=2))
+        elif args.command == "rebuild":
+            record = rebuild_in_place(
+                project=args.project,
+                project_dir=args.project_dir,
+                raw_database=args.raw_database,
+                warehouse=args.warehouse,
+                frozen_now=args.frozen_now,
+                overlay=args.overlay,
+                delete=args.delete,
                 record_path=args.record,
             )
             print(json.dumps({"model_nodes": len(record.model_nodes), "tests": record.test_summary}, indent=2))
