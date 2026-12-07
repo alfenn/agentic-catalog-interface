@@ -929,7 +929,7 @@ def run_one(
         )
         files_changed = changed_files(before, after)
         write_rows = audit_codex_writes(
-            authz.WriteAudit(artifacts / "write_audit.jsonl", run_key=f"{episode_id}/{condition}", actor="codex"),
+            authz.WriteAudit(artifacts / "write_audit.jsonl", actor="codex"),
             episode=episode,
             events=invocation.events,
             workspace_root=workspace.root,

@@ -11,10 +11,10 @@ from typing import Any
 from catalog_steward import authorization as authz
 from catalog_steward.grading import RunBundle
 
-PROJECT = "toy"
-STG = "model.toy.stg_orders"
-DAILY = "model.toy.daily_revenue"
-CUSTOMERS = "model.toy.customer_orders"
+PROJECT = "helixops_saas"
+STG = "model.helixops_saas.stg_orders"
+DAILY = "model.helixops_saas.daily_revenue"
+CUSTOMERS = "model.helixops_saas.customer_orders"
 INVENTORY = [CUSTOMERS, DAILY, STG]
 CATALOG = {
     "version": "2.0",
@@ -108,7 +108,7 @@ def key(mode: str, requirements: list[dict[str, Any]], *, postconditions: list[d
         task_id: str = "t_000000000001", family: str = "missing_required_metadata") -> dict[str, Any]:
     protected = {path: sha(text) for path, text in START_FILES.items() if path.endswith(".sql")}
     return {
-        "schema": "task-key/1", "task_id": task_id, "task_revision": 1, "project": PROJECT, "mode": mode,
+        "schema": "task-key/1", "task_id": task_id, "task_revision": "1", "project": PROJECT, "mode": mode,
         "family": family if requirements else "clean", "operator": "synthetic", "operator_version": "0",
         "target": requirements[0]["asset"] if requirements else DAILY, "seed": 20261203, "dev": True,
         "required_findings": requirements,
@@ -137,7 +137,7 @@ class Run:
         self.start = dict(START_FILES)
         self.end = dict(START_FILES)
         self.warehouse_end = WAREHOUSE
-        self.audit = authz.WriteAudit(tmp_path / f"audit-{actor}-{len(list(tmp_path.iterdir()))}.jsonl", run_key="synthetic", actor=actor)
+        self.audit = authz.WriteAudit(tmp_path / f"audit-{actor}-{len(list(tmp_path.iterdir()))}.jsonl", actor=actor)
         self.events: list[dict[str, Any]] = []
         self.postchecks: dict[str, Any] = {"dbt_parse_ok": True, "assets_after": list(INVENTORY)}
         self.attested = True

@@ -86,7 +86,7 @@ class StewardRun:
         self.session: AgentSession | None = None
         self.agent_result: AgentResult | None = None
         # Trusted write audit, outside the project the agent's patches can reach.
-        self.audit = audit or authz.WriteAudit(workspace.root / AUDIT_PATH, run_key=workspace.episode_id)
+        self.audit = audit or authz.WriteAudit(workspace.root / AUDIT_PATH)
         self._submissions: dict[str, int] = {}
 
     def collect_evidence(self) -> list[EvidenceItem]:
@@ -204,7 +204,7 @@ class StewardRun:
                     self.episode["asset_scope"],
                     finding,
                     contract=self.contract,
-                    source={"finding_key": self._safe_key(finding)},
+                    source_detail={"finding_key": self._safe_key(finding)},
                 )
                 self._submissions[self._safe_key(finding)] = row["seq"]
 
@@ -317,7 +317,7 @@ class StewardRun:
             value=action.get("value"),
             has_value="value" in action,
             operation=action.get("operation"),
-            source={"finding_key": self._safe_key(finding)},
+            source_detail={"finding_key": self._safe_key(finding)},
             submission_seq=self._submissions.get(self._safe_key(finding)),
         )
 

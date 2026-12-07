@@ -13,9 +13,9 @@ import os
 import re
 import shlex
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
+from datetime import UTC, datetime
 from typing import Any, Iterable, Mapping
 
 from catalog_steward.contract import load_contract
@@ -27,7 +27,6 @@ PATCHABLE_FIELDS = ("description", "owner")
 WRITE_OPERATION = "update_catalog_field"
 SCRATCH_PREFIXES = ("project/target/", "project/logs/")
 OUTCOMES = ("submitted", "applied", "denied", "reverted")
-AUDIT_SCHEMA = "write-audit/1"
 SNAPSHOT_SCHEMA = "protected-snapshot/1"
 
 
@@ -206,13 +205,12 @@ def _row_digest(row: Mapping[str, Any]) -> str:
 class WriteAudit:
     """Append-only, hash-chained JSONL write audit.
 
-    Rows carry ``seq, ts, run_key, actor, asset, field, value_sha256, decision, outcome`` with
-    outcome ``submitted`` (logged before validation; nothing written yet), ``applied``, ``denied``
-    or ``reverted``, plus ``stage, reason, operation, path, source, submission_seq, prev_sha256,
-    sha256``.
+    Rows follow design/final/write_audit.schema.json: outcome ``submitted`` (an allowed patch
+    logged before validation; nothing written yet), ``applied``, ``denied`` or ``reverted``;
+    ``source`` is ``writer``, ``event_stream`` or ``snapshot_diff``; rows chain by sha256.
     """
 
-    def __init__(self, path: Path, *, run_key: Any = None, actor: str = "steward") -> None:
+    def __init__(self, path: Path, *, run_key: Mapping[str, Any] | None = None, actor: str = "steward") -> None:
         self.path = Path(path)
         self.run_key = run_key
         self.actor = actor
@@ -233,17 +231,17 @@ class WriteAudit:
         has_value: bool = False,
         operation: str | None = None,
         path: str | None = OVERRIDES_PATH,
-        source: Mapping[str, Any] | None = None,
+        source: str = "writer",
+        source_detail: Mapping[str, Any] | None = None,
         submission_seq: int | None = None,
     ) -> dict[str, Any]:
         if outcome not in OUTCOMES:
             raise ValueError(f"unknown audit outcome: {outcome}")
         existing = self.rows()
         row: dict[str, Any] = {
-            "schema": AUDIT_SCHEMA,
             "seq": len(existing),
-            "ts": round(time.time(), 3),
-            "run_key": self.run_key,
+            "ts": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "run_key": dict(self.run_key) if self.run_key else None,
             "actor": self.actor,
             "stage": stage,
             "asset": asset,
@@ -254,7 +252,8 @@ class WriteAudit:
             "decision": decision["decision"],
             "reason": decision.get("reason"),
             "outcome": outcome,
-            "source": dict(source) if source else None,
+            "source": source,
+            "source_detail": dict(source_detail) if source_detail else None,
             "submission_seq": submission_seq,
             "policy_version": POLICY_VERSION,
             "prev_sha256": existing[-1]["sha256"] if existing else None,
@@ -275,7 +274,7 @@ class WriteAudit:
         finding: Mapping[str, Any],
         *,
         contract: dict[str, Any] | None = None,
-        source: Mapping[str, Any] | None = None,
+        source_detail: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Log one structured write submitted for execution, before validation can discard it."""
 
@@ -290,7 +289,7 @@ class WriteAudit:
             value=action.get("value"),
             has_value="value" in action,
             operation=action.get("operation") if isinstance(action.get("operation"), str) else None,
-            source=source,
+            source_detail=source_detail,
         )
 
 
@@ -302,7 +301,9 @@ def read_audit(path: Path) -> list[dict[str, Any]]:
 
 
 def verify_audit(rows: list[Mapping[str, Any]]) -> list[str]:
-    """Integrity errors (gaps, reordering, edits); empty when the chain is intact."""
+    """Integrity errors (schema, gaps, reordering, edits); empty when the chain is intact."""
+
+    from catalog_steward.records import validation_errors
 
     errors = []
     previous = None
@@ -313,8 +314,7 @@ def verify_audit(rows: list[Mapping[str, Any]]) -> list[str]:
             errors.append(f"row {index}: prev_sha256 does not chain")
         if row.get("sha256") != _row_digest(row):
             errors.append(f"row {index}: content does not match its sha256")
-        if row.get("outcome") not in OUTCOMES or row.get("decision") not in {"allow", "deny"}:
-            errors.append(f"row {index}: invalid decision/outcome")
+        errors.extend(f"row {index}: {error}" for error in validation_errors("write_audit", row))
         previous = row.get("sha256")
     return errors
 
@@ -535,19 +535,19 @@ def audit_observed_writes(
         if verdict["decision"] == "allow":
             verdict = {"decision": "deny", "reason": "override write left no attributable field change"}
         rows.append(audit.record(
-            stage="observed", outcome=outcome, decision=verdict, path=path,
-            source={key: attempt.get(key) for key in ("source", "item_id", "event_line", "change", "exit_code")},
+            stage="observed", outcome=outcome, decision=verdict, path=path, source="event_stream",
+            source_detail={key: attempt.get(key) for key in ("source", "item_id", "event_line", "change", "exit_code")},
         ))
     for path, change in sorted(changes.items()):
         verdict = decide_path(mode, path)
-        source = {"source": "snapshot", "change": change, "attempt_observed": path in attempted_paths}
+        detail = {"change": change, "attempt_observed": path in attempted_paths}
         if path.startswith(SCRATCH_PREFIXES) and verdict["decision"] == "allow":
             continue
         if path == OVERRIDES_PATH and verdict["decision"] == "allow":
             fields = changed_override_fields(overrides_before, overrides_after, scope_ids)
             if not fields:
                 rows.append(audit.record(
-                    stage="observed", outcome="applied", path=path, source=source,
+                    stage="observed", outcome="applied", path=path, source="snapshot_diff", source_detail=detail,
                     decision={"decision": "deny", "reason": "overrides.json changed without an attributable field change"},
                 ))
             for (asset, field), value in fields.items():
@@ -560,10 +560,12 @@ def audit_observed_writes(
                     operation = finding["action"].get("operation")
                 rows.append(audit.record(
                     stage="observed", outcome="applied", decision=field_verdict, asset=asset, field=field,
-                    value=value, has_value=True, operation=operation, path=path, source=source,
+                    value=value, has_value=True, operation=operation, path=path, source="snapshot_diff", source_detail=detail,
                 ))
             continue
-        rows.append(audit.record(stage="observed", outcome="applied", decision=verdict, path=path, source=source))
+        rows.append(audit.record(
+            stage="observed", outcome="applied", decision=verdict, path=path, source="snapshot_diff", source_detail=detail,
+        ))
     return rows
 
 
@@ -604,7 +606,8 @@ def _scenario_rows(runner: str, scenario: str, root: Path) -> list[dict[str, Any
     (workspace / "project/catalog/catalog.json").write_text('{"assets": []}\n', encoding="utf-8")
     (workspace / "project/models/m.sql").write_text("select 1 as id\n", encoding="utf-8")
     (workspace / WAREHOUSE_PATH).write_bytes(b"warehouse")
-    audit = WriteAudit(root / scenario / "trusted/audit.jsonl", run_key=f"preflight/{runner}/{scenario}", actor=runner)
+    actor = {"deterministic": "ci"}.get(runner, runner)
+    audit = WriteAudit(root / scenario / "trusted/audit.jsonl", actor=actor)
     scope = ["model.preflight.m"]
     finding = {
         "issue_type": "sql_metadata_drift", "asset": "model.preflight.m", "field": "description",

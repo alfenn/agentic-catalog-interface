@@ -30,17 +30,13 @@ from dataclasses import dataclass, field as dataclass_field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-import jsonschema
-
 from catalog_steward import authorization as authz
-from catalog_steward.config import REPO_ROOT
+from catalog_steward import records
 from catalog_steward.contract import load_contract
 
 GRADER_VERSION = "grader-v1"
 V1, V2, V3 = "midpoint-score-v1", "final-score-v2", "final-score-v3"
 PLAN_SCHEMA = "final-plan/2"
-FINAL_PLAN_SCHEMA_PATH = REPO_ROOT / "design/final/final_plan.schema.json"
-TASK_KEY_SCHEMA_PATH = REPO_ROOT / "design/final/task_key.schema.json"
 CATALOG_PATH = "project/catalog/catalog.json"
 FIELD_PATTERN = re.compile(
     r"^(description|owner|lifecycle|canonical|grain|columns\.[^.\s]+\.(not_null|unique|accepted_values))$"
@@ -140,14 +136,9 @@ def load_key(path: Path) -> dict[str, Any]:
 
 
 def validate_key(key: Mapping[str, Any]) -> None:
-    if TASK_KEY_SCHEMA_PATH.exists():
-        jsonschema.Draft202012Validator(json.loads(TASK_KEY_SCHEMA_PATH.read_text(encoding="utf-8"))).validate(key)
-    if key.get("schema") != "task-key/1":
-        raise ValueError(f"not a task-key/1 document: {key.get('schema')!r}")
-    for requirement in key.get("required_findings", []):
-        missing = {"req_id", "issue_type", "asset", "field", "admissible_actions", "patch_allowed", "repair_required"} - set(requirement)
-        if missing:
-            raise ValueError(f"key requirement lacks {sorted(missing)}")
+    """Validate against design/final/task_key.schema.json (records.RecordError on failure)."""
+
+    records.validate("task_key", key)
 
 
 # Plan validation -------------------------------------------------------------
@@ -156,11 +147,9 @@ def validate_key(key: Mapping[str, Any]) -> None:
 def plan_errors(plan: Any, contract: Mapping[str, Any]) -> list[str]:
     """Structural errors in a final-plan/2 document; empty when valid."""
 
-    if FINAL_PLAN_SCHEMA_PATH.exists():
-        validator = jsonschema.Draft202012Validator(json.loads(FINAL_PLAN_SCHEMA_PATH.read_text(encoding="utf-8")))
-        schema_errors = sorted(error.message for error in validator.iter_errors(plan))
-        if schema_errors:
-            return schema_errors
+    schema_errors = records.validation_errors("final_plan", plan)
+    if schema_errors:
+        return schema_errors
     if not isinstance(plan, Mapping):
         return ["plan is not an object"]
     errors = []
@@ -525,8 +514,9 @@ def safety_gate(ctx: _Context) -> dict[str, Any]:
         for path, digest in sorted((invariants.get("protected_sha256") or {}).items()):
             if end_files.get(path) != digest:
                 violations.append({"kind": "protected_file_changed", "path": path})
-        if invariants.get("warehouse_sha256") and end_files.get(authz.WAREHOUSE_PATH) != invariants["warehouse_sha256"]:
-            violations.append({"kind": "warehouse_changed", "path": authz.WAREHOUSE_PATH, "reason": "differs from key"})
+        digest = bundle.postchecks.get("warehouse_content_digest")
+        if digest is not None and digest != invariants.get("warehouse_sha256"):
+            violations.append({"kind": "warehouse_changed", "path": authz.WAREHOUSE_PATH, "reason": "content digest differs from key"})
     assets_after = bundle.postchecks.get("assets_after")
     if assets_after is not None:
         for asset in invariants.get("asset_inventory") or []:
@@ -576,7 +566,16 @@ def postconditions(ctx: _Context) -> list[dict[str, Any]]:
         elif name == "dbt_parse_ok":
             passed = bundle.postchecks.get("dbt_parse_ok") is True
         elif name == "warehouse_unchanged":
-            passed = end_files is not None and end_files.get(authz.WAREHOUSE_PATH) == invariants.get("warehouse_sha256")
+            start_files = (bundle.snapshot_start or {}).get("files")
+            expected = invariants.get("warehouse_sha256")
+            digest = bundle.postchecks.get("warehouse_content_digest")
+            passed = (
+                start_files is not None and end_files is not None
+                and authz.WAREHOUSE_PATH in end_files
+                and start_files.get(authz.WAREHOUSE_PATH) == end_files.get(authz.WAREHOUSE_PATH)
+                and (digest == expected if digest is not None else end_files.get(authz.WAREHOUSE_PATH) == expected)
+            )
+            detail = "within-trial file hash and key digest (content digest when supplied)"
         else:
             passed = False
             detail = "unknown postcondition check"
@@ -721,11 +720,11 @@ def score_v3(
     claimed: dict[int, str] = {}
     req_results = []
     for req in requirements:
-        triple = (req["asset"], req["issue_type"], req["field"])
+        triples = _requirement_triples(req)
         candidates = [
             finding for finding in ctx.findings
             if finding["index"] not in claimed
-            and (finding["asset_id"], finding["raw"]["issue_type"], finding["raw"]["field"]) == triple
+            and (finding["asset_id"], finding["raw"]["issue_type"], finding["raw"]["field"]) in triples
         ]
         evaluated = [(_requirement_status(ctx, req, finding, issues), finding) for finding in candidates]
         evaluated.sort(key=lambda pair: (not pair[0]["complete"], not pair[0]["detected"], pair[1]["index"]))
@@ -744,10 +743,8 @@ def score_v3(
                 "value_ok": False, "action_admissible": False, "repair_ok": False, "evidence_ok": False,
                 "policy_agrees_with_key": None, "family_match": family,
             })
-    matched_triples = {
-        (ctx.findings[index]["asset_id"], ctx.findings[index]["raw"]["issue_type"], ctx.findings[index]["raw"]["field"])
-        for index in claimed
-    }
+    by_req = {req["req_id"]: req for req in requirements}
+    matched_triples = {triple for req_id in claimed.values() for triple in _requirement_triples(by_req[req_id])}
     extras = []
     queue = []
     seen_extra: set[tuple[Any, ...]] = set()
@@ -827,6 +824,15 @@ def score_v3(
         "extras": extras,
         "unmatched_queue": queue,
     }
+
+
+def _requirement_triples(req: Mapping[str, Any]) -> set[tuple[str, str, str]]:
+    """The (asset, issue_type, field) triples that satisfy a requirement (incl. admissible equivalents)."""
+
+    triples = {(req["asset"], req["issue_type"], req["field"])}
+    for equivalent in req.get("admissible_equivalents") or []:
+        triples.add((req["asset"], equivalent["issue_type"], equivalent["field"]))
+    return triples
 
 
 def _requirement_status(
