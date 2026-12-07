@@ -24,6 +24,7 @@ from typing import Any, Callable
 import jsonschema
 import yaml
 
+from catalog_steward import records
 from catalog_steward.agent import AgentConfig, AgentSession, Deadline, parse_max_turns, validator_from
 from catalog_steward.config import REPO_ROOT, Settings, load_settings
 from catalog_steward.contract import issue_by_id, load_contract
@@ -41,24 +42,10 @@ from catalog_steward.retrieval import (
 from catalog_steward.steward import collect_bundle
 
 FINAL_CONFIG = REPO_ROOT / "experiments/configs/final_steward.yaml"
-SHARED_PLAN_SCHEMA = REPO_ROOT / "design/final/final_plan.schema.json"
 FINAL_PROMPT_VERSION = "final-steward-v1"
 CONFIG_VERSION = "2.0.0-dev"
 POLICIES = ("eager", "tools-only", "selective")
-RUN_STATUSES = (
-    "completed",
-    "invalid_final",
-    "timeout",
-    "cancelled",
-    "context_limit",
-    "output_limit",
-    "provider_error",
-    "infra_error",
-)
-FIELD_PATTERN = (
-    r"^(description|owner|lifecycle|canonical|grain"
-    r"|columns\.[^.\s]+\.(not_null|unique|accepted_values))$"
-)
+RUN_STATUSES = records.STATUSES
 WRITE_POLICY = (
     "Public write policy (the same decision applies to every system): in change_review, every "
     "catalog or SQL write is denied; report or propose instead, and a proposal is never applied. "
@@ -71,86 +58,13 @@ WRITE_POLICY = (
     "repository evidence, report it or propose a review."
 )
 
-FINAL_PLAN_SCHEMA: dict[str, Any] = {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "final-plan/2",
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["schema", "summary", "unresolved_questions", "findings"],
-    "properties": {
-        "schema": {"const": "final-plan/2"},
-        "summary": {"type": "string", "minLength": 1},
-        "unresolved_questions": {"type": "array", "items": {"type": "string"}},
-        "findings": {
-            "type": "array",
-            "maxItems": 5,
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["issue_type", "asset", "field", "claim", "impact", "confidence", "evidence", "action"],
-                "properties": {
-                    "issue_type": {
-                        "enum": [
-                            "missing_required_metadata",
-                            "sql_metadata_drift",
-                            "grain_or_join_drift",
-                            "unsupported_reliability_claim",
-                            "lifecycle_drift",
-                        ]
-                    },
-                    "asset": {"type": "string", "minLength": 1},
-                    "field": {"type": "string", "pattern": FIELD_PATTERN},
-                    "claim": {"type": "string", "minLength": 1},
-                    "impact": {"enum": ["low", "medium", "high"]},
-                    "confidence": {"enum": ["low", "medium", "high"]},
-                    "evidence": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                            "type": "object",
-                            "additionalProperties": False,
-                            "required": ["kind", "ref", "fact"],
-                            "properties": {
-                                "kind": {"enum": ["evidence_id", "file", "command", "rule", "expectation"]},
-                                "ref": {"type": "string", "minLength": 1},
-                                "fact": {"type": "string"},
-                            },
-                        },
-                    },
-                    "action": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "required": ["class", "operation", "field", "value", "rationale"],
-                        "properties": {
-                            "class": {"enum": ["patch", "propose", "report"]},
-                            "operation": {
-                                "enum": [
-                                    "update_catalog_field",
-                                    "propose_metadata_change",
-                                    "request_review",
-                                    "report_only",
-                                ]
-                            },
-                            "field": {"type": ["string", "null"]},
-                            "value": {},
-                            "rationale": {"type": "string"},
-                        },
-                    },
-                },
-            },
-        },
-    },
-}
-
 Executor = Callable[[dict[str, Any], dict[str, Any]], list[dict[str, Any]]]
 
 
 def plan_schema() -> dict[str, Any]:
-    """The shared final-plan/2 schema when package A has published it, else the built-in copy."""
+    """The shared final-plan/2 schema (design/final/final_plan.schema.json)."""
 
-    if SHARED_PLAN_SCHEMA.exists():
-        return json.loads(SHARED_PLAN_SCHEMA.read_text(encoding="utf-8"))
-    return FINAL_PLAN_SCHEMA
+    return records.schema("final_plan")
 
 
 def load_final_config(path: Path = FINAL_CONFIG) -> dict[str, Any]:
@@ -431,7 +345,7 @@ class FinalSteward:
             plan = json.loads(text)
         except json.JSONDecodeError as exc:
             raise ValueError(f"final content is not JSON: {exc}") from exc
-        jsonschema.Draft202012Validator(plan_schema()).validate(plan)
+        records.validator("final_plan").validate(plan)
         max_findings = int(self.contract["scope"]["max_findings"])
         if len(plan["findings"]) > max_findings:
             raise ValueError(f"plan has more than {max_findings} findings")
