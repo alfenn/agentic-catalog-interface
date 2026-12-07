@@ -1427,7 +1427,7 @@ def oracle_citations(m: Materialized, req: Mapping[str, Any]) -> list[dict[str, 
     if "repository_diff_or_history" in needs:
         if m.diff:
             line = next(l for l in m.diff.splitlines() if l[:1] in "+-" and not l.startswith(("+++", "---"))
-                        and len(l.strip()) > 4)
+                        and len(l[1:].strip()) >= 8 and "`" not in l)
             cites.append(_cite("file", "change.diff", line[1:], "proposed change"))
         else:
             cites.append(_cite("command", HISTORY_COMMAND, m.history[-1][0], "task history"))
