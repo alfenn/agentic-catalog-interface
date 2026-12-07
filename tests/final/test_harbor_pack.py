@@ -104,7 +104,7 @@ def test_pack_writes_harbor_layout(packed):
     assert config["environment"]["build_timeout_sec"] == 1800.0
     assert config["task"]["name"] == f"catalog-steward/{tasks[0].task_id}"
     docker = (remediation / "environment" / "Dockerfile").read_text()
-    assert docker.startswith(f"FROM catalog-steward-ade/{PROJECT}:1-arm64@{FAKE_IMAGE_ID}\n")
+    assert docker.startswith(f"FROM catalog-steward-ade/{PROJECT}:1-arm64-{'ab' * 6}\n")
     assert "rebuild" not in docker and "overrides.json" in docker and docker.rstrip().endswith("USER agent")
     review = (held / tasks[1].task_id / "environment" / "Dockerfile").read_text()
     assert "project.py rebuild" in review and "--mount=type=bind,source=build" in review

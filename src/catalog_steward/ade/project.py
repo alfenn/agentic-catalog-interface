@@ -3,8 +3,10 @@
 A build copies the pinned project source (plus an optional overlay) into a
 fresh directory, vendors locked packages from the verified cache, copies the
 raw DuckDB release file (the cached file is never opened for writing), pins
-the clock, runs `dbt run --full-refresh`, `dbt test` and `dbt docs generate`,
-then checkpoints the warehouse and leaves it read-only (mode 0444, default
+the clock, runs `dbt run --full-refresh`, `dbt test`, `dbt docs generate` and
+finally `dbt compile --full-refresh` (so `target/compiled` and the manifest's
+`compiled_code` show the full-refresh branch of incremental models, matching
+the warehouse), then checkpoints the warehouse and leaves it read-only (mode 0444, default
 dbt target opens it with `access_mode: READ_ONLY`).
 
 Clock pinning: HelixOps views call `now()` and Airbnb's incremental branches
@@ -72,6 +74,7 @@ class BuildRecord:
     mode: str
     dbt_version: str
     duckdb_version: str
+    compiled_mode: str = "full_refresh"
     steps: list[dict[str, Any]] = field(default_factory=list)
     model_nodes: list[str] = field(default_factory=list)
     relations: dict[str, str] = field(default_factory=dict)
@@ -313,6 +316,10 @@ def build_dir(
     record.steps.append({k: v for k, v in docs.items() if k != "results"})
     if docs["exit_code"] != 0:
         raise BuildError(f"{project}: dbt docs generate failed (see {log})")
+    compiled = _run_dbt(["compile", "--full-refresh"], project_dir, warehouse, log)
+    record.steps.append({k: v for k, v in compiled.items() if k != "results"})
+    if compiled["exit_code"] != 0:
+        raise BuildError(f"{project}: dbt compile --full-refresh failed (see {log})")
     (project_dir / "target" / "run_results.json").unlink(missing_ok=True)
     shutil.rmtree(project_dir / "logs", ignore_errors=True)
     finalize_warehouse(warehouse)

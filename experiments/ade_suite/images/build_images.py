@@ -37,6 +37,16 @@ def image_tag(name: str, platform: str) -> str:
     return f"{REPOSITORY}/{name}:{IMAGE_VERSION}-{platform.split('/')[1]}"
 
 
+def content_tag(tag: str, image_id: str) -> str:
+    """Tag naming the image content (`<tag>-<first 12 hex of the image ID>`).
+
+    Task Dockerfiles use it in FROM: BuildKit cannot resolve `name@sha256:...`
+    for local-only images reliably, so the digest is pinned by tag and checked.
+    """
+
+    return f"{tag}-{image_id.split(':', 1)[1][:12]}"
+
+
 def _run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
     print("+", " ".join(command), file=sys.stderr, flush=True)
     return subprocess.run(command, check=True, **kwargs)
@@ -140,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
                 "host": f"{host_platform.system()} {host_platform.machine()}",
                 "native": platform == native_platform(),
                 "base": {"tag": base_tag, "id": _image_id(base_tag), "size_bytes": _image_size(base_tag)},
-                "projects": {},
+                "projects": dict(digests["platforms"].get(platform, {}).get("projects", {})),
             }
             for project in projects:
                 context = root / f"{project}-{platform.replace('/', '-')}"
@@ -161,10 +171,12 @@ def main(argv: list[str] | None = None) -> int:
                     no_cache=args.no_cache,
                 )
                 shutil.rmtree(context)
+                _run(["docker", "tag", tag, content_tag(tag, _image_id(tag))])
                 verification = verify_image(tag, platform)
                 problems += check_verification(project, spec, verification)
                 entry["projects"][project] = {
                     "tag": tag,
+                    "content_tag": content_tag(tag, _image_id(tag)),
                     "id": _image_id(tag),
                     "size_bytes": _image_size(tag),
                     "verification": verification,
