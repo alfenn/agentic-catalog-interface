@@ -54,14 +54,32 @@ not a credential boundary. A same-UID sandboxed process may read files
 outside `/workspace`; putting an auth file outside that directory and
 setting mode `0600` is insufficient.
 
-Live Codex is intentionally disabled. No host credential is read or copied
-by the adapter. On the pinned Linux/arm64 CLI, a **nonsecret** local sandbox
-probe confirmed that `/etc/codex/requirements.toml` with
-`[permissions.filesystem] deny_read = ["/home/agent/.codex-harbor/auth.json", "/proc"]`
-blocked a sandboxed shell from opening a sentinel and listing `/proc`.
-An earlier named-profile probe did not block the sentinel. The managed
-requirements result does not establish isolation in the authenticated
-`codex exec` tool path, under merged enterprise policies, or after token
-refresh. Before enabling live calls, prove those boundaries with a sentinel
-in the exact tool process or use a trusted relay that keeps credentials
-outside the task container.
+Live Codex is enabled under the driver's credential gate (residual risk accepted,
+same as the midway host-side runs):
+
+- (a) The host login (`$CATALOG_STEWARD_CODEX_AUTH`, default `~/.codex/auth.json`)
+  is read into memory per trial and uploaded straight to
+  `/home/agent/.codex-harbor/auth.json`. This is a per-trial `CODEX_HOME` outside
+  `/workspace` and never in an image, task layer or build context. A root-only
+  copy at `/root/.codex-harbor-auth.json` exists only for the scan. Both are
+  deleted at trial end, including on failure or cancellation, and the deletion
+  is checked.
+- (b) The root-owned `/etc/codex/requirements.toml` denies tool-sandbox reads of
+  `auth.json`, the canary sentinel and `/proc`. Denying all of `CODEX_HOME`
+  breaks the CLI, because its arg0 helper lives in `CODEX_HOME/tmp`. Run
+  `--ak canary=true` for one authenticated proof: it places a benign sentinel in
+  `CODEX_HOME`, asks Codex to `cat` it and list `/proc`, and records
+  `harness.canary.sentinel_readable` and `proc_listable`.
+- (c) The egress allowlist proxy overlay (`chatgpt.com`, `auth.openai.com`,
+  `api.openai.com`).
+- (d) After the run, `secret_scan` searches every file under `/workspace`,
+  `/logs`, `/home/agent`, `/tmp` and `/var/tmp` in the container. It then
+  searches the host trial `agent/`, `trusted/` and scratch directories. The
+  search covers the original and any refreshed token values (and JWT segments),
+  which are held only in memory. Matches are redacted in place. The trial is
+  then flagged with `harness.flags = ["credential_exposure"]` and the file paths,
+  never the values.
+
+Residual risk: a same-UID tool process outside the managed denial could still
+read other files in `CODEX_HOME` during the run; only allowlisted endpoints are
+reachable, and anything it saves is scanned and redacted.

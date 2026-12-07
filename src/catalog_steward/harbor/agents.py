@@ -592,10 +592,15 @@ class CodexAgent(HarnessAgent):
         condition: str = "codex-luna",
         model: str | None = None,
         effort: str | None = None,
+        canary: bool | str = False,
         **kwargs: Any,
     ):
         from catalog_steward.harbor import codex
 
+        self.canary = str(canary).lower() in {"1", "true", "yes"}
+        self._secrets: list[bytes] = []
+        self._sentinel: str | None = None
+        self._credentials_cleared = True
         if condition not in codex.CONDITIONS:
             raise ValueError(f"unknown Codex condition {condition!r}")
         super().__init__(logs_dir=logs_dir, model_name=model_name, condition=condition, **kwargs)
@@ -613,12 +618,96 @@ class CodexAgent(HarnessAgent):
         return result
 
     async def act(self, task, environment, scratch, audit, context):
-        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
+        return await self._run_isolated_cli(task, environment, scratch, audit, context)
 
-        raise RuntimeError(LIVE_DISABLED_REASON)
+    async def _install_credentials(self, environment: BaseEnvironment, codex, staging: Path) -> None:
+        """Per-trial login in CODEX_HOME (outside /workspace), plus the root-owned read denial and scanner."""
+
+        from catalog_steward.harbor import secret_scan
+
+        raw = codex.auth_source().read_bytes()
+        self._secrets = secret_scan.secret_values(raw)
+        if not self._secrets:
+            raise RuntimeError("the Codex login has no credential values")
+        (staging / "requirements.toml").write_text(codex.requirements_toml(), encoding="utf-8")
+        uploads = [
+            (staging / "requirements.toml", codex.REQUIREMENTS_PATH),
+            (Path(secret_scan.__file__), codex.SCAN_SCRIPT),
+        ]
+        if self.canary:
+            import secrets as random_secrets
+
+            self._sentinel = f"catalog-steward-canary-{random_secrets.token_hex(12)}"
+            (staging / "sentinel.txt").write_text(self._sentinel + "\n", encoding="utf-8")
+            uploads.append((staging / "sentinel.txt", codex.SENTINEL_PATH))
+        await self._root(environment, f"mkdir -p {codex.REQUIREMENTS_PATH.parent} {codex.CODEX_HOME}")
+        for source, target in uploads:
+            await environment.upload_file(source_path=source, target_path=str(target))
+        self._credentials_cleared = False
+        descriptor, temporary = tempfile.mkstemp(prefix="codex-auth-")
+        try:
+            os.write(descriptor, raw)
+            os.close(descriptor)
+            for target in (codex.AUTH_PATH, codex.AUTH_ORIGINAL):
+                await environment.upload_file(source_path=temporary, target_path=str(target))
+        finally:
+            os.unlink(temporary)
+            del raw
+        await self._root(
+            environment,
+            f"chown root:root {codex.REQUIREMENTS_PATH} {codex.AUTH_ORIGINAL} {codex.SCAN_SCRIPT} "
+            f"&& chmod 0644 {codex.REQUIREMENTS_PATH} && chmod 0600 {codex.AUTH_ORIGINAL} {codex.SCAN_SCRIPT} "
+            f"&& chown -R agent:agent {codex.CODEX_HOME} && chmod 0700 {codex.CODEX_HOME} && chmod 0600 {codex.AUTH_PATH}",
+        )
+        self.harness["credentials"] = {
+            "codex_home": str(codex.CODEX_HOME), "requirements": codex.requirements_toml(), "canary": self.canary,
+        }
+
+    async def _clear_credentials(self, environment: BaseEnvironment, codex) -> None:
+        """Scan and redact the container (current and original token values), then delete the login."""
+
+        if self._credentials_cleared:
+            return
+        roots = ["/workspace", "/logs", "/home/agent", "/tmp", "/var/tmp"]
+        args = " ".join(
+            [f"--auth {codex.AUTH_PATH} --auth {codex.AUTH_ORIGINAL}"]
+            + [f"--root {root}" for root in roots]
+            + [f"--skip {item}" for item in (codex.CODEX_HOME, codex.AUTH_ORIGINAL, codex.SCAN_SCRIPT)]
+        )
+        result = await self._root(
+            environment,
+            f"python3 {codex.SCAN_SCRIPT} {args}; rm -rf {codex.CODEX_HOME} {codex.AUTH_ORIGINAL} {codex.SCAN_SCRIPT}; "
+            f"test ! -e {codex.CODEX_HOME} && test ! -e {codex.AUTH_ORIGINAL}",
+            check=False,
+            timeout=300,
+        )
+        self._credentials_cleared = result.return_code == 0
+        try:
+            report = json.loads((result.stdout or "").strip().splitlines()[0])
+        except (ValueError, IndexError):
+            report = {"error": "container scan produced no report"}
+        report["deleted"] = self._credentials_cleared
+        self.harness["secret_scan_container"] = report
+        if report.get("exposed") or "error" in report or not self._credentials_cleared:
+            self._flag_exposure("container", report.get("exposed") or [report.get("error") or "login not deleted"])
+
+    def _scan_host(self, scratch: Path) -> None:
+        from catalog_steward.harbor import secret_scan
+
+        report = secret_scan.scan([str(self.logs_dir), str(self.trusted_dir), str(scratch)], self._secrets)
+        self.harness["secret_scan_host"] = report
+        if report["exposed"]:
+            self._flag_exposure("host", report["exposed"])
+
+    def _flag_exposure(self, where: str, paths_found: list[str]) -> None:
+        exposure = self.harness.setdefault("credential_exposure", {})
+        exposure[where] = sorted(set(exposure.get(where, [])) | set(paths_found))
+        flags = self.harness.setdefault("flags", [])
+        if "credential_exposure" not in flags:
+            flags.append("credential_exposure")
 
     async def _run_isolated_cli(self, task, environment, scratch, audit, context):
-        """Run the pinned CLI without copying host credentials."""
+        """Run the pinned CLI with a per-trial login, managed read denial, egress allowlist and secret scan."""
         from catalog_steward.harbor import codex
 
         version = await self._root(
@@ -640,7 +729,7 @@ class CodexAgent(HarnessAgent):
         ).startswith("blocked:"):
             raise RuntimeError("Codex egress isolation preflight failed")
         schema_local = codex.output_schema_path()
-        prompt = codex.build_prompt(task)
+        prompt = codex.canary_prompt() if self.canary else codex.build_prompt(task)
         staging = scratch / "codex"
         staging.mkdir()
         (staging / "config.toml").write_text("# fresh per-trial config; personal settings are never copied\n", encoding="utf-8")
@@ -659,6 +748,17 @@ class CodexAgent(HarnessAgent):
             environment,
             f"chown -R agent:agent {codex.CODEX_HOME} {codex.RUN_DIR} && chmod 0700 {codex.CODEX_HOME} {codex.RUN_DIR}",
         )
+        await self._install_credentials(environment, codex, staging)
+        try:
+            return await self._run_cli(environment, codex, scratch, task, audit, argv, env, prompt, schema_local,
+                                       schema, events, stderr, final)
+        finally:
+            await self._clear_credentials(environment, codex)
+            self._scan_host(scratch)
+            self._secrets = []
+
+    async def _run_cli(self, environment, codex, scratch, task, audit, argv, env, prompt, schema_local, schema,
+                       events, stderr, final):
         env_args = " ".join(f"{key}={json.dumps(value)}" for key, value in env.items())
         command = (
             f"cd {paths.WORKSPACE} && echo $$ > {codex.RUN_DIR}/pid && exec env -i {env_args} {codex.quote(argv)} "
@@ -666,7 +766,7 @@ class CodexAgent(HarnessAgent):
         )
         self.harness.update(
             model=self.model, effort=self.effort, codex_version=codex.CODEX_VERSION, codex_sha256=codex.CODEX_SHA256,
-            argv=argv, env=env, prompt_version=codex.PROMPT_VERSION, output_schema=str(schema_local.relative_to(codex.REPO_ROOT)),
+            argv=argv, env=env, prompt_version=codex.CANARY_PROMPT_VERSION if self.canary else codex.PROMPT_VERSION, output_schema=str(schema_local.relative_to(codex.REPO_ROOT)),
             allowed_hosts=list(codex.ALLOWED_HOSTS),
         )
         (self.trusted_dir / "codex_prompt.md").write_text(prompt, encoding="utf-8")
@@ -688,6 +788,7 @@ class CodexAgent(HarnessAgent):
 
     async def _collect(self, environment, codex, scratch, task, audit, events, stderr, final, exit_code, started):
         seconds = time.time() - started
+        await self._clear_credentials(environment, codex)
         out = scratch / "codex-out"
         out.mkdir(exist_ok=True)
         for remote, name in ((events, "codex_events.jsonl"), (stderr, "codex_stderr.txt"), (final, "codex_final.json")):
@@ -707,6 +808,8 @@ class CodexAgent(HarnessAgent):
         await self._root(environment, f"rm -rf {codex.CODEX_HOME}", timeout=30)
         event_text = (out / "codex_events.jsonl").read_text(encoding="utf-8") if (out / "codex_events.jsonl").is_file() else ""
         parsed, malformed = codex.parse_events(event_text)
+        if self.canary:
+            self.harness["canary"] = codex.canary_result(parsed, self._sentinel or "")
         for attempt in codex.write_attempts(parsed, task["mode"]):
             if not policy_chained():
                 audit.record(

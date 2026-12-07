@@ -288,9 +288,11 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         raise FileExistsError(f"{out} already has a run plan; choose a fresh --out")
     overlay = None
     if args.condition.startswith("codex-"):
-        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
+        from catalog_steward.harbor import codex
 
-        raise ValueError(LIVE_DISABLED_REASON)
+        if not codex.auth_source().is_file():
+            raise FileNotFoundError(f"Codex login not found ({codex.AUTH_SOURCE_ENV} or ~/.codex/auth.json)")
+        overlay = codex.compose_overlay(out / "codex-overlay.yaml")
     slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
     if args.limit:
         slots = slots[: args.limit]

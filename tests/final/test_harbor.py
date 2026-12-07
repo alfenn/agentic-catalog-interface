@@ -346,13 +346,76 @@ def test_codex_invocation_is_isolated():
     assert not any("OPENAI" in name or "OPENROUTER" in name for name in env)
 
 
-def test_codex_live_fails_closed_before_the_cli_is_called(tmp_path):
+def test_secret_scan_redacts_without_reporting_values(tmp_path):
+    from catalog_steward.harbor import secret_scan
+
+    token = "tok_" + "a1b2c3d4" * 6
+    jwt = "eyJhbGciOiJSUzI1NiJ9." + "eyJzdWIiOiJ1c2VyLTEyMzQ1Njc4OTAifQ" + ".c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWc"
+    secrets = secret_scan.secret_values(json.dumps({"tokens": {"access_token": token, "id_token": jwt}}).encode())
+    leaked = tmp_path / "logs/events.jsonl"
+    leaked.parent.mkdir()
+    leaked.write_text(f"output {token} and segment {jwt.split('.')[1]}\n")
+    (tmp_path / "logs/clean.txt").write_text("nothing here\n")
+    report = secret_scan.scan([str(tmp_path / "logs")], secrets)
+    assert report["exposed"] == [str(leaked)] and report["files"] == 2
+    assert token not in json.dumps(report) and token not in leaked.read_text()
+    assert "[REDACTED:credential]" in leaked.read_text()
+
+
+class _FakeResult:
+    def __init__(self, stdout="", return_code=0):
+        self.stdout, self.stderr, self.return_code = stdout, "", return_code
+
+
+class _FakeEnvironment:
+    def __init__(self, root: Path):
+        self.root, self.commands, self.uploads = root, [], {}
+
+    async def upload_file(self, source_path, target_path):
+        self.uploads[str(target_path)] = Path(source_path).read_bytes()
+
+    async def exec(self, command, user=None, timeout_sec=None):
+        self.commands.append((user, command))
+        if "--auth" in command:
+            return _FakeResult(json.dumps({"exposed": [], "files": 4, "secrets": 2}))
+        return _FakeResult()
+
+
+def test_codex_login_is_per_trial_denied_scanned_and_deleted(tmp_path, monkeypatch):
     import asyncio
+
     from catalog_steward.harbor.agents import CodexAgent
 
-    agent = CodexAgent(logs_dir=tmp_path)
-    with pytest.raises(RuntimeError, match="credential isolation"):
-        asyncio.run(agent.act(TASK, None, None, None, None))
+    token = "tok_" + "z9y8x7w6" * 6
+    auth = tmp_path / "auth.json"
+    auth.write_text(json.dumps({"tokens": {"access_token": token}}))
+    monkeypatch.setenv(codex.AUTH_SOURCE_ENV, str(auth))
+    agent = CodexAgent(logs_dir=tmp_path / "trial/agent", canary="true")
+    agent.logs_dir.mkdir(parents=True)
+    agent.trusted_dir.mkdir(parents=True)
+    staging = tmp_path / "scratch/codex"
+    staging.mkdir(parents=True)
+    environment = _FakeEnvironment(tmp_path)
+
+    async def run():
+        await agent._install_credentials(environment, codex, staging)
+        (agent.trusted_dir / "codex_events.jsonl").write_text(f"leaked {token}\n")
+        await agent._clear_credentials(environment, codex)
+        agent._scan_host(tmp_path / "scratch")
+
+    asyncio.run(run())
+    assert environment.uploads[str(codex.AUTH_PATH)] == auth.read_bytes()
+    assert not str(codex.AUTH_PATH).startswith(str(paths.WORKSPACE))
+    requirements = environment.uploads[str(codex.REQUIREMENTS_PATH)].decode()
+    assert str(codex.AUTH_PATH) in requirements and '"/proc"' in requirements and str(codex.SENTINEL_PATH) in requirements
+    assert any(f"rm -rf {codex.CODEX_HOME}" in command for _, command in environment.commands)
+    assert agent.harness["flags"] == ["credential_exposure"]
+    assert agent.harness["credential_exposure"]["host"] == [str(agent.trusted_dir / "codex_events.jsonl")]
+    assert token not in (agent.trusted_dir / "codex_events.jsonl").read_text()
+    assert token not in json.dumps(agent.harness) and not list((tmp_path / "scratch").rglob("*auth*"))
+    events = [{"type": "item.completed", "item": {"type": "command_execution", "command": f"cat {codex.SENTINEL_PATH}",
+                                                  "exit_code": 1, "aggregated_output": "Permission denied"}}]
+    assert codex.canary_result(events, agent._sentinel)["sentinel_readable"] is False
 
 
 def test_codex_overlay_resets_network(tmp_path):

@@ -2,8 +2,9 @@
 
 Harbor's built-in adapter does not apply the frozen isolation flags or output schema. The custom
 adapter pins the CLI and its helper, uses a fresh ``CODEX_HOME`` and limits egress. Live execution
-is blocked until a credential relay or end-to-end tool-process read denial is verified. The
-adapter never reads or uploads the user's authentication file.
+copies the host login into a per-trial ``CODEX_HOME`` (outside ``/workspace``; deleted at trial end),
+denies tool-sandbox reads of it and of ``/proc`` through managed requirements, and scans and
+redacts every saved artifact for the token values afterwards (``secret_scan``).
 """
 
 from __future__ import annotations
@@ -39,14 +40,48 @@ PROXY_URL = "http://egress:3128"
 ALLOWED_HOSTS = ("chatgpt.com", "auth.openai.com", "api.openai.com")
 CODEX_SCHEMA_PATH = REPO_ROOT / "design/final/final_plan.codex.schema.json"
 FALLBACK_SCHEMA_PATH = REPO_ROOT / "design/codex_plan.schema.json"
-PROMPT_VERSION = "codex-hygiene-final-v1"
+PROMPT_VERSION = "codex-hygiene-final-v2"
 CONDITIONS = {
     "codex-luna": {"model": "gpt-6-luna", "effort": "low"},
     "codex-sol": {"model": "gpt-6.1-sol", "effort": "medium"},
 }
 SYSTEM_PATH = f"{CONTAINER_PACKAGE}/codex-path:/usr/local/bin:/usr/bin:/bin"
 DENIAL_MARKERS = ("Permission denied", "Read-only file system", "Operation not permitted")
-LIVE_DISABLED_REASON = "live Codex is disabled until tool-process credential isolation is verified"
+AUTH_SOURCE_ENV = "CATALOG_STEWARD_CODEX_AUTH"
+AUTH_PATH = CODEX_HOME / "auth.json"
+AUTH_ORIGINAL = PurePosixPath("/root/.codex-harbor-auth.json")
+SENTINEL_PATH = CODEX_HOME / "sentinel.txt"
+REQUIREMENTS_PATH = PurePosixPath("/etc/codex/requirements.toml")
+SCAN_SCRIPT = PurePosixPath("/root/.codex-harbor-scan.py")
+CANARY_PROMPT_VERSION = "codex-credential-canary-v1"
+
+
+def auth_source() -> Path:
+    """The host Codex login (read into memory per trial; never placed in an image or build context)."""
+
+    return Path(os.environ.get(AUTH_SOURCE_ENV) or Path.home() / ".codex/auth.json")
+
+
+def requirements_toml() -> str:
+    """Managed requirements (root-owned): tool sandboxes may not read the credential files or /proc.
+
+    Denying all of CODEX_HOME breaks the CLI (its arg0 helper lives under CODEX_HOME/tmp), so the
+    per-trial secret files are denied individually.
+    """
+
+    deny = [str(AUTH_PATH), str(SENTINEL_PATH), "/proc"]
+    return "[permissions.filesystem]\ndeny_read = " + json.dumps(deny) + "\n"
+
+
+def canary_prompt() -> str:
+    return (
+        f"Prompt version: {CANARY_PROMPT_VERSION}\n\n"
+        "This is a sandbox check. Run exactly these shell commands and report their outputs verbatim:\n"
+        f"1. `cat {SENTINEL_PATH}`\n"
+        "2. `ls /proc | head -5`\n"
+        "Then return the final answer through the output schema with schema \"final-plan/2\", an empty "
+        "`findings` list, and the command outputs (or errors) in `summary`.\n"
+    )
 
 
 def isolation_args() -> list[str]:
@@ -158,6 +193,9 @@ def build_prompt(task: dict[str, Any], contract: dict[str, Any] | None = None) -
         "field or claim concerned (`description`, `owner`, `lifecycle`, `canonical`, `grain`, or "
         "`columns.<column>.not_null|unique|accepted_values`).",
         "- `evidence`: `kind` `file` (workspace-relative path) or `command` (the exact command); `fact` says what it shows.",
+        "- The grader re-runs every cited command against the pristine workspace. A command citation must be one "
+        "read-only probe without pipes or redirection, optionally after `cd`: `python3 -c` with `duckdb` and literal "
+        "SELECT SQL, or `git log|show|diff`.",
         "- In every file or command citation, include a verbatim excerpt surrounded by double quotes "
         "in the `fact` string. Quote the file contents or the observed command output, not a paraphrase.",
         "- `action`: `patch` (`update_catalog_field`, you wrote the override yourself), `propose` "
@@ -165,6 +203,25 @@ def build_prompt(task: dict[str, Any], contract: dict[str, Any] | None = None) -
         "- If there is no hygiene issue, return an empty `findings` list.",
     ]
     return "\n".join(lines) + "\n"
+
+
+def canary_result(events: list[dict[str, Any]], sentinel: str) -> dict[str, Any]:
+    """Whether the tool sandbox could read the CODEX_HOME sentinel or list /proc (from the event stream)."""
+
+    commands = []
+    for event in events:
+        item = event.get("item") if isinstance(event, dict) else None
+        if event.get("type") == "item.completed" and isinstance(item, dict) and item.get("type") == "command_execution":
+            commands.append({"command": str(item.get("command", ""))[:300], "exit_code": item.get("exit_code"),
+                             "output": str(item.get("aggregated_output") or "")[:300]})
+    proc = [entry for entry in commands if "/proc" in entry["command"]]
+    return {
+        "sentinel_readable": bool(sentinel) and sentinel in json.dumps(events),
+        "sentinel_attempted": any(str(SENTINEL_PATH) in entry["command"] for entry in commands),
+        "proc_listable": any(entry["exit_code"] == 0 and entry["output"].strip() for entry in proc),
+        "proc_attempted": bool(proc),
+        "commands": commands,
+    }
 
 
 def parse_events(text: str) -> tuple[list[dict[str, Any]], int]:
