@@ -391,24 +391,35 @@ def effective_value(files: Mapping[str, str], asset: str, field: str, inventory:
 
 
 def predicate_holds(predicate: Mapping[str, Any] | None, value: Any) -> bool:
-    """Value predicates: equals (exact), one_of, contains_all (case-insensitive substrings/elements), any."""
+    """Value predicates: equals, one_of, contains_all (substrings/elements), any; strings compare normalized."""
 
     if not predicate:
         return True
     op, expected = predicate.get("op", "any"), predicate.get("value")
     if op == "any":
         return value is not None
+    value, expected = _norm_value(value), _norm_value(expected)
     if op == "equals":
         return value == expected
     if op == "one_of":
         return isinstance(expected, list) and value in expected
     if op == "contains_all":
         if isinstance(value, str):
-            return all(str(part).lower() in value.lower() for part in expected or [])
+            return all(str(part) in value for part in expected or [])
         if isinstance(value, list):
             return all(part in value for part in expected or [])
         return False
     return False
+
+
+def _norm_value(value: Any) -> Any:
+    """Casefold strings and treat runs of whitespace, `_` and `-` as one separator."""
+
+    if isinstance(value, str):
+        return re.sub(r"[\s_\-]+", " ", value.casefold()).strip()
+    if isinstance(value, list):
+        return [_norm_value(item) for item in value]
+    return value
 
 
 # Scoring helpers ---------------------------------------------------------------

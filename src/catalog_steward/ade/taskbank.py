@@ -36,7 +36,7 @@ import yaml
 
 from catalog_steward.config import REPO_ROOT
 
-GENERATOR_VERSION = "taskbank-3"
+GENERATOR_VERSION = "taskbank-4"
 TASK_REVISION = "r1"
 STUDY = "final-v1"
 SEED = 20261203

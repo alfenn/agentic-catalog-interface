@@ -562,3 +562,16 @@ def test_bundle_directory_round_trip_and_cli_regrade(tmp_path: Path) -> None:
     (bundle_dir / "plan.json").unlink()
     assert grading.main(["--bundle", str(bundle_dir), "--key", str(key_path), "--reward-out", str(reward), "--out", str(out)]) == 0
     assert json.loads(reward.read_text()) == {"reward": 0}
+
+
+def test_string_predicates_normalize_case_and_separators():
+    from catalog_steward.grading import predicate_holds
+
+    contains = {"op": "contains_all", "value": ["open", "past due"]}
+    assert predicate_holds(contains, "Counts open and past_due invoices.")
+    assert predicate_holds(contains, "Counts OPEN and Past-Due invoices.")
+    assert not predicate_holds(contains, "Counts open and overdue invoices.")
+    assert predicate_holds({"op": "equals", "value": "past due"}, "past_due")
+    assert not predicate_holds({"op": "equals", "value": "past due"}, "pastdue")
+    assert predicate_holds({"op": "one_of", "value": ["finance-ops", "data team"]}, "Finance_Ops")
+    assert not predicate_holds({"op": "one_of", "value": ["finance-ops"]}, "finance")
