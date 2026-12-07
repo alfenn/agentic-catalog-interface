@@ -1,0 +1,75 @@
+{
+  "assets": [
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "Completed-order metrics at one row per customer; refunded and cancelled orders are excluded.",
+      "grain": [
+        "customer_id"
+      ],
+      "lifecycle": "active",
+      "name": "customer_orders",
+      "owner": "analytics",
+      "replaced_by": null,
+      "replaces": null,
+      "signature": {
+        "filters": [
+          {
+            "column": "status",
+            "op": "=",
+            "value": "completed"
+          }
+        ],
+        "group_by": [
+          "customer_id"
+        ]
+      },
+      "type": "model",
+      "unique_id": "model.catalog_policy_sandbox.customer_orders"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "Completed-order revenue at one row per order date; refunded and cancelled orders are excluded.",
+      "grain": [
+        "order_date"
+      ],
+      "lifecycle": "active",
+      "name": "daily_revenue",
+      "owner": "finance-analytics",
+      "replaced_by": null,
+      "replaces": null,
+      "signature": {
+        "filters": [
+          {
+            "column": "status",
+            "op": "=",
+            "value": "completed"
+          }
+        ],
+        "group_by": [
+          "order_date"
+        ]
+      },
+      "type": "model",
+      "unique_id": "model.catalog_policy_sandbox.daily_revenue"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "One row per source order, including all lifecycle statuses.",
+      "grain": [
+        "order_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_orders",
+      "owner": "data-platform",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.catalog_policy_sandbox.stg_orders"
+    }
+  ],
+  "project": "catalog_policy_sandbox",
+  "version": "2.0"
+}
