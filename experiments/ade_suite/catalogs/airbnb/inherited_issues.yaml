@@ -1,0 +1,88 @@
+# Preexisting (inherited) defects found by the blind audit of the untouched Airbnb project.
+# side: catalog (fixed in catalog.json) | sql_data | config | latent (not observable on the pinned snapshot)
+# Each check is re-run by `python -m catalog_steward.ade.catalog audit` against the full relation (trusted, offline).
+project: airbnb
+issues:
+  - id: airbnb-mom-lag-by-rows
+    assets: [model.airbnb.mom_agg_reviews]
+    side: sql_data
+    status: registered
+    exclude_from_clean_controls: true
+    summary: >-
+      MOM divides by LAG(REVIEW_TOTALS, 29) over rows of the same sentiment ordered by date, but dates without reviews
+      are missing, so the compared row is not 29 days earlier in 1,679 of 11,048 lagged rows (up to 462 days).
+      The preserved YAML description ("compared to the previous month"/"previous 30 days") therefore disagrees with
+      the data. Kept verbatim (PLAN: preserve Airbnb descriptions); registered, not fixed.
+    check:
+      sql: >-
+        with x as (select AGGREGATION_DATE::date d, lag(AGGREGATION_DATE::date, 29) over (partition by REVIEW_SENTIMENT order by AGGREGATION_DATE) p from main.mom_agg_reviews)
+        select count(*) filter (where p is not null), count(*) filter (where p is not null and date_diff('day', p, d) <> 29), max(date_diff('day', p, d)) from x
+      expect: [[11048, 1679, 462]]
+  - id: airbnb-wow-lag-by-rows
+    assets: [model.airbnb.wow_agg_reviews]
+    side: sql_data
+    status: registered
+    exclude_from_clean_controls: true
+    summary: >-
+      WOW uses LAG(REVIEW_TOTALS, 6) over rows, so in 906 of 10,833 lagged rows the compared date is not 6 days earlier
+      (up to 349 days); the SQL comment also says "last 30 days". The catalog description states the row-offset
+      behaviour; the column name still suggests week-over-week.
+    check:
+      sql: >-
+        with x as (select AGGREGATION_DATE::date d, lag(AGGREGATION_DATE::date, 6) over (partition by REVIEW_SENTIMENT order by AGGREGATION_DATE) p from main.wow_agg_reviews)
+        select count(*) filter (where p is not null), count(*) filter (where p is not null and date_diff('day', p, d) <> 6), max(date_diff('day', p, d)) from x
+      expect: [[10833, 906, 349]]
+  - id: airbnb-src-reviews-unique-key
+    assets: [model.airbnb.src_reviews]
+    side: config
+    status: registered
+    exclude_from_clean_controls: true
+    summary: >-
+      src_reviews configures unique_key LISTING_ID although a listing has many reviews (410,284 rows, 14,245 listings).
+      The model is a table, so dbt ignores the key, but the config misstates the grain; the catalog records grain as
+      unknown.
+    check:
+      sql: select count(*), count(distinct LISTING_ID) from main.src_reviews
+      expect: [[410284, 14245]]
+  - id: airbnb-dim-dates-column-semantics
+    assets: [model.airbnb.dim_dates]
+    side: sql_data
+    status: registered
+    exclude_from_clean_controls: true
+    summary: >-
+      WEEK_OF_MONTH is STRFTIME('%W') (week of year, 0..53) and DAY_OF_QUARTER is an INTERVAL, not a day number.
+    check:
+      sql: select min(WEEK_OF_MONTH), max(WEEK_OF_MONTH), (select typeof(DAY_OF_QUARTER) from main.dim_dates limit 1) from main.dim_dates
+      expect: [[0, 53, "INTERVAL"]]
+  - id: airbnb-fct-reviews-no-key
+    assets: [model.airbnb.fct_reviews]
+    side: latent
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      fct_reviews has no unique key and (LISTING_ID, REVIEW_DATE, REVIEWER_NAME) repeats 30 times, though no two rows
+      are identical. The catalog grain is the explicit unknown (null); grain tasks must not target it as a documented key.
+    check:
+      sql: select count(*), count(distinct (LISTING_ID, REVIEW_DATE, REVIEWER_NAME)), count(*) - (select count(*) from (select distinct * from main.fct_reviews)) from main.fct_reviews
+      expect: [[409697, 409667, 0]]
+  - id: airbnb-no-owner-evidence
+    assets: []
+    side: catalog
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      No model has owner metadata in the repository; every catalog owner is the explicit state "unknown".
+    check: null
+  - id: airbnb-column-name-case
+    assets: [model.airbnb.dim_listings_hosts]
+    side: catalog
+    status: fixed
+    exclude_from_clean_controls: false
+    summary: >-
+      dim.yml documents dim_listings_hosts column "minimum_nights" while the relation column is MINIMUM_NIGHTS.
+      DuckDB resolves it case-insensitively, but a catalog keyed by the YAML spelling names a column the relation
+      does not list; the base catalog keys the column by the relation's spelling and records the YAML spelling in
+      provenance.
+    check:
+      sql: select count(*) from information_schema.columns where table_name = 'dim_listings_hosts' and column_name = 'MINIMUM_NIGHTS'
+      expect: [[1]]

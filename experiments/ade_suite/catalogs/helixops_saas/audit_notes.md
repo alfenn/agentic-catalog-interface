@@ -1,0 +1,7 @@
+## Reviewer notes
+
+- **No model YAML upstream.** Every description is `derived_from_sql` (text in `descriptions.yaml`, checked against the SQL hash in `provenance.json`); there are no declared tests, so column claims exist only for single-column grain keys whose complete (untruncated) probe holds.
+- **All relations fit the probe cap** (largest: `int_workspace_daily_metrics`, 5,490 rows), so every catalog grain is established by an untruncated bounded probe; staging grains use the first projected column (single-source projections), which the probe confirms.
+- **Duplicate candidates are layers.** `fct_daily_account_usage`, `fct_monthly_revenue` and `fct_support_tickets` each select their intermediate parent (`int_account_daily_usage`, `int_monthly_revenue_prep`, `int_support_sla`) through ref() and add a few joined attributes. These are explicit parent/child pairs, so both stay `active`/`canonical`.
+- **Overlapping marts are distinct assets.** `mart_account_360` and `mart_account_health` share the account grain and some columns but select different measures (column Jaccard below 0.6); `dim_accounts`' user counts duplicate logic in `int_account_engagement` without a shared asset. None is a lifecycle duplicate.
+- **Clock.** `now()`-dependent models are reproducible only under the pinned build clock (2025-07-01 00:00 UTC); readers must `SET TimeZone = 'UTC'` (the evidence store does).

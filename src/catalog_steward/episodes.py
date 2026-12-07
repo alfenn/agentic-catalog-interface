@@ -65,6 +65,82 @@ class EpisodeWorkspace:
     build_log_path: Path
 
 
+def project_workspace(
+    project_dir: Path,
+    warehouse_path: Path,
+    *,
+    root: Path | None = None,
+    diff_path: Path | None = None,
+    episode_id: str = "ade",
+) -> EpisodeWorkspace:
+    """Workspace view over an already built dbt project and warehouse (no copying)."""
+
+    root = root or project_dir.parent
+    return EpisodeWorkspace(
+        episode_id=episode_id,
+        root=root,
+        before_dir=project_dir,
+        project_dir=project_dir,
+        diff_path=diff_path or root / "change.diff",
+        warehouse_path=warehouse_path,
+        build_log_path=root / "dbt_build.log",
+    )
+
+
+def task_workspace(root: Path, *, episode_id: str = "ade") -> EpisodeWorkspace:
+    """Workspace for the Harbor agent layout: `project/`, `warehouse.duckdb`, `change.diff`."""
+
+    return project_workspace(
+        root / "project",
+        root / "warehouse.duckdb",
+        root=root,
+        diff_path=root / "change.diff",
+        episode_id=episode_id,
+    )
+
+
+def build_dbt_project(
+    project_dir: Path,
+    warehouse_path: Path,
+    *,
+    profiles_dir: Path | None = None,
+    deps: bool = False,
+    commands: Iterable[str] = ("build --full-refresh",),
+    log_path: Path | None = None,
+) -> list[str]:
+    """Run dbt commands for one project with usage tracking off; return the log chunks.
+
+    The project's profile must point at `warehouse_path` (directly or through
+    `CATALOG_STEWARD_WAREHOUSE_PATH`). Raises FixtureBuildError on failure.
+    """
+
+    env = os.environ.copy()
+    env["CATALOG_STEWARD_WAREHOUSE_PATH"] = str(warehouse_path.resolve())
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
+    profiles = str(profiles_dir or project_dir)
+    steps = (["deps"] if deps else []) + list(commands)
+    logs: list[str] = []
+    for step in steps:
+        command = ["dbt", *step.split(), "--project-dir", str(project_dir), "--profiles-dir", profiles]
+        result = subprocess.run(
+            command,
+            cwd=project_dir,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        logs.append(f"$ {' '.join(command)}\n{result.stdout}")
+        if result.returncode != 0:
+            if log_path is not None:
+                log_path.write_text("\n".join(logs), encoding="utf-8")
+            raise FixtureBuildError(f"dbt {step} failed for {project_dir.name}; see {log_path or 'output'}")
+    if log_path is not None:
+        log_path.write_text("\n".join(logs), encoding="utf-8")
+    return logs
+
+
 def load_manifest(
     path: Path = DEFAULT_MANIFEST,
     *,
