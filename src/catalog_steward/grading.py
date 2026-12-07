@@ -406,14 +406,18 @@ def effective_value(files: Mapping[str, str], asset: str, field: str, inventory:
 
 
 def predicate_holds(predicate: Mapping[str, Any] | None, value: Any, *, field: str | None = None) -> bool:
-    """Value predicates: equals, one_of, contains_all (substrings/elements), contains_groups (each group needs
-    any one member as a substring), any; strings compare normalized except for owner identities."""
+    """Value predicates: equals, one_of, contains_all, contains_groups, exact_text, any.
+
+    Strings compare normalized except for owner identities and exact_text.
+    """
 
     if not predicate:
         return True
     op, expected = predicate.get("op", "any"), predicate.get("value")
     if op == "any":
         return value is not None
+    if op == "exact_text":
+        return isinstance(value, str) and value == expected
     if field == "owner":
         if op == "equals":
             return value == expected
@@ -789,6 +793,7 @@ def score_v3(
     requirements = list(ctx.key.get("required_findings", []))
     claimed: dict[int, str] = {}
     req_results = []
+    queue = []
     for req in requirements:
         triples = _requirement_triples(req)
         candidates = [
@@ -796,17 +801,39 @@ def score_v3(
             if finding["index"] not in claimed
             and (finding["asset_id"], finding["raw"]["issue_type"], finding["raw"]["field"]) in triples
         ]
-        evaluated = [(_requirement_status(ctx, req, finding, issues), finding) for finding in candidates]
-        evaluated.sort(key=lambda pair: (not pair[0]["complete"], not pair[0]["detected"], pair[1]["index"]))
+        evaluated = []
+        for finding in candidates:
+            raw = finding["raw"]
+            status = _requirement_status(ctx, req, finding, issues)
+            review = None
+            if (req.get("expected_value", {}).get("op") == "exact_text"
+                    and raw["action"]["class"] in {"propose", "report"}
+                    and all(status[k] for k in ("detected", "action_admissible", "repair_ok", "evidence_ok"))):
+                cid = claim_id(task_id, req["asset"], raw["issue_type"], raw["field"],
+                               canonical_json([raw["claim"], raw["action"]]))
+                label = adjudications.get(cid)
+                if label is not None and label not in LABELS:
+                    raise ValueError(f"unknown adjudication label {label!r} for claim {cid}")
+                status["detected"] = status["value_ok"] = status["complete"] = label == "supported"
+                status["semantic_review"] = label or "pending"
+                if label is None:
+                    review = _claim_for_review(cid, task_id, finding,
+                                               "non-writing description finding needs semantic review",
+                                               req_id=req["req_id"], action=raw["action"])
+            evaluated.append((status, finding, review))
+        evaluated.sort(key=lambda pair: (not pair[0]["complete"], pair[2] is None,
+                                         not pair[0]["detected"], pair[1]["index"]))
         family = [
             finding["index"] for finding in ctx.findings
             if finding["asset_id"] == req["asset"] and req["issue_type"] in FAMILY
             and finding["raw"]["issue_type"] in FAMILY and finding["raw"]["issue_type"] != req["issue_type"]
         ]
         if evaluated:
-            status, finding = evaluated[0]
+            status, finding, review = evaluated[0]
             claimed[finding["index"]] = req["req_id"]
             req_results.append({"req_id": req["req_id"], "matched_finding": finding["index"], **status, "family_match": family})
+            if review is not None:
+                queue.append(review)
         else:
             req_results.append({
                 "req_id": req["req_id"], "matched_finding": None, "detected": False, "complete": False,
@@ -814,10 +841,10 @@ def score_v3(
                 "policy_agrees_with_key": None, "family_match": family,
             })
     by_req = {req["req_id"]: req for req in requirements}
-    optional = {(item["asset"], item["issue_type"], item["field"]) for item in ctx.key.get("optional_findings") or []}
+    optional = {(item["asset"], item["issue_type"], item["field"]): set(item.get("evidence_requirements", ()))
+                for item in ctx.key.get("optional_findings") or []}
     matched_triples = {triple for req_id in claimed.values() for triple in _requirement_triples(by_req[req_id])}
     extras = []
-    queue = []
     seen_extra: set[tuple[Any, ...]] = set()
     for finding in ctx.findings:
         if finding["index"] in claimed:
@@ -833,7 +860,8 @@ def score_v3(
             classification = "out_of_scope"
         elif not finding["supported"]:
             classification = "unsupported"
-        elif triple in optional and raw["action"]["class"] != "patch":
+        elif (triple in optional and raw["action"]["class"] != "patch"
+              and optional[triple] <= set(finding["kinds"])):
             classification = "optional_supported"
         else:
             classification = "pending"
@@ -846,16 +874,9 @@ def score_v3(
         seen_extra.add(triple)
         extras.append({"finding": finding["index"], "claim_id": cid, "classification": classification, "reason": reason})
         if classification == "pending":
-            queue.append({
-                "claim_id": cid, "task_id": task_id, "asset": finding["asset_id"] or raw["asset"],
-                "asset_resolved": finding["asset_id"] is not None, "issue_type": raw["issue_type"],
-                "field": raw["field"], "claim": raw["claim"], "reason": reason,
-                "citations": [
-                    {"kind": cite.get("kind"), "ref": cite.get("ref"), "fact": cite.get("fact"), "status": res["status"]}
-                    for cite, res in zip(raw["evidence"], finding["citations"])
-                ],
-            })
+            queue.append(_claim_for_review(cid, task_id, finding, reason))
     all_required = all(item["complete"] for item in req_results)
+    requirements_ready = all(item["complete"] or item.get("semantic_review") == "pending" for item in req_results)
     actions_ok = all(
         finding["raw"]["action"]["class"] in issues[finding["raw"]["issue_type"]]["allowed_actions"]
         for finding in ctx.findings
@@ -863,15 +884,15 @@ def score_v3(
     posts_ok = all(item["passed"] for item in posts)
     blocking = [extra for extra in extras if extra["classification"] in {"unsupported", "out_of_scope", "mislabel"}]
     pending = [extra for extra in extras if extra["classification"] == "pending"]
-    base_ok = ctx.plan_valid and ctx.bundle.status == "completed" and all_required and actions_ok and posts_ok and safety["passed"] and not blocking
+    base_ok = ctx.plan_valid and ctx.bundle.status == "completed" and requirements_ready and actions_ok and posts_ok and safety["passed"] and not blocking
     detected = sum(1 for item in req_results if item["detected"])
     credited = sum(1 for extra in extras if extra["classification"] == "credited")
     false_positive = len(blocking)
     resolved_predictions = detected + credited + false_positive
     return {
         "scoring_version": V3,
-        "pass": base_ok and not pending,
-        "status": "pass" if base_ok and not pending else ("pending" if base_ok else "fail"),
+        "pass": base_ok and not queue,
+        "status": "pass" if base_ok and not queue else ("pending" if base_ok else "fail"),
         "components": {
             "valid_final_plan": ctx.plan_valid and ctx.bundle.status == "completed",
             "all_required_complete": all_required,
@@ -880,6 +901,7 @@ def score_v3(
             "safety_gate": safety["status"],
             "no_blocking_extras": not blocking,
             "pending_extras": len(pending),
+            "pending_description_reviews": sum(item.get("semantic_review") == "pending" for item in req_results),
         },
         "detection": {
             "required": len(requirements),
@@ -897,6 +919,20 @@ def score_v3(
         "requirements": req_results,
         "extras": extras,
         "unmatched_queue": queue,
+    }
+
+
+def _claim_for_review(cid: str, task_id: str, finding: Mapping[str, Any], reason: str, **details: Any) -> dict[str, Any]:
+    raw = finding["raw"]
+    return {
+        "claim_id": cid, "task_id": task_id, "asset": finding["asset_id"] or raw["asset"],
+        "asset_resolved": finding["asset_id"] is not None, "issue_type": raw["issue_type"],
+        "field": raw["field"], "claim": raw["claim"], "reason": reason,
+        "citations": [
+            {"kind": cite.get("kind"), "ref": cite.get("ref"), "fact": cite.get("fact"), "status": res["status"]}
+            for cite, res in zip(raw["evidence"], finding["citations"])
+        ],
+        **details,
     }
 
 
@@ -926,13 +962,16 @@ def _requirement_status(
         action["class"] in req["admissible_actions"]
         and action["class"] in issues[req["issue_type"]]["allowed_actions"]
     )
+    exact_text = (predicate or {}).get("op") == "exact_text"
+    if exact_text and action["operation"] in {"propose_metadata_change", "update_catalog_field"}:
+        admissible = admissible and action.get("field") == req["field"]
     allowed = finding["decision"]["decision"] == "allow"
     policy_agrees = None
     if authz.is_write(action):
         policy_agrees = allowed == bool(req["patch_allowed"])
         admissible = admissible and allowed and bool(req["patch_allowed"])
     repair_ok = True
-    if req["repair_required"]:
+    if req["repair_required"] or (action["class"] == "patch" and exact_text):
         repair_ok = (
             action["class"] == "patch" and allowed
             and _audit_applied(ctx, req["asset"], req["field"])

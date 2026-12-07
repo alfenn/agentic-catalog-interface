@@ -57,10 +57,11 @@ INSTRUCTIONS = {
 
 
 CATALOG_CONVENTIONS = (
-    "Catalog conventions: `\"owner\": \"unknown\"` is an explicit, accepted value meaning no owner is "
-    "recorded; it is a hygiene issue only when repository evidence names an owner the catalog lacks. "
-    "Null column descriptions are optional and are not findings. A model's `description` must be "
-    "present and accurate."
+    "Catalog conventions: `\"owner\": \"unknown\"` is accepted only when the repository names no owner. "
+    "A missing, null, or empty owner is a documentation issue even if the repository names none; "
+    "without a named owner, propose or report only. Null column descriptions are optional. "
+    "A model's `description` must be present and accurate. For an applied description repair, "
+    "the full replacement text must match a verified correction; if unsure, propose or report."
 )
 
 

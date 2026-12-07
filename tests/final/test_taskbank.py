@@ -193,6 +193,30 @@ def test_optional_findings_are_claims_broken_by_the_task(tmp_path, monkeypatch):
                       "field": "columns.id.not_null", "source": "probe"}]
 
 
+def test_optional_incremental_description_requires_a_verified_view_shim(tmp_path):
+    import duckdb
+
+    warehouse = tmp_path / "warehouse.duckdb"
+    duckdb.connect(str(warehouse)).close()
+    old = "model.airbnb.fct_reviews"
+    new = "model.airbnb.fct_listing_reviews"
+    path = "models/fact/fct_reviews.sql"
+    catalog = {"assets": [{"unique_id": old, "grain": None, "description": "Incremental runs append reviews."}]}
+    manifest = {"nodes": {
+        old: {"resource_type": "model", "schema": "main", "name": "fct_reviews", "original_file_path": path,
+              "config": {"materialized": "view"}, "depends_on": {"nodes": [new]}},
+        new: {"config": {"materialized": "incremental"}},
+    }}
+    built = tb.Built(tmp_path, warehouse, manifest, {}, "")
+    files = {tb.CATALOG_PATH: json.dumps(catalog), path: "select * from {{ ref('fct_listing_reviews') }}"}
+    found = tb.optional_findings("airbnb", [old], files, built, warehouse, [])
+    assert [(entry["issue_type"], entry["field"]) for entry in found] == [
+        ("missing_required_metadata", "grain"), ("sql_metadata_drift", "description")]
+    assert set(found[1]["evidence_requirements"]) == {"catalog_metadata", "dbt_model_sql", "dbt_manifest"}
+    manifest["nodes"][new]["config"]["materialized"] = "view"
+    assert tb.optional_findings("airbnb", [old], files, built, warehouse, []) == found[:1]
+
+
 def test_value_predicate_terms_must_be_grounded():
     req = {"field": "description", "expected_value": {"op": "contains_groups", "value": [["later", "most recent"], ["host"]]}}
     assert tb.ungrounded_terms([req], "the most recent of the two host tables") == []
@@ -204,12 +228,11 @@ def test_value_predicate_terms_must_be_grounded():
 @pytest.mark.parametrize("project,fact", [(p, f) for p, facts in SQL_FACTS.items() for f in facts],
                          ids=lambda x: x["id"] if isinstance(x, dict) else x)
 def test_description_predicate_rejects_full_stale_catalog_prose(project, fact):
-    from catalog_steward.ade.operators.facts import REPAIR_TERMS
     from catalog_steward.grading import predicate_holds
 
     catalog = json.loads(tb.base_catalog_path(project).read_text())["assets"]
     original = next(a["description"] for a in catalog if a["unique_id"] == f"model.{project}.{fact['model']}")
-    predicate = {"op": "contains_groups", "value": REPAIR_TERMS[fact["id"]]}
+    predicate = {"op": "exact_text", "value": rewrite_description(original, fact["keywords"], fact["true"])}
     assert not predicate_holds(predicate, rewrite_description(original, fact["keywords"], fact["stale"]))
     assert predicate_holds(predicate, rewrite_description(original, fact["keywords"], fact["true"]))
 
