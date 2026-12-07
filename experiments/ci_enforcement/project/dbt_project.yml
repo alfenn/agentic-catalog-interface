@@ -1,0 +1,18 @@
+name: catalog_policy_sandbox
+version: 1.0.0
+config-version: 2
+profile: catalog_policy_sandbox
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  catalog_policy_sandbox:
+    +materialized: table
+
+seeds:
+  catalog_policy_sandbox:
+    +quote_columns: false
+

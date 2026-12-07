@@ -23,6 +23,9 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 MODEL_PRICES: dict[str, tuple[float, float, float]] = {
     "gpt-6-luna": (0.10, 0.01, 0.50),
     "gpt-6-sol": (2.00, 0.20, 10.00),
+    # OpenRouter list price ($2 / $10, "How Much Does an AI Token Cost?", Nov 16 2026); the
+    # cached-input price assumes the same 10% ratio as the other entries.
+    "gpt-6.1-sol": (2.00, 0.20, 10.00),
     "gpt-6-astra": (10.00, 1.00, 50.00),
 }
 
@@ -33,6 +36,61 @@ class ChatModel(Protocol):
 
 class BudgetExceeded(RuntimeError):
     """Raised before a call that would begin after the configured spend cap."""
+
+
+class BudgetPreflightRefused(RuntimeError):
+    """Raised before a run starts when the remaining budget cannot cover its reserve."""
+
+
+class ContextLimitExceeded(RuntimeError):
+    """Raised when the provider rejects a request for exceeding the model's context window."""
+
+
+_CONTEXT_MARKERS = (
+    "context_length_exceeded",
+    "context length",
+    "maximum context",
+    "context window",
+    "too many tokens",
+    "prompt is too long",
+)
+
+
+def is_context_limit_error(value: Any) -> bool:
+    text = str(value).lower()
+    return any(marker in text for marker in _CONTEXT_MARKERS)
+
+
+def preflight_budget(
+    *,
+    budget_usd: float,
+    reserve_usd: float,
+    cache_dir: Path,
+) -> dict[str, Any]:
+    """Refuse to start a run whose reserve exceeds the budget remaining in the spend ledger.
+
+    The check happens once, before any model call; a run that starts is never stopped by
+    the budget. The returned record belongs in the run receipts.
+    """
+
+    if reserve_usd < 0 or budget_usd <= 0:
+        raise ValueError("budget must be positive and the per-run reserve non-negative")
+    spent = total_spend(cache_dir)
+    remaining = budget_usd - spent
+    record = {
+        "mode": "preflight",
+        "budget_usd": budget_usd,
+        "spent_before_usd": round(spent, 6),
+        "remaining_before_usd": round(remaining, 6),
+        "reserve_usd": reserve_usd,
+        "allowed": remaining >= reserve_usd,
+    }
+    if not record["allowed"]:
+        raise BudgetPreflightRefused(
+            f"remaining budget ${remaining:.4f} cannot cover the ${reserve_usd:.4f} per-run reserve; "
+            "the run was not started"
+        )
+    return record
 
 
 class ScriptExhausted(RuntimeError):
@@ -137,6 +195,9 @@ class LM:
         salt: str = "",
         cache_dir: Path | None = None,
         budget_usd: float | None = None,
+        per_call_budget: bool = True,
+        request_timeout_sec: float = 120,
+        max_retries: int = 4,
     ) -> None:
         self.settings = settings or load_settings()
         self.model = model or self.settings.model
@@ -152,6 +213,13 @@ class LM:
         self.salt = salt
         self.cache_dir = cache_dir or self.settings.cache_dir
         self.budget_usd = budget_usd if budget_usd is not None else self.settings.budget_usd
+        # The midway path checks the ledger before every uncached call; final runs use
+        # preflight_budget once instead, so a started run is never cut off by spend.
+        self.per_call_budget = per_call_budget
+        self.request_timeout_sec = request_timeout_sec
+        self.max_retries = max_retries
+        self.finish_reasons: dict[str, int] = {}
+        self.cancelled = False
         self.calls = 0
         self.cached_calls = 0
         self.input_tokens = 0
@@ -170,11 +238,14 @@ class LM:
             self.cached_calls += 1
             return str(json.loads(path.read_text(encoding="utf-8"))["text"])
 
-        spent = total_spend(self.cache_dir)
-        if spent >= self.budget_usd:
-            raise BudgetExceeded(
-                f"Recorded spend ${spent:.4f} reached the ${self.budget_usd:.4f} budget"
-            )
+        if self.cancelled:
+            raise RuntimeError("model client was cancelled")
+        if self.per_call_budget:
+            spent = total_spend(self.cache_dir)
+            if spent >= self.budget_usd:
+                raise BudgetExceeded(
+                    f"Recorded spend ${spent:.4f} reached the ${self.budget_usd:.4f} budget"
+                )
 
         started = time.time()
         text, usage = self._complete(copied)
@@ -203,6 +274,8 @@ class LM:
         self.output_tokens += row["output_tokens"]
         self.cost_usd += row["cost_usd"]
         self.seconds += seconds
+        reason = str(row["finish_reason"])
+        self.finish_reasons[reason] = self.finish_reasons.get(reason, 0) + 1
 
         if row["finish_reason"] == "length":
             raise OutputTruncated(text, max_tokens=self.max_tokens)
@@ -240,22 +313,29 @@ class LM:
             self._client = OpenAI(
                 base_url=OPENROUTER_URL,
                 api_key=self.settings.openrouter_api_key,
-                max_retries=4,
-                timeout=120,
+                max_retries=self.max_retries,
+                timeout=self.request_timeout_sec,
                 default_headers={"X-Title": "Catalog Steward"},
             )
         extra_body: dict[str, Any] = {"usage": {"include": True}}
         if self.reasoning_effort:
             extra_body["reasoning"] = {"effort": self.reasoning_effort}
-        response = self._client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-            extra_body=extra_body,
-        )
+        try:
+            response = self._client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
+                extra_body=extra_body,
+            )
+        except Exception as exc:
+            if is_context_limit_error(exc):
+                raise ContextLimitExceeded(str(exc)) from exc
+            raise
         if not getattr(response, "choices", None):
             # OpenRouter can return HTTP 200 with an `error` object and no choices.
+            if is_context_limit_error(getattr(response, "error", "")):
+                raise ContextLimitExceeded(str(getattr(response, "error", "")))
             raise RuntimeError(
                 f"OpenRouter response contained no choices: {getattr(response, 'error', None)!r}"
             )
@@ -273,9 +353,36 @@ class LM:
             usage["cost_usd"] = float(provider_cost)
         return choice.message.content or "", usage
 
+    def cancel(self) -> None:
+        """Abort outstanding requests (closes the HTTP client) and refuse new calls."""
+
+        self.cancelled = True
+        client, self._client = self._client, None
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+
+    def limits(self) -> dict[str, Any]:
+        """Effective provider-side limits this client sends or enforces."""
+
+        return {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "temperature": self.temperature,
+            "reasoning_effort": self.reasoning_effort,
+            "request_timeout_sec": self.request_timeout_sec,
+            "max_retries": self.max_retries,
+            "response_cache": self.cache,
+            "per_call_budget": self.per_call_budget,
+            "context_window_tokens": None,
+        }
+
     def usage(self) -> dict[str, Any]:
         return {
             "model": self.model,
+            "finish_reasons": dict(self.finish_reasons),
             "calls": self.calls,
             "cached_calls": self.cached_calls,
             "input_tokens": self.input_tokens,
