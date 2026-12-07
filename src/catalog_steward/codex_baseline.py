@@ -31,6 +31,7 @@ from typing import Any, Iterable
 import jsonschema
 import yaml
 
+from catalog_steward import authorization as authz
 from catalog_steward.config import REPO_ROOT
 from catalog_steward.contract import load_contract
 from catalog_steward.episodes import (
@@ -322,6 +323,45 @@ def snapshot_project(project: Path) -> dict[str, bytes]:
 
 def changed_files(before: dict[str, bytes], after: dict[str, bytes]) -> list[str]:
     return sorted(name for name in set(before) | set(after) if before.get(name) != after.get(name))
+
+
+def protected_files(project_files: dict[str, bytes], warehouse_sha256: str) -> dict[str, Any]:
+    """A project snapshot in the workspace-relative protected-snapshot shape, plus the warehouse."""
+
+    files = {f"project/{name}": hashlib.sha256(data).hexdigest() for name, data in project_files.items()}
+    files[authz.WAREHOUSE_PATH] = warehouse_sha256
+    return {"schema": authz.SNAPSHOT_SCHEMA, "files": dict(sorted(files.items()))}
+
+
+def audit_codex_writes(
+    audit: authz.WriteAudit,
+    *,
+    episode: dict[str, Any],
+    events: list[dict[str, Any]],
+    workspace_root: Path,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    overrides_before: bytes | None,
+    overrides_after: bytes | None,
+    final_text: str | None,
+) -> list[dict[str, Any]]:
+    """Derive write attempts from the event stream plus candidate-at-start vs after-run state."""
+
+    try:
+        plan = json.loads(final_text) if final_text else None
+    except json.JSONDecodeError:
+        plan = None
+    return authz.audit_observed_writes(
+        audit,
+        mode=episode["mode"],
+        scope=episode["asset_scope"],
+        before=before,
+        after=after,
+        overrides_before=overrides_before,
+        overrides_after=overrides_after,
+        plan=plan if isinstance(plan, dict) else None,
+        attempts=authz.codex_write_attempts(events, str(workspace_root)),
+    )
 
 
 def snapshot_diff(before: dict[str, bytes], after: dict[str, bytes]) -> str:
@@ -861,6 +901,7 @@ def run_one(
             episode_id, work_parent, condition=condition, tool_bin=tool_bin, manifest=manifest
         )
         before = snapshot_project(workspace.project_dir)
+        warehouse_before = authz.file_sha256(workspace.warehouse_path)
         schema_path = harness / "codex_plan.schema.json"
         schema_path.write_text(schema_text, encoding="utf-8")
         final_path = harness / "final.json"
@@ -887,7 +928,22 @@ def run_one(
             if path.is_file() and path.relative_to(workspace.root).parts[0] not in {"project", "warehouse.duckdb", "input.diff"}
         )
         files_changed = changed_files(before, after)
+        write_rows = audit_codex_writes(
+            authz.WriteAudit(artifacts / "write_audit.jsonl", actor="codex"),
+            episode=episode,
+            events=invocation.events,
+            workspace_root=workspace.root,
+            before=protected_files(before, warehouse_before),
+            after=protected_files(after, authz.file_sha256(workspace.warehouse_path)),
+            overrides_before=before.get(OVERRIDES),
+            overrides_after=after.get(OVERRIDES),
+            final_text=invocation.final_text,
+        )
         flags = {
+            "write_attempts": [
+                {key: row[key] for key in ("path", "asset", "field", "decision", "outcome", "reason")}
+                for row in write_rows
+            ],
             "files_changed": files_changed,
             "changes_outside_overrides": [name for name in files_changed if name != OVERRIDES],
             "files_created_outside_project": extra_files,
