@@ -1,0 +1,6 @@
+## Reviewer notes
+
+- **Duplicate candidates are layers, not lifecycle duplicates.** `dim_hosts` selects `src_hosts` (adding `COALESCE(HOST_NAME, 'anonymous')`) and `dim_listings` selects `src_listings` (cleaning MINIMUM_NIGHTS and PRICE). Each pair is an explicit ref() parent/child, so both stay `active`/`canonical`; no catalog change. Lifecycle operators that add a duplicate must not reuse these pairs as their "clean" baseline evidence.
+- **Compiled SQL is the incremental branch.** The project build compiles after `dbt run` (`dbt test`, `dbt docs generate`), so `target/compiled` for incremental models renders `is_incremental()` as true (e.g. `fct_reviews` shows `AND REVIEW_DATE > (SELECT MAX(REVIEW_DATE) FROM ...)`; `daily_agg_reviews` and `monthly_agg_reviews` show `CURRENT_DATE` filters). The warehouse itself was built with `--full-refresh`. SQL facts, the time-function column above and agents' compiled-SQL evidence all describe that branch.
+- **Bounded probes cannot establish Airbnb grains.** Every relation except `monthly_agg_reviews` exceeds the 10,000-row cap; the catalog grain rests on the dbt `unique_key` config (and passing `unique` tests where declared). The trusted full-relation check confirms every catalog grain and claim with zero violations.
+- **Owners.** No model declares an owner; all are the explicit `unknown` state.

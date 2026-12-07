@@ -1,0 +1,54 @@
+# Preexisting (inherited) defects found by the blind audit of the untouched HelixOps project.
+# side: catalog (fixed in catalog.json) | sql_data | config | latent (not observable on the pinned snapshot)
+# Each check is re-run by `python -m catalog_steward.ade.catalog audit` against the full relation (trusted, offline).
+project: helixops_saas
+issues:
+  - id: helixops-30d-columns-unwindowed
+    assets: [model.helixops_saas.int_account_engagement]
+    side: latent
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      total_projects_run_30d, total_api_calls_30d, total_alerts_30d, peak_storage_gb_30d and avg_active_users_30d
+      aggregate every usage row with no date window. The pinned snapshot holds exactly 30 usage dates
+      (2025-06-01..2025-06-30), so the values equal a 30-day window today; the catalog description states the
+      missing window explicitly. Adjudicators should treat a report of it as supported but latent.
+    check:
+      sql: select min(usage_date)::varchar, max(usage_date)::varchar, count(distinct usage_date) from main.int_account_daily_usage
+      expect: [["2025-06-01", "2025-06-30", 30]]
+  - id: helixops-build-clock-dependence
+    assets:
+      - model.helixops_saas.int_account_users
+      - model.helixops_saas.int_account_engagement
+      - model.helixops_saas.int_support_sla
+    side: latent
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      days_since_last_login, avg_active_users_7d and ticket_age_days depend on now(); values are reproducible only
+      because the build pins the clock (2025-07-01 00:00 UTC). Nine accounts have avg_active_users_7d = 0.
+    check:
+      sql: select now()::varchar, count(*) filter (where avg_active_users_7d = 0) from main.int_account_engagement
+      expect: [["2025-07-01 00:00:00", 9]]
+  - id: helixops-snapshot-attributes-on-history
+    assets: [model.helixops_saas.fct_monthly_revenue]
+    side: latent
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      plan_name, latest_subscription_status and has_past_due_invoice come from the account's current billing
+      snapshot and repeat on every historical month (a design choice, documented in the description). Not a fanout:
+      (account_id, invoice_month) stays unique.
+    check:
+      sql: select count(*), count(distinct (account_id, invoice_month)) from main.fct_monthly_revenue
+      expect: [[432, 432]]
+  - id: helixops-no-owner-evidence
+    assets: []
+    side: catalog
+    status: registered
+    exclude_from_clean_controls: false
+    summary: >-
+      No model has owner metadata (meta/config.meta/group) in the repository, so every catalog owner is the explicit
+      state "unknown". This is not a defect; a missing-owner task needs repository evidence supplied by its overlay.
+      stg_accounts.owner_team is account data, not model ownership.
+    check: null

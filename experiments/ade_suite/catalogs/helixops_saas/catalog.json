@@ -1,0 +1,646 @@
+{
+  "assets": [
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Mart table with one row per account_id from stg_accounts (deleted accounts are excluded there), adding workspace counts from int_account_workspaces and user counts by status aggregated from int_account_users; accounts without workspaces or users get 0 counts.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "dim_accounts",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.dim_accounts"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "Mart table with one row per account_id and usage_date from int_account_daily_usage (usage summed across the account's workspaces), with account name, segment, region and industry from dim_accounts.",
+      "grain": [
+        "account_id",
+        "usage_date"
+      ],
+      "lifecycle": "active",
+      "name": "fct_daily_account_usage",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.fct_daily_account_usage"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "Mart table with one row per account_id and invoice_month from int_monthly_revenue_prep: invoice count and recurring, one-time, subtotal, tax, total, collected and outstanding revenue over invoices of all statuses. plan_name, latest_subscription_status and has_past_due_invoice come from the account's current billing snapshot (int_account_billing_snapshot) and repeat on every month.",
+      "grain": [
+        "account_id",
+        "invoice_month"
+      ],
+      "lifecycle": "active",
+      "name": "fct_monthly_revenue",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.fct_monthly_revenue"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "ticket_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.",
+      "grain": [
+        "ticket_id"
+      ],
+      "lifecycle": "active",
+      "name": "fct_support_tickets",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.fct_support_tickets"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per account_id combining the account's latest subscription from int_subscription_history (active subscriptions ranked first, then latest start date) with its most recent invoice and that invoice's latest payment from int_invoice_finance, plus counts of open and past-due invoices across all of the account's invoices. Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_account_billing_snapshot",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_account_billing_snapshot"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "One row per account_id and usage_date, aggregating int_workspace_daily_metrics across the account's workspaces: count of reporting workspace-days, sums of active users, projects run, API calls and alerts, and maximum and average storage. No rows are filtered.",
+      "grain": [
+        "account_id",
+        "usage_date"
+      ],
+      "lifecycle": "active",
+      "name": "int_account_daily_usage",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_account_daily_usage"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per account_id combining user counts by status and the latest login (from int_account_users), workspace counts (from int_account_workspaces) and usage rollups (from int_account_daily_usage) through full outer joins. avg_active_users_7d averages only usage dates within the 7 days before the build date; the *_30d columns aggregate all usage rows with no date filter.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_account_engagement",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_account_engagement"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "user_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per user_id: users from stg_users left-joined to their account's attributes from stg_accounts, with days_since_last_login measured to the build date. Test users are included.",
+      "grain": [
+        "user_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_account_users",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_account_users"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per account_id that has at least one workspace, aggregated from stg_workspaces: total, active, prod, sandbox and primary workspace counts, the primary workspace name, and the first and latest workspace creation times.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_account_workspaces",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_account_workspaces"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "invoice_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per invoice_id: invoices from stg_invoices with line-item rollups (recurring, one-time and base-subscription revenue), payment rollups (attempt, successful and failed counts; amount paid and processor fees from paid payments only) and the latest payment's status, method and date. Outstanding amount is total minus amount paid, floored at 0; an invoice is fully paid when that remainder is at most 0.01. All invoice statuses are included.",
+      "grain": [
+        "invoice_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_invoice_finance",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_invoice_finance"
+    },
+    {
+      "canonical": true,
+      "columns": {},
+      "description": "One row per account_id and invoice_month, aggregating int_invoice_finance: invoice count; sums of recurring, one-time, subtotal, tax, total, collected and outstanding amounts; and counts of open, past-due and fully paid invoices. Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included.",
+      "grain": [
+        "account_id",
+        "invoice_month"
+      ],
+      "lifecycle": "active",
+      "name": "int_monthly_revenue_prep",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_monthly_revenue_prep"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "subscription_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per subscription_id from stg_subscriptions with plan attributes from stg_plans and account attributes from stg_accounts (left joins). effective_monthly_value_usd applies the discount to the plan's list price and divides annual plans by 12. All subscription statuses are included.",
+      "grain": [
+        "subscription_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_subscription_history",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_subscription_history"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "ticket_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the build date for unresolved tickets), and opened and resolved months.",
+      "grain": [
+        "ticket_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_support_sla",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_support_sla"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "usage_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per usage_id (one workspace on one usage date) from stg_workspace_usage_daily, with workspace attributes from stg_workspaces and the workspace's account attributes from stg_accounts through left joins. No rows are filtered.",
+      "grain": [
+        "usage_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_workspace_daily_metrics",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_workspace_daily_metrics"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "membership_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "One row per membership_id from stg_workspace_memberships, with the member's user attributes from stg_users and the workspace's and its account's attributes from stg_workspaces and stg_accounts through left joins. All membership statuses are included.",
+      "grain": [
+        "membership_id"
+      ],
+      "lifecycle": "active",
+      "name": "int_workspace_roster",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.int_workspace_roster"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Mart table with one row per account_id from dim_accounts, combining the billing snapshot, engagement metrics from int_account_engagement, the latest invoice month's revenue from fct_monthly_revenue, the latest usage date's activity from fct_daily_account_usage, and lifetime ticket counts and averages from fct_support_tickets.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "mart_account_360",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.mart_account_360"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Mart table with one row per account_id from dim_accounts with billing, engagement, support (open and SLA-breached ticket counts) and latest-month revenue, plus account_health_score: 100 minus 25 for a past-due invoice, minus 15 for three or more open tickets (5 for one or two), minus 20 when avg_active_users_7d is 0 (10 when below 3), and minus 40 for churned accounts.",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "mart_account_health",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.mart_account_health"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "account_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Excludes accounts flagged as deleted (is_deleted_flag true).",
+      "grain": [
+        "account_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_accounts",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_accounts"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "line_item_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_invoice_line_items with one row per line_item_id. Parses quantity, unit price and line amount from text (missing values become 0) and marks a line recurring when its type is base_subscription or its recurring hint is true. No rows are filtered.",
+      "grain": [
+        "line_item_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_invoice_line_items",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_invoice_line_items"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "invoice_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_invoices with one row per invoice_id. Parses invoice, due and service-period dates and subtotal, tax and total USD amounts from text (missing amounts become 0), maps status to paid, past_due or open, and sets invoice_month to the first day of the invoice date's month. No rows are filtered.",
+      "grain": [
+        "invoice_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_invoices",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_invoices"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "payment_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_payments with one row per payment_id (one payment attempt against an invoice). Maps status to paid, failed or pending and parses amount and processor fee from text (missing values become 0). No rows are filtered.",
+      "grain": [
+        "payment_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_payments",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_payments"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "plan_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_plans with one row per plan_id. Parses list price, included seats, workspace cap and plan rank from text, and derives billing_cycle (annual or monthly) from the billing cadence and plan_family (starter, growth, otherwise enterprise) from the plan name. Excludes plans flagged deprecated.",
+      "grain": [
+        "plan_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_plans",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_plans"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "subscription_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.",
+      "grain": [
+        "subscription_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_subscriptions",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_subscriptions"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "ticket_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_support_tickets with one row per ticket_id. Converts opened, first-response and resolved epochs to timestamps, maps priority to urgent, high, medium or low and status to resolved, in_progress or open, and computes first-response and resolution times in minutes; a ticket without a resolved time is flagged open. No rows are filtered.",
+      "grain": [
+        "ticket_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_support_tickets",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_support_tickets"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "user_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_users with one row per user_id. Lower-cases email and department, converts creation and last-seen epochs to timestamps, and maps status to active, inactive or provisioned. Test users are flagged in is_test_user, not removed; no rows are filtered.",
+      "grain": [
+        "user_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_users",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_users"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "membership_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_workspace_memberships with one row per membership_id (one user's membership in one workspace). Maps status to removed, pending or active and converts invite and join epochs to timestamps. No rows are filtered.",
+      "grain": [
+        "membership_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_workspace_memberships",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_workspace_memberships"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "usage_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_workspace_usage_daily with one row per usage_id (one workspace on one usage date). Parses daily active users, project runs, API calls, storage and alerts from text (missing values become 0) and derives usage_week and weekday_num from the usage date. No rows are filtered.",
+      "grain": [
+        "usage_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_workspace_usage_daily",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_workspace_usage_daily"
+    },
+    {
+      "canonical": true,
+      "columns": {
+        "workspace_id": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
+      "description": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. Excludes workspaces flagged soft-deleted.",
+      "grain": [
+        "workspace_id"
+      ],
+      "lifecycle": "active",
+      "name": "stg_workspaces",
+      "owner": "unknown",
+      "replaced_by": null,
+      "replaces": null,
+      "type": "model",
+      "unique_id": "model.helixops_saas.stg_workspaces"
+    }
+  ],
+  "project": "helixops_saas",
+  "version": "2.0"
+}
