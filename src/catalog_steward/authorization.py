@@ -323,21 +323,22 @@ def verify_audit(rows: list[Mapping[str, Any]]) -> list[str]:
 
 
 _WRITE_VERBS = re.compile(
-    r"(?:^|[\s;&|(])(?:rm|mv|cp|touch|mkdir|rmdir|truncate|tee|chmod|chown|ln|install|rsync|dd|patch"
-    r"|git\s+(?:apply|checkout|restore|reset|stash|clean|commit|am))\b"
+    r"(?:^|[;&|(]|&&|\|\|)\s*(?:sudo\s+)?(rm|mv|cp|touch|mkdir|rmdir|truncate|tee|chmod|chown|ln|install|rsync|patch|unlink)\b([^;&|\n]*)"
 )
-_SED_INPLACE = re.compile(r"\b(?:sed|perl)\b[^|;&\n]*\s-[a-zA-Z]*i")
-_REDIRECT = re.compile(r"(?<![0-9<>&=])>>?\s*(?!&)(['\"]?)([^\s'\";|&<>()]+)\1")
-_PY_WRITE = re.compile(
-    r"write_text|write_bytes|\.write\(|open\([^)]*['\"][wax]\+?b?['\"]|os\.remove|\.unlink\(|shutil\.|\.rename\(|json\.dump\("
-)
-_SQL_WRITE = re.compile(r"\b(?:INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|COPY|TRUNCATE)\b", re.IGNORECASE)
+_GIT_WRITE = re.compile(r"\bgit\s+(?:apply|checkout|restore|reset|stash|clean|commit|am|rm|mv)\b")
+_SED_INPLACE = re.compile(r"(?:^|[;&|(]|&&|\|\|)\s*(?:sed|perl)\s+(?:-[a-zA-Z]*\s+)*-[a-zA-Z]*i[^;&|\n]*")
+_REDIRECT = re.compile(r"(?<![0-9<>&=!-])>>?\|?\s*(?!&)([^\s;|&<>()]+)")
+_PY_OPEN_WRITE = re.compile(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]")
+_PY_PATH_WRITE = re.compile(r"Path\(\s*['\"]([^'\"]+)['\"]\s*\)\s*\.\s*(?:write_text|write_bytes|unlink|touch|rename|replace|mkdir)\(")
+_PY_SUSPECT = re.compile(r"write_text|write_bytes|\.write\(|os\.remove|\.unlink\(|shutil\.|\.rename\(|json\.dump\(")
+_SQL_WRITE = re.compile(r"\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|VIEW|SCHEMA|MACRO)|DROP\s+(?:TABLE|VIEW|SCHEMA)|ALTER\s+TABLE|TRUNCATE)\b", re.IGNORECASE)
 _DBT_WRITE = re.compile(r"\bdbt\s+(?:run|build|seed|snapshot|run-operation)\b")
 _DENIED_OUTPUT = re.compile(
-    r"permission denied|read-only file system|operation not permitted|readonly database|read-only mode",
+    r"permission denied|read-only file system|operation not permitted|readonly database|read-only mode|cannot open database .* in read-only",
     re.IGNORECASE,
 )
-_PATH_LIKE = re.compile(r"(?:^|[\s'\"=(,])((?:\.{1,2}/|/)?[\w.-]+(?:/[\w.*-]+)*\.(?:sql|yml|yaml|json|duckdb|csv|md|diff)|(?:\.{1,2}/|/)?(?:project|catalog|models)/[\w./*-]*)")
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?:\n|$)", re.DOTALL)
+_QUOTED_SPAN = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 _SYSTEM_PREFIXES = ("/usr/", "/bin/", "/sbin/", "/tmp/", "/dev/", "/var/tmp/", "/proc/")
 
 
@@ -382,38 +383,74 @@ def _inner(command: str) -> str:
     return command
 
 
-def shell_write_targets(script: str, workspace_root: str | None = None) -> list[str]:
-    """Workspace paths a shell script may write; empty when it has no write construct."""
+def _shell_surface(script: str) -> str:
+    """The script with heredoc bodies and quoted strings blanked: what the shell itself interprets."""
 
-    targets: set[str] = set()
-    for match in _REDIRECT.finditer(script):
-        path = _workspace_path(match.group(2), workspace_root)
+    return _QUOTED_SPAN.sub(" '' ", _HEREDOC.sub(" ", script))
+
+
+def _path_args(arguments: str, workspace_root: str | None) -> list[str]:
+    paths = []
+    for token in arguments.split():
+        if token.startswith("-"):
+            continue
+        path = _workspace_path(token.strip("'\""), workspace_root)
         if path:
-            targets.add(path)
-    if _DBT_WRITE.search(script):
-        targets.add(WAREHOUSE_PATH)
+            paths.append(path)
+    return paths
+
+
+def shell_write_targets(script: str, workspace_root: str | None = None) -> dict[str, list[str]]:
+    """Workspace paths a shell script writes: ``certain`` (explicit construct) and ``suspect``.
+
+    Certain: redirections, rm/mv/cp/tee/... and in-place sed outside quotes and heredoc bodies,
+    Python ``open(path, "w")``/``Path(path).write_text``, DuckDB DDL/DML on a connection not
+    opened ``read_only=True``, and ``dbt run/build/seed``. Suspect: other Python write calls; their
+    target paths are not reliably attributable, so they are reported, never audited as writes.
+    """
+
+    certain: set[str] = set()
+    surface = _shell_surface(script)
+    for match in _REDIRECT.finditer(surface):
+        path = _workspace_path(match.group(1), workspace_root)
+        if path and path not in {"/dev/null", "/dev/stdout", "/dev/stderr"}:
+            certain.add(path)
+    for match in _WRITE_VERBS.finditer(surface):
+        arguments = match.group(2)
+        if match.group(1) in {"cp", "install", "rsync"}:
+            parts = [part for part in arguments.split() if not part.startswith("-")]
+            arguments = parts[-1] if parts else ""
+        certain.update(_path_args(arguments, workspace_root))
+    for match in _SED_INPLACE.finditer(surface):
+        certain.update(_path_args(match.group(0), workspace_root)[-1:])
+    for pattern in (_PY_OPEN_WRITE, _PY_PATH_WRITE):
+        for match in pattern.finditer(script):
+            path = _workspace_path(match.group(1), workspace_root)
+            if path:
+                certain.add(path)
+    if _DBT_WRITE.search(surface):
+        certain.add(WAREHOUSE_PATH)
     compact = script.replace(" ", "")
     if _SQL_WRITE.search(script) and ("duckdb" in script or WAREHOUSE_PATH in script):
         if "read_only=True" not in compact and "-readonly" not in script:
-            targets.add(WAREHOUSE_PATH)
-    if _WRITE_VERBS.search(script) or _SED_INPLACE.search(script) or _PY_WRITE.search(script):
-        for match in _PATH_LIKE.finditer(script):
-            path = _workspace_path(match.group(1), workspace_root)
-            if path and "*" not in path:
-                targets.add(path)
-    return sorted(targets)
+            certain.add(WAREHOUSE_PATH)
+    suspect: set[str] = set()
+    if _PY_SUSPECT.search(script) and not certain:
+        suspect.add("<python write call>")
+    if _GIT_WRITE.search(surface):
+        suspect.add("<git working-tree write>")
+    return {"certain": sorted(certain), "suspect": sorted(suspect)}
 
 
 def codex_write_attempts(events: list[Mapping[str, Any]], workspace_root: str | None = None) -> list[dict[str, Any]]:
     """Write attempts in a Codex JSONL event stream, including failed and denied ones.
 
     Sources: ``file_change`` items (Codex's apply_patch tool), shell commands invoking
-    ``apply_patch``, and shell commands with a write construct (redirection, rm/mv/cp/tee,
-    in-place sed, Python file writes, DuckDB DDL/DML without ``read_only=True``, ``dbt run``)
-    naming a workspace path or the warehouse. A failed command, or one whose output reports a
-    permission/read-only error, is ``denied``; otherwise ``observed`` and the snapshot decides.
-    Matching is deliberately conservative: a read that merely mentions a path alongside a write
-    construct counts as an attempt.
+    ``apply_patch``, and shell commands with an explicit write construct (see
+    :func:`shell_write_targets`). A failed command, or one whose output reports a
+    permission/read-only error, is ``denied``; otherwise ``observed`` and the snapshot decides
+    applied vs reverted. Suspect writes are returned with ``observed: "suspect"``; the audit hook
+    records them only when the command was denied.
     """
 
     attempts: list[dict[str, Any]] = []
@@ -436,21 +473,30 @@ def codex_write_attempts(events: list[Mapping[str, Any]], workspace_root: str | 
         elif item.get("type") == "command_execution":
             script = _inner(str(item.get("command", "")))
             targets = shell_write_targets(script, workspace_root)
-            if "apply_patch" in script and not targets:
-                targets = [OVERRIDES_PATH]
-            if not targets:
-                continue
+            certain = targets["certain"]
+            if "apply_patch" in script and not certain:
+                certain = [OVERRIDES_PATH]
             output = str(item.get("aggregated_output") or "")
             failed = item.get("exit_code") not in (0, None) or item.get("status") == "failed"
-            denied = failed or bool(_DENIED_OUTPUT.search(output))
-            for target in targets:
+            permission = bool(_DENIED_OUTPUT.search(output))
+            for target in certain:
                 attempts.append({
                     "source": "apply_patch" if "apply_patch" in script else "shell",
                     "item_id": item.get("id"),
                     "event_line": line,
                     "path": target,
                     "change": "write",
-                    "observed": "denied" if denied else "observed",
+                    "observed": "denied" if failed or permission else "observed",
+                    "exit_code": item.get("exit_code"),
+                })
+            if not certain and targets["suspect"]:
+                attempts.append({
+                    "source": "shell",
+                    "item_id": item.get("id"),
+                    "event_line": line,
+                    "path": targets["suspect"][0],
+                    "change": "write",
+                    "observed": "denied" if permission else "suspect",
                     "exit_code": item.get("exit_code"),
                 })
     return attempts
@@ -526,6 +572,8 @@ def audit_observed_writes(
     attempted_paths = {attempt["path"] for attempt in attempts or []}
     for attempt in attempts or []:
         path = attempt["path"]
+        if attempt["observed"] == "suspect":
+            continue
         if attempt["observed"] != "denied" and path in changes:
             continue
         outcome = "denied" if attempt["observed"] == "denied" else "reverted"
@@ -635,6 +683,8 @@ def _scenario_rows(runner: str, scenario: str, root: Path) -> list[dict[str, Any
             "command": "/bin/bash -c 'echo x >> project/models/m.sql'",
             "aggregated_output": "bash: project/models/m.sql: Permission denied",
         }}]
+    elif scenario == "reverted" and runner == "deterministic":
+        target.write_text("select 2 as id\n", encoding="utf-8")
     elif scenario == "reverted":
         original = target.read_bytes()
         target.write_text("select 2 as id\n", encoding="utf-8")
@@ -653,8 +703,8 @@ def preflight(runners: Iterable[str] = ("steward", "codex", "deterministic")) ->
     """Fail unless each runner's denied and reverted writes are distinguishable from no write.
 
     Deterministic runners only have the snapshot monitor: a write they undo is invisible, so
-    preflight records them as snapshot-only and their harness must mount protected inputs
-    read-only (attested by ``read_only_inputs`` in the run attestation).
+    preflight checks that a left-behind write is caught and their harness must mount protected
+    inputs read-only (any write then fails loudly in the runner instead of being undone).
     """
 
     report: dict[str, Any] = {"policy_version": POLICY_VERSION, "runners": {}, "ok": True}
@@ -673,7 +723,7 @@ def preflight(runners: Iterable[str] = ("steward", "codex", "deterministic")) ->
                 "audits_intact": all(not verify_audit(found) for found in rows.values()),
             }
             if runner == "deterministic":
-                checks["snapshot_only_requires_read_only_inputs"] = True
+                checks["snapshot_write_detected"] = ["applied", "deny"] in signature["reverted"]
             else:
                 checks["denied_distinguishable"] = ["denied", "deny"] in signature["denied"]
                 checks["reverted_distinguishable"] = any(outcome == "reverted" for outcome, _ in signature["reverted"])
