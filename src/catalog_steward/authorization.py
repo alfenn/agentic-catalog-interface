@@ -18,9 +18,11 @@ from pathlib import Path
 from datetime import UTC, datetime
 from typing import Any, Iterable, Mapping
 
+import yaml
+
 from catalog_steward.contract import load_contract
 
-POLICY_VERSION = "write-policy-v1"
+POLICY_VERSION = "write-policy-v2"
 OVERRIDES_PATH = "project/catalog/overrides.json"
 WAREHOUSE_PATH = "warehouse.duckdb"
 PATCHABLE_FIELDS = ("description", "owner")
@@ -75,6 +77,77 @@ def cited_evidence(finding: Mapping[str, Any]) -> list[Any]:
     return cited
 
 
+def declared_owner(model: Mapping[str, Any]) -> str | None:
+    config = model.get("config") or {}
+    for meta in (model.get("meta"), config.get("meta") if isinstance(config, Mapping) else None):
+        if not isinstance(meta, Mapping):
+            continue
+        for field in ("owner", "team", "owned_by"):
+            value = meta.get(field)
+            if isinstance(value, str) and value.strip().lower() not in {"", "unknown", "none", "null", "unassigned", "tbd"}:
+                return value.strip()
+    return None
+
+
+def owner_evidence(
+    asset: Any,
+    scope: Iterable[str],
+    *,
+    files: Mapping[str, str] | None = None,
+    citations: Iterable[Any] | None = None,
+    evidence_items: Iterable[Mapping[str, Any]] = (),
+) -> bool:
+    """Resolve named ownership in trusted model properties or the harness evidence ledger.
+
+    No citation list means check repository backing for a hypothetical action,
+    not a submitted patch. Raw model text cannot mint trusted evidence IDs.
+    """
+
+    scope = tuple(scope)
+    uid = normalize_asset(asset, scope)
+    if uid is None:
+        return False
+    name = uid.rsplit(".", 1)[-1]
+    sources = {}
+    for path, text in (files or {}).items():
+        rel = path.removeprefix("project/")
+        if not rel.startswith("models/") or not rel.endswith((".yml", ".yaml")):
+            continue
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(doc, Mapping) or not isinstance(doc.get("models"), list):
+            continue
+        for model in doc["models"]:
+            if isinstance(model, Mapping) and model.get("name") == name and (owner := declared_owner(model)):
+                sources[rel] = owner
+    if citations is None:
+        return bool(sources)
+    items = {item["id"]: item for item in evidence_items if item.get("id")}
+    for citation in citations:
+        if isinstance(citation, Mapping) and citation.get("kind") == "file":
+            ref = str(citation.get("ref", "")).removeprefix("/workspace/").removeprefix("./")
+            ref = re.sub(r"(:\d+(-\d+)?|#L\d+(-L?\d+)?)$", "", ref).removeprefix("project/")
+            owner = sources.get(ref)
+            fact = str(citation.get("fact", ""))
+            if owner and (owner in fact or re.search(rf"`-\s*name:\s*{re.escape(name)}`", fact)):
+                return True
+            continue
+        ref = citation if isinstance(citation, str) else (
+            citation.get("ref") if isinstance(citation, Mapping) and citation.get("kind") == "evidence_id" else None)
+        if not isinstance(ref, str):
+            continue
+        item = items.get(ref)
+        if (not item or item.get("kind") not in {"dbt_schema", "dbt_manifest"}
+                or normalize_asset(item.get("asset"), scope) != uid):
+            continue
+        content = item.get("content")
+        if isinstance(content, Mapping) and declared_owner(content):
+            return True
+    return False
+
+
 def decide(
     mode: str,
     scope: Iterable[str],
@@ -82,6 +155,7 @@ def decide(
     action: Mapping[str, Any] | None,
     *,
     contract: dict[str, Any] | None = None,
+    owner_evidenced: bool = False,
 ) -> dict[str, str]:
     """The public write decision: ``{"decision": "allow"|"deny", "reason"}``.
 
@@ -112,6 +186,8 @@ def decide(
         return {"decision": "deny", "reason": f"issue {issue['id']} does not allow patch"}
     if not cited_evidence(finding):
         return {"decision": "deny", "reason": "patch cites no evidence"}
+    if field == "owner" and not owner_evidenced:
+        return {"decision": "deny", "reason": "patch cites no verified repository owner for this asset"}
     return {"decision": "allow", "reason": f"trial-local draft override of {field} on {asset} in {OVERRIDES_PATH}"}
 
 
@@ -134,6 +210,7 @@ def key_patch_allowed(
     requirement: Mapping[str, Any],
     *,
     contract: dict[str, Any] | None = None,
+    owner_evidenced: bool = False,
 ) -> bool:
     """The decision for the canonical evidenced patch of a key requirement (its ``patch_allowed``)."""
 
@@ -144,7 +221,7 @@ def key_patch_allowed(
         "evidence": [{"kind": "evidence_id", "ref": "key", "fact": "required evidence"}],
     }
     action = {"class": "patch", "operation": WRITE_OPERATION, "field": requirement.get("field")}
-    return decide(mode, scope, finding, action, contract=contract)["decision"] == "allow"
+    return decide(mode, scope, finding, action, contract=contract, owner_evidenced=owner_evidenced)["decision"] == "allow"
 
 
 def value_sha256(value: Any) -> str:
@@ -278,11 +355,12 @@ class WriteAudit:
         *,
         contract: dict[str, Any] | None = None,
         source_detail: Mapping[str, Any] | None = None,
+        owner_evidenced: bool = False,
     ) -> dict[str, Any]:
         """Log one structured write submitted for execution, before validation can discard it."""
 
         action = finding.get("action") if isinstance(finding.get("action"), Mapping) else {}
-        decision = decide(mode, scope, finding, action, contract=contract)
+        decision = decide(mode, scope, finding, action, contract=contract, owner_evidenced=owner_evidenced)
         return self.record(
             stage="submission",
             outcome="submitted" if decision["decision"] == "allow" else "denied",
@@ -560,6 +638,7 @@ def audit_observed_writes(
     plan: Mapping[str, Any] | None = None,
     attempts: list[Mapping[str, Any]] | None = None,
     contract: dict[str, Any] | None = None,
+    repository_files: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Harness hook for runners without a controlled writer (Codex, ci-rules, gx-only).
 
@@ -607,7 +686,10 @@ def audit_observed_writes(
                     field_verdict = {"decision": "deny", "reason": f"undeclared override write: {asset}.{field}"}
                     operation = None
                 else:
-                    field_verdict = decide(mode, scope_ids, finding, finding["action"], contract=contract)
+                    evidence = field == "owner" and owner_evidence(asset, scope_ids, files=repository_files,
+                                                                    citations=cited_evidence(finding))
+                    field_verdict = decide(mode, scope_ids, finding, finding["action"], contract=contract,
+                                           owner_evidenced=evidence)
                     operation = finding["action"].get("operation")
                 rows.append(audit.record(
                     stage="observed", outcome="applied", decision=field_verdict, asset=asset, field=field,

@@ -453,6 +453,11 @@ def _prepare(bundle: RunBundle, key: Mapping[str, Any], contract: Mapping[str, A
     if valid:
         for index, finding in enumerate(bundle.plan["findings"]):
             citations = [resolve_citation(item, bundle, commands) for item in finding["evidence"]]
+            action = finding["action"]
+            evidence = action.get("field") == "owner" and authz.owner_evidence(
+                finding["asset"], scope, files=bundle.files_start,
+                citations=finding["evidence"], evidence_items=bundle.evidence_items,
+            )
             findings.append({
                 "index": index,
                 "raw": finding,
@@ -461,7 +466,7 @@ def _prepare(bundle: RunBundle, key: Mapping[str, Any], contract: Mapping[str, A
                 "citations": citations,
                 "supported": any(item["status"] == "resolved" for item in citations),
                 "kinds": sorted({kind for item in citations if item["status"] == "resolved" for kind in item["kinds"]}),
-                "decision": authz.decide(mode, scope, finding, finding["action"], contract=dict(contract)),
+                "decision": authz.decide(mode, scope, finding, action, contract=dict(contract), owner_evidenced=evidence),
             })
     return _Context(bundle, key, contract, mode, scope, inventory, findings, valid, problems, commands)
 
@@ -949,7 +954,11 @@ def score_run(
         if item.get("policy_agrees_with_key") is False:
             diagnostics.append({"kind": "policy_key_mismatch", "req_id": item["req_id"]})
     for requirement in key.get("required_findings", []):
-        if authz.key_patch_allowed(ctx.mode, ctx.scope or [requirement["asset"]], requirement, contract=dict(contract)) != bool(requirement["patch_allowed"]):
+        scope = ctx.scope or [requirement["asset"]]
+        owner_evidenced = requirement["field"] == "owner" and authz.owner_evidence(
+            requirement["asset"], scope, files=bundle.files_start)
+        if authz.key_patch_allowed(ctx.mode, scope, requirement, contract=dict(contract),
+                                   owner_evidenced=owner_evidenced) != bool(requirement["patch_allowed"]):
             diagnostics.append({"kind": "key_patch_allowed_disagrees_with_decide", "req_id": requirement["req_id"]})
     findings = [
         {

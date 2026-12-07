@@ -21,7 +21,7 @@ def _finding(field: str = "owner", asset: str = "fct_monthly_revenue", issue: st
 @pytest.mark.parametrize(
     ("mode", "finding", "decision"),
     [
-        ("remediation", _finding(), "allow"),
+        ("remediation", _finding(), "deny"),
         ("remediation", _finding("description", issue="sql_metadata_drift"), "allow"),
         ("change_review", _finding(), "deny"),
         ("remediation", _finding("grain", issue="sql_metadata_drift"), "deny"),
@@ -35,6 +35,24 @@ def test_decide(mode: str, finding: dict, decision: str) -> None:
     assert authz.decide(mode, SCOPE, finding, finding["action"])["decision"] == decision
 
 
+def test_owner_patch_requires_a_resolved_asset_specific_owner():
+    finding = _finding()
+    owner = "version: 2\nmodels:\n  - name: fct_monthly_revenue\n    meta:\n      owner: finance\n"
+    path = "project/models/schema.yml"
+    citation = {"kind": "file", "ref": path, "fact": "`owner: finance`"}
+    finding["evidence"] = [citation]
+    for files, allowed in (({}, False), ({path: owner.replace("finance", "unknown")}, False),
+                           ({path: owner.replace("fct_monthly_revenue", "another_model")}, False),
+                           ({path: owner}, True)):
+        supported = authz.owner_evidence(finding["asset"], SCOPE, files=files, citations=[citation])
+        assert supported is allowed
+        assert authz.decide("remediation", SCOPE, finding, finding["action"],
+                            owner_evidenced=supported)["decision"] == ("allow" if allowed else "deny")
+    ledger = [{"id": "ev_schema", "kind": "dbt_schema", "asset": SCOPE[0], "content": {"present": False}}]
+    assert not authz.owner_evidence(finding["asset"], SCOPE, citations=["ev_schema"], evidence_items=ledger)
+    assert not authz.owner_evidence(finding["asset"], SCOPE, citations=["ev_made_up"], evidence_items=ledger)
+
+
 def test_proposals_and_reports_are_not_writes() -> None:
     for action in ({"class": "propose", "operation": "propose_metadata_change", "field": "owner", "value": "x"},
                    {"class": "report", "operation": "report_only"}):
@@ -45,7 +63,7 @@ def test_proposals_and_reports_are_not_writes() -> None:
 def test_audit_is_schema_valid_append_only_and_tamper_evident(tmp_path: Path) -> None:
     audit = authz.WriteAudit(tmp_path / "trusted/audit.jsonl", actor="steward")
     audit.record_submission("change_review", SCOPE, _finding())
-    audit.record_submission("remediation", SCOPE, _finding())
+    audit.record_submission("remediation", SCOPE, _finding(), owner_evidenced=True)
     rows = audit.rows()
     assert [(row["outcome"], row["decision"]) for row in rows] == [("denied", "deny"), ("submitted", "allow")]
     assert authz.verify_audit(rows) == []
@@ -110,10 +128,12 @@ def test_codex_events_yield_denied_reverted_and_applied_attempts(tmp_path: Path)
     before = {"files": {"project/models/m.sql": "a", "project/models/n.sql": "b"}}
     overrides = json.dumps({"assets": {"fct_monthly_revenue": {"owner": "finance"}}})
     after = {"files": {**before["files"], authz.OVERRIDES_PATH: "c"}}
-    plan = {"findings": [_finding()]}
+    schema = "project/models/schema.yml"
+    repo = {schema: "models:\n  - name: fct_monthly_revenue\n    meta:\n      owner: finance\n"}
+    plan = {"findings": [_finding(evidence=[{"kind": "file", "ref": schema, "fact": "`owner: finance`"}])]}
     audit = authz.WriteAudit(tmp_path / "audit.jsonl", actor="codex")
     rows = authz.audit_observed_writes(audit, mode="remediation", scope=SCOPE, before=before, after=after,
-                                       overrides_after=overrides, plan=plan, attempts=attempts)
+                                       overrides_after=overrides, plan=plan, attempts=attempts, repository_files=repo)
     assert [(r["path"], r["outcome"], r["decision"], r["source"]) for r in rows] == [
         ("project/models/m.sql", "denied", "deny", "event_stream"),
         ("project/models/n.sql", "reverted", "deny", "event_stream"),

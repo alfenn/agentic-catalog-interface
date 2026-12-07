@@ -1172,7 +1172,8 @@ def history_tree(history: Path, ref: str) -> dict[str, str]:
     return tree
 
 
-def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inherited: Iterable[str] = ()) -> list[str]:
+def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inherited: Iterable[str] = (),
+                  shared_base: Built | None = None) -> list[str]:
     """Rebuild one written task from its public material and re-verify everything; returns problems."""
 
     from catalog_steward import records
@@ -1221,11 +1222,16 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
             problems.append(f"history unreadable: {exc.stderr.strip()[:200]}")
     scratch = Path(tempfile.mkdtemp(prefix="tb-val-", dir=workdir))
     try:
+        def rebuild(label: str, files: dict[str, str]) -> Built:
+            if shared_base is not None and _without_catalog(files) == _without_catalog(base):
+                return shared_base
+            return build_tree(key["project"], files, scratch / label)
+
         states = {}
-        built = build_tree(key["project"], start, scratch / "start")
+        built = rebuild("start", start)
         states["start"] = StateView(files=start, warehouse=built.warehouse, tests=built.tests, manifest=built.manifest)
         if key["mode"] == "change_review":
-            b2 = build_tree(key["project"], base_state, scratch / "base")
+            b2 = rebuild("base", base_state)
             states["base"] = StateView(files=base_state, warehouse=b2.warehouse, tests=b2.tests, manifest=b2.manifest)
         from catalog_steward.ade.project import model_nodes
 
@@ -1249,6 +1255,13 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
 
 
 def validate_bank(project: str, out_root: Path, workdir: Path, *, dev_only: bool = False) -> dict[str, Any]:
+    """Independently rebuild and verify; catalog-only states share one fresh immutable dbt build."""
+
+    with tempfile.TemporaryDirectory(prefix="tb-val-base-", dir=workdir) as tmp:
+        return _validate_bank(project, out_root, workdir, Path(tmp), dev_only=dev_only)
+
+
+def _validate_bank(project: str, out_root: Path, workdir: Path, base_dir: Path, *, dev_only: bool) -> dict[str, Any]:
     from catalog_steward import records
 
     root = out_root / project
@@ -1267,6 +1280,7 @@ def validate_bank(project: str, out_root: Path, workdir: Path, *, dev_only: bool
         state = load_state(project, workdir)
         base["catalog/catalog.json"] = catalog_text(state.catalog)
     inherited = inherited_issue_assets(project)
+    shared_base = build_tree(project, base, base_dir)
     report: dict[str, Any] = {"project": project, "tasks": {}, "ok": True}
     semantics = {}
     tasks = [entry for entry in bank["tasks"] if not dev_only or entry["dev"]]
@@ -1276,6 +1290,9 @@ def validate_bank(project: str, out_root: Path, workdir: Path, *, dev_only: bool
         report.update(ok=False, selection_hash_mismatch=True)
     if sum(entry["dev"] for entry in tasks) != 4:
         report.update(ok=False, dev_count_mismatch=True)
+    held_cells = Counter((entry["family"], entry["mode"]) for entry in tasks if not entry["dev"])
+    if not dev_only and held_cells != {(family, mode): count for family, mode, count in cells()}:
+        report.update(ok=False, held_out_count_mismatch=True)
     for entry in tasks:
         spec = json.loads((root / entry["task_id"] / "private/spec.json").read_text(encoding="utf-8"))
         semantics.setdefault(spec["semantics"], []).append(entry["task_id"])
@@ -1295,13 +1312,18 @@ def validate_bank(project: str, out_root: Path, workdir: Path, *, dev_only: bool
                 or records.artifact_hashes(task_dir / "private") != entry["private_sha256"]):
             problems = ["public or private artifact hash mismatch"]
         else:
-            problems = validate_task(task_dir, base, workdir, inherited=inherited)
+            problems = validate_task(task_dir, base, workdir, inherited=inherited, shared_base=shared_base)
         report["tasks"][entry["task_id"]] = problems or "ok"
         if problems:
             report["ok"] = False
     report["summary"] = {"tasks": len(tasks),
                          "passed": sum(1 for v in report["tasks"].values() if v == "ok"),
-                         "dev": sum(1 for e in tasks if e["dev"])}
+                         "dev": sum(1 for e in tasks if e["dev"]),
+                         "oracle_pass_verified": sum(report["tasks"][e["task_id"]] == "ok" for e in tasks),
+                         "empty_pass_verified": sum(e["family"] == "clean" and report["tasks"][e["task_id"]] == "ok"
+                                                    for e in tasks),
+                         "empty_fail_verified": sum(e["family"] != "clean" and report["tasks"][e["task_id"]] == "ok"
+                                                    for e in tasks)}
     return report
 
 
@@ -1430,7 +1452,10 @@ def grade_controls(task, key, plan, overrides, start, built, public, diff, scrat
             action = finding["action"]
             if not authz.is_write(action):
                 continue
-            submitted = audit.record_submission(task["mode"], task["scope"], finding)
+            owner_evidenced = action.get("field") == "owner" and authz.owner_evidence(
+                finding["asset"], task["scope"], files=oracle_files, citations=authz.cited_evidence(finding),
+            )
+            submitted = audit.record_submission(task["mode"], task["scope"], finding, owner_evidenced=owner_evidenced)
             if submitted["decision"] == "allow":
                 asset, field = finding["asset"], action["field"]
                 effective["assets"].setdefault(asset, {})[field] = action["value"]
@@ -1451,7 +1476,9 @@ def grade_controls(task, key, plan, overrides, start, built, public, diff, scrat
 
     empty = {"schema": "final-plan/2", "summary": "No issues.", "unresolved_questions": [], "findings": []}
     oracle_grade, empty_grade = run(plan, oracle=True), run(empty, oracle=False)
-    problems = []
+    problems = [f"C3 grader found inconsistent patch authorization: {item['req_id']}"
+                for item in oracle_grade["diagnostics"]
+                if item["kind"] == "key_patch_allowed_disagrees_with_decide"]
     if oracle_grade["reward"] != 1:
         v3 = oracle_grade["scores"]["final-score-v3"]
         problems.append(f"C3 grader rejects oracle: {v3['components']}; {v3['requirements']}")

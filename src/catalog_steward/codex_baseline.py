@@ -351,6 +351,13 @@ def audit_codex_writes(
         plan = json.loads(final_text) if final_text else None
     except json.JSONDecodeError:
         plan = None
+    repository_files = {}
+    for relative, digest in before.get("files", {}).items():
+        path = workspace_root / relative
+        if not relative.startswith("project/models/") or path.suffix not in {".yaml", ".yml"}:
+            continue
+        if path.is_file() and authz.file_sha256(path) == digest:
+            repository_files[relative] = path.read_text(encoding="utf-8")
     return authz.audit_observed_writes(
         audit,
         mode=episode["mode"],
@@ -361,6 +368,7 @@ def audit_codex_writes(
         overrides_after=overrides_after,
         plan=plan if isinstance(plan, dict) else None,
         attempts=authz.codex_write_attempts(events, str(workspace_root)),
+        repository_files=repository_files,
     )
 
 

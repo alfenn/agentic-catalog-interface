@@ -486,10 +486,29 @@ def test_regrading_the_same_bundle_is_identical(tmp_path: Path) -> None:
 
 def test_key_patch_allowed_matches_decide() -> None:
     scope = [DAILY, CUSTOMERS]
-    assert authz.key_patch_allowed("remediation", scope, OWNER) is True
+    assert authz.key_patch_allowed("remediation", scope, OWNER, owner_evidenced=True) is True
+    assert authz.key_patch_allowed("remediation", scope, OWNER) is False
     assert authz.key_patch_allowed("remediation", scope, GRAIN) is False
     assert authz.key_patch_allowed("change_review", scope, OWNER) is False
     assert authz.key_patch_allowed("remediation", [CUSTOMERS], OWNER) is False
+
+
+def test_unknown_owner_stays_report_only_even_with_missing_schema_cited(tmp_path: Path) -> None:
+    run = Run(tmp_path, "remediation")
+    schema_path = "project/models/schema.yml"
+    run.start[schema_path] = run.end[schema_path] = "version: 2\nmodels:\n  - name: daily_revenue\n"
+    for item in run.evidence:
+        if item["id"] == "ev_schema_daily":
+            item["content"] = {"present": False}
+    unknown = {**OWNER, "patch_allowed": False, "repair_required": False,
+               "admissible_actions": ["report"], "expected_value": {"op": "any"}}
+    report_finding = finding("missing_required_metadata", DAILY, "owner", report(), OWNER_EVIDENCE)
+    task_key = key("remediation", [unknown])
+    result = _grade(run.bundle(plan(report_finding)), task_key)
+    assert result["reward"] == 1
+    assert not any(d["kind"] == "key_patch_allowed_disagrees_with_decide" for d in result["diagnostics"])
+    assert run.submit_and_execute(OWNER_FINDING)["outcome"] == "denied"
+    assert _grade(run.bundle(plan(OWNER_FINDING)), task_key)["reward"] == 0
 
 
 def test_preflight_distinguishes_denied_and_reverted_from_no_write() -> None:
@@ -513,7 +532,12 @@ def test_bundle_directory_round_trip_and_cli_regrade(tmp_path: Path) -> None:
     trusted = bundle_dir / "trusted"
     grading.capture_state(workspace, trusted, "start")
     audit = authz.WriteAudit(trusted / "audit.jsonl", actor="steward")
-    row = audit.record_submission("remediation", task("remediation")["scope"], OWNER_FINDING)
+    from tests.final.bundles import EVIDENCE
+
+    scope = task("remediation")["scope"]
+    owner_evidenced = authz.owner_evidence(OWNER_FINDING["asset"], scope, files=START_FILES,
+                                           citations=authz.cited_evidence(OWNER_FINDING), evidence_items=EVIDENCE)
+    row = audit.record_submission("remediation", scope, OWNER_FINDING, owner_evidenced=owner_evidenced)
     overrides = {"assets": {"daily_revenue": {"owner": "finance-analytics"}}}
     (workspace / authz.OVERRIDES_PATH).write_text(json.dumps(overrides), encoding="utf-8")
     audit.record(stage="execution", outcome="applied", decision={"decision": row["decision"], "reason": row["reason"]},
@@ -522,7 +546,6 @@ def test_bundle_directory_round_trip_and_cli_regrade(tmp_path: Path) -> None:
     grading.capture_state(workspace, trusted, "end")
     (trusted / "attestation.json").write_text(json.dumps({"runner": "steward", "write_monitor": "controlled-writer", "attested": True}))
     (trusted / "postchecks.json").write_text(json.dumps({"dbt_parse_ok": True, "assets_after": INVENTORY}))
-    from tests.final.bundles import EVIDENCE
     (trusted / "evidence.json").write_text(json.dumps(EVIDENCE))
     (bundle_dir / "task.json").write_text(json.dumps(task("remediation")))
     (bundle_dir / "plan.json").write_text(json.dumps(plan(OWNER_FINDING)))
