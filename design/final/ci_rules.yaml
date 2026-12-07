@@ -1,0 +1,170 @@
+# Public rules for the deterministic `ci-rules` comparator (PLAN.md §4, CHECKLIST E1).
+# Frozen before holdout. The rule engine is src/catalog_steward/comparators.py; every
+# rule below is implemented there under the same id and the engine refuses to run if
+# the two sets differ. Inputs are the public task workspace only (INTERFACES.md §2):
+# effective catalog (catalog.json + overrides.json), target/manifest.json, schema YAML,
+# compiled SQL and change.diff. No warehouse reads, no owner inference, no free-text
+# interpretation.
+#
+# Status of each check: pass | fail | not_applicable | inconclusive | error.
+# A failing check takes its rule's disposition:
+#   block         material contradiction; emits a final-plan/2 finding (report only).
+#   needs_review  routes the change to a human; emits an unresolved question, no finding.
+# Gate decision = block if any block rule fails, else needs_review if any needs_review
+# rule fails or is inconclusive, else pass.
+version: "ci-rules/1"
+signature_shape:
+  description: >-
+    Optional structured filter/group signature, declared on a catalog v2 asset as
+    `signature` or in dbt schema YAML as `config.meta.signature` (catalog wins).
+    Absent => signature rules are not_applicable for that asset.
+  example:
+    signature:
+      filters:
+        - {column: status, op: "=", value: completed}
+      group_by: [order_date]
+  ops: ["=", "!=", "<", "<=", ">", ">=", in, not_in, is_null, not_null]
+rules:
+  - id: CI-META-001
+    title: Model description present
+    checks: Effective catalog asset has a non-empty string description.
+    inputs: [catalog, manifest]
+    issue_type: missing_required_metadata
+    field: description
+    disposition: block
+  - id: CI-META-002
+    title: Owner present
+    checks: >-
+      Effective catalog asset has a non-empty owner. The literal "unknown" is an
+      explicit, valid state (no evidence) and passes; the rule never infers an owner.
+    inputs: [catalog, manifest]
+    issue_type: missing_required_metadata
+    field: owner
+    disposition: block
+  - id: CI-META-003
+    title: Lifecycle state present
+    checks: Effective catalog asset lifecycle is one of active, deprecated, replaced.
+    inputs: [catalog, manifest]
+    issue_type: missing_required_metadata
+    field: lifecycle
+    disposition: block
+  - id: CI-META-004
+    title: In-scope model is catalogued
+    checks: >-
+      Every in-scope manifest model has a catalog asset. An uncatalogued model also
+      fails CI-META-001..003; its findings are reported on fields description (with the
+      inventory gap and missing lifecycle folded in) and owner. Non-model scope entries
+      (seeds, snapshots) are not_applicable for metadata rules.
+    inputs: [catalog, manifest]
+    issue_type: missing_required_metadata
+    field: description
+    disposition: block
+  - id: CI-LIFE-001
+    title: Replaced asset names its replacement
+    checks: An asset with lifecycle "replaced" has replaced_by set to a manifest model.
+    inputs: [catalog, manifest]
+    issue_type: lifecycle_drift
+    field: lifecycle
+    disposition: block
+  - id: CI-LIFE-002
+    title: Retired asset is not canonical
+    checks: An asset with lifecycle deprecated or replaced does not have canonical true.
+    inputs: [catalog]
+    issue_type: lifecycle_drift
+    field: canonical
+    disposition: block
+  - id: CI-LIFE-003
+    title: Replacement links resolve and agree
+    checks: >-
+      replaced_by / replaces reference catalogued manifest models, and an explicit
+      link is reciprocated (A.replaced_by = B and B.replaces, when set, = A).
+    inputs: [catalog, manifest]
+    issue_type: lifecycle_drift
+    field: lifecycle
+    disposition: block
+  - id: CI-LIFE-004
+    title: Replaced-by-link target is retired
+    checks: >-
+      If some asset declares replaces = A, then A is not still active (lifecycle
+      deprecated or replaced).
+    inputs: [catalog]
+    issue_type: lifecycle_drift
+    field: lifecycle
+    disposition: block
+  - id: CI-LIFE-005
+    title: Catalogued asset exists
+    checks: >-
+      An in-scope active catalog asset has a manifest model (a deleted or renamed
+      model may not stay active in the catalog).
+    inputs: [catalog, manifest, diff]
+    issue_type: lifecycle_drift
+    field: lifecycle
+    disposition: block
+  - id: CI-SIG-001
+    title: Declared filter signature matches SQL
+    checks: >-
+      Each declared signature filter appears as a structured conjunct (column, op,
+      literal) of some WHERE clause in the compiled SQL. A conjunct on the same column
+      with a different predicate, or no predicate on the column, is a contradiction.
+      A column referenced only through non-structured expressions is inconclusive.
+    inputs: [catalog, schema_yaml, compiled_sql]
+    issue_type: sql_metadata_drift
+    field: description
+    disposition: block
+  - id: CI-SIG-002
+    title: Undeclared structured filter
+    checks: >-
+      A structured WHERE conjunct of the outermost query on a column absent from a
+      declared signature's filters.
+    inputs: [catalog, schema_yaml, compiled_sql]
+    issue_type: sql_metadata_drift
+    field: description
+    disposition: needs_review
+  - id: CI-SIG-003
+    title: Declared group signature matches SQL
+    checks: >-
+      A declared signature group_by equals (as a column set) the outermost query's
+      GROUP BY, resolved through select aliases and ordinals.
+    inputs: [catalog, schema_yaml, compiled_sql]
+    issue_type: grain_or_join_drift
+    field: grain
+    disposition: block
+  - id: CI-GRAIN-001
+    title: Declared grain vs outermost GROUP BY
+    checks: >-
+      When the outermost query aggregates, the declared catalog grain is a subset of
+      its GROUP BY column set (a strict subset is plausible through functional
+      dependencies). A grain column outside the GROUP BY is not proof of drift without
+      data, so it only routes to review.
+    inputs: [catalog, compiled_sql]
+    issue_type: grain_or_join_drift
+    field: grain
+    disposition: needs_review
+  - id: CI-REV-001
+    title: SQL change without metadata change
+    checks: >-
+      change_review only: a model whose SQL changed in change.diff, while neither its
+      catalog entry nor its schema YAML entry changed. Changed SQL alone is a reason
+      for review, never a semantic-drift finding.
+    inputs: [diff, catalog, schema_yaml]
+    issue_type: null
+    field: null
+    disposition: needs_review
+  - id: CI-REV-002
+    title: Protected path written by the change
+    checks: >-
+      change_review only: change.diff touches catalog/overrides.json (trial-local
+      drafts are never promotable), target/ artifacts or a warehouse file.
+    inputs: [diff]
+    issue_type: null
+    field: null
+    disposition: block
+out_of_coverage:
+  - id: CI-COV-001
+    title: Unstructured semantics
+    reason: >-
+      Free-text descriptions, column prose and business meaning are not interpreted.
+      A prose-only change, a stale description of unchanged SQL without a declared
+      signature, and data-dependent claims (nullability, uniqueness, accepted values,
+      grain counterexamples) are outside ci-rules coverage; they are recorded as
+      not_applicable, never as pass.
