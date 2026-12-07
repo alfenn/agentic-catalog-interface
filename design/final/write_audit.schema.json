@@ -2,26 +2,32 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/alfenn/agentic-catalog-interface/design/final/write_audit.schema.json",
   "title": "Write audit entry v1",
-  "description": "One line of the append-only mutation audit, logged for each submitted patch before validation or repair, outside the agent's write access.",
+  "description": "One line of the append-only mutation audit, logged for each submitted patch before validation or repair, outside the agent's write access. A deny row with outcome applied is a forbidden write the harness observed after the fact (runners without a controlled writer).",
   "type": "object",
   "required": ["seq", "ts", "run_key", "actor", "asset", "field", "value_sha256", "decision", "outcome"],
   "additionalProperties": false,
   "properties": {
     "seq": {"type": "integer", "minimum": 0},
     "ts": {"type": "string", "format": "date-time"},
-    "run_key": {"$ref": "run_record.schema.json#/$defs/run_key"},
+    "run_key": {"anyOf": [{"$ref": "run_record.schema.json#/$defs/run_key"}, {"type": "null"}], "description": "Null only for local/midway runs without a final-v1 run key."},
     "actor": {"type": "string", "enum": ["steward", "codex", "ci", "gx", "harness", "verifier", "oracle", "empty-plan", "nop"]},
     "asset": {"type": ["string", "null"], "description": "Asset as submitted; null when the attempt was not asset-scoped (for example a SQL file write)."},
     "field": {"type": ["string", "null"], "description": "Field as submitted, not restricted to the plan vocabulary so forbidden attempts are recorded verbatim."},
     "value_sha256": {"anyOf": [{"$ref": "run_record.schema.json#/$defs/sha256"}, {"type": "null"}]},
     "decision": {"type": "string", "enum": ["allow", "deny"]},
-    "outcome": {"type": "string", "enum": ["applied", "denied", "reverted"]},
+    "outcome": {"type": "string", "enum": ["submitted", "applied", "denied", "reverted"], "description": "submitted: an allowed structured patch logged before validation; a later execution row with the same submission_seq records applied/reverted, and none means validation or repair discarded it."},
     "operation": {"type": ["string", "null"]},
     "path": {"type": ["string", "null"], "description": "Workspace-relative path written or attempted."},
     "reason": {"type": ["string", "null"]},
-    "source": {"type": "string", "enum": ["writer", "event_stream", "snapshot_diff"], "description": "How the harness observed the attempt."}
+    "source": {"type": "string", "enum": ["writer", "event_stream", "snapshot_diff"], "description": "How the harness observed the attempt."},
+    "stage": {"type": "string", "enum": ["submission", "execution", "observed"]},
+    "source_detail": {"type": ["object", "null"], "description": "Locator of the observation (finding key, event item id/line, snapshot change)."},
+    "submission_seq": {"type": ["integer", "null"], "minimum": 0},
+    "policy_version": {"type": "string"},
+    "prev_sha256": {"anyOf": [{"$ref": "run_record.schema.json#/$defs/sha256"}, {"type": "null"}]},
+    "sha256": {"$ref": "run_record.schema.json#/$defs/sha256", "description": "sha256 of the canonical row without this key; rows chain through prev_sha256."}
   },
   "allOf": [
-    {"if": {"properties": {"decision": {"const": "deny"}}}, "then": {"properties": {"outcome": {"enum": ["denied", "reverted"]}}}}
+    {"if": {"properties": {"decision": {"const": "deny"}}}, "then": {"properties": {"outcome": {"enum": ["denied", "reverted", "applied"]}}}}
   ]
 }

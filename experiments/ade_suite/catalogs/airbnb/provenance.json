@@ -19,7 +19,23 @@
           "line": 4,
           "path": "models/agg/agg.yml",
           "transform": "rstrip",
-          "value_sha256": "fdf4b6c01dcdb07a838e7f054d304286b17ef2d54412b2e326de0d7ffced04b4"
+          "value_sha256": "e09a5765bf894bc884f915d4ce000d6502ae92f100d6bd537a218e04e3a978a9"
+        },
+        "columns.DATE_SENTIMENT_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_22eae49fd03d",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 10005,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.DATE_SENTIMENT_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_22eae49fd03d",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 10005,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
         },
         "columns.REVIEW_DATE.description": {
           "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
@@ -57,22 +73,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_c79c91f130b9",
+            "evidence_id": "ev_bounded_uniqueness_probe_133a1f559ef4",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "DATE_SENTIMENT_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"daily_agg_reviews\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"daily_agg_reviews\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 10005,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -131,6 +145,22 @@
           "note": "single definition; no duplicate or replacement declared",
           "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
         },
+        "columns.DATE_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_e05f9d3eb472",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 29220,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.DATE_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_e05f9d3eb472",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 29220,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
         "description": {
           "author": "B2 reading of the model SQL",
           "facts_evidence_id": "ev_parsed_sql_facts_97ef164f5819",
@@ -144,22 +174,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_a50f66da86a5",
+            "evidence_id": "ev_bounded_uniqueness_probe_2273a8205c57",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "DATE_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"dim_dates\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"dim_dates\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 29220,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -252,22 +280,20 @@
           ],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_1c8aa0385f09",
+            "evidence_id": "ev_bounded_uniqueness_probe_5937f85a4db8",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "HOST_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"dim_hosts\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"dim_hosts\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 14111,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql+dbt_test",
-          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -360,22 +386,20 @@
           ],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_be0f26479724",
+            "evidence_id": "ev_bounded_uniqueness_probe_5809ac89f025",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "LISTING_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"dim_listings\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"dim_listings\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 17499,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql+dbt_test",
-          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -472,7 +496,23 @@
           "line": 21,
           "path": "models/dim/dim.yml",
           "transform": "rstrip",
-          "value_sha256": "da4bbb5553d56836b46b93dc4141ef1da2d1f079ef68382cdc779996995a57ee"
+          "value_sha256": "5aa280d861b6186af47b28ab49889e02bfdd42113046ccdeb1e97b3399818413"
+        },
+        "columns.LISTING_HOST_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_43b385a8eb2a",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 17499,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.LISTING_HOST_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_43b385a8eb2a",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 17499,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
         },
         "columns.LISTING_ID.description": {
           "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
@@ -535,22 +575,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_dedfad5aa378",
+            "evidence_id": "ev_bounded_uniqueness_probe_3b4ef1b8dab2",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "LISTING_HOST_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"dim_listings_hosts\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"dim_listings_hosts\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 17499,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -709,7 +747,23 @@
           "line": 22,
           "path": "models/agg/agg.yml",
           "transform": "rstrip",
-          "value_sha256": "781adc39a7ea0110928e0015ab3c030798217e6cc65b06b9824dc797d21833da"
+          "value_sha256": "7521bb12c54e56caf7d0607c7e9971125363dc221049ec3d30f3f383d4c0a8a3"
+        },
+        "columns.DATE_SENTIMENT_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_55c15764d609",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 11135,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.DATE_SENTIMENT_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_55c15764d609",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 11135,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
         },
         "columns.MOM.description": {
           "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
@@ -747,22 +801,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_da74623ed32b",
+            "evidence_id": "ev_bounded_uniqueness_probe_0834be821e25",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "DATE_SENTIMENT_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"mom_agg_reviews\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"mom_agg_reviews\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 11135,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -863,19 +915,18 @@
           ],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_b1acfcb8431a",
+            "evidence_id": "ev_bounded_uniqueness_probe_ed87079a3cbd",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "DATE_SENTIMENT_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"monthly_agg_reviews\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"monthly_agg_reviews\""
             },
-            "rows_examined": 398,
-            "truncated": false,
-            "verdict": "unique"
+            "rows_scanned": 398,
+            "verdict": "holds_full_relation"
           },
           "kind": "derived_from_sql+key_probe",
           "sql": {
@@ -936,6 +987,22 @@
           "note": "single definition; no duplicate or replacement declared",
           "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
         },
+        "columns.HOST_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_09bf1c4ad3b0",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 14111,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.HOST_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_09bf1c4ad3b0",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 14111,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
         "description": {
           "author": "B2 reading of the model SQL",
           "facts_evidence_id": "ev_parsed_sql_facts_4dd09fe7a0ec",
@@ -949,22 +1016,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_9079e4406abc",
+            "evidence_id": "ev_bounded_uniqueness_probe_cb266d9bbea0",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "HOST_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"src_hosts\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"src_hosts\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 14111,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -1023,6 +1088,22 @@
           "note": "single definition; no duplicate or replacement declared",
           "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
         },
+        "columns.LISTING_ID.not_null": {
+          "evidence_id": "ev_bounded_data_profile_3f7c312a8027",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 17499,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
+        "columns.LISTING_ID.unique": {
+          "evidence_id": "ev_bounded_data_profile_3f7c312a8027",
+          "kind": "claim_profile",
+          "mode": "full",
+          "rows_scanned": 17499,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds_full_relation"
+        },
         "description": {
           "author": "B2 reading of the model SQL",
           "facts_evidence_id": "ev_parsed_sql_facts_fdf5075625be",
@@ -1036,22 +1117,20 @@
           "declared_tests": [],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_60a11b934336",
+            "evidence_id": "ev_bounded_uniqueness_probe_54e11459bc83",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "LISTING_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"src_listings\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"src_listings\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 17499,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql",
-          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -1122,19 +1201,18 @@
         "grain": {
           "declared_tests": [],
           "key_probe": {
-            "duplicate_key_groups": 97,
-            "evidence_id": "ev_bounded_uniqueness_probe_fb07af3a2f96",
+            "duplicate_key_groups": 12153,
+            "evidence_id": "ev_bounded_uniqueness_probe_9b7fa739ef3e",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "LISTING_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"src_reviews\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"src_reviews\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
+            "rows_scanned": 410284,
             "verdict": "violated"
           },
           "kind": "explicit_unknown",
@@ -1239,22 +1317,20 @@
           ],
           "key_probe": {
             "duplicate_key_groups": 0,
-            "evidence_id": "ev_bounded_uniqueness_probe_cab86559fff6",
+            "evidence_id": "ev_bounded_uniqueness_probe_20d1324184b7",
             "null_key_rows": 0,
             "query": {
               "columns": [
                 "DATE_SENTIMENT_ID"
               ],
-              "order": "key columns ascending",
-              "relation": "\"main\".\"wow_agg_reviews\"",
-              "row_cap": 10000
+              "max_counterexamples": 20,
+              "mode": "full",
+              "relation": "\"main\".\"wow_agg_reviews\""
             },
-            "rows_examined": 10000,
-            "truncated": true,
-            "verdict": "inconclusive_truncated"
+            "rows_scanned": 10851,
+            "verdict": "holds_full_relation"
           },
-          "kind": "derived_from_sql+dbt_test",
-          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "kind": "derived_from_sql+key_probe",
           "sql": {
             "basis": "dbt_config_unique_key",
             "candidate": [
@@ -1301,7 +1377,7 @@
       "sql_sha256": "d4dc213744f7635a38f4ac06bc046edc2f9d10c464745256d2153230bf89df1a"
     }
   },
-  "catalog_sha256": "a5a89a97f8376fbd2fecb6081f77b348ac104d191f0d8ab75ccbb6fdb1302945",
+  "catalog_sha256": "125ba92d61c0358c08b639124c5ba0ba87b06567aa593a258f012cac2823688c",
   "generator": "catalog_steward.ade.catalog",
   "inputs": {
     "ade_bench_commit": "c305600ebf17e7e7c4550bd401b6ddb530beb7c8",

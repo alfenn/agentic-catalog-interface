@@ -6,8 +6,8 @@
         "DATE_SENTIMENT_ID": {
           "claims": {
             "accepted_values": null,
-            "not_null": null,
-            "unique": null
+            "not_null": true,
+            "unique": true
           },
           "description": "A surrogate key generated from the review sentiment and the review date, ensuring uniqueness for each date-sentiment combination."
         },
@@ -50,7 +50,16 @@
     },
     {
       "canonical": true,
-      "columns": {},
+      "columns": {
+        "DATE_ID": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
       "description": "Date dimension with one row per calendar date, generated with GENERATE_SERIES for 29,220 days starting 1970-01-01. DATE_ID is the date as a YYYYMMDD integer; the model adds day, week, month, quarter and year attributes, ISO week labels and a weekend indicator (ISO day of week 6 or 7).",
       "grain": [
         "DATE_ID"
@@ -157,8 +166,8 @@
         "LISTING_HOST_ID": {
           "claims": {
             "accepted_values": null,
-            "not_null": null,
-            "unique": null
+            "not_null": true,
+            "unique": true
           },
           "description": "A surrogate key generated for each unique combination of `LISTING_ID` and `HOST_ID`.\nThis key is used to uniquely identify the relationship between a listing and its host."
         },
@@ -271,8 +280,8 @@
         "DATE_SENTIMENT_ID": {
           "claims": {
             "accepted_values": null,
-            "not_null": null,
-            "unique": null
+            "not_null": true,
+            "unique": true
           },
           "description": "A surrogate key generated from the aggregation date and review sentiment, ensuring uniqueness for each date-sentiment combination."
         },
@@ -351,7 +360,16 @@
     },
     {
       "canonical": true,
-      "columns": {},
+      "columns": {
+        "HOST_ID": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
       "description": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.",
       "grain": [
         "HOST_ID"
@@ -366,7 +384,16 @@
     },
     {
       "canonical": true,
-      "columns": {},
+      "columns": {
+        "LISTING_ID": {
+          "claims": {
+            "accepted_values": null,
+            "not_null": true,
+            "unique": true
+          },
+          "description": null
+        }
+      },
       "description": "Source-conformed copy of raw_listings with one row per raw listing record: ID is renamed LISTING_ID, NAME LISTING_NAME and PRICE PRICE_STR (text), with URL, room type, minimum nights, host ID and timestamps. No rows are filtered.",
       "grain": [
         "LISTING_ID"

@@ -157,27 +157,34 @@ def test_compound_key_probe_finds_counterexample(store: EvidenceStore) -> None:
 
     assert probe.kind == "bounded_uniqueness_probe"
     assert probe.asset == uid("stg_order_lines")
+    assert probe.content["mode"] == "full"
     assert probe.content["verdict"] == "violated"
-    assert probe.content["truncated"] is False
+    assert (probe.content["rows_scanned"], probe.content["distinct_keys"]) == (7, 6)
     assert probe.content["counterexamples"] == [{"key": {"order_id": 3, "line_no": 2}, "rows": 2}]
-    assert store.key_probe("stg_order_lines", ["order_id", "line_no", "sku"]).content["verdict"] == "unique"
+    assert probe.content["counterexamples_truncated"] is False
+    assert store.key_probe("stg_order_lines", ["order_id", "line_no", "sku"]).content["verdict"] == "holds_full_relation"
     assert store.key_probe("orders_clean", ["order_id"]).content["establishes_uniqueness"] is True
+    sample = store.key_probe("stg_order_lines", ["order_id", "line_no"], mode="sample").content
+    assert (sample["mode"], sample["verdict"], sample["truncated"]) == ("sample", "violated", False)
+    assert store.key_probe("stg_orders", ["order_id"], mode="sample").content["verdict"] == "unique"
     with pytest.raises(KeyError):
         store.key_probe("stg_order_lines", ["nope"])
 
 
 def test_truncated_clean_probe_is_inconclusive(built: tuple[Path, Path]) -> None:
     store = small_store(built, 3)
-    clean = store.key_probe("stg_orders", ["order_id"]).content
+    clean = store.key_probe("stg_orders", ["order_id"], mode="sample").content
     assert (clean["truncated"], clean["rows_examined"], clean["verdict"], clean["establishes_uniqueness"]) == (
         True,
         3,
         "inconclusive_truncated",
         False,
     )
-    dirty = small_store(built, 6).key_probe("stg_order_lines", ["order_id", "line_no"]).content
+    dirty = small_store(built, 6).key_probe("stg_order_lines", ["order_id", "line_no"], mode="sample").content
     assert dirty["truncated"] is True
     assert dirty["verdict"] == "violated"
+    full = store.key_probe("stg_orders", ["order_id"]).content
+    assert (full["verdict"], full["rows_scanned"], full["truncated"]) == ("holds_full_relation", 6, False)
 
 
 def test_column_claim_profile(store: EvidenceStore, built: tuple[Path, Path]) -> None:
@@ -185,12 +192,50 @@ def test_column_claim_profile(store: EvidenceStore, built: tuple[Path, Path]) ->
     status = store.claim_profile("stg_orders", "status", accepted_values=["completed", "refunded", "cancelled"]).content
 
     assert customer["null_count"] == 1
+    assert customer["mode"] == "full" and customer["rows_scanned"] == 6
     assert customer["verdicts"]["not_null"] == "violated"
     assert customer["verdicts"]["unique"] == "violated"
     assert status["accepted_values"]["violations"] == [{"value": "weird", "rows": 1}]
     assert status["verdicts"]["accepted_values"] == "violated"
-    truncated = small_store(built, 2).claim_profile("stg_orders", "order_id").content
+    truncated = small_store(built, 2).claim_profile("stg_orders", "order_id", mode="sample").content
     assert truncated["verdicts"] == {"not_null": "inconclusive_truncated", "unique": "inconclusive_truncated", "accepted_values": None}
+    full = small_store(built, 2).claim_profile("stg_orders", "order_id").content
+    assert full["verdicts"] == {"not_null": "holds_full_relation", "unique": "holds_full_relation", "accepted_values": None}
+    assert store.claim_profile("stg_orders", "status", accepted_values=["completed"], max_counterexamples=1).content["accepted_values"]["violations_truncated"] is True
+
+
+def test_full_probe_counterexamples_are_capped_and_ordered(store: EvidenceStore, built: tuple[Path, Path]) -> None:
+    probe = store.key_probe("stg_order_lines", ["order_id"], max_counterexamples=1).content
+    assert probe["counterexamples"] == [{"key": {"order_id": 3}, "rows": 3}]
+    assert probe["counterexamples_truncated"] is True
+    assert probe["duplicate_key_groups"] == 2
+    with pytest.raises(ValueError, match="max_counterexamples"):
+        small_store(built, 3).key_probe("stg_order_lines", ["order_id"], max_counterexamples=4)
+    with pytest.raises(ValueError, match="probe mode"):
+        store.key_probe("stg_order_lines", ["order_id"], mode="everything")
+
+
+def test_full_probe_reports_guard_errors(store: EvidenceStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    import duckdb
+
+    def interrupted(queries):
+        raise duckdb.InterruptException("INTERRUPT Error: Interrupted!")
+
+    monkeypatch.setattr(store, "_guarded_queries", interrupted)
+    probe = store.key_probe("stg_orders", ["order_id"]).content
+    profile = store.claim_profile("stg_orders", "status").content
+    assert (probe["verdict"], probe["mode"]) == ("error", "full")
+    assert "Interrupted" in probe["error"]
+    assert profile["verdict"] == "error"
+    assert "establishes_uniqueness" not in probe
+
+
+def test_probe_timeout_interrupts_long_queries(store: EvidenceStore) -> None:
+    store.probe_timeout_s = 0.2
+    import duckdb
+
+    with pytest.raises(duckdb.InterruptException):
+        store._guarded_queries(["select count(*) from range(100000000000) a, range(1000) b"])
 
 
 def test_profile_model_uses_resolved_alias(store: EvidenceStore) -> None:
@@ -202,8 +247,13 @@ def test_profile_model_uses_resolved_alias(store: EvidenceStore) -> None:
 def test_ade_tools_extend_midway_tools(store: EvidenceStore) -> None:
     names = [tool.name for tool in ade_evidence_tools(store)]
     assert names[-3:] == ["get_compiled_sql", "probe_key", "profile_column"]
-    probe = next(tool for tool in ade_evidence_tools(store) if tool.name == "probe_key")
-    assert probe.handler(asset="stg_order_lines", columns=["order_id", "line_no"])["content"]["verdict"] == "violated"
+    tools = {tool.name: tool for tool in ade_evidence_tools(store)}
+    default = tools["probe_key"].handler(asset="stg_order_lines", columns=["order_id", "line_no"])["content"]
+    assert (default["verdict"], default["mode"]) == ("violated", "full")
+    sample = tools["probe_key"].handler(asset="stg_orders", columns=["order_id"], mode="sample")["content"]
+    assert sample["mode"] == "sample"
+    profile = tools["profile_column"].handler(asset="stg_orders", column="status", accepted_values=None)["content"]
+    assert profile["mode"] == "full"
 
 
 def test_base_catalog_builder_on_fixture(built: tuple[Path, Path]) -> None:
@@ -262,16 +312,26 @@ def test_real_project_evidence_resolution(ade_build: tuple[str, Path]) -> None:
     assert store.layout == "v2"
     if name == "helixops_saas":
         probe = store.key_probe("fct_monthly_revenue", ["account_id"]).content
-        assert probe["verdict"] == "violated" and probe["rows_examined"] == 432
+        assert probe["verdict"] == "violated" and probe["rows_scanned"] == 432
+        assert (probe["distinct_keys"], len(probe["counterexamples"]), probe["counterexamples_truncated"]) == (90, 20, True)
         pair = store.key_probe("fct_monthly_revenue", ["account_id", "invoice_month"]).content
-        assert (pair["verdict"], pair["distinct_keys"]) == ("unique", 432)
+        assert (pair["verdict"], pair["distinct_keys"]) == ("holds_full_relation", 432)
         assert store.sql_facts("int_monthly_revenue_prep").content["group_by"][-1] == "invoice_month"
     else:
         schema = store.dbt_schema("fct_reviews").content
         assert schema["path"] == "models/schema.yml"
         assert "NOT REVIEW_TEXT IS NULL" in store.sql_facts("fct_reviews").content["filters"][0]["predicate"]
-        sentiment = store.claim_profile("fct_reviews", "REVIEW_SENTIMENT", accepted_values=["positive", "negative", "neutral"]).content
+        values = ["positive", "negative", "neutral"]
+        sentiment = store.claim_profile("fct_reviews", "REVIEW_SENTIMENT", accepted_values=values, mode="sample").content
         assert sentiment["truncated"] is True and sentiment["verdicts"]["accepted_values"] == "inconclusive_truncated"
+        full = store.claim_profile("fct_reviews", "REVIEW_SENTIMENT", accepted_values=values).content
+        assert (full["rows_scanned"], full["verdicts"]["accepted_values"]) == (409697, "holds_full_relation")
+        reviews = store.key_probe("src_reviews", ["LISTING_ID"]).content
+        assert (reviews["verdict"], reviews["rows_scanned"], reviews["distinct_keys"]) == ("violated", 410284, 14245)
+        natural = store.key_probe("fct_reviews", ["LISTING_ID", "REVIEW_DATE", "REVIEWER_NAME"]).content
+        assert (natural["verdict"], natural["distinct_keys"]) == ("violated", 409667)
+        hosts = store.key_probe("dim_hosts", ["HOST_ID"]).content
+        assert (hosts["verdict"], hosts["rows_scanned"]) == ("holds_full_relation", 14111)
 
 
 def test_real_project_audit_reproduces_registered_issues(ade_build: tuple[str, Path]) -> None:

@@ -340,7 +340,7 @@ def test_write_audit_and_trace_event():
                                     asset=ASSET, field="owner", value_sha256=HASH, decision="deny", outcome="denied")
     assert entry.to_dict()["outcome"] == "denied"
     with pytest.raises(RecordError):
-        records.WriteAuditEntry(**{**entry.to_dict(), "outcome": "applied"})
+        records.WriteAuditEntry(**{**entry.to_dict(), "outcome": "submitted"})
     event = records.TraceEvent(run_id=make_key().run_id, seq=0, actor="steward", phase="preload", action="preload_evidence",
                                source={"artifact": "steward_ledger.jsonl", "line": 1})
     assert set(event.to_dict()) == set(records.schema("trace_event")["required"])

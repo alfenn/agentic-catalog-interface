@@ -448,9 +448,8 @@ def _decide_grain(store, unique_id, candidate, basis, trace, tests, results, sql
     content = probe.content
     source["key_probe"] = {
         "evidence_id": probe.id,
-        "query": {"relation": content["relation"], "columns": candidate, "row_cap": content["row_cap"], "order": content["sample_order"]},
-        "rows_examined": content["rows_examined"],
-        "truncated": content["truncated"],
+        "query": {"relation": content["relation"], "columns": candidate, "mode": content["mode"], "max_counterexamples": content["max_counterexamples"]},
+        "rows_scanned": content.get("rows_scanned"),
         "duplicate_key_groups": content["duplicate_key_groups"],
         "null_key_rows": content["null_key_rows"],
         "verdict": content["verdict"],
@@ -459,11 +458,15 @@ def _decide_grain(store, unique_id, candidate, basis, trace, tests, results, sql
     if len(candidate) == 1:
         declared = _passing_tests(tests, results, "unique", candidate[0])
     source["declared_tests"] = declared
+    if content["verdict"] == "error":
+        source["kind"] = "explicit_unknown"
+        source["note"] = "the key probe failed"
+        return None, source
     if content["verdict"] == "violated" or content["null_key_rows"]:
         source["kind"] = "explicit_unknown"
         source["note"] = "the SQL-implied key is contradicted by the bounded probe"
         return None, source
-    if content["verdict"] == "unique":
+    if content["verdict"] == "holds_full_relation":
         source["kind"] = "derived_from_sql+key_probe"
         reduced = _minimal_key(store, unique_id, candidate) if len(candidate) > 1 else None
         if reduced and reduced[0] != list(candidate):
@@ -493,7 +496,7 @@ def _minimal_key(store, unique_id: str, candidate: list[str]) -> tuple[list[str]
     for size in range(1, len(candidate)):
         for subset in combinations(candidate, size):
             probe = store.key_probe(unique_id, list(subset))
-            if probe.content["verdict"] == "unique" and not probe.content["null_key_rows"]:
+            if probe.content["verdict"] == "holds_full_relation" and not probe.content["null_key_rows"]:
                 return list(subset), probe.id
     return None
 
@@ -539,13 +542,13 @@ def _column_claims(store, unique_id, schema, tests, results, grain, grain_source
         profile = store.claim_profile(unique_id, key)
         verdicts = profile.content["verdicts"]
         for claim in ("not_null", "unique"):
-            if columns[existing]["claims"][claim] is None and verdicts[claim] == "holds":
+            if columns[existing]["claims"][claim] is None and verdicts[claim] == "holds_full_relation":
                 columns[existing]["claims"][claim] = True
                 provenance[f"columns.{existing}.{claim}"] = {
                     "kind": "claim_profile",
                     "evidence_id": profile.id,
-                    "rows_examined": profile.content["rows_examined"],
-                    "truncated": profile.content["truncated"],
+                    "mode": profile.content["mode"],
+                    "rows_scanned": profile.content["rows_scanned"],
                     "verdict": verdicts[claim],
                 }
     return dict(sorted(columns.items(), key=lambda item: item[0].lower())), provenance
@@ -697,6 +700,7 @@ def audit_project(project: str, build_dir: Path, out_dir: Path = CATALOGS_DIR) -
         if entry.get("grain"):
             keys = ", ".join('"' + column.replace('"', '""') + '"' for column in entry["grain"])
             probe = store.key_probe(unique_id, entry["grain"]).content
+            row["grain_sample_probe"] = store.key_probe(unique_id, entry["grain"], mode="sample").content["verdict"]
             total, distinct = connection.execute(f"select count(*), count(distinct ({keys})) from {relation}").fetchone()
             row["grain_probe"] = probe["verdict"]
             row["grain_full_relation"] = "unique" if int(total) == int(distinct) else f"violated ({int(total) - int(distinct)} extra rows)"
@@ -716,7 +720,18 @@ def audit_project(project: str, build_dir: Path, out_dir: Path = CATALOGS_DIR) -
                     allowed = ", ".join("'" + str(item).replace("'", "''") + "'" for item in value)
                     bad = connection.execute(f"select count(*) from {relation} where {quoted} is not null and {quoted} not in ({allowed})").fetchone()[0]
                 profile = store.claim_profile(unique_id, column, accepted_values=value if claim == "accepted_values" else None).content
-                claims.append({"column": column, "claim": claim, "probe": profile["verdicts"][claim], "full_relation_violations": int(bad)})
+                sample = store.claim_profile(
+                    unique_id, column, accepted_values=value if claim == "accepted_values" else None, mode="sample"
+                ).content
+                claims.append(
+                    {
+                        "column": column,
+                        "claim": claim,
+                        "probe": profile["verdicts"][claim],
+                        "sample_probe": sample["verdicts"][claim],
+                        "full_relation_violations": int(bad),
+                    }
+                )
         row["claims"] = claims
         row["failing_tests"] = sorted(key for key, status in tests.items() if status != "pass" and manifest["nodes"].get(key, {}).get("attached_node") == unique_id)
         rows.append(row)
@@ -771,22 +786,24 @@ def render_audit(result: dict[str, Any], issues: list[dict[str, Any]], notes: st
         "",
         f"- Catalog sha256: `{result['catalog_sha256']}`",
         f"- Warehouse content digest: `{result['warehouse_content_digest']}`; pinned clock `{result['frozen_now']}`",
-        "- Probe columns show what an agent can see (bounded, 10,000 rows); full-relation columns are trusted offline checks used only for classification.",
+        "- Probe columns are the agent tools' verdicts: `full` (default) aggregates over the whole relation and returns at most 20 counterexamples; `sample` examines at most 10,000 rows. The `full check` columns are independent trusted offline queries.",
         "",
         "## Per-asset checks",
         "",
-        "| asset | rows | owner | grain | grain probe | grain full | claims (probe / full violations) | YAML/catalog column issues | now()-dependent | failing tests |",
+        "| asset | rows | owner | grain | grain probe (full / sample) | grain full check | claims (full / sample / full-check violations) | YAML/catalog column issues | now()-dependent | failing tests |",
         "|---|---:|---|---|---|---|---|---|---|---|",
     ]
     for row in result["assets"]:
-        claims = "; ".join(f"{item['column']}.{item['claim']}: {item['probe']} / {item['full_relation_violations']}" for item in row["claims"]) or "-"
+        claims = "; ".join(
+            f"{item['column']}.{item['claim']}: {item['probe']} / {item['sample_probe']} / {item['full_relation_violations']}" for item in row["claims"]
+        ) or "-"
         column_issues = ", ".join(
             [f"missing: {name}" for name in row["yaml_columns_missing_from_relation"] + row["catalog_columns_missing_from_relation"]]
             + [f"case: {name}" for name in row["yaml_column_case_mismatch"]]
         ) or "-"
         grain = ", ".join(row["grain"]) if row["grain"] else "unknown"
         lines.append(
-            f"| `{row['asset'].split('.')[-1]}` | {row['rows']} | {row['owner']} | {grain} | {row.get('grain_probe', '-')} | {row.get('grain_full_relation', '-')} "
+            f"| `{row['asset'].split('.')[-1]}` | {row['rows']} | {row['owner']} | {grain} | {row.get('grain_probe', '-')} / {row.get('grain_sample_probe', '-')} | {row.get('grain_full_relation', '-')} "
             f"| {claims} | {column_issues} | {', '.join(row['time_functions']) or '-'} | {', '.join(row['failing_tests']) or '-'} |"
         )
     lines += ["", "## Lifecycle duplicate candidates", ""]
