@@ -628,7 +628,7 @@ def scan_bytes(name: str, data: bytes, *, host_markers: list[bytes], sealed_hash
     return problems
 
 
-def scan_path_name(name: str, *, allow_git_under: str | None) -> list[str]:
+def scan_path_name(name: str, *, allow_git_under: str | tuple[str, ...] | None) -> list[str]:
     parts = PurePosixPath(name).parts
     problems = []
     for part in parts:
@@ -809,6 +809,34 @@ def scan_image_layers(
     return problems, len(layers)
 
 
+HISTORY_PREFIXES = ("workspace/history/", "var/lib/catalog-steward/start/files/history/")
+AGENT_PATHS = ("workspace", "opt/ade", "home", "root", "tmp", "logs", "var/lib/catalog-steward", "etc/environment")
+
+
+def scan_container_fs(tag: str, *, host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
+    """Scan what a container of \`tag\` can see under the agent-relevant paths (merged layers)."""
+
+    command = [
+        "docker", "run", "--rm", "--network", "none", "--user", "root", "--entrypoint", "tar", tag,
+        "-C", "/", "--ignore-failed-read", "--exclude=*.duckdb", "-cf", "-", *AGENT_PATHS,
+    ]
+    problems = []
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        assert process.stdout is not None
+        with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
+            for member in archive:
+                name = member.name.lstrip("./")
+                problems += [f"{tag}:{p}" for p in scan_path_name(name, allow_git_under=HISTORY_PREFIXES)]
+                if member.isfile() and member.size <= records._CONTENT_SCAN_LIMIT:
+                    data = archive.extractfile(member).read()
+                    problems += [
+                        f"{tag}:{p}" for p in scan_bytes(name, data, host_markers=host_markers, sealed_hashes=sealed_hashes)
+                    ]
+    if process.returncode not in (0, 2):
+        problems.append(f"{tag}: could not read the container filesystem (tar exit {process.returncode})")
+    return problems
+
+
 def scan_image_metadata(tag: str, *, tokens: list[str], host_markers: list[bytes]) -> list[str]:
     problems = []
     info = _docker_json("image", "inspect", tag)[0]
@@ -935,8 +963,7 @@ def scan_images(
             problems.append(f"{directory.name}: docker build exited {result.returncode}")
             continue
         try:
-            found, _ = scan_image_layers(tag, skip_layers=base_layers[base], host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=False)
-            problems += found
+            problems += scan_container_fs(tag, host_markers=host_markers, sealed_hashes=sealed_hashes)
             problems += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
             report.task_layer_bytes[directory.name] = added_layer_bytes(tag, base)
             report.images_scanned += 1
