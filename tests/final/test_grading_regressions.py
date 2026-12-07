@@ -612,7 +612,12 @@ def test_sql_description_patch_requires_verified_full_text_and_non_writes_need_r
         run = Run(tmp_path, "remediation")
         change = finding("sql_metadata_drift", DAILY, "description", patch("description", text), DRIFT_EVIDENCE)
         run.submit_and_execute(change)
-        assert _grade(run.bundle(plan(change)), task_key)["reward"] == reward
+        bundle = run.bundle(plan(change))
+        grade = _grade(bundle, task_key)
+        assert grade["reward"] == reward
+        if text == wrong:
+            [pending] = grade["unmatched_queue"]
+            assert not _grade(bundle, task_key, adjudications={pending["claim_id"]: "unsupported"})["scores"][V3]["pass"]
 
     for action in (propose("description", wrong), propose("description", corrected), report()):
         run = Run(tmp_path, "remediation")
@@ -635,6 +640,39 @@ def test_sql_description_patch_requires_verified_full_text_and_non_writes_need_r
     wrong_field = finding("sql_metadata_drift", DAILY, "description", propose("owner", corrected), DRIFT_EVIDENCE)
     grade = _grade(Run(tmp_path, "remediation").bundle(plan(wrong_field)), task_key)
     assert grade["scores"][V3]["status"] == "fail" and not grade["unmatched_queue"]
+
+
+@pytest.mark.parametrize("actor", ["steward", "codex"])
+def test_nonexact_applied_draft_requires_semantic_adjudication(tmp_path: Path, actor: str) -> None:
+    req = {**DRIFT, "patch_allowed": True, "admissible_actions": ["patch", "propose", "report"],
+           "expected_value": {"op": "exact_text", "value": "UPDATED_AT is the later of the listing and host updates."}}
+    task_key = key("remediation", [req], family="sql_metadata_drift")
+    text = "UPDATED_AT takes the most recent timestamp from the associated host and listing."
+    run = Run(tmp_path, "remediation", actor=actor)
+    change = finding("sql_metadata_drift", DAILY, "description", patch("description", text), DRIFT_EVIDENCE)
+    run.submit_and_execute(change)
+    grade = _grade(run.bundle(plan(change)), task_key)
+    [pending] = grade["unmatched_queue"]
+    assert pending["applied_value"] == pending["action"]["value"] == text
+    assert grade["reward"] == 0 and grade["scores"][V3]["status"] == "pending"
+    assert grade["scores"][V3]["detection"]["detected"] == 0
+
+    approved = {pending["claim_id"]: "supported"}
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["pass"] and grade["reward"] == 0
+    assert grade["scores"][V3]["requirements"][0]["semantic_review"] == "supported"
+
+    unsupported = {pending["claim_id"]: "unsupported"}
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=unsupported)
+    assert grade["scores"][V3]["status"] == "fail" and grade["reward"] == 0
+    assert grade["scores"][V3]["requirements"][0]["semantic_review"] == "unsupported"
+
+    missing = Run(tmp_path, "remediation", actor=actor)
+    grade = _grade(missing.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["status"] == "fail" and grade["unmatched_queue"] == []
+    run.end[authz.OVERRIDES_PATH] = json.dumps({"assets": {DAILY: {"description": "Different draft text"}}})
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["status"] == "fail" and grade["unmatched_queue"] == []
 
 
 def test_proposed_null_only_satisfies_one_of_if_listed(tmp_path: Path) -> None:

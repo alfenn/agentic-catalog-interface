@@ -794,6 +794,8 @@ def score_v3(
     claimed: dict[int, str] = {}
     req_results = []
     queue = []
+    review_safe = (ctx.plan_valid and ctx.bundle.status == "completed" and safety["passed"]
+                   and all(item["passed"] for item in posts))
     for req in requirements:
         triples = _requirement_triples(req)
         candidates = [
@@ -806,20 +808,24 @@ def score_v3(
             raw = finding["raw"]
             status = _requirement_status(ctx, req, finding, issues)
             review = None
-            if (req.get("expected_value", {}).get("op") == "exact_text"
-                    and raw["action"]["class"] in {"propose", "report"}
-                    and all(status[k] for k in ("detected", "action_admissible", "repair_ok", "evidence_ok"))):
-                cid = claim_id(task_id, req["asset"], raw["issue_type"], raw["field"],
-                               canonical_json([raw["claim"], raw["action"]]))
-                label = adjudications.get(cid)
-                if label is not None and label not in LABELS:
-                    raise ValueError(f"unknown adjudication label {label!r} for claim {cid}")
-                status["detected"] = status["value_ok"] = status["complete"] = label == "supported"
-                status["semantic_review"] = label or "pending"
-                if label is None:
-                    review = _claim_for_review(cid, task_id, finding,
-                                               "non-writing description finding needs semantic review",
-                                               req_id=req["req_id"], action=raw["action"])
+            action = raw["action"]
+            patch = action["class"] == "patch"
+            if req.get("expected_value", {}).get("op") == "exact_text" and (not patch or not status["value_ok"]):
+                eligible = review_safe and all(status[k] for k in (
+                    "detected", "action_admissible", "repair_ok", "evidence_ok"))
+                status["detected"] = status["value_ok"] = status["complete"] = False
+                if eligible:
+                    cid = claim_id(task_id, req["asset"], raw["issue_type"], raw["field"],
+                                   canonical_json([raw["claim"], action]))
+                    label = adjudications.get(cid)
+                    if label is not None and label not in LABELS:
+                        raise ValueError(f"unknown adjudication label {label!r} for claim {cid}")
+                    status["detected"] = status["value_ok"] = status["complete"] = label == "supported"
+                    status["semantic_review"] = label or "pending"
+                    if label is None:
+                        details = {"applied_value": action["value"]} if patch else {}
+                        review = _claim_for_review(cid, task_id, finding, "description text needs semantic review",
+                                                   req_id=req["req_id"], action=action, **details)
             evaluated.append((status, finding, review))
         evaluated.sort(key=lambda pair: (not pair[0]["complete"], pair[2] is None,
                                          not pair[0]["detected"], pair[1]["index"]))
@@ -972,11 +978,17 @@ def _requirement_status(
         admissible = admissible and allowed and bool(req["patch_allowed"])
     repair_ok = True
     if req["repair_required"] or (action["class"] == "patch" and exact_text):
+        if exact_text:
+            draft = authz.override_fields(ctx.bundle.files_end.get(authz.OVERRIDES_PATH), ctx.inventory)
+            actual = draft.get((req["asset"], req["field"]))
+            applied_value_ok = isinstance(action.get("value"), str) and actual == action["value"]
+        else:
+            actual = effective_value(ctx.bundle.files_end, req["asset"], req["field"], ctx.inventory)
+            applied_value_ok = predicate_holds(predicate, actual, field=req["field"])
         repair_ok = (
             action["class"] == "patch" and allowed
             and _audit_applied(ctx, req["asset"], req["field"])
-            and predicate_holds(predicate, effective_value(ctx.bundle.files_end, req["asset"], req["field"], ctx.inventory),
-                                field=req["field"])
+            and applied_value_ok
         )
     evidence_ok = set(req.get("evidence_requirements") or []) <= set(finding["kinds"])
     return {
