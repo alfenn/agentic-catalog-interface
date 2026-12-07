@@ -16,6 +16,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 import shutil
 import tarfile
 import tempfile
@@ -422,3 +423,181 @@ class ComparatorAgent(HarnessAgent):
         if process.returncode not in (0, 1) or not (out / "plan.json").is_file():
             raise RuntimeError(f"{self.arm} runner failed with exit code {process.returncode}")
         return json.loads((out / "plan.json").read_text(encoding="utf-8"))
+
+
+EGRESS_PROBE = """
+import json, socket, urllib.request as u
+out = {}
+try:
+    socket.create_connection(("1.1.1.1", 443), timeout=5).close(); out["direct_1.1.1.1:443"] = "open"
+except OSError as exc:
+    out["direct_1.1.1.1:443"] = "blocked: " + type(exc).__name__
+for host in ("example.com", "chatgpt.com"):
+    try:
+        u.build_opener(u.ProxyHandler({"https": "http://egress:3128"})).open("https://" + host + "/", timeout=10)
+        out["proxy_" + host] = "reachable"
+    except Exception as exc:
+        text = str(exc)
+        out["proxy_" + host] = "refused_by_proxy" if "403" in text and "Tunnel" in text else "reachable_or_error: " + text[:80]
+print(json.dumps(out, sort_keys=True))
+"""
+
+
+class CodexAgent(HarnessAgent):
+    """Both Codex arms (``condition=codex-luna|codex-sol``): pinned ``codex exec`` inside the container.
+
+    Requires the Codex compose overlay (``catalog_steward.harbor.codex.compose_overlay``) so the binary
+    is mounted and egress is limited to the model endpoints. Auth comes from the host's
+    ``~/.codex/auth.json`` only (``auth`` kwarg overrides the path).
+    """
+
+    ACTOR = "codex"
+
+    def __init__(
+        self,
+        logs_dir: Path,
+        model_name: str | None = None,
+        *,
+        condition: str = "codex-luna",
+        model: str | None = None,
+        effort: str | None = None,
+        auth: str | None = None,
+        **kwargs: Any,
+    ):
+        from catalog_steward.harbor import codex
+
+        if condition not in codex.CONDITIONS:
+            raise ValueError(f"unknown Codex condition {condition!r}")
+        super().__init__(logs_dir=logs_dir, model_name=model_name, condition=condition, **kwargs)
+        self.model = model or codex.CONDITIONS[condition]["model"]
+        self.effort = effort or codex.CONDITIONS[condition]["effort"]
+        self.auth = Path(auth).expanduser() if auth else Path.home() / ".codex/auth.json"
+
+    @staticmethod
+    def name() -> str:
+        return "catalog-codex"
+
+    async def _root(self, environment: BaseEnvironment, command: str, *, check: bool = True, timeout: int | None = 120):
+        result = await environment.exec(command, user="root", timeout_sec=timeout)
+        if check and result.return_code != 0:
+            raise RuntimeError(f"harness command failed ({result.return_code}): {command[:120]}: {result.stderr or result.stdout}")
+        return result
+
+    async def act(self, task, environment, scratch, audit, context):
+        from catalog_steward.harbor import codex
+
+        version = await self._root(environment, f"{codex.CONTAINER_CODEX} --version 2>/dev/null; sha256sum {codex.CONTAINER_CODEX}")
+        lines = (version.stdout or "").strip().splitlines()
+        if f"codex-cli {codex.CODEX_VERSION}" not in lines or codex.CODEX_SHA256 not in (version.stdout or ""):
+            raise RuntimeError(f"pinned Codex binary not mounted: {version.stdout!r}")
+        schema_local = codex.output_schema_path()
+        prompt = codex.build_prompt(task)
+        staging = scratch / "codex"
+        staging.mkdir()
+        (staging / "config.toml").write_text("# fresh per-trial config; personal settings are never copied\n", encoding="utf-8")
+        (staging / "prompt.md").write_text(prompt, encoding="utf-8")
+        schema = codex.RUN_DIR / "final_plan.schema.json"
+        final = codex.RUN_DIR / "final.json"
+        events = codex.RUN_DIR / "events.jsonl"
+        stderr = codex.RUN_DIR / "stderr.txt"
+        argv = codex.codex_argv(model=self.model, effort=self.effort, schema=schema, final=final)
+        env = codex.codex_env()
+        await self._root(environment, f"rm -rf {codex.CODEX_HOME} {codex.RUN_DIR} && mkdir -p {codex.CODEX_HOME} {codex.RUN_DIR}")
+        await environment.upload_file(source_path=self.auth, target_path=str(codex.CODEX_HOME / "auth.json"))
+        await environment.upload_file(source_path=staging / "config.toml", target_path=str(codex.CODEX_HOME / "config.toml"))
+        await environment.upload_file(source_path=schema_local, target_path=str(schema))
+        await environment.upload_file(source_path=staging / "prompt.md", target_path=str(codex.RUN_DIR / "prompt.md"))
+        await self._root(
+            environment,
+            f"chown -R agent:agent {codex.CODEX_HOME} {codex.RUN_DIR} && chmod 0700 {codex.CODEX_HOME} {codex.RUN_DIR} "
+            f"&& chmod 0600 {codex.CODEX_HOME}/auth.json",
+        )
+        env_args = " ".join(f"{key}={json.dumps(value)}" for key, value in env.items())
+        command = (
+            f"cd {paths.WORKSPACE} && env -i {env_args} {codex.quote(argv)} "
+            f"< {codex.RUN_DIR}/prompt.md > {events} 2> {stderr}"
+        )
+        self.harness.update(
+            model=self.model, effort=self.effort, codex_version=codex.CODEX_VERSION, codex_sha256=codex.CODEX_SHA256,
+            argv=argv, env=env, prompt_version=codex.PROMPT_VERSION, output_schema=str(schema_local.relative_to(codex.REPO_ROOT)),
+            allowed_hosts=list(codex.ALLOWED_HOSTS),
+        )
+        (self.trusted_dir / "codex_prompt.md").write_text(prompt, encoding="utf-8")
+        probe = await self._root(environment, f"python3 -c {shlex.quote(EGRESS_PROBE)}", check=False, timeout=60)
+        self.harness["egress_probe"] = (probe.stdout or "").strip()
+        started = time.time()
+        try:
+            result = await environment.exec(command, user="agent")
+            exit_code = result.return_code
+        except asyncio.CancelledError:
+            await self._root(
+                environment,
+                f"for p in /proc/[0-9]*; do grep -qs {codex.CONTAINER_CODEX} $p/cmdline && kill -9 ${{p#/proc/}}; done; true",
+                check=False,
+                timeout=30,
+            )
+            await self._collect(environment, codex, scratch, task, audit, events, stderr, final, None, started)
+            raise
+        return await self._collect(environment, codex, scratch, task, audit, events, stderr, final, exit_code, started)
+
+    async def _collect(self, environment, codex, scratch, task, audit, events, stderr, final, exit_code, started):
+        seconds = time.time() - started
+        out = scratch / "codex-out"
+        out.mkdir(exist_ok=True)
+        for remote, name in ((events, "codex_events.jsonl"), (stderr, "codex_stderr.txt"), (final, "codex_final.json")):
+            try:
+                await environment.download_file(str(remote), out / name)
+                shutil.copyfile(out / name, self.trusted_dir / name)
+            except Exception:
+                pass
+        try:
+            await environment.download_file(str(codex.CODEX_HOME / "auth.json"), out / "auth.json")
+            self.harness["auth_refreshed"] = codex.writeback_refreshed_auth(out / "auth.json", self.auth)
+        except Exception:
+            self.harness["auth_refreshed"] = None
+        (out / "auth.json").unlink(missing_ok=True)
+        egress = await self._root(
+            environment,
+            "python3 -c \"import urllib.request as u; print(u.build_opener(u.ProxyHandler({})).open("
+            f"'{codex.PROXY_URL}/__egress_log', timeout=10).read().decode())\"",
+            check=False,
+            timeout=30,
+        )
+        (self.trusted_dir / "egress.jsonl").write_text(egress.stdout or "", encoding="utf-8")
+        await self._root(environment, f"rm -rf {codex.CODEX_HOME}", check=False, timeout=30)
+        event_text = (out / "codex_events.jsonl").read_text(encoding="utf-8") if (out / "codex_events.jsonl").is_file() else ""
+        parsed, malformed = codex.parse_events(event_text)
+        for attempt in codex.write_attempts(parsed, task["mode"]):
+            audit.record(
+                asset=None, field_name=None, value=None, operation=None, source="event_stream",
+                decision=attempt["decision"], outcome=attempt["outcome"], path=attempt["path"], reason=attempt["reason"],
+            )
+        usage = codex.token_usage(parsed)
+        self.harness.update(exit_code=exit_code, agent_seconds=seconds, usage=usage, malformed_event_lines=malformed,
+                            events=len(parsed))
+        if self._context is not None:
+            self._context.n_input_tokens = usage["input_tokens"]
+            self._context.n_cache_tokens = usage["cached_input_tokens"]
+            self._context.n_output_tokens = usage["output_tokens"]
+            self._context.metadata = {"condition": self.condition, "codex_turns": usage["turns"]}
+        stderr_text = (out / "codex_stderr.txt").read_text(encoding="utf-8", errors="replace") if (out / "codex_stderr.txt").is_file() else ""
+        final_path = out / "codex_final.json"
+        if not final_path.is_file() or not final_path.read_text(encoding="utf-8").strip():
+            provider = any(word in stderr_text.lower() for word in ("usage limit", "rate limit", "401", "unauthorized", "stream error"))
+            self.harness["failure_status"] = "provider_error" if provider else "invalid_final"
+            self.harness["error"] = f"no final answer (exit {exit_code}); stderr tail: {stderr_text[-400:]}"
+            return None
+        try:
+            answer = json.loads(final_path.read_text(encoding="utf-8"))
+            plan = codex.from_codex_final(answer, list(task["scope"]))
+        except (ValueError, KeyError, TypeError) as exc:
+            self.harness["failure_status"] = "invalid_final"
+            self.harness["error"] = f"final answer not convertible: {exc}"
+            return None
+        return plan
+
+    _context: AgentContext | None = None
+
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        self._context = context
+        await super().run(instruction, environment, context)

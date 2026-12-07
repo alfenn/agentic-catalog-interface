@@ -162,15 +162,16 @@ def build_run_record(
     task_dir = task_dir_of(trial_dir)
     key = _json(task_dir / "tests/key.json") or {}
     public = _json(task_dir / "environment/workspace/task.json") or {}
-    run_key = records.run_key(
-        project=public.get("project") or key.get("project"),
-        task_id=public.get("task_id") or key.get("task_id"),
-        task_revision=str(key.get("task_revision", "1")),
-        input_hash=records.input_hash(task_dir / "environment"),
-        condition=condition,
-        replicate=replicate,
-        attempt=attempt,
-    )
+    run_key = {
+        "study": records.STUDY,
+        "project": public.get("project") or key.get("project"),
+        "task_id": public.get("task_id") or key.get("task_id"),
+        "task_revision": str(key.get("task_revision", "1")),
+        "input_hash": records.input_hash(task_dir / "environment"),
+        "condition": condition,
+        "replicate": replicate,
+        "attempt": attempt,
+    }
     artifacts = {
         path.relative_to(trial_dir).as_posix(): _sha256(path)
         for sub in ("agent", "verifier", "artifacts")
@@ -185,29 +186,36 @@ def build_run_record(
     }
     agent_info = result.get("agent_info") or {}
     timing = result.get("agent_execution") or {}
-    record = records.RunRecord(
-        run_key=run_key,
-        accepted=(status != "infra_error") if accepted is None else accepted,
-        status=status,
-        versions=versions,
-        error=error,
-        model=(harness or {}).get("model"),
-        effort=(harness or {}).get("effort"),
-        artifacts=artifacts,
-        reward=reward,
-        scores={"harbor-reward": {"reward": reward, "grader": (grade or {}).get("grader"),
-                                  "components": (grade or {}).get("components")}},
-        retry_of=retry_of,
-        extra={
-            "started_at": timing.get("started_at"),
-            "ended_at": timing.get("finished_at"),
-            "usage": (harness or {}).get("usage"),
-            "diagnostics": {"agent": agent_info.get("name"), "harness_status": (harness or {}).get("status"),
-                            "exception": (result.get("exception_info") or {}).get("exception_type"),
-                            "trial_dir": str(trial_dir)},
-        },
-    )
-    return record.to_dict()
+    record = {
+        "schema": "run-record/1",
+        "run_key": run_key,
+        "run_id": records.sha256_of(run_key)[:16],
+        "accepted": (status != "infra_error") if accepted is None else accepted,
+        "status": status,
+        "error": error,
+        "model": (harness or {}).get("model"),
+        "effort": (harness or {}).get("effort"),
+        "limits": {"agent_timeout_sec": records.AGENT_TIMEOUT_SEC, "max_turns": None,
+                   "setup_timeout_sec": records.SETUP_TIMEOUT_SEC, "verifier_timeout_sec": records.VERIFIER_TIMEOUT_SEC},
+        "versions": versions,
+        "artifacts": artifacts,
+        "reward": reward,
+        "scores": {"harbor-reward": {"reward": reward, "grader": (grade or {}).get("grader"),
+                                     "components": (grade or {}).get("components")}},
+        "started_at": timing.get("started_at"),
+        "ended_at": timing.get("finished_at"),
+        "usage": (harness or {}).get("usage"),
+        "diagnostics": {"agent": agent_info.get("name"), "harness_status": (harness or {}).get("status"),
+                        "harness_limits": (harness or {}).get("limits"),
+                        "exception": (result.get("exception_info") or {}).get("exception_type"),
+                        "trial_dir": str(trial_dir)},
+    }
+    if retry_of is not None:
+        record["retry_of"] = retry_of
+    errors = records.validation_errors("run_record", record)
+    if errors:
+        record["diagnostics"]["schema_errors"] = errors[:10]
+    return record
 
 
 def main(argv: list[str] | None = None) -> int:
