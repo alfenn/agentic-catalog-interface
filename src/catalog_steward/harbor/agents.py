@@ -147,9 +147,11 @@ class HarnessAgent(BaseAgent):
         model_name: str | None = None,
         *,
         condition: str | None = None,
-        replicate: int | str = 0,
-        attempt: int | str = 0,
+        replicate: int | str = 1,
+        attempt: int | str = 1,
         study: str = "final-v1",
+        task_revision: str | None = None,
+        input_hash: str | None = None,
         **kwargs: Any,
     ):
         super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
@@ -157,6 +159,8 @@ class HarnessAgent(BaseAgent):
         self.replicate = int(replicate)
         self.attempt = int(attempt)
         self.study = study
+        self.task_revision = task_revision
+        self.input_hash = input_hash
         self.stop = threading.Event()
         self.harness: dict[str, Any] = {}
 
@@ -180,6 +184,8 @@ class HarnessAgent(BaseAgent):
             "study": self.study,
             "project": task.get("project"),
             "task_id": task.get("task_id"),
+            "task_revision": self.task_revision,
+            "input_hash": self.input_hash,
             "condition": self.condition,
             "replicate": self.replicate,
             "attempt": self.attempt,
