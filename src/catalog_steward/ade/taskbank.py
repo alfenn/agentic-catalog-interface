@@ -56,11 +56,7 @@ class TaskBankError(RuntimeError):
     pass
 
 
-# resources ---------------------------------------------------------------------
-
-def ade_cache() -> Path:
-    return Path(os.environ.get("CATALOG_STEWARD_ADE_CACHE", Path.home() / ".cache/catalog-steward/ade"))
-
+# building ------------------------------------------------------------------------
 
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -70,58 +66,98 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def raw_database(project: str) -> Path:
-    path = ade_cache() / "db" / f"{project}.duckdb"
-    if not path.is_file():
-        raise TaskBankError(f"missing raw database {path}; download the ADE-bench 'databases' release")
-    actual = file_sha256(path)
-    if actual != RAW_SHA256[project]:
-        raise TaskBankError(f"{path} has SHA-256 {actual}, expected {RAW_SHA256[project]}")
-    return path
+def project_source(project: str) -> Path:
+    from catalog_steward.ade.resources import project_resources
 
+    return project_resources(project).source_dir
 
-def ade_project_source(project: str) -> Path:
-    path = ade_cache() / "src" / f"ade-bench-{ADE_COMMIT[:7]}" / "shared/projects/dbt" / project
-    if not (path / "dbt_project.yml").is_file():
-        raise TaskBankError(f"missing ADE-bench project source at {path}")
-    return path
-
-
-def dbt_packages(project: str) -> Path | None:
-    if not (ade_project_source(project) / "packages.yml").exists():
-        return None
-    configured = os.environ.get("CATALOG_STEWARD_DBT_PACKAGES")
-    root = Path(configured) if configured else ade_cache() / "dbt_packages" / project
-    if not root.is_dir():
-        raise TaskBankError(f"{project} needs installed dbt packages at {root} (run dbt deps once)")
-    return root
-
-
-def dbt_executable() -> str:
-    candidate = Path(sys.executable).with_name("dbt")
-    return str(candidate) if candidate.exists() else "dbt"
-
-
-# base project and catalog ------------------------------------------------------------
 
 def copy_tree(source: Path, destination: Path) -> None:
     def ignore(directory: str, names: list[str]) -> list[str]:
-        return [n for n in names if n in SKIP_PARTS or n.endswith((".duckdb", ".duckdb.wal"))]
+        return [n for n in names if n in SKIP_PARTS or n.endswith((".duckdb", ".duckdb.wal")) or n == ".git"]
 
     shutil.copytree(source, destination, ignore=ignore)
 
 
 def project_files(root: Path) -> dict[str, str]:
+    """Text files of a project tree, excluding build output, packages and warehouses."""
+
     files: dict[str, str] = {}
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root)
-        if path.is_dir() or set(relative.parts) & SKIP_PARTS or path.suffix in {".duckdb", ".wal"}:
+        if path.is_dir() or set(relative.parts) & SKIP_PARTS or relative.parts[0] == ".git":
             continue
-        if path.name == ".DS_Store" or relative.parts[0] == ".git":
+        if path.suffix in {".duckdb", ".wal"} or path.name == ".DS_Store":
             continue
         files[relative.as_posix()] = path.read_text(encoding="utf-8")
     return files
 
+
+def write_files(root: Path, files: Mapping[str, str]) -> None:
+    for relative, text in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class Built:
+    project_dir: Path
+    warehouse: Path
+    manifest: dict[str, Any]
+    tests: dict[str, str]
+    content_digest: str
+
+
+def build_tree(project: str, files: Mapping[str, str], destination: Path) -> Built:
+    """Build one task state (a full project file map) with the B1 builder.
+
+    The builder runs a full-refresh ``dbt run`` and then ``dbt test``; failing
+    data tests are recorded, not fatal. Afterwards the incremental branch is
+    compiled against the existing (read-only) relations so both branches are
+    known to compile.
+    """
+
+    from catalog_steward.ade import project as builder
+    from catalog_steward.ade.resources import load_resources, project_resources
+
+    resources = load_resources()
+    spec = project_resources(project, resources)
+    destination.mkdir(parents=True, exist_ok=True)
+    project_dir = destination / "project"
+    warehouse = destination / "warehouse.duckdb"
+    builder.prepare_project(spec.source_dir, project_dir, profile=spec.profile, packages=spec.packages,
+                            default_warehouse=str(warehouse.resolve()), threads=int(resources["build"]["threads"]))
+    for path in list(project_files(project_dir)):
+        if path != "profiles.yml":
+            (project_dir / path).unlink()
+    write_files(project_dir, {k: v for k, v in files.items() if k != "profiles.yml"})
+    try:
+        record = builder.build_dir(project=project, project_dir=project_dir, raw_database=spec.raw_database,
+                                   warehouse=warehouse, frozen_now=spec.frozen_now,
+                                   record_path=destination / builder.BUILD_RECORD)
+    except builder.BuildError as exc:
+        log = destination / "dbt_build.log"
+        tail = log.read_text(encoding="utf-8")[-3000:] if log.exists() else ""
+        raise TaskBankError(f"{exc}\n{tail}") from exc
+    result = subprocess.run([builder._dbt_executable(), "compile", "--no-use-colors"], cwd=project_dir,
+                            env=builder.dbt_environment(project_dir, warehouse), text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    if result.returncode != 0:
+        raise TaskBankError(f"incremental-branch compile failed in {project_dir}:\n{result.stdout[-3000:]}")
+    shutil.rmtree(project_dir / "logs", ignore_errors=True)
+    manifest = builder.load_manifest(project_dir)
+    return Built(project_dir=project_dir, warehouse=warehouse, manifest=manifest, tests=dict(record.tests),
+                 content_digest=record.warehouse_content_digest)
+
+
+def connect(warehouse: Path) -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect(str(warehouse), read_only=True)
+    con.execute("SET TimeZone = 'UTC'")
+    return con
+
+
+# base catalog ---------------------------------------------------------------------
 
 def base_catalog_path(project: str) -> Path:
     return CATALOGS_ROOT / project / "catalog.json"
@@ -148,62 +184,69 @@ def empty_overrides(project: str) -> str:
     return json.dumps({"version": "2.0", "project": project, "assets": {}}, indent=2) + "\n"
 
 
-@dataclass(frozen=True)
-class Built:
-    project_dir: Path
-    warehouse: Path
-    manifest: dict[str, Any]
-    log: str
+# Interim grain table for the stub catalog, used only until the B2 base catalog
+# (experiments/ade_suite/catalogs/<project>/catalog.json) exists. Each grain was
+# checked against the SQL and a uniqueness probe on the base build.
+_STUB_GRAINS = {
+    "helixops_saas": {
+        "stg_accounts": ["account_id"], "stg_invoice_line_items": ["line_item_id"], "stg_invoices": ["invoice_id"],
+        "stg_payments": ["payment_id"], "stg_plans": ["plan_id"], "stg_subscriptions": ["subscription_id"],
+        "stg_support_tickets": ["ticket_id"], "stg_users": ["user_id"], "stg_workspace_memberships": ["membership_id"],
+        "stg_workspace_usage_daily": ["usage_id"], "stg_workspaces": ["workspace_id"],
+        "int_account_billing_snapshot": ["account_id"], "int_account_daily_usage": ["account_id", "usage_date"],
+        "int_account_engagement": ["account_id"], "int_account_users": ["user_id"],
+        "int_account_workspaces": ["account_id"], "int_invoice_finance": ["invoice_id"],
+        "int_monthly_revenue_prep": ["account_id", "invoice_month"], "int_subscription_history": ["subscription_id"],
+        "int_support_sla": ["ticket_id"], "int_workspace_daily_metrics": ["usage_id"],
+        "int_workspace_roster": ["membership_id"], "dim_accounts": ["account_id"],
+        "fct_daily_account_usage": ["account_id", "usage_date"], "fct_monthly_revenue": ["account_id", "invoice_month"],
+        "fct_support_tickets": ["ticket_id"], "mart_account_360": ["account_id"], "mart_account_health": ["account_id"],
+    },
+    "airbnb": {
+        "src_hosts": ["HOST_ID"], "src_listings": ["LISTING_ID"], "src_reviews": [], "dim_hosts": ["HOST_ID"],
+        "dim_listings": ["LISTING_ID"], "dim_listings_hosts": ["LISTING_HOST_ID"], "dim_dates": ["DATE_ID"],
+        "fct_reviews": [], "daily_agg_reviews": ["REVIEW_DATE", "REVIEW_SENTIMENT"],
+        "mom_agg_reviews": ["AGGREGATION_DATE", "REVIEW_SENTIMENT"],
+        "wow_agg_reviews": ["AGGREGATION_DATE", "REVIEW_SENTIMENT"],
+        "monthly_agg_reviews": ["YEAR", "MONTH", "REVIEW_SENTIMENT"],
+    },
+}
 
 
-def build_project(project: str, project_dir: Path, *, warehouse: Path | None = None) -> Built:
-    """Full-refresh build of one task state from a fresh raw-database copy.
+def stub_catalog(project: str, manifest: dict[str, Any]) -> dict[str, Any]:
+    """Interim catalog v2 derived from the manifest (YAML descriptions and declared tests).
 
-    Data tests are not run here: a deliberately failing test is a witness.
-    After the build the incremental branch is compiled against the existing
-    relations so both branches are known to compile.
+    Owners are ``unknown`` (no repository evidence); models without YAML get a
+    neutral structural description. Replaced by the B2 catalog once it lands.
     """
 
-    packages = dbt_packages(project)
-    if packages is not None and not (project_dir / "dbt_packages").exists():
-        shutil.copytree(packages, project_dir / "dbt_packages")
-    db_file = project_dir / f"{project}.duckdb"
-    shutil.copyfile(raw_database(project), db_file)
-    os.chmod(db_file, 0o644)
-    env = dict(os.environ, DBT_SEND_ANONYMOUS_USAGE_STATS="false", TZ="UTC")
-    logs: list[str] = []
-    for args in (["run", "--full-refresh"], ["compile"], ["parse"]):
-        command = [dbt_executable(), *args, "--project-dir", ".", "--profiles-dir", "."]
-        result = subprocess.run(command, cwd=project_dir, env=env, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-        logs.append(f"$ dbt {' '.join(args)}\n{result.stdout}")
-        if result.returncode != 0:
-            raise TaskBankError(f"dbt {' '.join(args)} failed in {project_dir}:\n{result.stdout[-4000:]}")
-    manifest = json.loads((project_dir / "target/manifest.json").read_text(encoding="utf-8"))
-    if warehouse is not None:
-        shutil.move(str(db_file), warehouse)
-    else:
-        warehouse = db_file
-    return Built(project_dir=project_dir, warehouse=warehouse, manifest=manifest, log="\n".join(logs))
+    from catalog_steward.ade.project import model_nodes
 
-
-def run_dbt_test(project: str, project_dir: Path, warehouse: Path, select: str) -> list[dict[str, Any]]:
-    """Run selected data tests against a copy of a built warehouse and return their results."""
-
-    with tempfile.TemporaryDirectory(prefix="tb-test-") as tmp:
-        work = Path(tmp) / "project"
-        shutil.copytree(project_dir, work, symlinks=True,
-                        ignore=lambda d, n: [x for x in n if x.endswith(".duckdb") or x in {"target", "logs"}])
-        shutil.copyfile(warehouse, work / f"{project}.duckdb")
-        env = dict(os.environ, DBT_SEND_ANONYMOUS_USAGE_STATS="false", TZ="UTC")
-        command = [dbt_executable(), "test", "--select", select, "--project-dir", ".", "--profiles-dir", "."]
-        result = subprocess.run(command, cwd=work, env=env, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-        results_path = work / "target/run_results.json"
-        if not results_path.exists():
-            raise TaskBankError(f"dbt test produced no results:\n{result.stdout[-3000:]}")
-        results = json.loads(results_path.read_text(encoding="utf-8"))["results"]
-        return [{"unique_id": r["unique_id"], "status": r["status"], "failures": r.get("failures")}
-                for r in results]
-
-
+    tests: dict[str, dict[str, dict[str, Any]]] = {}
+    for node in manifest["nodes"].values():
+        meta = node.get("test_metadata") or {}
+        column = node.get("column_name")
+        if node["resource_type"] != "test" or not column or meta.get("name") not in {"not_null", "unique", "accepted_values"}:
+            continue
+        model = next((d for d in node["depends_on"]["nodes"] if d.startswith("model.")), None)
+        claim = True if meta["name"] != "accepted_values" else sorted((meta.get("kwargs", {}).get("arguments") or meta.get("kwargs", {})).get("values", []))
+        tests.setdefault(model, {}).setdefault(column, {})[meta["name"]] = claim
+    assets = []
+    for uid in model_nodes(manifest):
+        node = manifest["nodes"][uid]
+        name = node["name"]
+        parents = sorted(p.rsplit(".", 1)[-1] for p in node["depends_on"]["nodes"])
+        description = (node.get("description") or "").strip() or (
+            f"{name} model in {Path(node['original_file_path']).parent.name}, built from {', '.join(parents)}.")
+        columns = {}
+        for column, spec in sorted(node.get("columns", {}).items()):
+            columns[column] = {"description": spec.get("description") or None,
+                               "claims": {"not_null": None, "unique": None, "accepted_values": None}}
+        for column, claims in tests.get(uid, {}).items():
+            entry = columns.setdefault(column, {"description": None,
+                                                "claims": {"not_null": None, "unique": None, "accepted_values": None}})
+            entry["claims"].update(claims)
+        assets.append({"unique_id": uid, "name": name, "type": "model", "description": description,
+                       "owner": "unknown", "lifecycle": "active", "canonical": True, "replaced_by": None,
+                       "replaces": None, "grain": list(_STUB_GRAINS[project].get(name, [])), "columns": columns})
+    return {"version": "2.0", "project": project, "assets": assets}
