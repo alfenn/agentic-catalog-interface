@@ -302,3 +302,12 @@ The rule is fixed now and applied to contrast 1 (same model and effort), on v3 r
 Criterion 1 uses runs with complete traces. If trace coverage is below 90% of accepted runs in either arm, the claim is not made.
 
 If any criterion fails, the report says selectivity was not shown to help and names the criterion that failed. Fewer reads or fewer findings alone are never reported as a win.
+
+### 2026-12-07 (later): task-bank selection details
+
+Written after both banks were generated and validated, and before any model condition ran on a held-out task. No run output had been seen. Two selection rules were added by the generator (`taskbank-3`) beyond [case_reservation.md](final/case_reservation.md):
+
+- **Mechanism cap.** Within each (family, mode) cell, at most **2** held-out tasks share a mechanism class when the eligible pool has enough distinct candidates. This keeps one easy mechanism from filling a cell.
+- **Stable start states.** Each candidate's start state is built twice and rejected if the warehouse content digest differs. On HelixOps one grain candidate was rejected because a `row_number()` tie made `mart_account_360` nondeterministic, and the next-ranked candidate filled its cell.
+
+Only lifecycle tasks ship a task-local `history/`. Counts, seeds and bank hashes are in `experiments/ade_suite/taskbank/<project>/counts.json`; keys stay sealed under `.artifacts/` until after F3.
