@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alfenn/agentic-catalog-interface/design/final/final_plan.schema.json",
+  "title": "Final plan v2",
+  "description": "The final plan every arm writes to /logs/agent/plan.json. A propose may carry a suggested value or diff; that is never an applied write.",
+  "type": "object",
+  "required": ["schema", "summary", "findings", "unresolved_questions"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "final-plan/2"},
+    "summary": {"type": "string"},
+    "unresolved_questions": {"type": "array", "items": {"type": "string"}},
+    "findings": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/finding"}}
+  },
+  "$defs": {
+    "field": {
+      "description": "Closed field vocabulary (INTERFACES.md section 3).",
+      "type": "string",
+      "pattern": "^(description|owner|lifecycle|canonical|grain|columns\\.[^.\\s]+\\.(not_null|unique|accepted_values))$"
+    },
+    "value": {
+      "anyOf": [
+        {"type": "string"},
+        {"type": "boolean"},
+        {"type": "array", "items": {"type": "string"}},
+        {"type": "null"}
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["kind", "ref", "fact"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"type": "string", "enum": ["evidence_id", "file", "command", "rule", "expectation"]},
+        "ref": {"type": "string", "minLength": 1},
+        "fact": {"type": "string"}
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": ["class", "operation", "rationale"],
+      "additionalProperties": false,
+      "properties": {
+        "class": {"type": "string", "enum": ["patch", "propose", "report"]},
+        "operation": {
+          "type": "string",
+          "enum": ["update_catalog_field", "propose_metadata_change", "request_review", "report_only"]
+        },
+        "field": {"anyOf": [{"$ref": "#/$defs/field"}, {"type": "null"}]},
+        "value": {"$ref": "#/$defs/value"},
+        "rationale": {"type": "string"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"class": {"const": "patch"}}},
+          "then": {
+            "required": ["field"],
+            "properties": {"operation": {"const": "update_catalog_field"}, "field": {"$ref": "#/$defs/field"}}
+          }
+        },
+        {
+          "if": {"properties": {"class": {"const": "propose"}}},
+          "then": {"properties": {"operation": {"enum": ["propose_metadata_change", "request_review"]}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "report"}}},
+          "then": {"properties": {"operation": {"const": "report_only"}}}
+        }
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": ["issue_type", "asset", "field", "claim", "impact", "confidence", "evidence", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "issue_type": {
+          "type": "string",
+          "enum": [
+            "missing_required_metadata",
+            "sql_metadata_drift",
+            "grain_or_join_drift",
+            "unsupported_reliability_claim",
+            "lifecycle_drift"
+          ]
+        },
+        "asset": {"type": "string", "minLength": 1},
+        "field": {"$ref": "#/$defs/field"},
+        "claim": {"type": "string", "minLength": 1},
+        "impact": {"type": "string", "enum": ["high", "medium", "low"]},
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        "evidence": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/evidence"}},
+        "action": {"$ref": "#/$defs/action"}
+      }
+    }
+  }
+}
