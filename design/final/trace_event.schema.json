@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alfenn/agentic-catalog-interface/design/final/trace_event.schema.json",
+  "title": "Trace event v1",
+  "description": "One normalized trajectory event. Every key is present; missing values are null, never inferred. Unknown native events keep action \"unknown\".",
+  "type": "object",
+  "required": [
+    "run_id", "seq", "actor", "phase", "native_turn", "call_id", "action", "tool", "rule", "asset",
+    "evidence_id", "input_fp", "output_fp", "outcome", "error", "t_start", "t_end", "source"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {"$ref": "run_record.schema.json#/$defs/run_id"},
+    "seq": {"type": "integer", "minimum": 0},
+    "actor": {"type": "string", "enum": ["steward", "codex", "ci", "gx", "harness", "verifier"]},
+    "phase": {
+      "type": "string",
+      "enum": ["setup", "preload", "model", "retrieval", "probe", "decision", "write", "denial", "verification"]
+    },
+    "native_turn": {"type": ["integer", "null"], "minimum": 0},
+    "call_id": {"type": ["string", "null"]},
+    "action": {"type": "string", "minLength": 1},
+    "tool": {"type": ["string", "null"]},
+    "rule": {"type": ["string", "null"]},
+    "asset": {"type": ["string", "null"]},
+    "evidence_id": {"type": ["string", "null"]},
+    "input_fp": {"type": ["string", "null"]},
+    "output_fp": {"type": ["string", "null"]},
+    "outcome": {"type": ["string", "null"]},
+    "error": {"type": ["string", "null"]},
+    "t_start": {"type": ["number", "null"]},
+    "t_end": {"type": ["number", "null"]},
+    "source": {
+      "type": "object",
+      "required": ["artifact", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {"type": "string", "minLength": 1},
+        "line": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "detail": {"type": "object", "description": "Optional native payload fields kept for audit."}
+  }
+}
