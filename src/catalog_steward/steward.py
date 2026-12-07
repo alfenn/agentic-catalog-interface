@@ -66,6 +66,47 @@ class StewardResult:
         return payload
 
 
+def collect_bundle(
+    store: EvidenceStore,
+    scope: list[str],
+    *,
+    mode: str,
+    contract: dict[str, Any],
+    errors: list[str],
+    has_sql: Any = None,
+) -> list[EvidenceItem]:
+    """The eager evidence bundle: every bounded fact for every scoped asset, up front.
+
+    ``has_sql(asset)`` decides whether SQL evidence is read; the default is the midway
+    flat ``models/<asset>.sql`` layout.
+    """
+
+    project_dir = store.workspace.project_dir
+
+    def attempt(operation) -> None:
+        try:
+            operation()
+        except (FileNotFoundError, KeyError, ValueError) as exc:
+            errors.append(store.redact(str(exc)))
+
+    if has_sql is None:
+        has_sql = lambda asset: (project_dir / "models" / f"{asset}.sql").exists()  # noqa: E731
+    max_assets = int(contract["scope"]["max_assets"])
+    for asset in scope[:max_assets]:
+        attempt(lambda asset=asset: store.catalog_metadata(asset))
+        attempt(lambda asset=asset: store.dbt_schema(asset))
+        if has_sql(asset):
+            attempt(lambda asset=asset: store.model_sql(asset))
+            attempt(lambda asset=asset: store.sql_facts(asset))
+        if (project_dir / "target/manifest.json").exists():
+            attempt(lambda asset=asset: store.manifest_node(asset))
+            attempt(lambda asset=asset: store.lineage(asset, max_hops=1))
+            attempt(lambda asset=asset: store.profile_model(asset))
+    if mode == "change_review":
+        attempt(store.change_diff)
+    return store.items
+
+
 class StewardRun:
     def __init__(
         self,
@@ -86,29 +127,15 @@ class StewardRun:
     def collect_evidence(self) -> list[EvidenceItem]:
         """Systematically collect bounded facts without using evaluation labels."""
 
-        max_assets = int(self.contract["scope"]["max_assets"])
-        scope = self.episode["asset_scope"][:max_assets]
-        for asset in scope:
-            self._try(lambda asset=asset: self.store.catalog_metadata(asset))
-            self._try(lambda asset=asset: self.store.dbt_schema(asset))
-            if (self.workspace.project_dir / "models" / f"{asset}.sql").exists():
-                self._try(lambda asset=asset: self.store.model_sql(asset))
-                self._try(lambda asset=asset: self.store.sql_facts(asset))
-            if (self.workspace.project_dir / "target/manifest.json").exists():
-                self._try(lambda asset=asset: self.store.manifest_node(asset))
-                self._try(lambda asset=asset: self.store.lineage(asset, max_hops=1))
-                self._try(lambda asset=asset: self.store.profile_model(asset))
-        if self.episode["mode"] == "change_review":
-            self._try(self.store.change_diff)
-        return self.store.items
+        return collect_bundle(
+            self.store,
+            self.episode["asset_scope"],
+            mode=self.episode["mode"],
+            contract=self.contract,
+            errors=self.bundle_errors,
+        )
 
-    def _try(self, operation) -> None:
-        try:
-            operation()
-        except (FileNotFoundError, KeyError, ValueError) as exc:
-            self.bundle_errors.append(self.store.redact(str(exc)))
-
-    def run(self, model: ChatModel, *, max_turns: int = 12) -> StewardResult:
+    def run(self, model: ChatModel, *, max_turns: int | None = 12) -> StewardResult:
         evidence = self.collect_evidence()
         prompt = self._prompt(evidence)
         session = AgentSession(
