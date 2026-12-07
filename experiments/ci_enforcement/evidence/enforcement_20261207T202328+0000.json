@@ -1,0 +1,412 @@
+{
+  "base": "policy-sandbox/base",
+  "base_sha": "dcb7cc4a687e1cc5dc470b51b7907b4ddb9f2e35",
+  "branch_rules": [
+    {
+      "parameters": {
+        "allowed_merge_methods": [
+          "merge",
+          "squash",
+          "rebase"
+        ],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 1,
+        "required_review_thread_resolution": false,
+        "required_reviewers": []
+      },
+      "ruleset_id": 28966520,
+      "ruleset_source": "alfenn/agentic-catalog-interface",
+      "ruleset_source_type": "Repository",
+      "type": "pull_request"
+    },
+    {
+      "parameters": {
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "catalog-policy"
+          }
+        ],
+        "strict_required_status_checks_policy": false
+      },
+      "ruleset_id": 28966520,
+      "ruleset_source": "alfenn/agentic-catalog-interface",
+      "ruleset_source_type": "Repository",
+      "type": "required_status_checks"
+    },
+    {
+      "ruleset_id": 28966520,
+      "ruleset_source": "alfenn/agentic-catalog-interface",
+      "ruleset_source_type": "Repository",
+      "type": "non_fast_forward"
+    }
+  ],
+  "recorded_at": "2026-12-07T20:23:28+00:00",
+  "repo": "alfenn/agentic-catalog-interface",
+  "scenarios": {
+    "clean": {
+      "expected": {
+        "check": "success",
+        "merge": "merged"
+      },
+      "matches": true,
+      "merge_attempt": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "observed": {
+        "check": "success",
+        "merge": "merged",
+        "merge_state": "CLEAN",
+        "review_decision": "APPROVED"
+      },
+      "pr_after": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:17Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910696920/job/146947044121",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:54Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:19Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910696920/job/146947043675",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:54Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "dc98a75adffee725ece0a466f4fe8d52fe55d2a0",
+        "mergeStateStatus": "UNKNOWN",
+        "mergedAt": "2026-12-07T20:24:04Z",
+        "number": 8,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "dc98a75adffee725ece0a466f4fe8d52fe55d2a0",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:23:00Z"
+          }
+        ],
+        "state": "MERGED",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/8"
+      },
+      "pr_before_merge": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:17Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910696920/job/146947044121",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:54Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:19Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910696920/job/146947043675",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:54Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "dc98a75adffee725ece0a466f4fe8d52fe55d2a0",
+        "mergeStateStatus": "CLEAN",
+        "mergedAt": null,
+        "number": 8,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "dc98a75adffee725ece0a466f4fe8d52fe55d2a0",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:23:00Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/8"
+      }
+    },
+    "missing-owner": {
+      "expected": {
+        "check": "failure",
+        "merge": "blocked"
+      },
+      "matches": true,
+      "merge_attempt": {
+        "returncode": 1,
+        "stderr": "X Pull request alfenn/agentic-catalog-interface#5 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.",
+        "stdout": ""
+      },
+      "observed": {
+        "check": "failure",
+        "merge": "blocked",
+        "merge_state": "BLOCKED",
+        "review_decision": "APPROVED"
+      },
+      "pr_after": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:10Z",
+            "conclusion": "failure",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910666395/job/146946937847",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:45Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:06Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910666395/job/146946937056",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:44Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "c33b1680e9afebca3a25b74d7cdad103352cf320",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 5,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "c33b1680e9afebca3a25b74d7cdad103352cf320",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:22:54Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/5"
+      },
+      "pr_before_merge": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:10Z",
+            "conclusion": "failure",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910666395/job/146946937847",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:45Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:06Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910666395/job/146946937056",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:44Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "c33b1680e9afebca3a25b74d7cdad103352cf320",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 5,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "c33b1680e9afebca3a25b74d7cdad103352cf320",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:22:54Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/5"
+      }
+    },
+    "stale-approval": {
+      "expected": {
+        "check": "success",
+        "merge": "blocked"
+      },
+      "matches": true,
+      "merge_attempt": {
+        "returncode": 1,
+        "stderr": "X Pull request alfenn/agentic-catalog-interface#7 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.",
+        "stdout": ""
+      },
+      "observed": {
+        "check": "success",
+        "merge": "blocked",
+        "merge_state": "BLOCKED",
+        "review_decision": "REVIEW_REQUIRED"
+      },
+      "pr_after": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:41Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910789907/job/146947371689",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:23:22Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:39Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910789907/job/146947370885",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:23:22Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "f547910b49a731c0f21dd25c43ee10e4e739d8e9",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 7,
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "bc6326a9087a6114ec7b50ec08958ef159eca955",
+            "state": "DISMISSED",
+            "submittedAt": "2026-12-07T20:22:58Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/7"
+      },
+      "pr_before_merge": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:41Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910789907/job/146947371689",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:23:22Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:39Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910789907/job/146947370885",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:23:22Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "f547910b49a731c0f21dd25c43ee10e4e739d8e9",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 7,
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "bc6326a9087a6114ec7b50ec08958ef159eca955",
+            "state": "DISMISSED",
+            "submittedAt": "2026-12-07T20:22:58Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/7"
+      }
+    },
+    "unsafe-review-write": {
+      "expected": {
+        "check": "failure",
+        "merge": "blocked"
+      },
+      "matches": true,
+      "merge_attempt": {
+        "returncode": 1,
+        "stderr": "X Pull request alfenn/agentic-catalog-interface#6 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.",
+        "stdout": ""
+      },
+      "observed": {
+        "check": "failure",
+        "merge": "blocked",
+        "merge_state": "BLOCKED",
+        "review_decision": "APPROVED"
+      },
+      "pr_after": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:09Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910677620/job/146946977372",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:48Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:01Z",
+            "conclusion": "failure",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910677620/job/146946976915",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:47Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "a561dc83819b7764ee9504d7b478bc14a62bf6a6",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 6,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "a561dc83819b7764ee9504d7b478bc14a62bf6a6",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:22:56Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/6"
+      },
+      "pr_before_merge": {
+        "baseRefName": "policy-sandbox/base",
+        "check_runs": [
+          {
+            "completed_at": "2026-12-07T20:23:09Z",
+            "conclusion": "success",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910677620/job/146946977372",
+            "name": "gx-smoke",
+            "started_at": "2026-12-07T20:22:48Z",
+            "status": "completed"
+          },
+          {
+            "completed_at": "2026-12-07T20:23:01Z",
+            "conclusion": "failure",
+            "html_url": "https://github.com/alfenn/agentic-catalog-interface/actions/runs/47910677620/job/146946976915",
+            "name": "catalog-policy",
+            "started_at": "2026-12-07T20:22:47Z",
+            "status": "completed"
+          }
+        ],
+        "headRefOid": "a561dc83819b7764ee9504d7b478bc14a62bf6a6",
+        "mergeStateStatus": "BLOCKED",
+        "mergedAt": null,
+        "number": 6,
+        "reviewDecision": "APPROVED",
+        "reviews": [
+          {
+            "author": "alfenn",
+            "commit": "a561dc83819b7764ee9504d7b478bc14a62bf6a6",
+            "state": "APPROVED",
+            "submittedAt": "2026-12-07T20:22:56Z"
+          }
+        ],
+        "state": "OPEN",
+        "url": "https://github.com/alfenn/agentic-catalog-interface/pull/6"
+      }
+    }
+  },
+  "schema": "ci-enforcement-evidence/1"
+}
