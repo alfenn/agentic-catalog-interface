@@ -908,10 +908,12 @@ def check_root(
 def scan_images(
     directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport,
     prune: bool = False,
+    prune_every: int = 4,
 ) -> list[str]:
     problems = []
     base_layers: dict[str, int] = {}
-    for directory in directories:
+    for index, directory in enumerate(directories, start=1):
+        print(f"[{index}/{len(directories)}] {directory.name}", file=sys.stderr, flush=True)
         project = json.loads((directory / "environment" / "public" / "task.json").read_text(encoding="utf-8"))["project"]
         base = project_image(project, platform)
         pinned = (directory / "environment" / "Dockerfile").read_text(encoding="utf-8").splitlines()[0].split()[1]
@@ -940,7 +942,7 @@ def scan_images(
             report.images_scanned += 1
         finally:
             subprocess.run(["docker", "image", "rm", "-f", tag], check=False, capture_output=True)
-            if prune:
+            if prune and (index % prune_every == 0 or index == len(directories)):
                 prune_task_build_cache()
     return problems
 
