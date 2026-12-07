@@ -36,7 +36,7 @@ import yaml
 
 from catalog_steward.config import REPO_ROOT
 
-GENERATOR_VERSION = "taskbank-2"
+GENERATOR_VERSION = "taskbank-3"
 TASK_REVISION = "r1"
 STUDY = "final-v1"
 SEED = 20261203
@@ -644,6 +644,11 @@ def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Bui
             builds[label] = reuse_base
         else:
             builds[label] = build_tree(spec.project, files, workdir / label)
+            if label == "start":
+                repro = build_tree(spec.project, files, workdir / "start-repro")
+                shutil.rmtree(workdir / "start-repro", ignore_errors=True)
+                if repro.content_digest != builds[label].content_digest:
+                    raise TaskBankError("start warehouse content is not reproducible across rebuilds")
     states = {label: StateView(files=dict(files), warehouse=builds[label].warehouse, tests=builds[label].tests,
                                manifest=builds[label].manifest)
               for label, files in (("start", start), ("base", base_state)) if files is not None}
