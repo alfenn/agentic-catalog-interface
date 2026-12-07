@@ -9,6 +9,7 @@ or owner, or a proposed catalog edit drops an existing owner.
 
 from __future__ import annotations
 
+import json
 import random
 
 import yaml
@@ -189,5 +190,5 @@ def _yaml_set_description(text: str, model: str, description: str) -> str:
     lines = text.splitlines(keepends=True)
     start = next(i for i, l in enumerate(lines) if re.match(rf"^(\s*)- name:\s*{re.escape(model)}\s*$", l))
     indent = " " * (len(lines[start]) - len(lines[start].lstrip()) + 2)
-    return "".join(lines[:start + 1] + [f"{indent}description: {yaml.safe_dump(description, width=10**6).strip()}\n"]
+    return "".join(lines[:start + 1] + [f"{indent}description: {json.dumps(description)}\n"]
                    + lines[start + 1:])

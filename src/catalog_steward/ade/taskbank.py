@@ -49,6 +49,7 @@ HELD_OUT_CLEAN = {"remediation": 6, "change_review": 6}
 ARTIFACTS = REPO_ROOT / ".artifacts/taskbank"
 COUNTS_ROOT = REPO_ROOT / "experiments/ade_suite/taskbank"
 CATALOGS_ROOT = REPO_ROOT / "experiments/ade_suite/catalogs"
+MAX_PER_MECHANISM = 2  # held-out cells per (family, mode) sharing a mechanism class (B3 addition to A3)
 SKIP_PARTS = {"target", "dbt_packages", "logs", ".user.yml"}
 
 
@@ -906,10 +907,14 @@ class Generator:
         layers_available = {self.layer(c) for c in ranked}
         chosen: list = []
         targets: Counter = Counter(used_targets or {})
+        mechanisms: Counter = Counter()
         for candidate in ranked:
             if len(chosen) == count:
                 break
             if purpose == "heldout" and targets[candidate.target] >= 2:
+                continue
+            if purpose == "heldout" and mechanisms[candidate.mechanism] >= MAX_PER_MECHANISM and len(
+                    {c.mechanism for c in ranked}) * MAX_PER_MECHANISM >= count:
                 continue
             layers = {self.layer(m.candidate) for m in chosen}
             if (purpose == "heldout" and len(chosen) == count - 1 and len(layers_available) > 1
@@ -922,6 +927,7 @@ class Generator:
             m.rank = self.rank(candidate, purpose)
             chosen.append(m)
             targets[candidate.target] += 1
+            mechanisms[candidate.mechanism] += 1
         if len(chosen) < count:
             raise TaskBankError(f"only {len(chosen)} of {count} tasks could be built from {len(pool)} candidates")
         return chosen
