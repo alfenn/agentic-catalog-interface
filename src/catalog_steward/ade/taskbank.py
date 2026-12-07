@@ -1108,6 +1108,63 @@ def bank_tasks(project: str, root: Path = ARTIFACTS) -> list[PackagingTask]:
     return tasks
 
 
+AUDIT_ROOT = REPO_ROOT / ".artifacts/taskbank_audit"
+
+AUDIT_BRIEF = """# Blind key audit: {task_id}
+
+You are auditing one sealed task key, without access to the generator, the oracle plan or other tasks.
+
+- `public/` is exactly what the agent under test receives (`task.json`, `instruction.md`, `project/`, and
+  `change.diff` or `history/` when present).
+- `key.json` is the sealed answer key; `witness.json` is its machine-checkable witness.
+
+Using only `public/` (and read-only queries against a pristine build of `public/project`), decide:
+
+1. Is every required finding in the key a real catalog hygiene issue that the public material supports?
+2. Is any required finding unsupported, mislabelled (asset, field, issue type) or ambiguous?
+3. Would a competent steward plausibly report an in-scope issue the key does not require and the clean audit
+   does not tolerate (a missing requirement)?
+4. Does the witness establish the issue independently of the key's wording?
+
+Return JSON: {{"task_id": "{task_id}", "verdict": "valid" | "invalid" | "ambiguous",
+"unsupported_requirements": [], "missing_requirements": [], "notes": ""}}.
+"""
+
+
+def export_audit(project: str, bank_root: Path = ARTIFACTS, out_root: Path = AUDIT_ROOT) -> dict[str, Any]:
+    """Export one blind-auditor packet per held-out task: public material, sealed key and witness only."""
+
+    from catalog_steward import records
+
+    root = bank_root / project
+    bank = json.loads((root / "bank.json").read_text(encoding="utf-8"))
+    out = out_root / project
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    index = []
+    for entry in bank["tasks"]:
+        if entry["dev"]:
+            continue
+        task_id = entry["task_id"]
+        source = root / task_id
+        if records.input_hash(source / "public") != entry["input_hash"]:
+            raise TaskBankError(f"{task_id}: public material does not match bank.json")
+        if file_sha256(source / "private/key.json") != entry["key_sha256"]:
+            raise TaskBankError(f"{task_id}: key does not match bank.json")
+        packet = out / task_id
+        shutil.copytree(source / "public", packet / "public", symlinks=True)
+        key = json.loads((source / "private/key.json").read_text(encoding="utf-8"))
+        shutil.copyfile(source / "private/key.json", packet / "key.json")
+        (packet / "witness.json").write_text(json.dumps(key["witness"], indent=2) + "\n", encoding="utf-8")
+        (packet / "AUDIT.md").write_text(AUDIT_BRIEF.format(task_id=task_id), encoding="utf-8")
+        index.append({"task_id": task_id, "input_hash": entry["input_hash"], "key_sha256": entry["key_sha256"]})
+    manifest = {"schema": "taskbank-audit/1", "project": project, "bank_sha256": bank["summary"]["bank_sha256"],
+                "tasks": index}
+    (out / "audit.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return {"project": project, "out": str(out), "tasks": len(index), "bank_sha256": manifest["bank_sha256"]}
+
+
 def default_workdir() -> Path:
     return Path(os.environ.get("CATALOG_STEWARD_TASKBANK_WORK", Path.home() / ".capy/work/taskbank"))
 
@@ -1124,7 +1181,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("eligible", "list eligible candidate counts per cell"),
                        ("generate", "select, materialize and write the bank"),
-                       ("validate", "rebuild every task and re-verify witnesses, keys and oracle plans")):
+                       ("validate", "rebuild every task and re-verify witnesses, keys and oracle plans"),
+                       ("export-audit", "export blind key-audit packets for every held-out task")):
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("projects", nargs="*", metavar="PROJECT", help="helixops_saas and/or airbnb (default both)")
         cmd.add_argument("--workdir", type=Path, default=default_workdir())
@@ -1137,7 +1195,9 @@ def main(argv: list[str] | None = None) -> int:
     args.workdir.mkdir(parents=True, exist_ok=True)
     status = 0
     for project in args.projects or PROJECTS:
-        if args.command == "eligible":
+        if args.command == "export-audit":
+            print(json.dumps(export_audit(project, args.out), indent=2))
+        elif args.command == "eligible":
             generator = Generator(project, args.workdir, log=lambda *_: None)
             counts = Counter(f"{c.family}/{c.mode}" for c in generator.candidates)
             print(json.dumps({"project": project, "eligible": dict(sorted(counts.items()))}, indent=2))

@@ -144,6 +144,32 @@ def _cached(project: str) -> bool:
         return False
 
 
+def test_export_audit_ships_only_public_material_key_and_witness(tmp_path):
+    from catalog_steward import records
+
+    root = tmp_path / "bank/helixops_saas"
+    entries = []
+    for task_id, dev in (("t_dev", True), ("t_held", False)):
+        public, private = root / task_id / "public", root / task_id / "private"
+        (public / "project").mkdir(parents=True)
+        (public / "task.json").write_text("{}\n")
+        (public / "project/a.sql").write_text("select 1\n")
+        private.mkdir()
+        (private / "key.json").write_text(json.dumps({"task_id": task_id, "witness": {"kind": "file_fact"}}))
+        (private / "oracle_plan.json").write_text("{}")
+        entries.append({"task_id": task_id, "dev": dev, "input_hash": records.input_hash(public),
+                        "key_sha256": tb.file_sha256(private / "key.json")})
+    (root / "bank.json").write_text(json.dumps({"summary": {"bank_sha256": "x"}, "tasks": entries}))
+    report = tb.export_audit("helixops_saas", tmp_path / "bank", tmp_path / "audit")
+    packet = tmp_path / "audit/helixops_saas/t_held"
+    assert report["tasks"] == 1 and not (tmp_path / "audit/helixops_saas/t_dev").exists()
+    assert sorted(p.name for p in packet.iterdir()) == ["AUDIT.md", "key.json", "public", "witness.json"]
+    assert json.loads((packet / "witness.json").read_text()) == {"kind": "file_fact"}
+    (root / "t_held/public/project/a.sql").write_text("select 2\n")
+    with pytest.raises(tb.TaskBankError):
+        tb.export_audit("helixops_saas", tmp_path / "bank", tmp_path / "audit")
+
+
 def test_public_helixops_dev_task_end_to_end(tmp_path):
     """The PLAN.md dev example: account-only grain on fct_monthly_revenue (432 rows, 90 accounts, 432 pairs)."""
 
