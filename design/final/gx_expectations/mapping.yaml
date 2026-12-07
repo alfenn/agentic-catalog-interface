@@ -9,8 +9,12 @@ engine:
   pandas: "3.1.2"
   duckdb: "1.5.6"
   path: >-
-    read_only DuckDB connection -> bounded, deterministically ordered projection
-    (ORDER BY every projected column, NULLS LAST; LIMIT row_cap + 1) -> pandas
+    read_only DuckDB connection (TimeZone UTC) -> bounded, deterministically ordered
+    projections (ORDER BY every projected column ASC NULLS LAST; LIMIT row_cap + 1;
+    more than row_cap rows => truncated): one row projection of the union of key
+    columns for unique/grain expectations, and one SELECT DISTINCT projection per
+    column for not_null/accepted_values (a NULL or out-of-set value is visible among
+    distinct values; counts are then distinct-value counts) -> pandas
     DataFrame -> ephemeral GX context, pandas datasource, dataframe asset, whole-
     dataframe batch definition -> ValidationDefinition.run. The DuckDB SQLAlchemy
     path is not used.

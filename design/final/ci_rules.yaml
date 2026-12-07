@@ -132,9 +132,10 @@ rules:
   - id: CI-GRAIN-001
     title: Declared grain vs outermost GROUP BY
     checks: >-
-      When the outermost query aggregates, the declared catalog grain equals its GROUP
-      BY column set. A mismatch is not proof of drift (functional dependencies, fanout
-      need data), so it only routes to review.
+      When the outermost query aggregates, the declared catalog grain is a subset of
+      its GROUP BY column set (a strict subset is plausible through functional
+      dependencies). A grain column outside the GROUP BY is not proof of drift without
+      data, so it only routes to review.
     inputs: [catalog, compiled_sql]
     issue_type: grain_or_join_drift
     field: grain

@@ -116,7 +116,8 @@ class Workspace:
 
     def in_scope(self) -> list[str]:
         if not self.scope:
-            return sorted(self.models())
+            root = self.manifest.get("metadata", {}).get("project_name")
+            return sorted(uid for uid, node in self.models().items() if not root or node.get("package_name") == root)
         resolved = []
         for item in self.scope:
             uid = self.resolve(item)
@@ -875,8 +876,9 @@ class CiRules:
                          "no declared grain" if not grain else "outermost query does not aggregate")
         else:
             declared = sorted(str(column).lower() for column in (grain if isinstance(grain, list) else [grain]))
-            if declared == facts["group_by"]:
-                self._record("CI-GRAIN-001", asset, "pass", f"grain {declared} = GROUP BY")
+            if set(declared) <= set(facts["group_by"]):
+                relation = "=" if declared == facts["group_by"] else "subset of"
+                self._record("CI-GRAIN-001", asset, "pass", f"grain {declared} {relation} GROUP BY {facts['group_by']}")
             else:
                 self._record("CI-GRAIN-001", asset, "fail", f"declared grain {declared} vs GROUP BY {facts['group_by']}",
                              [{"kind": "rule", "ref": "CI-GRAIN-001", "fact": f"declared grain {declared}; outermost GROUP BY {facts['group_by']}"},
@@ -1207,18 +1209,41 @@ def validate_asset(workspace: Workspace, asset: str, expectations: list[Expectat
         connection.close()
 
 
+def _projections(expectations: list[Expectation]) -> list[tuple[str, list[str], list[Expectation]]]:
+    """Group expectations into bounded projections.
+
+    Uniqueness and grain need whole rows of their key columns; not_null and
+    accepted_values only need each column's distinct values, which usually cover
+    the whole relation within the row cap.
+    """
+
+    rows = [item for item in expectations if item.kind in {"unique", "grain"}]
+    groups: list[tuple[str, list[str], list[Expectation]]] = []
+    if rows:
+        columns = sorted({column for item in rows for column in item.columns}, key=str.lower)
+        groups.append(("rows", columns, rows))
+    distinct: dict[str, list[Expectation]] = {}
+    for item in expectations:
+        if item.kind in {"not_null", "accepted_values"}:
+            distinct.setdefault(item.columns[0], []).append(item)
+    for column in sorted(distinct, key=str.lower):
+        groups.append(("distinct", [column], distinct[column]))
+    return groups
+
+
 def _validate_relation(connection: Any, asset: str, relation: str, expectations: list[Expectation],
                        row_cap: int, trace: Trace) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     started = time.time()
     try:
         described = connection.execute(f"DESCRIBE {relation}").fetchall()
+        total = int(connection.execute(f"SELECT count(*) FROM {relation}").fetchone()[0])
     except Exception as exc:
         message = f"{type(exc).__name__}: {exc}"
         trace.event("probe", "describe_relation", outcome="error", asset=asset, tool="duckdb", error=message,
                     t_start=started, t_end=time.time())
         return {"relation": relation, "error": message}, {
             item.expectation_id: {"status": "error", "error": message} for item in expectations}
-    available = {str(row[0]).lower(): str(row[0]) for row in described}
+    available = {str(row[0]).lower() for row in described}
     results: dict[str, dict[str, Any]] = {}
     runnable = []
     for expectation in expectations:
@@ -1229,74 +1254,77 @@ def _validate_relation(connection: Any, asset: str, relation: str, expectations:
         else:
             runnable.append(expectation)
     trace.event("probe", "describe_relation", outcome="ok", asset=asset, tool="duckdb",
-                t_start=started, t_end=time.time(), columns=len(available))
-    columns = sorted({column for expectation in runnable for column in expectation.columns}, key=str.lower)
-    if not runnable:
-        return {"relation": relation, "columns": [], "row_cap": row_cap, "rows_fetched": 0}, results
-    projection = ", ".join(f"{_quote(column)} AS {_quote(column)}" for column in columns)
-    order = ", ".join(f"{_quote(column)} ASC NULLS LAST" for column in columns)
-    query = f"SELECT {projection} FROM {relation} ORDER BY {order} LIMIT {row_cap + 1}"
-    count_query = f"SELECT count(*) FROM {relation}"
-    sample: dict[str, Any] = {"relation": relation, "columns": columns, "row_cap": row_cap,
-                              "order_by": columns, "query": query}
-    started = time.time()
-    try:
-        total = int(connection.execute(count_query).fetchone()[0])
-        frame = connection.execute(query).df()
-    except Exception as exc:
-        message = f"{type(exc).__name__}: {exc}"
-        trace.event("probe", "bounded_projection", outcome="error", asset=asset, tool="duckdb",
-                    error=message, t_start=started, t_end=time.time())
-        sample["error"] = message
-        results.update({item.expectation_id: {"status": "error", "error": message} for item in runnable})
-        return sample, results
-    truncated = len(frame) > row_cap
-    frame = frame.iloc[:row_cap].reset_index(drop=True)
-    sample.update({"relation_rows": total, "rows_fetched": len(frame), "truncated": truncated,
-                   "coverage": round(len(frame) / total, 6) if total else 1.0})
-    trace.event("probe", "bounded_projection", outcome="truncated" if truncated else "complete", asset=asset,
-                tool="duckdb", t_start=started, t_end=time.time(),
-                input_fp=_sha256(query.encode("utf-8"))[:16], rows=len(frame), relation_rows=total)
-
-    started = time.time()
-    try:
-        gx_results = _run_gx(asset, runnable, frame)
-    except Exception as exc:
-        message = f"{type(exc).__name__}: {exc}"
-        trace.event("verification", "gx_validation_run", outcome="error", asset=asset, tool="great_expectations",
-                    error=message, t_start=started, t_end=time.time())
-        results.update({item.expectation_id: {"status": "error", "error": message} for item in runnable})
-        return sample, results
-    for expectation in runnable:
-        result = gx_results.get(_gx_key(expectation))
-        if result is None:
-            results[expectation.expectation_id] = {"status": "error", "error": "no GX result for expectation"}
+                t_start=started, t_end=time.time(), columns=len(available), relation_rows=total)
+    sample: dict[str, Any] = {"relation": relation, "relation_rows": total, "row_cap": row_cap, "projections": []}
+    for index, (kind, columns, members) in enumerate(_projections(runnable)):
+        quoted = ", ".join(f"{_quote(column)} AS {_quote(column)}" for column in columns)
+        order = ", ".join(f"{_quote(column)} ASC NULLS LAST" for column in columns)
+        select = "SELECT DISTINCT" if kind == "distinct" else "SELECT"
+        query = f"{select} {quoted} FROM {relation} ORDER BY {order} LIMIT {row_cap + 1}"
+        projection: dict[str, Any] = {"index": index, "kind": kind, "columns": columns, "order_by": columns,
+                                      "query": query}
+        sample["projections"].append(projection)
+        started = time.time()
+        try:
+            frame = connection.execute(query).df()
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            trace.event("probe", "bounded_projection", outcome="error", asset=asset, tool="duckdb",
+                        error=message, t_start=started, t_end=time.time())
+            projection["error"] = message
+            results.update({item.expectation_id: {"status": "error", "error": message, "projection": index}
+                            for item in members})
             continue
-        error = _gx_error(result)
-        payload = result.result or {}
-        record: dict[str, Any] = {
-            "element_count": payload.get("element_count"),
-            "unexpected_count": payload.get("unexpected_count"),
-            "unexpected_percent": payload.get("unexpected_percent"),
-            "missing_count": payload.get("missing_count"),
-        }
-        if error is not None:
-            record.update(status="error", error=error)
-        elif not result.success and (payload.get("unexpected_count") or 0) > 0:
-            record["status"] = "fail"
-            record["unexpected_value_fps"] = sorted(
-                {_value_fp(item.get("value")) for item in payload.get("partial_unexpected_counts") or []})
-        elif result.success:
-            record["status"] = "inconclusive" if truncated else "pass"
-        else:
-            record.update(status="error", error="GX reported failure without counterexamples")
-        results[expectation.expectation_id] = record
-        trace.event("verification", "gx_expectation", outcome=record["status"], asset=asset,
-                    tool="great_expectations", rule=expectation.gx_type, evidence_id=expectation.expectation_id,
-                    error=record.get("error"), t_start=None, t_end=None)
-    trace.event("verification", "gx_validation_run", outcome="ok", asset=asset, tool="great_expectations",
-                t_start=started, t_end=time.time())
+        truncated = len(frame) > row_cap
+        frame = frame.iloc[:row_cap].reset_index(drop=True)
+        projection.update({"rows_fetched": len(frame), "truncated": truncated})
+        trace.event("probe", "bounded_projection", outcome="truncated" if truncated else "complete", asset=asset,
+                    tool="duckdb", t_start=started, t_end=time.time(),
+                    input_fp=_sha256(query.encode("utf-8"))[:16], rows=len(frame), projection=kind)
+        started = time.time()
+        try:
+            gx_results = _run_gx(asset, members, frame)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            trace.event("verification", "gx_validation_run", outcome="error", asset=asset,
+                        tool="great_expectations", error=message, t_start=started, t_end=time.time())
+            results.update({item.expectation_id: {"status": "error", "error": message, "projection": index}
+                            for item in members})
+            continue
+        for expectation in members:
+            results[expectation.expectation_id] = _gx_record(gx_results.get(_gx_key(expectation)), truncated, index)
+            trace.event("verification", "gx_expectation", outcome=results[expectation.expectation_id]["status"],
+                        asset=asset, tool="great_expectations", rule=expectation.gx_type,
+                        evidence_id=expectation.expectation_id,
+                        error=results[expectation.expectation_id].get("error"), t_start=None, t_end=None)
+        trace.event("verification", "gx_validation_run", outcome="ok", asset=asset, tool="great_expectations",
+                    t_start=started, t_end=time.time())
     return sample, results
+
+
+def _gx_record(result: Any, truncated: bool, projection: int) -> dict[str, Any]:
+    if result is None:
+        return {"status": "error", "error": "no GX result for expectation", "projection": projection}
+    error = _gx_error(result)
+    payload = result.result or {}
+    record: dict[str, Any] = {
+        "projection": projection,
+        "element_count": payload.get("element_count"),
+        "unexpected_count": payload.get("unexpected_count"),
+        "unexpected_percent": payload.get("unexpected_percent"),
+        "missing_count": payload.get("missing_count"),
+    }
+    if error is not None:
+        record.update(status="error", error=error)
+    elif not result.success and (payload.get("unexpected_count") or 0) > 0:
+        record["status"] = "fail"
+        record["unexpected_value_fps"] = sorted(
+            {_value_fp(item.get("value")) for item in payload.get("partial_unexpected_counts") or []})
+    elif result.success:
+        record["status"] = "inconclusive" if truncated else "pass"
+    else:
+        record.update(status="error", error="GX reported failure without counterexamples")
+    return record
 
 
 def _gx_key(expectation: Expectation) -> str:
@@ -1337,13 +1365,14 @@ def _run_gx(asset: str, expectations: list[Expectation], frame: Any) -> dict[str
 
 
 def _gx_claim(expectation: Expectation, record: dict[str, Any], sample: dict[str, Any]) -> str:
-    bounds = (f"{sample.get('rows_fetched')} of {sample.get('relation_rows')} rows"
+    unit = "distinct values" if sample.get("kind") == "distinct" else "rows"
+    bounds = (f"{sample.get('rows_fetched')} {unit} of a {sample.get('relation_rows')}-row relation"
               + (" (truncated at the row cap)" if sample.get("truncated") else " (complete)"))
     what = {
-        "not_null": f"declared not_null on {expectation.columns[0]} has {record['unexpected_count']} null value(s)",
+        "not_null": f"declared not_null on {expectation.columns[0]} is contradicted by NULL values",
         "unique": f"declared unique {expectation.columns[0]} has {record['unexpected_count']} duplicated row(s)",
         "accepted_values": (f"declared accepted_values on {expectation.columns[0]} has {record['unexpected_count']} "
-                            f"row(s) outside {expectation.values}"),
+                            f"distinct value(s) outside {expectation.values}"),
         "grain": f"declared grain {expectation.columns} has {record['unexpected_count']} row(s) in duplicated key tuples",
     }[expectation.kind]
     return f"{what} in a bounded projection of {bounds}."
@@ -1393,7 +1422,8 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
             record = results[expectation.expectation_id]
             if record["status"] != "fail":
                 continue
-            sample = samples[expectation.asset]
+            sample = samples[expectation.asset]["projections"][record["projection"]]
+            sample = {**sample, "relation_rows": samples[expectation.asset]["relation_rows"]}
             provided = sorted({"catalog_metadata" if source["source"].startswith("catalog") else "dbt_schema"
                                for source in expectation.sources}
                               | {"bounded_uniqueness_probe" if expectation.kind in {"grain", "unique"} else "bounded_data_profile"}
@@ -1411,7 +1441,8 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
             evidence += [{"kind": "file", "ref": source["ref"], "fact": f"declared claim {source['path']}"}
                          for source in expectation.sources]
             evidence.append({"kind": "command", "ref": sample["query"],
-                             "fact": f"bounded projection: {sample['rows_fetched']} rows, truncated={sample['truncated']}"})
+                             "fact": f"bounded {sample['kind']} projection: {sample['rows_fetched']} rows, "
+                                     f"truncated={sample['truncated']}"})
             key = (expectation.issue_type, expectation.asset, expectation.field)
             if key in findings:
                 findings[key]["evidence"].extend(evidence)
@@ -1442,7 +1473,7 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
     elif errors and len(errors) == len(expectations):
         status = "error"
     else:
-        status = "fail" if ordered else "inconclusive" if inconclusive else "pass"
+        status = "fail" if ordered else "error" if errors else "inconclusive" if inconclusive else "pass"
     plan = {
         "schema": PLAN_SCHEMA,
         "summary": (f"gx-only: {len(expectations)} declared expectation(s) on {len(by_asset)} asset(s); "
