@@ -1,0 +1,113 @@
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from catalog_steward.ade import taskbank as tb
+from catalog_steward.ade.operators import base as b
+from catalog_steward.ade.operators.facts import SQL_FACTS, apply_edit, changed_lines, find_anchor, rewrite_description
+
+
+def test_history_is_a_readable_git_repository(tmp_path):
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    one = {"models/a.sql": "select 1\n"}
+    two = {"models/a.sql": "select 1\n", "models/b.sql": "select 2\n"}
+    tb.write_history(tmp_path / "h", [("Import", one, 3), ("Add b", two, 1)],
+                     branch_commits=[("Proposed change", {"models/a.sql": "select 3\n"}, 0)])
+    log = subprocess.run(["git", "--git-dir", str(tmp_path / "h/.git"), "log", "--format=%s", "main"],
+                         text=True, capture_output=True, check=True).stdout.split("\n")
+    assert log[:2] == ["Add b", "Import"]
+    assert tb.history_tree(tmp_path / "h", "main") == {p: tb._git_blob_sha(t) for p, t in two.items()}
+    assert set(tb.history_tree(tmp_path / "h", "proposed-change")) == {"models/a.sql"}
+    fsck = subprocess.run(["git", "--git-dir", str(tmp_path / "h/.git"), "fsck", "--strict"], capture_output=True, text=True)
+    assert fsck.returncode == 0, fsck.stderr
+
+
+def test_history_is_deterministic(tmp_path):
+    files = {"x.sql": "select 1\n"}
+    assert tb.write_history(tmp_path / "a", [("Import", files, 2)]) == tb.write_history(tmp_path / "b", [("Import", files, 2)])
+
+
+def test_diff_facts_follow_the_changed_lines():
+    before = {"models/m.sql": "select *\nfrom t\nwhere x is not null\n", "catalog/catalog.json": "{}\n"}
+    after = {"models/m.sql": "select *\nfrom t\n", "catalog/catalog.json": "{}\n", "models/n.sql": "select 2\n"}
+    diff = tb.unified_diff(before, after)
+    assert "catalog" not in diff
+    views = {"start": tb.StateView(files=after, warehouse=None, tests={})}
+    assert tb.verify_check(b.diff_fact("models/m.sql", removed="where x is not null"), views, diff)[0]
+    assert not tb.verify_check(b.diff_fact("models/m.sql", added="where x"), views, diff)[0]
+    assert tb.verify_check(b.diff_fact("models/n.sql", added="select 2"), views, diff)[0]
+
+
+def test_file_facts_resolve_catalog_assets():
+    catalog = {"version": "2.0", "project": "p", "assets": [
+        {"unique_id": "model.p.m", "owner": None, "grain": ["a"], "description": "Keeps rows.",
+         "columns": {"c": {"description": None, "claims": {"not_null": True}}}}]}
+    files = {b.CATALOG_PATH: json.dumps(catalog), "models/_m.yml": b.yaml_model_doc("m", owner="team-x")}
+    views = {"start": tb.StateView(files=files, warehouse=None, tests={})}
+    check = lambda **kw: tb.verify_check(b.file_fact(b.CATALOG_PATH, **kw), views, "")[0]
+    assert check(op="is_null", pointer="asset:model.p.m:owner")
+    assert check(op="json_equals", value=["a"], pointer="asset:model.p.m:grain")
+    assert check(op="json_equals", value=True, pointer="asset:model.p.m:columns.c.not_null")
+    assert not check(op="json_contains", value="Drops", pointer="asset:model.p.m:description")
+    owner = {**b.file_fact("models/_m.yml", op="yaml_owner", value="team-x"), "model": "m"}
+    assert tb.verify_check(owner, views, "")[0]
+    absent = {**b.file_fact("models", op="no_owner_evidence"), "model": "m"}
+    assert not tb.verify_check(absent, views, "")[0]
+
+
+def test_every_sql_fact_edit_changes_its_anchor():
+    for project, facts in SQL_FACTS.items():
+        for fact in facts:
+            assert set(fact) >= {"id", "model", "anchor", "edit", "true", "stale", "keywords"}, fact["id"]
+            removed, added = changed_lines(fact["anchor"], fact["edit"])
+            assert removed or added, fact["id"]
+
+
+def test_anchor_matching_ignores_whitespace():
+    sql = "select\n\tCOALESCE(HOST_NAME, 'anonymous')  AS HOST_NAME\nfrom x"
+    assert len(find_anchor(sql, "COALESCE(HOST_NAME,'anonymous') AS HOST_NAME")) == 1
+    assert apply_edit(sql, "COALESCE(HOST_NAME,'anonymous') AS HOST_NAME", "HOST_NAME").split() == ["select", "HOST_NAME", "from", "x"]
+
+
+def test_rewrite_description_drops_the_stated_behaviour():
+    text = "Staging view of accounts. Excludes accounts flagged as deleted (is_deleted_flag true)."
+    out = rewrite_description(text, ["deleted"], "Deleted accounts are kept.")
+    assert out == "Staging view of accounts. Deleted accounts are kept."
+
+
+def _key(findings, mode="remediation", family="missing_required_metadata"):
+    return {"mode": mode, "family": family, "required_findings": findings}
+
+
+def test_self_check_requires_findings_actions_and_repairs():
+    req = b.required_finding(issue_type="missing_required_metadata", asset="model.p.m", field_name="owner",
+                             admissible=["patch"], patch_allowed=True, repair_required=True,
+                             expected_value={"op": "equals", "value": "team-x"})
+    finding = b.oracle_finding(req, claim="c", action_class="patch", value="team-x", evidence=[])
+    plan = {"findings": [finding]}
+    assert tb.self_check(_key([req]), plan, {"assets": {"model.p.m": {"owner": "team-x"}}}) == []
+    assert tb.self_check(_key([req]), plan, {"assets": {"model.p.m": {"owner": "wrong"}}})
+    assert tb.self_check(_key([req]), {"findings": []}, {"assets": {}})
+    assert tb.self_check(_key([], family="clean"), {"findings": []}, {"assets": {}}) == []
+    assert tb.self_check(_key([], family="clean"), plan, {"assets": {}})
+
+
+def test_required_finding_refuses_unpatchable_patches():
+    with pytest.raises(ValueError):
+        b.required_finding(issue_type="grain_or_join_drift", asset="model.p.m", field_name="grain",
+                           admissible=["patch"], patch_allowed=True, repair_required=False, expected_value={"op": "any"})
+
+
+def test_assert_counts_enforces_the_matrix():
+    cells = {f: {"remediation": 4, "change_review": 4} for f in b.FAMILIES}
+    cells["clean"] = {"remediation": 6, "change_review": 6}
+    summary = {"project": "p", "held_out": {"total": 52, "cells": cells},
+               "dev": {"total": 4, "cells": {"faulty/remediation": 1, "faulty/change_review": 1,
+                                             "clean/remediation": 1, "clean/change_review": 1}}}
+    tb.assert_counts(summary)
+    cells["lifecycle_drift"]["remediation"] = 3
+    with pytest.raises(tb.TaskBankError):
+        tb.assert_counts(summary)
