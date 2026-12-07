@@ -815,7 +815,9 @@ def harbor_trial(trial_dir: Path, *, condition: str | None = None, replicate: in
     trial_dir = Path(trial_dir)
     result = _load_json(trial_dir / "result.json") or {}
     record = _load_json(trial_dir / "run_record.json")
-    trusted = trial_dir / "agent" / "trusted"
+    trusted = trial_dir / "trusted"
+    if not trusted.is_dir():
+        trusted = trial_dir / "agent" / "trusted"
     harness = _load_json(trusted / "harness.json") or {}
     key = (record or {}).get("run_key") or harness.get("run_key")
     condition = condition or (key or {}).get("condition") or harness.get("condition") or "unknown"
@@ -828,7 +830,8 @@ def harbor_trial(trial_dir: Path, *, condition: str | None = None, replicate: in
               run_key=key, status=(record or {}).get("status") or harness.get("status"),
               accepted=(record or {}).get("accepted"), artifact=_rel(trial_dir))
     if actor == "steward":
-        logs = next((path for path in (trusted, trial_dir / "agent") if (path / "transcript.jsonl").is_file()), None)
+        logs = next((path for path in (trusted / "steward", trusted, trial_dir / "agent")
+                     if (path / "transcript.jsonl").is_file()), None)
         if logs is not None:
             trace = final_steward_run(logs, run=run)
         else:

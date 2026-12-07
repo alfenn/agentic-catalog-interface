@@ -569,6 +569,15 @@ def run_steward_arm(
         receipts["retrieval"] = steward.log.summary(steward.cited_ids(plan))
         receipts["patch_submissions"] = steward.patch_submissions
         receipts["collection_errors"] = sorted(set(steward.collection_errors))
+        delivered = steward.log.delivered()
+        (logs_dir / "evidence.json").write_text(
+            json.dumps(
+                [{"id": item.id, "kind": item.kind, "asset": item.asset}
+                 for item in steward.store.items if item.id in delivered],
+                sort_keys=True,
+            ) + "\n",
+            encoding="utf-8",
+        )
     if plan is not None:
         plan_path = logs_dir / "plan.json"
         plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
