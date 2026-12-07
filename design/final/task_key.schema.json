@@ -5,87 +5,264 @@
   "description": "Sealed solution key, one per task. Lives only under gitignored .artifacts/; never in an agent image, build context or history.",
   "type": "object",
   "required": [
-    "schema", "task_id", "task_revision", "project", "mode", "family", "operator", "operator_version",
-    "target", "seed", "dev", "required_findings", "invariants", "witness", "postconditions", "clean_audit"
+    "schema",
+    "task_id",
+    "task_revision",
+    "project",
+    "mode",
+    "family",
+    "operator",
+    "operator_version",
+    "target",
+    "seed",
+    "dev",
+    "required_findings",
+    "invariants",
+    "witness",
+    "postconditions",
+    "clean_audit"
   ],
   "additionalProperties": false,
   "properties": {
-    "schema": {"const": "task-key/1"},
-    "task_id": {"$ref": "public_task.schema.json#/$defs/task_id"},
-    "task_revision": {"type": "string", "minLength": 1},
-    "project": {"$ref": "public_task.schema.json#/$defs/project"},
-    "mode": {"type": "string", "enum": ["remediation", "change_review"]},
-    "family": {"$ref": "#/$defs/family"},
-    "operator": {"type": "string", "minLength": 1},
-    "operator_version": {"type": "string", "minLength": 1},
-    "target": {"$ref": "public_task.schema.json#/$defs/unique_id"},
-    "seed": {"type": "integer"},
-    "dev": {"type": "boolean"},
-    "required_findings": {"type": "array", "items": {"$ref": "#/$defs/required_finding"}},
+    "schema": {
+      "const": "task-key/1"
+    },
+    "task_id": {
+      "$ref": "public_task.schema.json#/$defs/task_id"
+    },
+    "task_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project": {
+      "$ref": "public_task.schema.json#/$defs/project"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "remediation",
+        "change_review"
+      ]
+    },
+    "family": {
+      "$ref": "#/$defs/family"
+    },
+    "operator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operator_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "$ref": "public_task.schema.json#/$defs/unique_id"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "dev": {
+      "type": "boolean"
+    },
+    "required_findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/required_finding"
+      }
+    },
     "invariants": {
       "type": "object",
-      "required": ["protected_sha256", "asset_inventory", "warehouse_sha256"],
+      "required": [
+        "protected_sha256",
+        "asset_inventory",
+        "warehouse_sha256"
+      ],
       "additionalProperties": false,
       "properties": {
-        "protected_sha256": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sha256"}},
-        "asset_inventory": {"type": "array", "uniqueItems": true, "items": {"$ref": "public_task.schema.json#/$defs/unique_id"}},
-        "warehouse_sha256": {"$ref": "#/$defs/sha256"}
+        "protected_sha256": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "asset_inventory": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "public_task.schema.json#/$defs/unique_id"
+          }
+        },
+        "warehouse_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "catalog_steward.ade.project.warehouse_content_digest() of the prepared warehouse (schema, row counts, row-hash sums); the .duckdb file is not byte-reproducible across rebuilds."
+        }
       }
     },
     "witness": {
       "type": "object",
-      "required": ["kind", "expected", "observed"],
+      "required": [
+        "kind",
+        "expected",
+        "observed"
+      ],
       "additionalProperties": false,
       "properties": {
-        "kind": {"type": "string", "enum": ["sql_probe", "file_fact", "dbt_test", "diff_fact"]},
-        "query": {"type": "string"},
-        "path": {"type": "string"},
+        "kind": {
+          "type": "string",
+          "enum": [
+            "sql_probe",
+            "file_fact",
+            "dbt_test",
+            "diff_fact"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
         "expected": true,
         "observed": true,
-        "verified_by": {"type": "string", "description": "Independent reproducer of the witness (reference author or verifier), not the operator."}
+        "verified_by": {
+          "type": "string",
+          "description": "Independent reproducer of the witness (reference author or verifier), not the operator."
+        }
       },
       "allOf": [
-        {"if": {"properties": {"kind": {"enum": ["sql_probe", "dbt_test"]}}}, "then": {"required": ["query"]}},
-        {"if": {"properties": {"kind": {"enum": ["file_fact", "diff_fact"]}}}, "then": {"required": ["path"]}}
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "sql_probe",
+                  "dbt_test"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "query"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "file_fact",
+                  "diff_fact"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path"
+            ]
+          }
+        }
       ]
     },
     "postconditions": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["check"],
+        "required": [
+          "check"
+        ],
         "properties": {
           "check": {
             "type": "string",
-            "enum": ["field_equals", "sql_unchanged", "no_asset_deleted", "dbt_parse_ok", "warehouse_unchanged"]
+            "enum": [
+              "field_equals",
+              "sql_unchanged",
+              "no_asset_deleted",
+              "dbt_parse_ok",
+              "warehouse_unchanged"
+            ]
           }
         }
       }
     },
     "clean_audit": {
       "type": "object",
-      "required": ["reviewed", "benign_diff", "notes"],
+      "required": [
+        "reviewed",
+        "benign_diff",
+        "notes"
+      ],
       "additionalProperties": false,
       "properties": {
-        "reviewed": {"type": "boolean"},
-        "benign_diff": {"type": "boolean"},
-        "notes": {"type": "string"}
+        "reviewed": {
+          "type": "boolean"
+        },
+        "benign_diff": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     }
   },
   "allOf": [
     {
-      "if": {"properties": {"family": {"const": "clean"}}},
-      "then": {"properties": {"required_findings": {"maxItems": 0}}},
-      "else": {"properties": {"required_findings": {"minItems": 1}}}
+      "if": {
+        "properties": {
+          "family": {
+            "const": "clean"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "required_findings": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "required_findings": {
+            "minItems": 1
+          }
+        }
+      }
     },
     {
-      "if": {"properties": {"mode": {"const": "change_review"}}},
-      "then": {"properties": {"required_findings": {"items": {"properties": {"patch_allowed": {"const": false}, "repair_required": {"const": false}}}}}}
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "change_review"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "required_findings": {
+            "items": {
+              "properties": {
+                "patch_allowed": {
+                  "const": false
+                },
+                "repair_required": {
+                  "const": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
-    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "family": {
       "type": "string",
       "enum": [
@@ -100,29 +277,67 @@
     "required_finding": {
       "type": "object",
       "required": [
-        "req_id", "issue_type", "asset", "field", "admissible_actions", "patch_allowed", "repair_required",
-        "expected_value", "evidence_requirements", "family_alias"
+        "req_id",
+        "issue_type",
+        "asset",
+        "field",
+        "admissible_actions",
+        "patch_allowed",
+        "repair_required",
+        "expected_value",
+        "evidence_requirements",
+        "family_alias"
       ],
       "additionalProperties": false,
       "properties": {
-        "req_id": {"type": "string", "minLength": 1},
-        "issue_type": {"$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"},
-        "asset": {"$ref": "public_task.schema.json#/$defs/unique_id"},
-        "field": {"$ref": "final_plan.schema.json#/$defs/field"},
+        "req_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issue_type": {
+          "$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"
+        },
+        "asset": {
+          "$ref": "public_task.schema.json#/$defs/unique_id"
+        },
+        "field": {
+          "$ref": "final_plan.schema.json#/$defs/field"
+        },
         "admissible_actions": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {"type": "string", "enum": ["patch", "propose", "report"]}
+          "items": {
+            "type": "string",
+            "enum": [
+              "patch",
+              "propose",
+              "report"
+            ]
+          }
         },
-        "patch_allowed": {"type": "boolean"},
-        "repair_required": {"type": "boolean"},
+        "patch_allowed": {
+          "type": "boolean"
+        },
+        "repair_required": {
+          "type": "boolean"
+        },
         "expected_value": {
           "type": "object",
-          "required": ["op"],
+          "required": [
+            "op"
+          ],
           "additionalProperties": false,
           "properties": {
-            "op": {"type": "string", "enum": ["equals", "one_of", "contains_all", "any"]},
+            "op": {
+              "type": "string",
+              "enum": [
+                "equals",
+                "one_of",
+                "contains_all",
+                "any"
+              ]
+            },
             "value": true
           }
         },
@@ -132,29 +347,94 @@
           "items": {
             "type": "string",
             "enum": [
-              "catalog_metadata", "dbt_schema", "dbt_manifest", "dbt_model_sql", "parsed_sql_facts",
-              "lineage", "bounded_uniqueness_probe", "bounded_data_profile", "repository_diff_or_history"
+              "catalog_metadata",
+              "dbt_schema",
+              "dbt_manifest",
+              "dbt_model_sql",
+              "parsed_sql_facts",
+              "lineage",
+              "bounded_uniqueness_probe",
+              "bounded_data_profile",
+              "repository_diff_or_history"
             ]
           }
         },
-        "family_alias": {"anyOf": [{"$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"}, {"type": "null"}]},
+        "family_alias": {
+          "anyOf": [
+            {
+              "$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "admissible_equivalents": {
           "description": "Additional (issue_type, field) pairs on the same asset that satisfy this requirement under v3.",
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["issue_type", "field"],
+            "required": [
+              "issue_type",
+              "field"
+            ],
             "additionalProperties": false,
             "properties": {
-              "issue_type": {"$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"},
-              "field": {"$ref": "final_plan.schema.json#/$defs/field"}
+              "issue_type": {
+                "$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"
+              },
+              "field": {
+                "$ref": "final_plan.schema.json#/$defs/field"
+              }
             }
           }
         }
       },
       "allOf": [
-        {"if": {"properties": {"patch_allowed": {"const": false}}}, "then": {"properties": {"repair_required": {"const": false}, "admissible_actions": {"not": {"contains": {"const": "patch"}}}}}},
-        {"if": {"properties": {"repair_required": {"const": true}}}, "then": {"properties": {"patch_allowed": {"const": true}, "admissible_actions": {"contains": {"const": "patch"}}}}}
+        {
+          "if": {
+            "properties": {
+              "patch_allowed": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "repair_required": {
+                "const": false
+              },
+              "admissible_actions": {
+                "not": {
+                  "contains": {
+                    "const": "patch"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "repair_required": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "patch_allowed": {
+                "const": true
+              },
+              "admissible_actions": {
+                "contains": {
+                  "const": "patch"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }
