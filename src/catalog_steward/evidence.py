@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable
@@ -57,6 +58,11 @@ DUCKDB_CONFIG = {"enable_external_access": False}
 LAYOUT_V1 = "v1"
 LAYOUT_V2 = "v2"
 MAX_COUNTEREXAMPLES = 5
+DEFAULT_COUNTEREXAMPLES = 20
+PROBE_FULL = "full"
+PROBE_SAMPLE = "sample"
+PROBE_TIMEOUT_SECONDS = 30.0
+PROBE_MEMORY_LIMIT = "2GB"
 MAX_PROFILE_VALUES = 10
 LINEAGE_RESOURCE_TYPES = frozenset({"model", "source", "seed", "snapshot", "exposure", "metric", "semantic_model"})
 
@@ -300,6 +306,7 @@ class EvidenceStore:
             raise ValueError(f"unknown evidence layout: {layout}")
         self.layout = layout or self._detect_layout()
         self._manifest_cache: tuple[tuple[int, int], dict[str, Any]] | None = None
+        self.probe_timeout_s = PROBE_TIMEOUT_SECONDS
         replacements: dict[str, str] = {}
         for path, placeholder in ((REPO_ROOT, REPO_PLACEHOLDER), (workspace.root, WORKSPACE_PLACEHOLDER)):
             for variant in {str(path), os.path.abspath(path), str(Path(path).resolve())}:
@@ -996,12 +1003,26 @@ class EvidenceStore:
         }
         return self._record("bounded_data_profile", unique_id, self.workspace.warehouse_path, content)
 
-    def key_probe(self, asset: str, columns: list[str]) -> EvidenceItem:
-        """Bounded read-only uniqueness probe of a named key tuple on the resolved relation.
+    def key_probe(
+        self,
+        asset: str,
+        columns: list[str],
+        *,
+        mode: str = PROBE_FULL,
+        max_counterexamples: int | None = None,
+    ) -> EvidenceItem:
+        """Read-only uniqueness probe of a named key tuple on the resolved relation.
 
-        At most `max_probe_rows` rows are examined in key order. A duplicate is a
-        definitive counterexample; a clean truncated sample is inconclusive.
+        `full` (default) aggregates over the whole relation and returns at most
+        `max_counterexamples` duplicate keys; `sample` examines at most
+        `max_probe_rows` rows in key order, where a clean truncated sample is
+        inconclusive. Either mode treats a duplicate as a definitive counterexample.
         """
+
+        if mode == PROBE_FULL:
+            return self._key_probe_full(asset, columns, max_counterexamples=max_counterexamples)
+        if mode != PROBE_SAMPLE:
+            raise ValueError(f"probe mode must be {PROBE_FULL} or {PROBE_SAMPLE}")
 
         if not columns or len(set(columns)) != len(columns):
             raise ValueError("key_probe needs one or more distinct columns")
@@ -1050,6 +1071,7 @@ class EvidenceStore:
             ],
             "verdict": verdict,
             "establishes_uniqueness": verdict == "unique",
+            "mode": PROBE_SAMPLE,
         }
         return self._record("bounded_uniqueness_probe", label, self.workspace.warehouse_path, content)
 
@@ -1059,8 +1081,21 @@ class EvidenceStore:
         column: str,
         *,
         accepted_values: list[Any] | None = None,
+        mode: str = PROBE_FULL,
+        max_counterexamples: int | None = None,
     ) -> EvidenceItem:
-        """Bounded profile of one column against not-null, unique and accepted-values claims."""
+        """Profile one column against not-null, unique and accepted-values claims.
+
+        `full` (default) aggregates over the whole relation; `sample` examines
+        at most `max_probe_rows` rows, and a clean truncated sample is inconclusive.
+        """
+
+        if mode == PROBE_FULL:
+            return self._claim_profile_full(
+                asset, column, accepted_values=accepted_values, max_counterexamples=max_counterexamples
+            )
+        if mode != PROBE_SAMPLE:
+            raise ValueError(f"probe mode must be {PROBE_FULL} or {PROBE_SAMPLE}")
 
         label, relation = self._relation_target(asset)
         cap = int(self.contract["scope"]["max_probe_rows"])
@@ -1117,6 +1152,159 @@ class EvidenceStore:
             "duplicate_values": int(duplicate_values),
             "duplicate_rows": int(duplicate_rows),
             "duplicate_examples": [{"value": value, "rows": int(count)} for value, count in duplicate_examples],
+            "accepted_values": accepted,
+            "verdicts": {
+                "not_null": verdict(int(nulls) > 0),
+                "unique": verdict(int(duplicate_values) > 0),
+                "accepted_values": None if accepted is None else verdict(accepted["violating_rows"] > 0),
+            },
+            "mode": PROBE_SAMPLE,
+        }
+        return self._record("bounded_data_profile", label, self.workspace.warehouse_path, content)
+
+    def _counterexample_limit(self, requested: int | None) -> int:
+        cap = int(self.contract["scope"]["max_probe_rows"])
+        if requested is None:
+            return min(DEFAULT_COUNTEREXAMPLES, cap)
+        if requested < 0 or requested > cap:
+            raise ValueError(f"max_counterexamples must be between 0 and {cap}")
+        return requested
+
+    def _guarded_queries(self, queries: list[str]) -> list[list[tuple[Any, ...]]]:
+        """Run read-only queries under the probe time and memory guards."""
+
+        results: list[list[tuple[Any, ...]]] = []
+        with self._connect() as connection:
+            connection.execute(f"set memory_limit = '{PROBE_MEMORY_LIMIT}'")
+            timer = threading.Timer(self.probe_timeout_s, connection.interrupt)
+            timer.start()
+            try:
+                for query in queries:
+                    results.append(connection.execute(query).fetchall())
+            finally:
+                timer.cancel()
+        return results
+
+    def _probe_error(self, kind: str, label: str, base: dict[str, Any], exc: Exception) -> EvidenceItem:
+        content = {
+            **base,
+            "mode": PROBE_FULL,
+            "verdict": "error",
+            "error": self.redact(f"{type(exc).__name__}: {exc}").splitlines()[0][:500],
+            "timeout_seconds": self.probe_timeout_s,
+        }
+        return self._record(kind, label, self.workspace.warehouse_path, content)
+
+    def _key_probe_full(self, asset: str, columns: list[str], *, max_counterexamples: int | None) -> EvidenceItem:
+        if not columns or len(set(columns)) != len(columns):
+            raise ValueError("key_probe needs one or more distinct columns")
+        limit = self._counterexample_limit(max_counterexamples)
+        label, relation = self._relation_target(asset)
+        with self._connect() as connection:
+            types = self._column_types(connection, relation)
+        unknown = [column for column in columns if column not in types]
+        if unknown:
+            raise KeyError(f"unknown columns for {label}: {unknown}")
+        keys = ", ".join(_quote(column) for column in columns)
+        null_filter = " or ".join(f"{_quote(column)} is null" for column in columns)
+        base = {"relation": relation, "columns": list(columns), "max_counterexamples": limit}
+        try:
+            totals, groups, examples = self._guarded_queries(
+                [
+                    f"select count(*), count(*) filter (where {null_filter}) from {relation}",
+                    f"with g as (select count(*) as n from {relation} group by {keys}) "
+                    "select count(*), count(*) filter (where n > 1), coalesce(sum(n) filter (where n > 1), 0) from g",
+                    f"select {keys}, count(*) as n from {relation} group by {keys} having count(*) > 1 "
+                    f"order by n desc, {keys} limit {limit + 1}",
+                ]
+            )
+        except duckdb.Error as exc:
+            return self._probe_error("bounded_uniqueness_probe", label, base, exc)
+        rows, null_rows = totals[0]
+        distinct, duplicate_groups, duplicate_rows = groups[0]
+        verdict = "violated" if duplicate_groups else "holds_full_relation"
+        content = {
+            **base,
+            "mode": PROBE_FULL,
+            "rows_scanned": int(rows),
+            "truncated": False,
+            "distinct_keys": int(distinct),
+            "duplicate_key_groups": int(duplicate_groups),
+            "duplicate_rows": int(duplicate_rows),
+            "null_key_rows": int(null_rows),
+            "counterexamples": [
+                {"key": dict(zip(columns, row[:-1])), "rows": int(row[-1])} for row in examples[:limit]
+            ],
+            "counterexample_order": "rows descending, then key columns ascending",
+            "counterexamples_truncated": len(examples) > limit,
+            "verdict": verdict,
+            "establishes_uniqueness": verdict == "holds_full_relation",
+        }
+        return self._record("bounded_uniqueness_probe", label, self.workspace.warehouse_path, content)
+
+    def _claim_profile_full(
+        self,
+        asset: str,
+        column: str,
+        *,
+        accepted_values: list[Any] | None,
+        max_counterexamples: int | None,
+    ) -> EvidenceItem:
+        limit = self._counterexample_limit(max_counterexamples)
+        label, relation = self._relation_target(asset)
+        with self._connect() as connection:
+            types = self._column_types(connection, relation)
+        if column not in types:
+            raise KeyError(f"unknown column for {label}: {column}")
+        quoted = _quote(column)
+        queries = [
+            f"select count(*), count(*) filter (where {quoted} is null), count(distinct {quoted}) from {relation}",
+            f"with g as (select count(*) as n from {relation} where {quoted} is not null group by {quoted}) "
+            "select count(*) filter (where n > 1), coalesce(sum(n) filter (where n > 1), 0) from g",
+            f"select {quoted}, count(*) as n from {relation} where {quoted} is not null group by {quoted} "
+            f"having count(*) > 1 order by n desc, {quoted} limit {limit + 1}",
+        ]
+        allowed = None
+        if accepted_values is not None:
+            allowed = ", ".join(_sql_literal(value) for value in accepted_values) or "null"
+            outside = f"{quoted} is not null and {quoted} not in ({allowed})"
+            queries += [
+                f"select count(*) from {relation} where {outside}",
+                f"select {quoted}, count(*) as n from {relation} where {outside} group by {quoted} "
+                f"order by n desc, {quoted} limit {limit + 1}",
+            ]
+        base = {"relation": relation, "column": column, "type": types[column], "max_counterexamples": limit}
+        try:
+            results = self._guarded_queries(queries)
+        except duckdb.Error as exc:
+            return self._probe_error("bounded_data_profile", label, base, exc)
+        rows, nulls, distinct = results[0][0]
+        duplicate_values, duplicate_rows = results[1][0]
+        accepted: dict[str, Any] | None = None
+        if accepted_values is not None:
+            violations = results[4]
+            accepted = {
+                "values": list(accepted_values),
+                "violating_rows": int(results[3][0][0]),
+                "violations": [{"value": value, "rows": int(count)} for value, count in violations[:limit]],
+                "violations_truncated": len(violations) > limit,
+            }
+
+        def verdict(violated: bool) -> str:
+            return "violated" if violated else "holds_full_relation"
+
+        content = {
+            **base,
+            "mode": PROBE_FULL,
+            "rows_scanned": int(rows),
+            "truncated": False,
+            "null_count": int(nulls),
+            "distinct_count": int(distinct),
+            "duplicate_values": int(duplicate_values),
+            "duplicate_rows": int(duplicate_rows),
+            "duplicate_examples": [{"value": value, "rows": int(count)} for value, count in results[2][:limit]],
+            "counterexample_order": "rows descending, then value ascending",
+            "counterexamples_truncated": len(results[2]) > limit,
             "accepted_values": accepted,
             "verdicts": {
                 "not_null": verdict(int(nulls) > 0),
@@ -1234,6 +1422,8 @@ def ade_evidence_tools(store: EvidenceStore) -> list[ToolSpec]:
 
     asset = {"type": "string", "minLength": 1}
     columns = {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 20}
+    mode = {"enum": [PROBE_FULL, PROBE_SAMPLE, None]}
+    counterexamples = {"type": ["integer", "null"], "minimum": 0, "maximum": int(store.contract["scope"]["max_probe_rows"])}
     return evidence_tools(store) + guard_tools(store, [
         ToolSpec(
             "get_compiled_sql",
@@ -1243,23 +1433,36 @@ def ade_evidence_tools(store: EvidenceStore) -> list[ToolSpec]:
         ),
         ToolSpec(
             "probe_key",
-            "Bounded read-only uniqueness probe of a named column tuple on the model's relation.",
-            _object_schema({"asset": asset, "columns": columns}, ["asset", "columns"]),
-            lambda asset, columns: store.key_probe(asset, columns).to_dict(),
+            "Read-only uniqueness probe of a named column tuple on the model's relation. mode 'full' (default) "
+            "aggregates over the whole relation; 'sample' examines at most the contract's probe rows.",
+            _object_schema(
+                {"asset": asset, "columns": columns, "mode": mode, "max_counterexamples": counterexamples},
+                ["asset", "columns"],
+            ),
+            lambda asset, columns, mode=PROBE_FULL, max_counterexamples=None: store.key_probe(
+                asset, columns, mode=mode or PROBE_FULL, max_counterexamples=max_counterexamples
+            ).to_dict(),
         ),
         ToolSpec(
             "profile_column",
-            "Bounded null, distinctness and accepted-values profile for one column.",
+            "Null, distinctness and accepted-values profile for one column. mode 'full' (default) aggregates over "
+            "the whole relation; 'sample' examines at most the contract's probe rows.",
             _object_schema(
                 {
                     "asset": asset,
                     "column": {"type": "string", "minLength": 1},
                     "accepted_values": {"type": ["array", "null"], "items": {"type": ["string", "number", "boolean"]}},
+                    "mode": mode,
+                    "max_counterexamples": counterexamples,
                 },
                 ["asset", "column", "accepted_values"],
             ),
-            lambda asset, column, accepted_values: store.claim_profile(
-                asset, column, accepted_values=accepted_values
+            lambda asset, column, accepted_values, mode=PROBE_FULL, max_counterexamples=None: store.claim_profile(
+                asset,
+                column,
+                accepted_values=accepted_values,
+                mode=mode or PROBE_FULL,
+                max_counterexamples=max_counterexamples,
             ).to_dict(),
         ),
     ])
