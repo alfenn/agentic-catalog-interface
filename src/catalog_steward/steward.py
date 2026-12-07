@@ -231,6 +231,7 @@ class StewardRun:
                     self.episode["asset_scope"],
                     finding,
                     contract=self.contract,
+                    owner_evidenced=self._owner_evidenced(finding),
                     source_detail={"finding_key": self._safe_key(finding)},
                 )
                 self._submissions[self._safe_key(finding)] = row["seq"]
@@ -272,7 +273,15 @@ class StewardRun:
 
     def _decide(self, finding: dict[str, Any]) -> dict[str, str]:
         return authz.decide(
-            self.episode["mode"], self.episode["asset_scope"], finding, finding.get("action"), contract=self.contract
+            self.episode["mode"], self.episode["asset_scope"], finding, finding.get("action"), contract=self.contract,
+            owner_evidenced=self._owner_evidenced(finding),
+        )
+
+    def _owner_evidenced(self, finding: dict[str, Any]) -> bool:
+        action = finding.get("action")
+        return isinstance(action, dict) and action.get("field") == "owner" and authz.owner_evidence(
+            finding.get("asset"), self.episode["asset_scope"], citations=authz.cited_evidence(finding),
+            evidence_items=(item.to_dict() for item in self.store.items),
         )
 
     def _safe_key(self, finding: dict[str, Any]) -> str:
@@ -531,4 +540,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

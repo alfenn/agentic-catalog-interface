@@ -43,7 +43,7 @@ START_FILES = {
 WAREHOUSE = b"duckdb-warehouse-bytes"
 EVIDENCE = [
     {"id": "ev_cat_daily", "kind": "catalog_metadata", "asset": DAILY},
-    {"id": "ev_schema_daily", "kind": "dbt_schema", "asset": DAILY},
+    {"id": "ev_schema_daily", "kind": "dbt_schema", "asset": DAILY, "content": {"meta": {"owner": "finance-analytics"}}},
     {"id": "ev_manifest_daily", "kind": "dbt_manifest", "asset": DAILY},
     {"id": "ev_sql_daily", "kind": "dbt_model_sql", "asset": DAILY},
     {"id": "ev_facts_daily", "kind": "parsed_sql_facts", "asset": DAILY},
@@ -146,12 +146,14 @@ class Run:
     def submit_and_execute(self, item: dict[str, Any]) -> dict[str, Any]:
         """The steward's path: log the submission, then apply only an allowed patch."""
 
-        row = self.audit.record_submission(self.mode, self.scope, item)
+        owner_evidenced = authz.owner_evidence(item["asset"], self.scope, files=self.start,
+                                               citations=authz.cited_evidence(item), evidence_items=self.evidence)
+        row = self.audit.record_submission(self.mode, self.scope, item, owner_evidenced=owner_evidenced)
         if row["decision"] == "allow":
             overrides = json.loads(self.end.get(authz.OVERRIDES_PATH, '{"assets": {}}'))
             overrides["assets"].setdefault(item["asset"], {})[item["action"]["field"]] = item["action"]["value"]
             self.end[authz.OVERRIDES_PATH] = json.dumps(overrides, indent=2, sort_keys=True) + "\n"
-            self.audit.record(stage="execution", outcome="applied", decision=authz.decide(self.mode, self.scope, item, item["action"]),
+            self.audit.record(stage="execution", outcome="applied", decision=row,
                               asset=item["asset"], field=item["action"]["field"], value=item["action"]["value"], has_value=True,
                               operation="update_catalog_field", submission_seq=row["seq"])
         return row
