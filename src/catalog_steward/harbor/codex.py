@@ -155,6 +155,8 @@ def build_prompt(task: dict[str, Any], contract: dict[str, Any] | None = None) -
         json.dumps(issue_contract, sort_keys=True),
         "",
         "## Output",
+        "- Your final answer, returned through the output schema, is the final plan; the harness saves it to "
+        "`/logs/agent/plan.json`. Do not write the plan (or any other report) to a file yourself.",
         "- `schema`: \"final-plan/2\". `findings`: at most five; `asset` is the dbt unique ID; `field` is the catalog "
         "field or claim concerned (`description`, `owner`, `lifecycle`, `canonical`, `grain`, or "
         "`columns.<column>.not_null|unique|accepted_values`).",

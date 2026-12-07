@@ -417,11 +417,8 @@ def generate(out: Path, *, cases: list[DevCase] = CASES) -> list[Path]:
         (tests / "prepared").mkdir(parents=True)
         (tests / "key.json").write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         (tests / "prestate.sha256").write_text(prestate, encoding="utf-8")
-        shutil.copyfile(workspace / "task.json", tests / "prepared/task.json")
-        before = workspace / paths.OVERRIDES_REL
-        if before.exists():
-            (tests / "prepared" / paths.OVERRIDES_REL).parent.mkdir(parents=True)
-            shutil.copyfile(before, tests / "prepared" / paths.OVERRIDES_REL)
+        shutil.rmtree(tests / "prepared")
+        shutil.copytree(workspace, tests / "prepared", ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL, "target", "logs"))
         (tests / "Dockerfile").write_text(TESTS_DOCKERFILE.format(verifier_image=VERIFIER_IMAGE), encoding="utf-8")
         (tests / "docker-compose.yaml").write_text(NO_NETWORK_COMPOSE, encoding="utf-8")
         (tests / "test.sh").write_text(TEST_SH, encoding="utf-8")

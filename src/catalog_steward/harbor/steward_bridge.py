@@ -114,14 +114,35 @@ def _tool_path() -> None:
         os.environ["PATH"] = os.pathsep.join([bin_dir, os.environ.get("PATH", "")])
 
 
-def run_steward(*, workspace: Path, task: dict[str, Any], arm: str, model, writer, bridge, trusted_dir: Path, legacy_max_turns: int) -> dict[str, Any]:
+def run_steward(
+    *,
+    workspace: Path,
+    task: dict[str, Any],
+    arm: str,
+    model,
+    writer,
+    bridge,
+    trusted_dir: Path,
+    legacy_max_turns: int,
+    deadline: float | None = None,
+    cancel_event=None,
+    run_key: dict[str, Any] | None = None,
+    condition: str | None = None,
+) -> dict[str, Any]:
     _tool_path()
     try:
         from catalog_steward.steward import run_steward_arm  # type: ignore[attr-defined]
     except ImportError:
         run_steward_arm = None
     if run_steward_arm is not None:
-        outcome = run_steward_arm(workspace=workspace, task=task, arm=arm, model=model, writer=writer, bridge=bridge)
+        from catalog_steward import final_steward  # type: ignore[attr-defined]
+
+        config = final_steward.load_final_config()
+        name = condition if condition in config["arms"] else {"toolsonly": "tools-only"}.get(arm, arm)
+        outcome = run_steward_arm(
+            workspace=workspace, task=task, arm=name, model=model, writer=writer, bridge=bridge,
+            deadline=deadline, trusted_dir=trusted_dir / "steward", cancel_event=cancel_event, run_key=run_key,
+        )
         return {"backend": "run_steward_arm", **dict(outcome)}
     return _legacy(
         workspace=workspace, task=task, model=model, writer=writer, bridge=bridge,

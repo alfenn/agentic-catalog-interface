@@ -33,17 +33,18 @@ GRADE_NAME = "grade.json"
 INFRA_ERROR_NAME = "infra_error.json"
 BUNDLE_NAME = "bundle"
 
-POST_EXCLUDES = ("project/target/run_results.json", "project/logs", "project/dbt_packages")
+POST_FILES = "files"
 
 COLLECT_COMMAND = (
-    "set -eu; umask 077; rm -rf {post} && mkdir -p {post} && cd {ws} && "
+    "set -eu; umask 077; rm -rf {post} && mkdir -p {post}/{files} && cd {ws} && "
     "find . \\( -type f -o -type l \\) -print0 | LC_ALL=C sort -z | xargs -0r sha256sum > {post}/{manifest} && "
     "find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {post}/{stat} && "
-    "tar -C {ws} --exclude=project/target --exclude=project/logs --exclude=project/dbt_packages -cf - project "
-    "| tar -C {post} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX {post}"
-).format(post=POST, ws=WORKSPACE, manifest=POST_MANIFEST_NAME, stat=POST_STAT_NAME)
+    "tar -C {ws} --exclude=./{warehouse} --exclude=./project/target --exclude=./project/logs -cf - . "
+    "| tar -C {post}/{files} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX {post}"
+).format(post=POST, ws=WORKSPACE, manifest=POST_MANIFEST_NAME, stat=POST_STAT_NAME, files="files", warehouse=WAREHOUSE_REL)
 """Collect hook run as root in the agent container after the agent phase: hash every workspace file
-(including the warehouse) and copy the project tree to a root-only directory the agent user cannot write."""
+(warehouse included) and copy the after-run workspace (minus warehouse and dbt scratch) to a root-only
+directory the agent user cannot write."""
 
 ARTIFACTS = (str(AGENT_LOGS), str(POST))
 """Artifacts Harbor transfers from the agent container to the separate verifier."""

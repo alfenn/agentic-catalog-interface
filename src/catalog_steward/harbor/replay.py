@@ -76,13 +76,10 @@ def replay_trial(trial_dir: Path, *, key_path: Path | None = None) -> dict[str, 
     inputs = _json(bundle / "inputs.json") or {}
     if _sha256(key_path) != inputs.get("key_sha256"):
         raise ReplayError(f"{trial_dir}: key {key_path} differs from the key the verifier used")
-    for name, entry in (inputs.get("files") or {}).items():
-        from catalog_steward.harbor.grade import BUNDLE_FILES
-
-        target = bundle / BUNDLE_FILES[name]
-        actual = _sha256(target) if target.is_file() else None
-        if actual != entry.get("sha256"):
-            raise ReplayError(f"{trial_dir}: bundle file {name} changed since grading")
+    for relative, digest in (inputs.get("files") or {}).items():
+        target = bundle / relative
+        if not target.is_file() or _sha256(target) != digest:
+            raise ReplayError(f"{trial_dir}: bundle file {relative} changed since grading")
     grade = grade_bundle(bundle, json.loads(key_path.read_text(encoding="utf-8")))
     saved = _json(trial_dir / "verifier" / paths.GRADE_NAME) or {}
     saved_core = {k: v for k, v in saved.items() if k != "inputs"}

@@ -55,9 +55,21 @@ def value_sha256(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def _authz():
+    try:
+        from catalog_steward import authorization  # type: ignore[attr-defined]
+    except ImportError:
+        return None
+    return authorization if hasattr(authorization, "WriteAudit") else None
+
+
 @dataclass
 class WriteAudit:
-    """Append-only JSONL audit written by the trusted harness, never by the agent."""
+    """Append-only JSONL audit written by the trusted harness, never by the agent.
+
+    Delegates to the C package's hash-chained ``authorization.WriteAudit`` when installed, so the
+    grader can verify the chain; otherwise writes INTERFACES.md section 4 rows itself.
+    """
 
     path: Path
     run_key: dict[str, Any]
@@ -68,6 +80,16 @@ class WriteAudit:
     def __post_init__(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.touch()
+        authz = _authz()
+        self._chained = authz.WriteAudit(self.path, run_key=self.run_key if _complete(self.run_key) else None, actor=self.actor) if authz else None
+
+    def submit(self, mode: str, scope: list[str], finding: dict[str, Any], action: dict[str, Any], verdict: dict[str, str]) -> int | None:
+        """Log one structured patch submitted for execution, before validation or application."""
+
+        with self._lock:
+            if self._chained is not None:
+                return self._chained.record_submission(mode, scope, {**finding, "action": action})["seq"]
+            return None
 
     def record(
         self,
@@ -81,8 +103,16 @@ class WriteAudit:
         path: str | None,
         reason: str | None,
         source: str,
+        stage: str = "execution",
+        submission_seq: int | None = None,
     ) -> dict[str, Any]:
         with self._lock:
+            if self._chained is not None:
+                return self._chained.record(
+                    stage=stage, outcome=outcome, decision={"decision": decision, "reason": reason}, asset=asset,
+                    field=field_name, value=value, has_value=value is not None, operation=operation, path=path,
+                    source=source, submission_seq=submission_seq,
+                )
             entry = {
                 "seq": self._seq,
                 "ts": datetime.now(timezone.utc).isoformat(),
@@ -102,6 +132,17 @@ class WriteAudit:
             with self.path.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry, sort_keys=True) + "\n")
             return entry
+
+
+def _complete(run_key: dict[str, Any]) -> bool:
+    return all(run_key.get(name) not in (None, "") for name in ("study", "project", "task_id", "task_revision", "input_hash", "condition"))
+
+
+def policy_chained() -> bool:
+    """True when the C package's audit and observed-write attribution are installed (the verifier attributes)."""
+
+    authz = _authz()
+    return authz is not None and hasattr(authz, "audit_observed_writes")
 
 
 def read_audit(path: Path) -> list[dict[str, Any]]:

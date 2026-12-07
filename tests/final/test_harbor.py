@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from pathlib import Path
 
@@ -50,19 +51,18 @@ def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None
     (workspace / "project/catalog").mkdir(parents=True)
     (workspace / "project/models/m.sql").write_text("select 1\n")
     (workspace / paths.WAREHOUSE_REL).write_bytes(b"duck")
+    (workspace / "task.json").write_text(json.dumps(task))
     prepared = tmp / "private/prepared"
-    prepared.mkdir(parents=True)
-    (prepared / "task.json").write_text(json.dumps(task))
+    shutil.copytree(workspace, prepared, ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL))
     (tmp / "private/prestate.sha256").write_text(build_manifest(workspace))
     if overrides_after is not None:
         (workspace / paths.OVERRIDES_REL).write_text(json.dumps(overrides_after))
     if touch:
         (workspace / touch).write_text("changed\n")
     post = tmp / "post"
-    (post / "project/catalog").mkdir(parents=True)
+    post.mkdir()
     (post / paths.POST_MANIFEST_NAME).write_text(build_manifest(workspace))
-    if overrides_after is not None:
-        (post / paths.OVERRIDES_REL).write_text(json.dumps(overrides_after))
+    shutil.copytree(workspace, post / paths.POST_FILES, ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL))
     agent = tmp / "logs/agent"
     (agent / "trusted").mkdir(parents=True)
     if plan is not None:
@@ -122,6 +122,7 @@ def test_correct_remediation_passes_and_replays_identically(tmp_path):
     assert _verify(root, key) == (0, {"reward": 1})
     saved = json.loads((root / "verifier" / paths.GRADE_NAME).read_text())
     saved.pop("inputs")
+    saved = json.loads(json.dumps(saved))
     assert grade_bundle(root / "verifier" / paths.BUNDLE_NAME, key) == saved
 
 

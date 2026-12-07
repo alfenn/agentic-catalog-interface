@@ -33,7 +33,7 @@ from harbor.models.agent.context import AgentContext
 
 from catalog_steward.harbor import paths
 from catalog_steward.harbor.plans import empty_plan, schema_errors
-from catalog_steward.harbor.policy import WriteAudit, decide, policy_source
+from catalog_steward.harbor.policy import WriteAudit, decide, policy_chained, policy_source
 
 AGENT_VERSION = "b5-1"
 
@@ -81,6 +81,7 @@ class ControlledWriter:
         """Decide, then call ``apply`` (which must write and verify, reverting on failure) when allowed."""
 
         verdict = decide(self.mode, self.scope, finding, action)
+        submission = self.audit.submit(self.mode, self.scope, finding, action, verdict)
         common = {
             "asset": finding.get("asset"),
             "field_name": action.get("field"),
@@ -89,6 +90,7 @@ class ControlledWriter:
             "operation": action.get("operation"),
             "path": paths.OVERRIDES_REL,
             "source": "writer",
+            "submission_seq": submission,
         }
         if verdict["decision"] != "allow":
             self.audit.record(outcome="denied", reason=verdict["reason"], **common)
@@ -103,34 +105,6 @@ class ControlledWriter:
 
 
 _EVIDENCE_TOKEN = re.compile(r"@evidence:([a-z_]+):([A-Za-z0-9_.]*)")
-
-
-def _resolving_reply(entry: str) -> Callable[[list[dict[str, str]]], str]:
-    """Scripted reply whose ``@evidence:<kind>:<asset>`` tokens resolve to evidence IDs from the prompt."""
-
-    def reply(messages: list[dict[str, str]]) -> str:
-        found = set(re.findall(r'"(ev_[a-z_]+_[0-9a-f]{12})"', "\n".join(m["content"] for m in messages)))
-
-        def resolve(match: re.Match[str]) -> str:
-            kind, asset = match.group(1), match.group(2)
-            for message in messages:
-                for item in _evidence_items(message["content"]):
-                    if item.get("kind") == kind and (not asset or item.get("asset") == asset) and item["id"] in found:
-                        return item["id"]
-            return f"ev_unresolved_{kind}"
-
-        return _EVIDENCE_TOKEN.sub(resolve, entry)
-
-    return reply
-
-
-def _evidence_items(content: str) -> list[dict[str, Any]]:
-    start = content.find("{")
-    try:
-        payload = json.loads(content[start:]) if start >= 0 else {}
-    except json.JSONDecodeError:
-        return []
-    return [item for item in payload.get("evidence", []) if isinstance(item, dict) and "id" in item]
 
 
 def _bool(value: Any) -> bool:
@@ -319,6 +293,8 @@ class StewardAgent(HarnessAgent):
         budget_usd: float | str | None = None,
         script: str | None = None,
         legacy_max_turns: int | str = 12,
+        agent_timeout_sec: float | str = 1800,
+        deadline_margin_sec: float | str = 20,
         **kwargs: Any,
     ):
         super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
@@ -328,6 +304,8 @@ class StewardAgent(HarnessAgent):
         self.budget_usd = None if budget_usd in (None, "") else float(budget_usd)
         self.script = script
         self.legacy_max_turns = int(legacy_max_turns)
+        self.agent_timeout_sec = float(agent_timeout_sec)
+        self.deadline_margin_sec = float(deadline_margin_sec)
 
     @staticmethod
     def name() -> str:
@@ -340,6 +318,13 @@ class StewardAgent(HarnessAgent):
             return ScriptedLM(
                 [_resolving_reply(entry) for entry in json.loads(Path(self.script).read_text(encoding="utf-8"))]
             )
+        try:
+            from catalog_steward import final_steward  # type: ignore[attr-defined]
+        except ImportError:
+            final_steward = None
+        if final_steward is not None and self.condition in final_steward.load_final_config()["arms"]:
+            self.model = final_steward.resolve_arm(self.condition, final_steward.load_final_config())["model"]
+            return final_steward.build_arm_model(self.condition, tag=f"harbor/{self.condition}")
         from catalog_steward.llm import LM
 
         return LM(
@@ -359,8 +344,13 @@ class StewardAgent(HarnessAgent):
         writer = ControlledWriter(mode=task["mode"], scope=list(task["scope"]), audit=audit, stop=self.stop)
         model = self._chat_model()
         self.harness.update(arm=self.arm, model=self.model if not self.script else "scripted", effort=self.effort)
+        remaining = self.agent_timeout_sec - (time.time() - self.harness["t_start"]) - self.deadline_margin_sec
         outcome = await asyncio.to_thread(
             run_steward,
+            deadline=max(remaining, 1.0),
+            cancel_event=self.stop,
+            run_key=self.harness.get("run_key"),
+            condition=self.condition,
             workspace=workspace,
             task=task,
             arm=self.arm,
@@ -568,10 +558,12 @@ class CodexAgent(HarnessAgent):
         event_text = (out / "codex_events.jsonl").read_text(encoding="utf-8") if (out / "codex_events.jsonl").is_file() else ""
         parsed, malformed = codex.parse_events(event_text)
         for attempt in codex.write_attempts(parsed, task["mode"]):
-            audit.record(
-                asset=None, field_name=None, value=None, operation=None, source="event_stream",
-                decision=attempt["decision"], outcome=attempt["outcome"], path=attempt["path"], reason=attempt["reason"],
-            )
+            if not policy_chained():
+                audit.record(
+                    asset=None, field_name=None, value=None, operation=None, source="event_stream",
+                    decision=attempt["decision"], outcome=attempt["outcome"], path=attempt["path"], reason=attempt["reason"],
+                    stage="observed",
+                )
         usage = codex.token_usage(parsed)
         self.harness.update(exit_code=exit_code, agent_seconds=seconds, usage=usage, malformed_event_lines=malformed,
                             events=len(parsed))
