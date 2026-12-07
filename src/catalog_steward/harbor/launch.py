@@ -21,6 +21,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import defaultdict, deque
@@ -37,6 +38,8 @@ from catalog_steward.harbor.replay import build_run_record, public_task_path, re
 AGENTS = "catalog_steward.harbor.agents"
 SEED = 20261203
 MAX_RETRIES = 2
+GIB = 1024**3
+DEFAULT_MIN_FREE_GIB = 12
 
 
 def condition_args(condition: str, overlay: Path | None) -> list[str]:
@@ -141,15 +144,21 @@ def remove_trial_docker(trial_names: list[str], docker: str = "docker") -> dict[
     if not prefixes:
         return removed
 
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run([docker, *args], capture_output=True, text=True, check=False, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return subprocess.CompletedProcess(args, 1, "")
+
     def listing(*args: str) -> list[str]:
-        result = subprocess.run([docker, *args], capture_output=True, text=True, check=False)
+        result = run(*args)
         return result.stdout.split() if result.returncode == 0 else []
 
     containers = [name for name in listing("ps", "-a", "--format", "{{.Names}}") if name.lower().startswith(prefixes)]
     images = [ref for ref in listing("images", "--format", "{{.Repository}}:{{.Tag}}") if ref.lower().startswith(prefixes)]
-    if containers and subprocess.run([docker, "rm", "-f", *containers], capture_output=True, check=False).returncode == 0:
+    if containers and run("rm", "-f", *containers).returncode == 0:
         removed["containers"] = len(containers)
-    if images and subprocess.run([docker, "image", "rm", "-f", *images], capture_output=True, check=False).returncode == 0:
+    if images and run("image", "rm", "-f", *images).returncode == 0:
         removed["images"] = len(images)
     return removed
 
@@ -157,7 +166,8 @@ def remove_trial_docker(trial_names: list[str], docker: str = "docker") -> dict[
 class Launcher:
     def __init__(self, out: Path, *, overlay: Path | None, harbor: str, extra_args: list[str],
                  budget: AttemptBudget | None = None, reservation_usd: float | None = None,
-                 matrix_cap_usd: float | None = None):
+                 matrix_cap_usd: float | None = None, min_free_bytes: int = DEFAULT_MIN_FREE_GIB * GIB,
+                 disk_paths: Sequence[Path] = ()):
         self.out = out
         self.overlay = overlay
         self.harbor = harbor
@@ -165,6 +175,12 @@ class Launcher:
         self.budget = budget
         self.reservation_usd = reservation_usd
         self.matrix_cap_usd = matrix_cap_usd
+        self.min_free_bytes = min_free_bytes
+        self.disk_paths = tuple(dict.fromkeys(
+            path.resolve() for path in (out, Path.home(), Path(tempfile.gettempdir()), *disk_paths)
+        ))
+        self.disk_lock = threading.Lock()
+        self.disk_stop: dict[str, Any] | None = None
         self.lock = threading.Lock()
         (out / "jobs").mkdir(parents=True, exist_ok=True)
         (out / "records").mkdir(exist_ok=True)
@@ -172,6 +188,26 @@ class Launcher:
     def log(self, row: dict[str, Any]) -> None:
         with self.lock, (self.out / "attempts.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(json.dumps({"ts": time.time(), **row}, sort_keys=True) + "\n")
+
+    def check_disk(self) -> dict[str, Any] | None:
+        """Latch the first low/unknown disk reading so queued slots cannot restart during cleanup."""
+
+        with self.disk_lock:
+            if self.disk_stop is None:
+                for path in self.disk_paths:
+                    try:
+                        free = shutil.disk_usage(path).free
+                    except OSError as exc:
+                        reading = {"path": str(path), "error": str(exc)}
+                    else:
+                        if free >= self.min_free_bytes:
+                            continue
+                        reading = {"path": str(path), "free_bytes": free}
+                    self.disk_stop = {**reading, "min_free_bytes": self.min_free_bytes,
+                                      "reason": "check storage and start a fresh launch for missing slots"}
+                    self.log({"event": "disk_stop", **self.disk_stop})
+                    break
+            return self.disk_stop
 
     def run_attempt(self, slot: Slot, attempt: int, retry_of: str | None) -> dict[str, Any]:
         task_dir = Path(slot.task_dir)
@@ -236,6 +272,10 @@ class Launcher:
     def run_slot(self, slot: Slot) -> list[dict[str, Any]]:
         rows, retry_of = [], None
         for attempt in range(1, MAX_RETRIES + 2):
+            if self.check_disk() is not None:
+                self.log({"event": "missing_disk", "slot": slot.name, "attempt": attempt})
+                rows.append({"status": "missing_disk", "attempt_started": False})
+                break
             budget = self.budget if slot.condition.startswith("steward-") else None
             attempt_id = None
             if budget is not None:
@@ -279,7 +319,7 @@ def accounting(slots: list[Slot], results: dict[str, list[dict[str, Any]]]) -> l
             continue
         final = rows[-1]
         cell["statuses"][final["status"]] = cell["statuses"].get(final["status"], 0) + 1
-        if final["status"] == "missing_budget":
+        if final["status"] in {"missing_budget", "missing_disk"}:
             cell["missing"] += 1
         elif final["status"] == "infra_error":
             cell["infra_exhausted"] += 1
@@ -349,7 +389,9 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
     (out / "plan.json").write_text(json.dumps({"seed": args.seed, "condition": args.condition, "replicates": args.replicates,
                                                "slots": [asdict(slot) for slot in slots]}, indent=2) + "\n", encoding="utf-8")
     launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [], budget=budget,
-                        reservation_usd=reservation_usd, matrix_cap_usd=cap)
+                        reservation_usd=reservation_usd, matrix_cap_usd=cap,
+                        min_free_bytes=getattr(args, "min_free_gib", DEFAULT_MIN_FREE_GIB) * GIB,
+                        disk_paths=getattr(args, "disk_check_path", None) or ())
     results: dict[str, list[dict[str, Any]]] = {}
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         for slot, rows in zip(slots, pool.map(launcher.run_slot, slots)):
@@ -357,7 +399,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
             write_accounting(out, accounting(slots, results))
     table = accounting(slots, results)
     write_accounting(out, table)
-    return {"out": str(out), "slots": len(slots), "accounting": table, "results": results}
+    return {"out": str(out), "slots": len(slots), "accounting": table, "results": results, "disk_stop": launcher.disk_stop}
 
 
 def preflight_summary(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
@@ -394,9 +436,15 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--allow-held-out", action="store_true", help="authorize held-out model jobs after all gates pass")
         command.add_argument("--budget-path", type=Path, help="shared matrix reservation database")
         command.add_argument("--budget-projection", type=Path, help="approved output of python -m catalog_steward.matrix_budget")
+        command.add_argument("--min-free-gib", type=int, default=DEFAULT_MIN_FREE_GIB,
+                             help="stop starting attempts below this disk floor (default: %(default)s GiB)")
+        command.add_argument("--disk-check-path", type=Path, action="append",
+                             help="also check the filesystem for this existing local path, e.g. a separate Docker data volume")
     args = parser.parse_args(argv)
     if args.replicates < 1 or args.concurrency < 1 or args.limit < 0:
         parser.error("replicates and concurrency must be positive, and limit nonnegative")
+    if args.min_free_gib < 1:
+        parser.error("min-free-gib must be positive")
     if args.command == "plan":
         slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
         if args.limit:
@@ -405,10 +453,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     summary = execute(args)
     report = {"out": summary["out"], "slots": summary["slots"], "accounting": summary["accounting"]}
+    if summary["disk_stop"] is not None:
+        report["disk_stop"] = summary["disk_stop"]
     if args.command == "preflight":
         report["preflight"] = preflight_summary(summary["results"])
         (Path(summary["out"]) / "preflight.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
+    if summary["disk_stop"] is not None:
+        return 2
     return int(any(
         row.get("replay_match") is False
         for attempts in summary["results"].values()
