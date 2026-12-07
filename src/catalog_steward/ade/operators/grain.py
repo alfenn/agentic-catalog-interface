@@ -60,12 +60,12 @@ class GrainOrJoinDrift(b.Operator):
                                                   true=grain))
             else:
                 for column in state.columns(uid):
-                    if column in grain or not column.lower().endswith("_id"):
+                    if column in grain or not column.lower().endswith(("_id", "_date", "_month")):
                         continue
                     row = state.query(
                         f"select count(*) as n, count(distinct {b.quote_ident(column)}) as d, "
                         f"count(*) filter (where {b.quote_ident(column)} is null) as nulls from {state.relation(uid)}")[0]
-                    if row["nulls"] == 0 and 0.5 <= row["d"] / row["n"] < 1:
+                    if row["nulls"] == 0 and 0.3 <= row["d"] / row["n"] < 1:
                         out.append(self.candidate("remediation", uid, "wrong_single_key", claimed=[column],
                                                   true=grain))
         for edit in GRAIN_EDITS.get(state.project, []):

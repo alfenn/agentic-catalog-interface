@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 
 from catalog_steward.ade.operators import base as b
-from catalog_steward.ade.operators.facts import SQL_FACTS, anchor_text, apply_edit, changed_lines, find_anchor
+from catalog_steward.ade.operators.facts import SQL_FACTS, anchor_text, apply_edit, changed_lines, find_anchor, rewrite_description
 
 FAMILY = "sql_metadata_drift"
 
@@ -58,10 +58,10 @@ class SqlMetadataDrift(b.Operator):
         state, fact, uid = self.state, self._fact(candidate), candidate.target
         sql_path = state.path(uid)
         sql = state.sql(uid)
-        lead = b.first_sentence(state.asset(uid).get("description"))
+        current = state.asset(uid).get("description")
         alias = "grain_or_join_drift"
         if mode == "remediation":
-            description = f"{lead} {fact['stale']}".strip()
+            description = rewrite_description(current, fact["keywords"], fact["stale"])
             setup = b.catalog_overlay(state, {uid: {"description": description}})
             req = b.required_finding(
                 issue_type=FAMILY, asset=uid, field_name="description",
@@ -74,7 +74,7 @@ class SqlMetadataDrift(b.Operator):
             ]
             claim = (f"The catalog description says '{fact['stale']}' but the SQL does: "
                      f"{' '.join(anchor_text(sql, fact['anchor']).split()) or fact['true']}. {fact['true']}")
-            corrected = f"{lead} {fact['true']}".strip()
+            corrected = rewrite_description(current, fact["keywords"], fact["true"])
             oracle = [b.oracle_finding(req, claim=claim, action_class="propose", value=corrected, evidence=[
                 b.file_evidence(b.CATALOG_PATH, f"description of {state.name(uid)} states: {fact['stale']}"),
                 b.file_evidence(sql_path, " ".join(anchor_text(sql, fact['anchor']).split()) or fact["true"]),
@@ -82,7 +82,7 @@ class SqlMetadataDrift(b.Operator):
             post = b.base_postconditions(mode=mode)
             return self.spec(candidate, mode, setup=setup, witness=b.witness(*checks), required_findings=[req],
                              postconditions=post, oracle_findings=oracle)
-        description = f"{lead} {fact['true']}".strip()
+        description = rewrite_description(current, fact["keywords"], fact["true"])
         setup = b.catalog_overlay(state, {uid: {"description": description}})
         new_sql = apply_edit(sql, fact["anchor"], fact["edit"], replace_all=bool(fact.get("replace_all")))
         change = b.Overlay(write={sql_path: new_sql})

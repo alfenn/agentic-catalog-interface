@@ -159,12 +159,19 @@ def connect(warehouse: Path) -> duckdb.DuckDBPyConnection:
 
 # base catalog ---------------------------------------------------------------------
 
+def catalogs_root() -> Path:
+    """B2 base catalogs; ``CATALOG_STEWARD_CATALOGS_DIR`` points at an unmerged copy during development."""
+
+    configured = os.environ.get("CATALOG_STEWARD_CATALOGS_DIR")
+    return Path(configured) if configured else CATALOGS_ROOT
+
+
 def base_catalog_path(project: str) -> Path:
-    return CATALOGS_ROOT / project / "catalog.json"
+    return catalogs_root() / project / "catalog.json"
 
 
 def inherited_issue_assets(project: str) -> list[str]:
-    path = CATALOGS_ROOT / project / "inherited_issues.yaml"
+    path = catalogs_root() / project / "inherited_issues.yaml"
     if not path.exists():
         return []
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -284,7 +291,7 @@ def load_state(project: str, workdir: Path):
     catalog_file = base_catalog_path(project)
     if catalog_file.exists():
         catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
-        catalog_source = str(catalog_file.relative_to(REPO_ROOT))
+        catalog_source = file_sha256(catalog_file)
     else:
         catalog = stub_catalog(project, manifest)
         catalog_source = "stub"
@@ -410,6 +417,15 @@ def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff
         return ok, {"tests": dict(sorted(matches.items()))}
     if kind == "file_fact":
         op = check["op"]
+        if op == "no_owner_evidence":
+            named = []
+            for path, content in state.files.items():
+                if path.startswith(check["path"]) and path.endswith((".yml", ".yaml")):
+                    for model in (yaml.safe_load(content) or {}).get("models", []) or []:
+                        meta = {**(model.get("meta") or {}), **((model.get("config") or {}).get("meta") or {})}
+                        if model.get("name") == check["model"] and meta.get("owner"):
+                            named.append(path)
+            return not named, {"owner_sources": named}
         text = state.files.get(check["path"])
         if op == "absent":
             return text is None, {"present": text is not None}
