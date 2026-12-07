@@ -86,3 +86,46 @@ refresh. Keep live calls disabled until an independent test checks the exact
 pinned `codex exec` tool path using a mock provider and only nonsecret stand-ins
 for initial and refreshed credentials. Do not use an account login for that
 test. Post-trial redaction is not a substitute for denying access.
+
+### Offline exact-CLI proof
+
+`codex_mock` prepares two containers on an internal-only Compose network, with
+no published ports, login mounts, external proxy, or image pulls. The relay
+accepts only `POST /v1/responses` for the selected model and serves fixed local
+Responses events. Synthetic, rotated bearer stand-ins exist only inside the
+relay. The CLI runs with the study's pinned binary, sandbox flags, and final
+schema, plus a custom Responses provider pointing only at the mock relay.
+
+With exclusive Docker time, an existing B4 project image and the pinned CLI package:
+
+```sh
+proof=/path/to/new/codex-proof
+uv run --locked --group harbor python -m catalog_steward.harbor.codex_mock prepare \
+  --out "$proof" --image catalog-steward-ade/helixops_saas:1-arm64
+docker compose -p b5-codex-proof -f "$proof/compose.json" up --abort-on-container-exit --exit-code-from agent
+uv run --locked --group harbor python -m catalog_steward.harbor.codex_mock verify --out "$proof"
+docker compose -p b5-codex-proof -f "$proof/compose.json" down --volumes
+```
+
+`verify` requires a completed `exec_command` event and confirmation from the
+separate relay. The tool must read the workspace control but fail to read the
+nonsecret sentinel in `CODEX_HOME`, list `/proc`, or connect to the relay. A
+non-sandboxed preflight checks that the negative controls exist and that the
+relay rejects non-model routes and wrong models.
+
+The Linux/arm64 Docker Desktop smoke passed on 2026-12-07 with Codex 0.167.0
+and the bundled `bwrap` checked against their pins. The relay handled two
+model requests, the CLI recorded one completed command, and all four tool
+controls matched. The custom provider request did not advertise tool schemas;
+the mock sent a scripted `exec_command` response anyway, and the proof checked
+that the pinned CLI actually executed it. No live calls were made.
+
+This proof does not validate a production credential flow. A custom
+[Responses provider](https://developers.openai.com/codex/config-file/config-advanced)
+can point at a trusted API relay that keeps an upstream API key outside the
+CLI and agent container. That uses API billing, not the frozen ChatGPT
+subscription arm. The documented
+[ChatGPT gateway mode](https://developers.openai.com/codex/enterprise/connect-to-a-gateway)
+instead has Codex obtain and send its ChatGPT token to the gateway. It does
+not keep the credential out of the CLI. Do not treat the mock path or a switch
+to an API-key relay as approval to run the frozen subscription arm.
