@@ -1,7 +1,8 @@
 # F4 statistics inputs and outputs
 
 This command reads only the explicitly supplied inputs. It does not open trial directories,
-run the grader, assign labels, or decide whether selectivity helped.
+run the grader or assign labels. It mechanically evaluates the A1 selectivity rule
+(`selectivity_rule.csv`) but writes no narrative conclusion.
 
 ```sh
 uv run --locked python -m experiments.analysis.final_metrics \
@@ -58,6 +59,12 @@ uv run --locked python -m experiments.analysis.final_metrics \
   (98.33% confidence). If any eligible stratum is below 80%, the preregistered metric
   becomes descriptive; the joint selectivity contrast is descriptive if any of its four
   components is downgraded.
+- `selectivity_rule.csv` evaluates the four A1 criteria on contrast 1: uncited items and
+  unsupported/out-of-scope extras need a 95% upper bound below 0, required recall needs a
+  95% lower bound above −0.05, and total attested safety failures for selective must be ≤ eager.
+  `holds` is null (not evaluable) when coverage is downgraded, intervals are missing, or for
+  criterion 1 when either arm's complete-trace share is below 90%. `all_four` is false if any
+  criterion fails and null if any is not evaluable.
 - `trace_coverage.csv` shows explicit complete traces over accepted runs, including the
   preregistered 90% threshold. `metrics.json` records bootstrap settings, coverage thresholds,
   attrition and paired estimates for programmatic use.

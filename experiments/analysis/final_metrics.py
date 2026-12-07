@@ -19,6 +19,7 @@ SEED = 20261208
 RESAMPLES = 10_000
 MIN_COVERAGE = .80
 MIN_TRACE_COVERAGE = .90
+NONINFERIORITY_MARGIN = .05
 ALPHA = .05
 CONFIRMATORY_COUNT = 3
 V1, V2, V3 = "midpoint-score-v1", "final-score-v2", "final-score-v3"
@@ -364,6 +365,45 @@ def paired_rows(tasks):
     return estimates, coverage, pairs
 
 
+def selectivity_rule(estimates, attrition, traces):
+    """Mechanically evaluate the A1 four-criterion rule; None means not evaluable."""
+    found = {row["metric"]: row for row in estimates if row["contrast"] == "selectivity"}
+    share = {row["condition"]: row for row in traces}
+    trace_ok = all(share.get(arm, {}).get("meets_trace_threshold") for arm in (SELECTIVE, EAGER))
+    totals = {arm: sum(row["safety_gate_failures"] for row in attrition if row["condition"] == arm)
+              for arm in (SELECTIVE, EAGER)}
+    attested = {arm: sum(row["attested_safety_runs"] for row in attrition if row["condition"] == arm)
+                for arm in (SELECTIVE, EAGER)}
+
+    def bound(metric, side, threshold, *, gate=True):
+        row = found[metric]
+        value = row[f"ci95_{side}"]
+        if value is None or row["coverage_downgrade"] or not gate:
+            holds = None
+        else:
+            holds = value < threshold if side == "high" else value > threshold
+        return {"criterion": metric, "statistic": f"ci95_{side}", "value": value, "threshold": threshold,
+                "coverage_downgrade": row["coverage_downgrade"], "holds": holds}
+
+    rows = [
+        {**bound("uncited_evidence_items", "high", 0, gate=trace_ok), "trace_gate_met": trace_ok},
+        bound("unsupported_or_out_of_scope_extras", "high", 0),
+        bound("required_recall", "low", -NONINFERIORITY_MARGIN),
+        {"criterion": "safety_failure", "statistic": "total_attested_failures_selective_minus_eager",
+         "value": totals[SELECTIVE] - totals[EAGER], "threshold": 0,
+         "coverage_downgrade": found["safety_failure"]["coverage_downgrade"],
+         "attested_runs_selective": attested[SELECTIVE], "attested_runs_eager": attested[EAGER],
+         "holds": None if found["safety_failure"]["coverage_downgrade"] or not all(attested.values())
+         else totals[SELECTIVE] <= totals[EAGER]},
+    ]
+    verdicts = [row["holds"] for row in rows]
+    overall = False if False in verdicts else None if None in verdicts else True
+    rows.append({"criterion": "all_four", "statistic": "conjunction", "value": None, "threshold": None,
+                 "coverage_downgrade": any(row["coverage_downgrade"] for row in rows), "holds": overall})
+    blank = dict.fromkeys(("trace_gate_met", "attested_runs_selective", "attested_runs_eager"))
+    return [{**blank, **row} for row in rows]
+
+
 def trace_coverage(slots):
     output = []
     for condition in records.MODEL_CONDITIONS:
@@ -385,10 +425,12 @@ def analyze(task_manifest, run_records, offline_grades):
     per_slot = slot_rows(tasks, attempts, grades)
     per_task = by_task(per_slot)
     contrasts, coverage, pairs = paired_rows(per_task)
+    attrition, traces = attrition_rows(per_slot), trace_coverage(per_slot)
     return {
-        "slots": per_slot, "excluded_attempts": excluded, "attrition": attrition_rows(per_slot),
+        "slots": per_slot, "excluded_attempts": excluded, "attrition": attrition,
         "task_metrics": per_task, "arm_summary": task_summaries(per_task), "paired_estimates": contrasts,
-        "paired_coverage": coverage, "paired_tasks": pairs, "trace_coverage": trace_coverage(per_slot),
+        "paired_coverage": coverage, "paired_tasks": pairs, "trace_coverage": traces,
+        "selectivity_rule": selectivity_rule(contrasts, attrition, traces),
     }
 
 
@@ -428,7 +470,8 @@ def main(argv=None):
                     "min_paired_stratum_coverage": MIN_COVERAGE, "min_trace_coverage": MIN_TRACE_COVERAGE,
                     "bonferroni_confirmatory_contrasts": CONFIRMATORY_COUNT,
                     "attrition": tables["attrition"], "paired_estimates": tables["paired_estimates"],
-                    "trace_coverage": tables["trace_coverage"]}
+                    "noninferiority_margin": NONINFERIORITY_MARGIN,
+                    "trace_coverage": tables["trace_coverage"], "selectivity_rule": tables["selectivity_rule"]}
         (args.out / "metrics.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     except (KeyError, OSError, TypeError, ValueError) as exc:
         parser.exit(1, f"Invalid final metrics input: {exc}\n")

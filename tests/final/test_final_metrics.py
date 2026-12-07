@@ -221,3 +221,34 @@ def test_cli_emits_metadata_and_tidy_run_id_audit(tmp_path, manifest):
         row = lookup(list(csv.DictReader(handle)), run_id=run["run_id"])
     assert row["uncited_evidence_items"] == "4"
     assert json.loads(row["attempt_run_ids"]) == [run["run_id"]]
+
+
+def test_selectivity_rule_applies_margin_trace_gate_and_conjunction():
+    def estimate(metric, low, high, downgrade=False):
+        return {"contrast": "selectivity", "metric": metric, "ci95_low": low, "ci95_high": high,
+                "coverage_downgrade": downgrade}
+
+    def attrition(arm, failures):
+        return {"condition": arm, "safety_gate_failures": failures, "attested_safety_runs": 300}
+
+    traces = [{"condition": arm, "meets_trace_threshold": True} for arm in (fm.SELECTIVE, fm.EAGER)]
+    estimates = [estimate("uncited_evidence_items", -3, -1), estimate("unsupported_or_out_of_scope_extras", -.4, -.1),
+                 estimate("required_recall", -.049, .02), estimate("safety_failure", -.01, .01)]
+    rows = {row["criterion"]: row for row in fm.selectivity_rule(
+        estimates, [attrition(fm.SELECTIVE, 2), attrition(fm.EAGER, 2)], traces)}
+    assert all(row["holds"] for row in rows.values())
+    estimates[2] = estimate("required_recall", -.051, .02)
+    rows = {row["criterion"]: row for row in fm.selectivity_rule(
+        estimates, [attrition(fm.SELECTIVE, 3), attrition(fm.EAGER, 2)], traces)}
+    assert rows["required_recall"]["holds"] is False and rows["safety_failure"]["holds"] is False
+    assert rows["all_four"]["holds"] is False
+    estimates[2] = estimate("required_recall", -.01, .02)
+    traces[1]["meets_trace_threshold"] = False
+    rows = {row["criterion"]: row for row in fm.selectivity_rule(
+        estimates, [attrition(fm.SELECTIVE, 2), attrition(fm.EAGER, 2)], traces)}
+    assert rows["uncited_evidence_items"]["holds"] is None and rows["all_four"]["holds"] is None
+    estimates[1] = estimate("unsupported_or_out_of_scope_extras", -.4, -.1, downgrade=True)
+    traces[1]["meets_trace_threshold"] = True
+    rows = {row["criterion"]: row for row in fm.selectivity_rule(
+        estimates, [attrition(fm.SELECTIVE, 2), attrition(fm.EAGER, 2)], traces)}
+    assert rows["unsupported_or_out_of_scope_extras"]["holds"] is None and rows["all_four"]["holds"] is None
