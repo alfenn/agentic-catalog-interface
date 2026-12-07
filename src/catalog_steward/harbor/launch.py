@@ -23,6 +23,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections import defaultdict, deque
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -72,6 +74,7 @@ class Slot:
     condition: str
     replicate: int
     order: int
+    mode: str = ""
 
     @property
     def name(self) -> str:
@@ -92,18 +95,34 @@ def discover_tasks(dataset: Path) -> list[Path]:
     return sorted(path for path in dataset.iterdir() if (path / "task.toml").is_file())
 
 
-def plan_slots(dataset: Path, condition: str, replicates: int, seed: int = SEED) -> list[Slot]:
-    """Blocked by replicate; tasks shuffled within each block by a seed derived from (seed, condition, block)."""
+def plan_slots(dataset: Path | Sequence[Path], condition: str, replicates: int, seed: int = SEED) -> list[Slot]:
+    """Shuffle within project × mode, then interleave one task per stratum each cycle."""
 
-    tasks = discover_tasks(dataset)
-    slots, order = [], 0
-    for replicate in range(1, replicates + 1):
-        block = list(tasks)
-        random.Random(f"{seed}:{condition}:{dataset.name}:{replicate}").shuffle(block)
-        for task_dir in block:
+    roots = [dataset] if isinstance(dataset, Path) else dataset
+    groups: dict[tuple[str, str], list[tuple[Path, str]]] = defaultdict(list)
+    seen = set()
+    for root in sorted(roots):
+        for task_dir in discover_tasks(root):
             public = json.loads(public_task_path(task_dir).read_text(encoding="utf-8"))
-            slots.append(Slot(public["project"], public["task_id"], str(task_dir), condition, replicate, order))
-            order += 1
+            project, mode, task_id = public["project"], public["mode"], public["task_id"]
+            if (project, task_id) in seen:
+                raise ValueError(f"duplicate selected task {project}/{task_id}")
+            seen.add((project, task_id))
+            groups[(project, mode)].append((task_dir, task_id))
+    slots = []
+    for replicate in range(1, replicates + 1):
+        rng = random.Random(f"{seed}:{condition}:{replicate}")
+        strata = []
+        for (project, mode), entries in sorted(groups.items()):
+            block = sorted(entries, key=lambda entry: entry[1])
+            rng.shuffle(block)
+            strata.append((project, mode, deque(block)))
+        while strata:
+            rng.shuffle(strata)
+            for project, mode, block in strata:
+                task_dir, task_id = block.popleft()
+                slots.append(Slot(project, task_id, str(task_dir), condition, replicate, len(slots), mode))
+            strata = [stratum for stratum in strata if stratum[2]]
     return slots
 
 
@@ -148,7 +167,8 @@ class Launcher:
         ]
         if not command[command.index("--agent") + 1] in {"oracle", "nop"}:
             command += ["--ak", f"replicate={slot.replicate}", "--ak", f"attempt={attempt}",
-                        "--ak", f"task_revision={revision}", "--ak", f"input_hash={input_hash}"]
+                        "--ak", f"task_revision={revision}", "--ak", f"input_hash={input_hash}",
+                        "--verifier-env", "CATALOG_STEWARD_EXPECT_HARNESS=1"]
         started = time.time()
         self.log({"event": "start", "slot": slot.name, "attempt": attempt, "argv": command})
         env = os.environ.copy()
@@ -271,9 +291,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
 
         raise ValueError(LIVE_DISABLED_REASON)
-    slots = []
-    for dataset in args.dataset:
-        slots += plan_slots(Path(dataset).resolve(), args.condition, args.replicates, args.seed)
+    slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
     if args.limit:
         slots = slots[: args.limit]
     if not slots:
@@ -358,9 +376,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.replicates < 1 or args.concurrency < 1 or args.limit < 0:
         parser.error("replicates and concurrency must be positive, and limit nonnegative")
     if args.command == "plan":
-        slots = []
-        for dataset in args.dataset:
-            slots += plan_slots(Path(dataset).resolve(), args.condition, args.replicates, args.seed)
+        slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
+        if args.limit:
+            slots = slots[:args.limit]
         print(json.dumps([asdict(slot) for slot in slots], indent=2))
         return 0
     summary = execute(args)

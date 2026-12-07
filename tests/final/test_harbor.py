@@ -279,7 +279,9 @@ def test_launch_plan_is_seeded_and_blocked(tmp_path):
         task = tmp_path / f"t_{index:012d}"
         (task / "environment/workspace").mkdir(parents=True)
         (task / "task.toml").write_text("")
-        (task / "environment/workspace/task.json").write_text(json.dumps({"project": "airbnb", "task_id": task.name}))
+        (task / "environment/workspace/task.json").write_text(
+            json.dumps({"project": "airbnb", "task_id": task.name, "mode": "remediation"})
+        )
     first = launch.plan_slots(tmp_path, "empty-plan", 3)
     assert first == launch.plan_slots(tmp_path, "empty-plan", 3)
     assert [slot.replicate for slot in first] == [1] * 4 + [2] * 4 + [3] * 4
@@ -289,6 +291,23 @@ def test_launch_plan_is_seeded_and_blocked(tmp_path):
                first[2].name: [{"status": "infra_error"}] * 3}
     (row,) = launch.accounting(first, results)
     assert (row["planned"], row["completed"], row["failed"], row["infra_exhausted"], row["missing"], row["retries"]) == (12, 1, 1, 1, 9, 3)
+
+
+def test_launch_interleaves_project_mode_strata(tmp_path):
+    roots = [tmp_path / name for name in ("helixops_saas", "airbnb")]
+    strata = {(root.name, mode) for root in roots for mode in ("remediation", "change_review")}
+    for index, (project, mode) in enumerate(sorted(strata)):
+        for sample in range(2):
+            task = tmp_path / project / f"t_{2 * index + sample:012d}"
+            public = task / "environment/public"
+            public.mkdir(parents=True)
+            (task / "task.toml").touch()
+            (public / "task.json").write_text(json.dumps({"project": project, "task_id": task.name, "mode": mode}))
+    slots = launch.plan_slots(roots, "empty-plan", 2)
+    assert slots == launch.plan_slots(roots[::-1], "empty-plan", 2)
+    assert len(slots) == 16
+    for offset in range(0, len(slots), 4):
+        assert {(slot.project, slot.mode) for slot in slots[offset:offset + 4]} == strata
 
 
 def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, monkeypatch):

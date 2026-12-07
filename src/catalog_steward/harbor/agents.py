@@ -303,6 +303,9 @@ class HarnessAgent(BaseAgent):
             self.harness.update(
                 status=self.classify(exc), error=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc()
             )
+            secret = os.environ.get("OPENROUTER_API_KEY")
+            if secret and secret in str(exc):
+                raise RuntimeError("agent failed; credential-bearing error redacted") from None
             raise
         finally:
             self.stop.set()
@@ -310,6 +313,17 @@ class HarnessAgent(BaseAgent):
             (self.trusted_dir / paths.HARNESS_NAME).write_text(
                 json.dumps(self.harness, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
             )
+            secret = os.environ.get("OPENROUTER_API_KEY")
+            if secret and self.ACTOR == "steward":
+                for artifact in self.trusted_dir.rglob("*"):
+                    if not artifact.is_file():
+                        continue
+                    try:
+                        raw = artifact.read_bytes()
+                    except OSError:
+                        continue
+                    if secret.encode() in raw:
+                        artifact.write_bytes(raw.replace(secret.encode(), b"[redacted]"))
             try:
                 result = await environment.exec(f"install -d -m 0700 {paths.TRUSTED}", user="root")
                 if result.return_code != 0:

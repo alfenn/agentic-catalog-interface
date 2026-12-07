@@ -174,6 +174,8 @@ def assemble_bundle(
         if not source.is_file():
             raise BundleError(f"trusted input {name} missing at {source}")
     harness = _json(trusted / paths.HARNESS_NAME)
+    if os.environ.get("CATALOG_STEWARD_EXPECT_HARNESS") == "1" and not isinstance(harness, dict):
+        raise BundleError("trusted custom-agent harness record missing")
     if harness and harness.get("status") == "infra_error":
         raise HarnessInfraError(f"agent harness reported an infrastructure error: {harness.get('error')}")
     task = json.loads((prepared / "task.json").read_text(encoding="utf-8"))
