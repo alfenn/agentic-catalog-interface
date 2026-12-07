@@ -206,13 +206,13 @@ def sql_grain(facts: dict[str, Any], parent_grains: dict[str, list[str] | None])
             trace.append(source)
             if grain and _passes(grain, outputs):
                 return list(grain), "inherited_from_parent", trace
-            if _pure_projection(facts):
+            if _pure_projection(facts) and outputs[0] != "*":
                 return [facts["output_columns"][0]], "first_output_column", trace
             return None, "parent_grain_unknown", trace
         nested = f"{current}/subquery:{source}"
         current = nested if nested in scopes else source
     final = scopes.get("final", {})
-    if outputs and not final.get("joins") and not facts.get("group_by"):
+    if outputs and outputs[0] != "*" and not final.get("joins") and not facts.get("group_by"):
         return [facts["output_columns"][0]], "first_output_column", trace
     return None, "no_sql_grain", trace
 

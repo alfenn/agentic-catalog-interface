@@ -5,7 +5,7 @@ ASSET ?= daily_revenue
 REPORT_RESULTS ?= experiments/results/midpoint_v1_2_pilot
 CODEX_RESULTS ?= experiments/results/codex_baseline_v1
 
-.PHONY: help setup sync lock doctor doctor-live contract episodes episodes-check fixture evidence steward pilot-static pilot test test-live test-all costs report
+.PHONY: help setup sync lock doctor doctor-live contract episodes episodes-check fixture evidence steward pilot-static pilot test test-live test-all costs report ade-resources ade-images
 
 help:
 	@printf '%s\n' \
@@ -26,6 +26,8 @@ help:
 	  'test-live    run paid/external tests explicitly' \
 	  'test-all     run deterministic and live tests' \
 	  'costs        summarize recorded live-model cost' \
+	  'ade-resources fetch and verify the pinned ADE-bench projects, DBs and packages' \
+	  'ade-images   rebuild the ADE base/project images from scratch (PLATFORMS="linux/arm64 linux/amd64")' \
 	  'report       regenerate midway-report figure, table, report.tex/pdf and appendix.tex/pdf from REPORT_RESULTS and CODEX_RESULTS'
 
 setup:
@@ -82,3 +84,11 @@ costs:
 
 report:
 	$(UV) run --group report python writeups/midway_report/build_report.py --results $(REPORT_RESULTS) --codex-results $(CODEX_RESULTS)
+
+PLATFORMS ?=
+
+ade-resources:
+	$(UV) run python -m catalog_steward.ade.resources fetch
+
+ade-images:
+	$(UV) run python experiments/ade_suite/images/build_images.py $(foreach p,$(PLATFORMS),--platform $(p))

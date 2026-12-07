@@ -113,5 +113,11 @@ def test_real_project_builds_from_cache(tmp_path: Path, project: str, models: in
     if project == "airbnb":
         assert (tmp_path / project / "project" / "dbt_packages" / "dbt_utils" / "dbt_project.yml").exists()
         assert record.test_summary == {"pass": 15}
+        assert record.compiled_mode == "full_refresh"
+        compiled = next((tmp_path / project / "project" / "target" / "compiled").rglob("fct_reviews.sql")).read_text()
+        manifest = json.loads((tmp_path / project / "project" / "target" / "manifest.json").read_text())
+        for sql in (compiled, manifest["nodes"]["model.airbnb.fct_reviews"]["compiled_code"]):
+            assert "REVIEW_TEXT IS NOT NULL" in sql
+            assert "MAX(" not in sql.upper()
     else:
         assert record.tests == {}
