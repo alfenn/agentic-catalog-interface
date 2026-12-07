@@ -933,6 +933,30 @@ def check_root(
     return report
 
 
+IMAGE_SCAN_CACHE = ARTIFACTS / "harbor_seal" / "image_scans"
+
+
+def scan_project_image(tag: str, *, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
+    """Full layer scan of a project image, cached by image ID.
+
+    The project image is built before any task exists, so a scan with the first root's keys
+    and tokens stands for all roots; content markers still catch any key-shaped file.
+    """
+
+    image_id = _image_id(tag) or ""
+    inputs = records.sha256_of({"host": [m.decode() for m in host_markers], "version": 1})
+    cache = IMAGE_SCAN_CACHE / f"{image_id.removeprefix('sha256:')}.json"
+    if cache.is_file():
+        cached = json.loads(cache.read_text(encoding="utf-8"))
+        if cached.get("inputs") == inputs:
+            return cached["problems"]
+    found, _ = scan_image_layers(tag, skip_layers=0, host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=True)
+    found += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"image": tag, "id": image_id, "inputs": inputs, "problems": found}, indent=2) + "\n", encoding="utf-8")
+    return found
+
+
 def scan_images(
     directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport,
     prune: bool = False,
@@ -949,10 +973,8 @@ def scan_images(
         if pinned_id != _image_id(base) or pinned != pinned_image(project, platform, pinned_id or "x:"):
             problems.append(f"{directory.name}: FROM {pinned} does not resolve to the current {base} ({_image_id(base)})")
         if base not in base_layers:
-            found, count = scan_image_layers(base, skip_layers=0, host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=True)
-            problems += found
-            problems += scan_image_metadata(base, tokens=tokens, host_markers=host_markers)
-            base_layers[base] = count
+            problems += scan_project_image(base, tokens=tokens, host_markers=host_markers, sealed_hashes=sealed_hashes)
+            base_layers[base] = 1
             report.images_scanned += 1
         tag = f"catalog-steward-release-check/{directory.name}:scan"
         result = subprocess.run(
