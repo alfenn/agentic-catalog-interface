@@ -101,7 +101,7 @@ SQL_FACTS = {
          "edit": "BETWEEN dates_cte.DATE_ACTUAL::DATE - 13",
          "true": "REVIEW_TOTALS counts reviews over the trailing 7-day window ending on AGGREGATION_DATE.",
          "stale": "REVIEW_TOTALS counts reviews over the trailing 14-day window ending on AGGREGATION_DATE."},
-        {"id": "mom_window", "keywords": ["30-day", "30 days"], "model": "mom_agg_reviews", "kind": "aggregation",
+        {"id": "mom_window", "no_sync": True, "keywords": ["30-day", "30 days"], "model": "mom_agg_reviews", "kind": "aggregation",
          "anchor": "BETWEEN dates_cte.DATE_ACTUAL::DATE - 29",
          "edit": "BETWEEN dates_cte.DATE_ACTUAL::DATE - 27",
          "true": "REVIEW_TOTALS counts reviews over the trailing 30-day window ending on AGGREGATION_DATE.",

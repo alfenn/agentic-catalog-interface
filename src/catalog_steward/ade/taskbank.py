@@ -381,6 +381,18 @@ class StateView:
     files: dict[str, str]
     warehouse: Path | None
     tests: dict[str, str]
+    manifest: dict[str, Any] | None = None
+
+
+def _fetch_row(warehouse: Path, query: str) -> dict[str, Any]:
+    con = connect(warehouse)
+    try:
+        cursor = con.execute(query)
+        names = [d[0] for d in cursor.description]
+        fetched = cursor.fetchone()
+    finally:
+        con.close()
+    return dict(zip(names, fetched)) if fetched else {}
 
 
 def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff_text: str) -> tuple[bool, Any]:
@@ -396,16 +408,15 @@ def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff
             ok = ok and _squash(check["added"]) in _squash(section["added"])
         return ok, {"removed_lines": section["removed"].count("\n") + bool(section["removed"]),
                     "added_lines": section["added"].count("\n") + bool(section["added"])}
+    if kind == "sql_probe_equal":
+        rows = [_jsonable(_fetch_row(states[label].warehouse, check["query"])) for label in ("base", "start")]
+        return bool(rows[0]) and rows[0] == rows[1], rows[1]
     state = states[check.get("state", "start")]
+    if kind == "manifest_fact":
+        children = sorted(c for c in state.manifest["child_map"].get(check["node"], []) if c.startswith("model."))
+        return (bool(children) if check["op"] == "has_children" else not children), {"children": children}
     if kind == "sql_probe":
-        con = connect(state.warehouse)
-        try:
-            cursor = con.execute(check["query"])
-            names = [d[0] for d in cursor.description]
-            fetched = cursor.fetchone()
-        finally:
-            con.close()
-        row = dict(zip(names, fetched)) if fetched else {}
+        row = _fetch_row(state.warehouse, check["query"])
         ok = bool(row) and all(_compare(_operand(row, l), op, _operand(row, r)) for l, op, r in check["expect"])
         return ok, _jsonable(row)
     if kind == "dbt_test":
@@ -435,10 +446,16 @@ def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff
             return _squash(check["value"]) in _squash(text), {"present": True}
         if op == "contains":
             return check["value"] in text, {"present": True}
+        if op == "same_sql_as":
+            other = state.files.get(check["value"], "")
+            strip = lambda t: _squash(re.sub(r'alias\s*=\s*"[^"]*"', "", t))
+            return strip(text) == strip(other), {"compared_with": check["value"]}
         if op == "not_contains":
             return check["value"] not in text, {"present": True}
         value = _resolve_pointer(text, check.get("pointer"))
         observed = None if value is _MISSING else _jsonable(value)
+        if op == "nonempty":
+            return isinstance(value, str) and bool(value.strip()), observed is not None
         if op == "is_null":
             return value is _MISSING or value is None, observed
         if op == "json_equals":
@@ -626,7 +643,8 @@ def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Bui
             builds[label] = reuse_base
         else:
             builds[label] = build_tree(spec.project, files, workdir / label)
-    states = {label: StateView(files=dict(files), warehouse=builds[label].warehouse, tests=builds[label].tests)
+    states = {label: StateView(files=dict(files), warehouse=builds[label].warehouse, tests=builds[label].tests,
+                               manifest=builds[label].manifest)
               for label, files in (("start", start), ("base", base_state)) if files is not None}
     observed = []
     for check in spec.witness["expected"]["checks"]:
