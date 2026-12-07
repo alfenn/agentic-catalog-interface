@@ -111,3 +111,36 @@ def test_assert_counts_enforces_the_matrix():
     cells["lifecycle_drift"]["remediation"] = 3
     with pytest.raises(tb.TaskBankError):
         tb.assert_counts(summary)
+
+
+def _cached(project: str) -> bool:
+    try:
+        from catalog_steward.ade.resources import project_resources
+
+        spec = project_resources(project)
+        return spec.raw_database.exists() and spec.source_dir.exists()
+    except Exception:
+        return False
+
+
+def test_public_helixops_dev_task_end_to_end(tmp_path):
+    """The PLAN.md dev example: account-only grain on fct_monthly_revenue (432 rows, 90 accounts, 432 pairs)."""
+
+    if not _cached("helixops_saas"):
+        pytest.skip("ADE resources not cached; run python -m catalog_steward.ade.resources fetch")
+    generator = tb.Generator("helixops_saas", tmp_path, log=lambda *_: None)
+    family, mode, predicate = tb.DEV_PUBLIC["helixops_saas"]
+    [candidate] = [c for c in generator.pool(family, mode) if predicate(c)]
+    m = generator.try_candidate(candidate, dev=True)
+    assert m is not None, generator.rejected
+    assert m.observed[0]["observed"] == {"row_count": 432, "claimed_distinct": 90, "true_distinct": 432}
+    entry = tb.write_task(m, tmp_path / "bank", task_id="t_000000000000", dev=True)
+    key = json.loads((tmp_path / "bank/t_000000000000/private/key.json").read_text())
+    plan = json.loads((tmp_path / "bank/t_000000000000/private/oracle_plan.json").read_text())
+    assert key["required_findings"][0]["field"] == "grain" and not key["required_findings"][0]["patch_allowed"]
+    assert tb.self_check(key, plan, {"assets": {}}) == []
+    assert tb.self_check(key, {"findings": []}, {"assets": {}})
+    assert entry["input_hash"]
+    public = tmp_path / "bank/t_000000000000/public"
+    assert not (public / "change.diff").exists() and (public / "history/.git").is_dir()
+    assert "fct_monthly_revenue" in json.loads((public / "task.json").read_text())["instruction"]

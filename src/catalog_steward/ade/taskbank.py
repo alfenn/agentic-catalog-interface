@@ -19,6 +19,7 @@ import json
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -708,8 +709,8 @@ def oracle_plan(m: Materialized) -> dict[str, Any]:
     from catalog_steward import records
 
     findings = []
-    for i, finding in enumerate(m.spec.oracle_findings):
-        findings.append(finding)
+    for finding, req in zip(m.spec.oracle_findings, m.spec.required_findings):
+        findings.append({**finding, "evidence": oracle_citations(m, req)})
     plan = {"schema": "final-plan/2",
             "summary": "No catalog hygiene issues found in scope." if not findings else
             f"{len(findings)} catalog hygiene issue(s) found in scope.",
@@ -1158,6 +1159,22 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
             problems.append("asset inventory differs on rebuild")
         if built.content_digest != key["invariants"]["warehouse_sha256"]:
             problems.append("warehouse content digest differs on rebuild")
+        for finding in plan["findings"]:
+            for cite in finding["evidence"]:
+                excerpt = re.search(r"`([^`]+)`", cite["fact"]).group(1)
+                if cite["kind"] == "command":
+                    command = cite["ref"].replace(f"{WORKSPACE}/warehouse.duckdb", str(built.warehouse)).replace(
+                        f"{WORKSPACE}/history", str(public / "history")).replace("python3 -c", f"{sys.executable} -c", 1)
+                    out = subprocess.run(command, shell=True, text=True, capture_output=True, env=dict(os.environ, TZ="UTC"),
+                                         executable="/bin/bash").stdout
+                    if excerpt not in _norm(out):
+                        problems.append(f"oracle command citation does not reproduce: {cite['ref'][:80]} -> {out[:120]}")
+                else:
+                    ref = cite["ref"].removeprefix("project/")
+                    text = (public / "change.diff").read_text() if ref == "change.diff" else (
+                        (built.project_dir / "target/manifest.json").read_text() if ref == "target/manifest.json" else start.get(ref, ""))
+                    if excerpt not in _norm(text):
+                        problems.append(f"oracle file citation does not resolve: {cite['ref']}")
         recorded = key["witness"]["observed"]["checks"]
         for check, seen in zip(key["witness"]["expected"]["checks"], recorded):
             holds, observed = verify_check(check, states, diff)
@@ -1217,3 +1234,89 @@ def validate_bank(project: str, out_root: Path, workdir: Path) -> dict[str, Any]
                          "passed": sum(1 for v in report["tasks"].values() if v == "ok"),
                          "dev": sum(1 for e in bank["tasks"] if e["dev"])}
     return report
+
+
+# grader-resolvable oracle citations ---------------------------------------------------
+
+WORKSPACE = "/workspace"
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split())
+
+
+def probe_command(query: str, warehouse: str = f"{WORKSPACE}/warehouse.duckdb") -> str:
+    """A shell command that replays a bounded probe read-only and prints its rows."""
+
+    script = (f"import duckdb; c = duckdb.connect({warehouse!r}, read_only=True); "
+              f"c.execute(\"SET TimeZone = 'UTC'\"); print(c.execute({query!r}).fetchall())")
+    return "python3 -c " + shlex.quote(script)
+
+
+def _probe_output(query: str, warehouse: Path) -> str:
+    con = connect(warehouse)
+    try:
+        return str(con.execute(query).fetchall())
+    finally:
+        con.close()
+
+
+def _cite(kind: str, ref: str, excerpt: str, note: str = "") -> dict[str, str]:
+    excerpt = _norm(excerpt).replace("`", "'")
+    return {"kind": kind, "ref": ref, "fact": (f"{note} " if note else "") + f"`{excerpt}`"}
+
+
+def oracle_citations(m: Materialized, req: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Citations whose quoted excerpts resolve verbatim in the start files or in the output of
+    the cited command, covering every evidence kind the requirement needs."""
+
+    files = m.start_files
+    asset = req["asset"]
+    name = asset.rsplit(".", 1)[-1]
+    manifest_text = (m.start_build.project_dir / "target/manifest.json").read_text(encoding="utf-8")
+    node = m.start_build.manifest["nodes"].get(asset, {})
+    sql_path = node.get("original_file_path")
+    cites: list[dict[str, str]] = []
+    needs = set(req["evidence_requirements"])
+    if "catalog_metadata" in needs:
+        cites.append(_cite("file", f"project/{CATALOG_PATH}", f'"unique_id": "{asset}"', "catalog entry"))
+    if "dbt_schema" in needs:
+        props = next((p for p, t in sorted(files.items()) if p.startswith("models/") and p.endswith((".yml", ".yaml"))
+                      and re.search(rf"-\s*name:\s*{re.escape(name)}\s*$", t, flags=re.M)), None)
+        if props:
+            line = next(l for l in files[props].splitlines() if re.search(rf"name:\s*{re.escape(name)}\s*$", l))
+            cites.append(_cite("file", f"project/{props}", line.strip(), "properties file"))
+        else:
+            line = next(l for l in files["dbt_project.yml"].splitlines() if l.startswith("name:"))
+            cites.append(_cite("file", "project/dbt_project.yml", line, "no model properties file; project config"))
+    if needs & {"dbt_manifest", "lineage"}:
+        excerpt = f'"unique_id": "{asset}"'
+        if excerpt not in manifest_text:
+            raise TaskBankError(f"manifest excerpt for {asset} not found")
+        cites.append(_cite("file", "project/target/manifest.json", excerpt, "manifest node and lineage"))
+    if needs & {"dbt_model_sql", "parsed_sql_facts"} and sql_path:
+        sql = files[sql_path]
+        line = next((l for l in sql.splitlines() if len(l.strip()) >= 8 and "`" not in l), sql.strip()[:40])
+        cites.append(_cite("file", f"project/{sql_path}", line, "model SQL"))
+    if needs & {"bounded_uniqueness_probe", "bounded_data_profile"}:
+        check = next((c for c in m.spec.witness["expected"]["checks"]
+                      if c["kind"] == "sql_probe" and c.get("state", "start") == "start"), None)
+        if check is None:
+            raise TaskBankError(f"{m.spec.operator}: requirement needs a probe but the witness has none")
+        cites.append(_cite("command", probe_command(check["query"]), _probe_output(check["query"], m.start_build.warehouse),
+                           "bounded probe result"))
+    if "repository_diff_or_history" in needs:
+        if m.diff:
+            line = next(l for l in m.diff.splitlines() if l[:1] in "+-" and not l.startswith(("+++", "---"))
+                        and len(l.strip()) > 4)
+            cites.append(_cite("file", "change.diff", line[1:], "proposed change"))
+        else:
+            cites.append(_cite("command", f"git --git-dir {WORKSPACE}/history/.git log --format=%s main",
+                               m.history[-1][0], "task history"))
+    for cite in cites:
+        if cite["kind"] == "file" and cite["ref"] not in ("change.diff", "project/target/manifest.json"):
+            text = files[cite["ref"].removeprefix("project/")]
+            excerpt = re.search(r"`([^`]+)`", cite["fact"]).group(1)
+            if excerpt not in _norm(text):
+                raise TaskBankError(f"oracle excerpt not found in {cite['ref']}: {excerpt}")
+    return cites
