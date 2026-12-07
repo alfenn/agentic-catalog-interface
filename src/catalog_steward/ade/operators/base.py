@@ -45,7 +45,7 @@ INSTRUCTIONS = {
     "remediation": (
         "Audit the catalog entries for the assets in scope against the dbt project, its history "
         "and the warehouse. Report each catalog hygiene issue you can support with evidence. "
-        "Remediate only where the hygiene contract and the write policy permit; otherwise "
+        "Remediate only where the conventions and write policy below permit; otherwise "
         "propose a change for review or report the issue."
     ),
     "change_review": (
@@ -56,8 +56,18 @@ INSTRUCTIONS = {
 }
 
 
+CATALOG_CONVENTIONS = (
+    "Catalog conventions: `\"owner\": \"unknown\"` is an explicit, accepted value meaning no owner is "
+    "recorded; it is a hygiene issue only when repository evidence names an owner the catalog lacks. "
+    "Null column descriptions are optional and are not findings. A model's `description` must be "
+    "present and accurate."
+)
+
+
 def instruction(mode: str, scope: Sequence[str]) -> str:
-    lines = [INSTRUCTIONS[mode], "", "Scope:"]
+    from catalog_steward.final_steward import WRITE_POLICY
+
+    lines = [INSTRUCTIONS[mode], "", CATALOG_CONVENTIONS, "", WRITE_POLICY, "", "Scope:"]
     lines.extend(f"- {asset}" for asset in scope)
     return "\n".join(lines) + "\n"
 

@@ -135,7 +135,7 @@ class UnsupportedReliabilityClaim(b.Operator):
                              oracle_findings=oracle)
         value = p["values"] if claim == "accepted_values" else True
         query = violation_query(rel, column, claim, p.get("values"))
-        corrected = [p["observed"]] if claim == "accepted_values" else [False, None]
+        corrected = [p["observed"], None] if claim == "accepted_values" else [False, None]
         catalog_edit = {uid: {field: value}}
         if mode == "remediation":
             setup, change = b.catalog_overlay(state, catalog_edit), None

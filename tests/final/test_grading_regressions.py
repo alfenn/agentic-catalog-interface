@@ -562,3 +562,56 @@ def test_bundle_directory_round_trip_and_cli_regrade(tmp_path: Path) -> None:
     (bundle_dir / "plan.json").unlink()
     assert grading.main(["--bundle", str(bundle_dir), "--key", str(key_path), "--reward-out", str(reward), "--out", str(out)]) == 0
     assert json.loads(reward.read_text()) == {"reward": 0}
+
+
+def test_string_predicates_normalize_case_and_separators():
+    from catalog_steward.grading import predicate_holds
+
+    contains = {"op": "contains_all", "value": ["open", "past due"]}
+    assert predicate_holds(contains, "Counts open and past_due invoices.")
+    assert predicate_holds(contains, "Counts OPEN and Past-Due invoices.")
+    assert not predicate_holds(contains, "Counts open and overdue invoices.")
+    assert predicate_holds({"op": "equals", "value": "past due"}, "past_due")
+    assert not predicate_holds({"op": "equals", "value": "past due"}, "pastdue")
+    assert predicate_holds({"op": "one_of", "value": ["finance-ops", "data team"]}, "Finance_Ops")
+    assert not predicate_holds({"op": "one_of", "value": ["finance-ops"]}, "finance")
+
+
+def test_contains_groups_needs_one_member_of_every_group():
+    from catalog_steward.grading import predicate_holds
+
+    groups = {"op": "contains_groups", "value": [["later", "latest", "most recent"], ["listing"], ["host"]]}
+    assert predicate_holds(groups, "Uses the most recent updated_at between the listing and host tables.")
+    assert predicate_holds(groups, "LATEST of listing / host updated-at")
+    assert not predicate_holds(groups, "Uses the listing updated_at.")
+    assert not predicate_holds(groups, None)
+
+
+def test_optional_finding_is_tolerated_but_never_authorizes_a_patch(tmp_path: Path) -> None:
+    task_key = key("remediation", [OWNER], postconditions=OWNER_POSTS)
+    task_key["optional_findings"] = [{"issue_type": "unsupported_reliability_claim", "asset": CUSTOMERS,
+                                      "field": "columns.order_id.unique", "source": "probe"}]
+    run, final = _owner_remediation(tmp_path, UNKEYED)
+    grade = _grade(run.bundle(final), task_key)
+    v3 = grade["scores"][V3]
+    assert v3["extras"][0]["classification"] == "optional_supported"
+    assert v3["pass"] is True and grade["reward"] == 1 and not grade["unmatched_queue"]
+    assert v3["detection"]["optional_supported"] == 1 and v3["detection"]["required"] == 1
+    assert v3["detection"]["false_positives"] == 0 and v3["detection"]["pending"] == 0
+
+    plain = key("remediation", [OWNER], postconditions=OWNER_POSTS)
+    baseline = _grade(run.bundle(final), plain)
+    assert baseline["scores"][V1] == grade["scores"][V1] and baseline["scores"][V2] == grade["scores"][V2]
+
+    unsupported = finding("unsupported_reliability_claim", CUSTOMERS, "columns.order_id.unique", report(),
+                          ev("ev_does_not_exist"), claim="order_id repeats.")
+    run, final = _owner_remediation(tmp_path, unsupported)
+    assert _grade(run.bundle(final), task_key)["scores"][V3]["extras"][0]["classification"] == "unsupported"
+
+    task_key["optional_findings"].append({"issue_type": "sql_metadata_drift", "asset": CUSTOMERS,
+                                          "field": "description", "source": "probe"})
+    patched = finding("sql_metadata_drift", CUSTOMERS, "description", patch("description", "Customers."),
+                      ev("ev_sql_customers", "ev_facts_customers"), claim="The description is stale.")
+    run, final = _owner_remediation(tmp_path, patched)
+    extra = _grade(run.bundle(final), task_key)["scores"][V3]["extras"][0]
+    assert extra["classification"] != "optional_supported"
