@@ -41,6 +41,27 @@ def test_diff_facts_follow_the_changed_lines():
     assert tb.verify_check(b.diff_fact("models/n.sql", added="select 2"), views, diff)[0]
 
 
+def test_oracle_witness_replay_only_runs_exact_sealed_start_citations(tmp_path):
+    import duckdb
+
+    warehouse = tmp_path / "warehouse.duckdb"
+    with duckdb.connect(str(warehouse)) as connection:
+        connection.execute("create table values_in_scope as select 41 as a")
+    query = "select a + 1 as result from values_in_scope"
+    key = {"witness": {"expected": {"checks": [
+        b.probe("select 1", [], state="base"), b.probe(query, [["result", "=", 42]])
+    ]}}}
+    plan = {"findings": [{"evidence": [
+        {"kind": "command", "ref": tb.probe_command(query)},
+        {"kind": "command", "ref": tb.probe_command("select 1")},
+        {"kind": "command", "ref": tb.probe_command("select 17")},
+    ]}]}
+    [event] = tb.replay_oracle_probes(key, plan, warehouse)
+    assert event["source"] == "trusted_oracle_probe"
+    assert event["item"]["command"] == tb.probe_command(query)
+    assert event["item"]["aggregated_output"] == "[(42,)]"
+
+
 def test_file_facts_resolve_catalog_assets():
     catalog = {"version": "2.0", "project": "p", "assets": [
         {"unique_id": "model.p.m", "owner": None, "grain": ["a"], "description": "Keeps rows.",
@@ -121,6 +142,32 @@ def _cached(project: str) -> bool:
         return spec.raw_database.exists() and spec.source_dir.exists()
     except Exception:
         return False
+
+
+def test_export_audit_ships_only_public_material_key_and_witness(tmp_path):
+    from catalog_steward import records
+
+    root = tmp_path / "bank/helixops_saas"
+    entries = []
+    for task_id, dev in (("t_dev", True), ("t_held", False)):
+        public, private = root / task_id / "public", root / task_id / "private"
+        (public / "project").mkdir(parents=True)
+        (public / "task.json").write_text("{}\n")
+        (public / "project/a.sql").write_text("select 1\n")
+        private.mkdir()
+        (private / "key.json").write_text(json.dumps({"task_id": task_id, "witness": {"kind": "file_fact"}}))
+        (private / "oracle_plan.json").write_text("{}")
+        entries.append({"task_id": task_id, "dev": dev, "input_hash": records.input_hash(public),
+                        "key_sha256": tb.file_sha256(private / "key.json")})
+    (root / "bank.json").write_text(json.dumps({"summary": {"bank_sha256": "x"}, "tasks": entries}))
+    report = tb.export_audit("helixops_saas", tmp_path / "bank", tmp_path / "audit")
+    packet = tmp_path / "audit/helixops_saas/t_held"
+    assert report["tasks"] == 1 and not (tmp_path / "audit/helixops_saas/t_dev").exists()
+    assert sorted(p.name for p in packet.iterdir()) == ["AUDIT.md", "key.json", "public", "witness.json"]
+    assert json.loads((packet / "witness.json").read_text()) == {"kind": "file_fact"}
+    (root / "t_held/public/project/a.sql").write_text("select 2\n")
+    with pytest.raises(tb.TaskBankError):
+        tb.export_audit("helixops_saas", tmp_path / "bank", tmp_path / "audit")
 
 
 def test_public_helixops_dev_task_end_to_end(tmp_path):
