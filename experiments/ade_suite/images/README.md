@@ -18,6 +18,41 @@ The default dbt target opens DuckDB with `access_mode: READ_ONLY`.
 
 Task images rebuild a candidate state from the same raw snapshot with
 `python /opt/ade/project.py rebuild --overlay ... [--delete ...]` (see `harbor_pack.py`).
+The final compilation uses `dbt compile --full-refresh`, so the manifest and compiled
+SQL show the same branch of incremental models that populated the warehouse.
+
+## Harbor packaging
+
+After B3 generates `.artifacts/taskbank/<project>/`, run:
+
+```sh
+uv run python -m catalog_steward.ade.harbor_pack build
+uv run python -m catalog_steward.ade.harbor_pack check .artifacts/harbor/airbnb \
+  --dev-root .artifacts/harbor_dev/airbnb --images
+uv run python -m catalog_steward.ade.harbor_pack check .artifacts/harbor/helixops_saas \
+  --dev-root .artifacts/harbor_dev/helixops_saas --images
+```
+
+The task Dockerfiles start from a local content tag; `check --images` verifies the
+tag against the actual project image ID. A local-only image `name@sha256:...` is
+not consistently resolved by Docker Desktop's BuildKit. The full project image ID
+is recorded in `.artifacts/harbor_seal/seal_manifest.json`.
+
+Without `--verifier-image`, `build` packages stub verifiers for discovery and
+boundary checks. To run a scored task, first build B5's verifier image (with B5's
+trusted-state `taskfiles` helpers available), then package and run:
+
+```sh
+uv run python -m catalog_steward.ade.harbor_pack build \
+  --verifier-image catalog-steward-b5/dev-verifier:dev
+uvx --from harbor==0.28.0 harbor run -p .artifacts/harbor_dev/airbnb -a oracle -k 1
+```
+
+The task image seals the workspace before the agent can run. Harbor transfers the
+trusted start and end states to the separate verifier; the key and grader are
+not in the agent context or image. The stub verifier's zero is not a graded
+task result. The seal manifest is staged under `.artifacts/harbor_seal/`; F2
+copies the final hash-only manifest into `experiments/ade_suite/seal/`.
 
 `digests.json` records, per platform built on this host, the image IDs and sizes and the
 in-container verification: model node count, resolved relations, baseline test outcomes,

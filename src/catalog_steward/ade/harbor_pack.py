@@ -27,7 +27,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from dataclasses import dataclass, field
+import tomllib
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
@@ -87,6 +88,8 @@ class BankTask:
     catalog: dict[str, Any] | None = None
     change_diff: str | None = None
     history: Path | None = None
+    oracle_overrides: dict[str, Any] | None = None
+    full_project: Path | None = None
 
     @property
     def task_id(self) -> str:
@@ -119,6 +122,15 @@ def load_bank_dir(bank: Path) -> list[BankTask]:
     paths to remove), `catalog.json`, `change.diff` and `history/` (a git repo).
     """
 
+    if (bank / "bank.json").is_file():
+        return _load_b3_bank(bank)
+    if any((bank / project / "bank.json").is_file() for project in res.PROJECTS):
+        return [
+            task
+            for project in res.PROJECTS
+            if (bank / project / "bank.json").is_file()
+            for task in _load_b3_bank(bank / project)
+        ]
     tasks = []
     for directory in sorted(p for p in bank.iterdir() if p.is_dir()):
         meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
@@ -144,11 +156,43 @@ def load_bank_dir(bank: Path) -> list[BankTask]:
 
 
 def load_taskbank(project: str) -> list[BankTask]:
-    """Load the B3 task bank (`catalog_steward.ade.taskbank.bank_tasks(project)`)."""
+    """Load a generated B3 task bank without importing the task generator."""
 
-    from catalog_steward.ade import taskbank  # type: ignore[attr-defined]
+    return _load_b3_bank(ARTIFACTS / "taskbank" / project)
 
-    return [t if isinstance(t, BankTask) else BankTask(**vars(t)) for t in taskbank.bank_tasks(project)]
+
+def _load_b3_bank(bank: Path) -> list[BankTask]:
+    def read(path: Path) -> Any:
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    index = read(bank / "bank.json")
+    tasks = []
+    for entry in index["tasks"]:
+        task_id = entry["task_id"]
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise ValueError(f"non-opaque task ID in {bank / 'bank.json'}")
+        public, private = bank / task_id / "public", bank / task_id / "private"
+        key = read(private / "key.json")
+        if records.input_hash(public) != entry["input_hash"]:
+            raise ValueError(f"{task_id}: B3 public input hash differs from bank index")
+        if records.file_sha256(private / "key.json") != entry["key_sha256"]:
+            raise ValueError(f"{task_id}: B3 key hash differs from bank index")
+        task = read(public / "task.json")
+        if task["task_id"] != task_id or task["project"] != index["summary"]["project"]:
+            raise ValueError(f"{task_id}: B3 bank index and public metadata disagree")
+        diff = public / "change.diff"
+        tasks.append(BankTask(
+            public_task=task,
+            task_revision=key["task_revision"],
+            dev=entry["dev"],
+            key=key,
+            oracle_plan=read(private / "oracle_plan.json"),
+            oracle_overrides=read(private / "oracle_overrides.json"),
+            change_diff=diff.read_text(encoding="utf-8") if diff.exists() else None,
+            history=public / "history" if (public / "history").is_dir() else None,
+            full_project=public / "project",
+        ))
+    return tasks
 
 
 def base_catalog(project: str) -> dict[str, Any]:
@@ -207,7 +251,7 @@ def task_toml(task: BankTask) -> str:
     )
 
 
-def dockerfile(task: BankTask, image: str, frozen_now: str) -> str:
+def dockerfile(task: BankTask, image: str, frozen_now: str, *, seal_start: str = "") -> str:
     project = task.project
     lines = [f"FROM {image}", "USER root"]
     if task.needs_rebuild():
@@ -231,14 +275,26 @@ def dockerfile(task: BankTask, image: str, frozen_now: str) -> str:
             f"RUN mkdir -p /workspace/project/catalog && printf '%s\\n' '{overrides}' > /workspace/project/catalog/overrides.json \\\n"
             "    && chown agent:agent /workspace/project/catalog/overrides.json && chmod 0644 /workspace/project/catalog/overrides.json"
         )
+    if seal_start:
+        lines.append(seal_start.rstrip())
     lines += ["WORKDIR /workspace", "USER agent", ""]
     return "\n".join(lines)
 
 
 def solve_sh(task: BankTask) -> str:
     plan = json.dumps(task.oracle_plan, indent=2, sort_keys=True)
+    overrides = ""
+    if task.oracle_overrides and task.oracle_overrides.get("assets"):
+        if task.mode != "remediation":
+            raise ValueError(f"{task.task_id}: oracle cannot write overrides for change review")
+        payload = json.dumps(task.oracle_overrides, indent=2, sort_keys=True)
+        overrides = (
+            "cat > /workspace/project/catalog/overrides.json <<'CATALOG_STEWARD_ORACLE_OVERRIDES'\n"
+            f"{payload}\nCATALOG_STEWARD_ORACLE_OVERRIDES\n"
+        )
     return (
         "#!/bin/bash\nset -euo pipefail\nmkdir -p /logs/agent\n"
+        f"{overrides}"
         "cat > /logs/agent/plan.json <<'CATALOG_STEWARD_ORACLE_PLAN'\n"
         f"{plan}\nCATALOG_STEWARD_ORACLE_PLAN\n"
     )
@@ -252,12 +308,16 @@ printf '%s\\n' '{"status": "verifier_not_wired"}' > /logs/verifier/diagnostics.j
 """
 
 
-def write_task(task: BankTask, root: Path, *, image: str, frozen_now: str, tests_dir: Path | None = None) -> Path:
+def write_task(
+    task: BankTask, root: Path, *, image: str, frozen_now: str,
+    tests_dir: Path | None = None, verifier_image: str | None = None,
+) -> Path:
     """Write one Harbor task directory and return it."""
 
     records.PublicTask.from_dict(task.public_task)
     records.validate("task_key", task.key)
-    if task.key["task_id"] != task.task_id or bool(task.key["dev"]) != task.dev:
+    records.validate("final_plan", task.oracle_plan)
+    if any(task.key[k] != getattr(task, k) for k in ("task_id", "dev", "project", "mode", "task_revision")):
         raise ValueError(f"{task.task_id}: key does not match the public task")
     directory = root / task.task_id
     if directory.exists():
@@ -266,41 +326,110 @@ def write_task(task: BankTask, root: Path, *, image: str, frozen_now: str, tests
     public = env / "public"
     public.mkdir(parents=True)
     (directory / "instruction.md").write_text(task.public_task["instruction"].rstrip() + "\n", encoding="utf-8")
-    (directory / "task.toml").write_text(task_toml(task), encoding="utf-8")
+    seal_start = ""
+    if verifier_image:
+        from catalog_steward.harbor import taskfiles
+
+        config = taskfiles.task_toml(
+            name=f"catalog-steward/{task.task_id}",
+            metadata={"project": task.project, "mode": task.mode},
+            agent_timeout_sec=records.AGENT_TIMEOUT_SEC,
+            build_timeout_sec=records.SETUP_TIMEOUT_SEC,
+            verifier_timeout_sec=records.VERIFIER_TIMEOUT_SEC,
+            cpus=TASK_RESOURCES["cpus"],
+            memory_mb=TASK_RESOURCES["memory_mb"],
+        ) + f"storage_mb = {TASK_RESOURCES['storage_mb']}\n"
+        seal_start = taskfiles.seal_start_run(task.mode)
+        taskfiles.write_environment_compose(directory)
+    else:
+        config = task_toml(task)
+    (directory / "task.toml").write_text(config, encoding="utf-8")
     (public / "task.json").write_text(json.dumps(task.public_task, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     shutil.copyfile(directory / "instruction.md", public / "instruction.md")
     if task.change_diff is not None:
         (public / "change.diff").write_text(task.change_diff, encoding="utf-8")
     if task.history is not None:
         shutil.copytree(task.history, public / "history", symlinks=True)
+    if task.full_project is not None:
+        task = _stage_b3_overlay(task, env / "build" / "project")
     if task.overlay is not None or task.catalog is not None or task.delete:
         build = env / "build"
-        (build / "project").mkdir(parents=True)
-        if task.overlay is not None:
-            shutil.copytree(task.overlay, build / "project", dirs_exist_ok=True)
+        (build / "project").mkdir(parents=True, exist_ok=True)
+        if task.overlay is not None and task.overlay != build / "project":
+            shutil.copytree(task.overlay, build / "project", dirs_exist_ok=True, symlinks=True)
         if task.catalog is not None:
             (build / "project" / "catalog").mkdir(exist_ok=True)
             (build / "project" / "catalog" / "catalog.json").write_text(
                 json.dumps(task.catalog, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
+        for path in task.delete:
+            if not re.fullmatch(r"[A-Za-z0-9_./-]+", path) or path.startswith(("/", "-")) or ".." in PurePosixPath(path).parts:
+                raise ValueError(f"{task.task_id}: invalid deletion path")
         (build / "delete.txt").write_text("".join(f"{p}\n" for p in task.delete), encoding="utf-8")
     if task.catalog is not None and task.overlay is None:
-        task = BankTask(**{**vars(task), "overlay": env / "build" / "project"})
-    (env / "Dockerfile").write_text(dockerfile(task, image, frozen_now), encoding="utf-8")
+        task = replace(task, overlay=env / "build" / "project")
+    (env / "Dockerfile").write_text(dockerfile(task, image, frozen_now, seal_start=seal_start), encoding="utf-8")
     _normalize_modes(env)
+    if any(p.is_symlink() for p in env.rglob("*")):
+        raise ValueError(f"{task.task_id}: symlinks are not allowed in the public build context")
+    records.assert_no_sealed_material(env)
     solution = directory / "solution"
     solution.mkdir()
     (solution / "solve.sh").write_text(solve_sh(task), encoding="utf-8")
     tests = directory / "tests"
-    if tests_dir is not None:
-        shutil.copytree(tests_dir, tests)
+    key = task.key
+    if task.full_project is not None:
+        key = {
+            **key,
+            "invariants": {
+                **key["invariants"],
+                "protected_sha256": {f"project/{p}": sha for p, sha in key["invariants"]["protected_sha256"].items()},
+            },
+        }
+    if verifier_image:
+        taskfiles.write_tests(directory, key=key, verifier_image=verifier_image)
     else:
-        tests.mkdir()
-        (tests / "test.sh").write_text(STUB_TEST_SH, encoding="utf-8")
-    (tests / "key.json").write_text(json.dumps(task.key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if tests_dir is not None:
+            shutil.copytree(tests_dir, tests)
+        else:
+            tests.mkdir()
+            (tests / "test.sh").write_text(STUB_TEST_SH, encoding="utf-8")
+        (tests / "key.json").write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for script in (solution / "solve.sh", tests / "test.sh"):
         script.chmod(0o755)
     return directory
+
+
+def _stage_b3_overlay(task: BankTask, overlay: Path) -> BankTask:
+    """Diff the B3 full source state against the pinned project, not a host checkout."""
+
+    from catalog_steward.ade.project import PROFILE_TEMPLATE
+
+    source = res.project_resources(task.project)
+    expected_profile = PROFILE_TEMPLATE.format(
+        profile=source.profile, default_path="/workspace/warehouse.duckdb", threads=1,
+    ).encode()
+    base = {p.relative_to(source.source_dir).as_posix(): p for p in source.source_dir.rglob("*") if p.is_file()}
+    current = {}
+    for path in task.full_project.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"{task.task_id}: symlink in B3 project")
+        if path.is_file():
+            current[path.relative_to(task.full_project).as_posix()] = path
+    if "profiles.yml" not in current or current["profiles.yml"].read_bytes() != expected_profile:
+        raise ValueError(f"{task.task_id}: B3 project does not use the pinned agent DuckDB profile")
+    if "catalog/catalog.json" not in current:
+        raise ValueError(f"{task.task_id}: B3 project does not include the candidate catalog")
+    for name, path in current.items():
+        if name in {"profiles.yml", "catalog/overrides.json"}:
+            continue
+        upstream = base.get(name)
+        if upstream is None or path.read_bytes() != upstream.read_bytes():
+            target = overlay / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    delete = tuple(sorted(base.keys() - current.keys() - {"profiles.yml"}))
+    return replace(task, overlay=overlay, delete=delete, catalog=None)
 
 
 def _normalize_modes(root: Path) -> None:
@@ -324,7 +453,8 @@ def seal_entry(task: BankTask, directory: Path) -> dict[str, Any]:
         "environment_files": records.artifact_hashes(env),
         "task_toml_sha256": records.file_sha256(directory / "task.toml"),
         "instruction_sha256": records.file_sha256(directory / "instruction.md"),
-        "key_sha256": records.sha256_of(task.key),
+        "key_sha256": records.file_sha256(directory / "tests" / "key.json"),
+        "bank_key_canonical_sha256": records.sha256_of(task.key),
         "oracle_sha256": records.sha256_of(task.oracle_plan),
         "solve_sh_sha256": records.file_sha256(directory / "solution" / "solve.sh"),
         "tests_sha256": records.artifact_hashes(directory / "tests"),
@@ -352,6 +482,7 @@ def pack(
     tests_dir: Path | None = None,
     seal_path: Path | None = None,
     image_ids: dict[str, str] | None = None,
+    verifier_image: str | None = None,
 ) -> dict[str, Any]:
     """Write every task into its held-out or dev root and return the seal manifest."""
 
@@ -376,9 +507,11 @@ def pack(
         root.mkdir(parents=True, exist_ok=True)
         image = pinned_image(task.project, platform, image_ids[task.project])
         frozen_now = str(resources["projects"][task.project]["frozen_now"])
-        if task.catalog is None:
+        if task.catalog is None and task.full_project is None:
             task = BankTask(**{**vars(task), "catalog": base_catalog(task.project)})
-        directory = write_task(task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir)
+        directory = write_task(
+            task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir, verifier_image=verifier_image,
+        )
         entries.append({**seal_entry(task, directory), "root": str(root.relative_to(root.parents[1]))})
     seal = {
         "schema": "release-seal/1",
@@ -386,6 +519,7 @@ def pack(
         "seed": records.SELECTION_SEED,
         "git_sha": _git_sha(),
         "platform": platform,
+        "verifier_image": verifier_image,
         "images": {p: {"tag": project_image(p, platform), "id": image_ids[p]} for p in projects},
         "counts": {
             p: {"held_out": sum(1 for t in tasks if t.project == p and not t.dev), "dev": sum(1 for t in tasks if t.project == p and t.dev)}
@@ -469,6 +603,9 @@ def _scan_tree(root: Path, label: str, **kwargs: Any) -> list[str]:
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root).as_posix()
         problems += scan_path_name(relative, allow_git_under="public/history/")
+        if path.is_symlink():
+            problems.append(f"{label}/{relative}: symlink in the public context")
+            continue
         if path.is_file() and not path.is_symlink():
             problems += scan_bytes(f"{label}/{relative}", path.read_bytes(), **kwargs)
     return problems
@@ -482,6 +619,40 @@ def _history_messages(history: Path) -> str:
         capture_output=True, text=True, check=False,
     )
     return result.stdout
+
+
+def _scan_history_objects(history: Path, **kwargs: Any) -> list[str]:
+    """Inspect Git's decoded objects; compressed blobs can hide private files."""
+
+    git_dir = history / ".git"
+    if not git_dir.is_dir():
+        return [f"{history.name}: expected a self-contained git directory"]
+    if any((git_dir / p).exists() for p in ("objects/info/alternates", "objects/info/http-alternates", "commondir")):
+        return [f"{history.name}: references external git objects"]
+    with subprocess.Popen(
+        [
+            "git", f"--git-dir={git_dir}", "cat-file", "--batch-all-objects",
+            "--batch", "--unordered",
+        ],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
+    ) as process:
+        assert process.stdout is not None
+        problems = []
+        for header in process.stdout:
+            oid, kind, size = header.decode("ascii").split()
+            data = process.stdout.read(int(size))
+            process.stdout.read(1)
+            if kind == "blob":
+                problems += scan_bytes(f"history blob {oid}", data, **kwargs)
+            elif kind == "tree":
+                while data:
+                    header, _, rest = data.partition(b"\0")
+                    _, _, name = header.partition(b" ")
+                    problems += scan_path_name(name.decode("utf-8", errors="replace"), allow_git_under=None)
+                    data = rest[20:]
+        if process.wait() != 0:
+            problems.append("could not inspect local history objects")
+    return problems
 
 
 def check_task_dir(
@@ -506,15 +677,18 @@ def check_task_dir(
             problems.append(f"{tid}: task.json task_id {payload.get('task_id')!r} differs from directory")
     else:
         problems.append(f"{tid}: missing environment/public/task.json")
-    if (env / "docker-compose.yaml").exists() or (env / "docker-compose.yml").exists():
-        problems.append(f"{tid}: environment defines docker-compose mounts")
+    for compose in env.glob("*compose*.y*ml"):
+        if yaml.safe_load(compose.read_text(encoding="utf-8")) != {"services": {"main": {"network_mode": "none"}}}:
+            problems.append(f"{tid}: environment compose permits settings other than network isolation")
     kwargs = {"host_markers": host_markers, "sealed_hashes": sealed_hashes}
     problems += [f"{tid}: {p}" for p in _scan_tree(env, "environment", **kwargs)]
-    problems += [f"{tid}: {p}" for p in scan_bytes("instruction.md", (directory / "instruction.md").read_bytes(), **kwargs)]
+    if (directory / "instruction.md").is_file():
+        problems += [f"{tid}: {p}" for p in scan_bytes("instruction.md", (directory / "instruction.md").read_bytes(), **kwargs)]
     history = env / "public" / "history"
     if history.is_dir():
         messages = _history_messages(history).encode()
         problems += [f"{tid}: history log {p}" for p in scan_bytes("git log", messages, **kwargs)]
+        problems += [f"{tid}: {p}" for p in _scan_history_objects(history, **kwargs)]
         lowered = messages.decode().lower()
         problems += [f"{tid}: history log mentions {t!r}" for t in tokens if t.lower() in lowered]
     public_text = "\n".join(
@@ -533,6 +707,14 @@ def check_task_dir(
             problems.append(f"{tid}: Dockerfile uses {line.split()[0]}")
         if re.match(r"^\s*COPY\b", line) and not re.search(r"\s(public|build/project)/\s", line + " "):
             problems.append(f"{tid}: Dockerfile copies non-public material: {line.strip()}")
+    if (directory / "task.toml").is_file():
+        try:
+            config = tomllib.loads((directory / "task.toml").read_text(encoding="utf-8"))
+            for name in ("agent", "environment"):
+                if config.get(name, {}).get("env"):
+                    problems.append(f"{tid}: task.toml sets {name} environment variables")
+        except tomllib.TOMLDecodeError:
+            problems.append(f"{tid}: invalid task.toml")
     return problems
 
 
@@ -672,7 +854,7 @@ def check_root(
         report.harbor_discovered = harbor_discover(root)
         if report.harbor_discovered != len(directories):
             report.problems.append(f"harbor discovered {report.harbor_discovered} of {len(directories)} task directories")
-    if images:
+    if images and not report.problems:
         report.problems += scan_images(directories, platform=platform, tokens=tokens, host_markers=host_markers, sealed_hashes=sealed_hashes, report=report)
     return report
 
@@ -696,10 +878,13 @@ def scan_images(
             base_layers[base] = count
             report.images_scanned += 1
         tag = f"catalog-steward-release-check/{directory.name}:scan"
-        subprocess.run(
-            ["docker", "build", "-q", "--platform", platform, "-t", tag, str(directory / "environment")],
-            check=True, capture_output=True,
+        result = subprocess.run(
+            ["docker", "build", "-q", "--network", "none", "--platform", platform, "-t", tag, str(directory / "environment")],
+            capture_output=True, text=True,
         )
+        if result.returncode:
+            problems.append(f"{directory.name}: docker build exited {result.returncode}")
+            continue
         try:
             found, _ = scan_image_layers(tag, skip_layers=base_layers[base], host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=False)
             problems += found
@@ -719,6 +904,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--out", type=Path, default=HELD_OUT_ROOT)
     build.add_argument("--dev-out", type=Path, default=DEV_ROOT)
     build.add_argument("--tests-dir", type=Path, help="verifier files copied into each task's tests/")
+    build.add_argument("--verifier-image", help="wire the B5 separate verifier (default: stub for packaging smoke tests)")
     build.add_argument("--platform", default="linux/arm64")
     build.add_argument("--seal", type=Path, help=f"seal manifest path (default .artifacts/harbor_seal/{SEAL_NAME})")
     check = sub.add_parser("check", help="run release checks on a dataset root")
@@ -737,7 +923,10 @@ def main(argv: list[str] | None = None) -> int:
             tasks = [t for t in load_bank_dir(args.bank) if t.project in projects]
         else:
             tasks = [t for p in projects for t in load_taskbank(p)]
-        seal = pack(tasks, held_out_root=args.out, dev_root=args.dev_out, platform=args.platform, tests_dir=args.tests_dir, seal_path=args.seal)
+        if args.tests_dir and args.verifier_image:
+            build.error("--tests-dir and --verifier-image are mutually exclusive")
+        seal = pack(tasks, held_out_root=args.out, dev_root=args.dev_out, platform=args.platform, tests_dir=args.tests_dir,
+                    seal_path=args.seal, verifier_image=args.verifier_image)
         print(json.dumps({"counts": seal["counts"], "images": seal["images"]}, indent=2))
         return 0
     report = check_root(

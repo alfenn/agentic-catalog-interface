@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -114,7 +115,8 @@ def test_pack_writes_harbor_layout(packed):
     assert not list((remediation / "environment").rglob("key.json"))
     assert seal["counts"] == {PROJECT: {"held_out": 2, "dev": 1}}
     entry = next(e for e in seal["tasks"] if e["task_id"] == tasks[1].task_id)
-    assert entry["key_sha256"] == records.sha256_of(tasks[1].key)
+    assert entry["key_sha256"] == records.file_sha256(held / tasks[1].task_id / "tests" / "key.json")
+    assert entry["bank_key_canonical_sha256"] == records.sha256_of(tasks[1].key)
     assert entry["oracle_sha256"] == records.sha256_of(tasks[1].oracle_plan)
     assert entry["public_bundle_sha256"] == records.input_hash(held / tasks[1].task_id / "environment")
 
@@ -196,3 +198,52 @@ def test_missing_catalog_defaults_to_audited_base_catalog(tmp_path: Path):
     written = held / PROJECT / task.task_id / "environment" / "build" / "project" / "catalog" / "catalog.json"
     assert json.loads(written.read_text()) == hp.base_catalog(PROJECT)
     assert hp.check_root(held / PROJECT, expected=1, harbor=False).problems == []
+
+
+def test_b3_index_and_candidate_overlay(tmp_path, monkeypatch):
+    from catalog_steward.ade.project import PROFILE_TEMPLATE
+    from types import SimpleNamespace
+
+    task = _task(tmp_path, 9, "remediation")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "old.sql").write_text("select 1")
+    (source / "unchanged.sql").write_text("select 1")
+    spec = SimpleNamespace(profile="toy", source_dir=source)
+    monkeypatch.setattr(hp.res, "project_resources", lambda name: spec)
+    bank = tmp_path / "bank" / PROJECT
+    public, private = (bank / task.task_id / part for part in ("public", "private"))
+    project = public / "project"
+    (project / "catalog").mkdir(parents=True)
+    (project / "profiles.yml").write_text(
+        PROFILE_TEMPLATE.format(profile="toy", default_path="/workspace/warehouse.duckdb", threads=1)
+    )
+    for name in ("unchanged.sql", "new.sql"):
+        (project / name).write_text("select 1")
+    (project / "catalog" / "catalog.json").write_text(json.dumps(task.catalog))
+    (public / "task.json").write_text(json.dumps(task.public_task))
+    private.mkdir()
+    key = task.key
+    key["invariants"]["protected_sha256"] = {"new.sql": records.file_sha256(project / "new.sql")}
+    (private / "key.json").write_text(json.dumps(key))
+    (private / "oracle_plan.json").write_text(json.dumps(task.oracle_plan))
+    (private / "oracle_overrides.json").write_text(json.dumps({"assets": {TARGET: {"owner": "analytics"}}}))
+    (bank / "bank.json").write_text(json.dumps({
+        "summary": {"project": PROJECT},
+        "tasks": [{
+            "task_id": task.task_id, "dev": False,
+            "input_hash": records.input_hash(public), "key_sha256": records.file_sha256(private / "key.json"),
+        }],
+    }))
+    loaded = hp.load_bank_dir(bank.parent)
+    held = tmp_path / "harbor"
+    hp.pack(loaded, held_out_root=held, dev_root=tmp_path / "dev", image_ids={PROJECT: FAKE_IMAGE_ID})
+    root = held / PROJECT / task.task_id
+    build = root / "environment" / "build"
+    assert (build / "delete.txt").read_text() == "old.sql\n"
+    assert (build / "project" / "new.sql").is_file()
+    assert not (build / "project" / "unchanged.sql").exists()
+    assert "overrides.json <<'CATALOG_STEWARD_ORACLE_OVERRIDES'" in (root / "solution" / "solve.sh").read_text()
+    assert "project/new.sql" in json.loads((root / "tests" / "key.json").read_text())["invariants"]["protected_sha256"]
+    assert hp.check_root(held / PROJECT, expected=1, harbor=False).ok
+
