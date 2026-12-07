@@ -138,6 +138,17 @@ class Candidate:
              "mechanism": self.mechanism, "params": self.params.get("semantic_key", self.params)}
         )
 
+    @property
+    def cell_mechanism(self) -> str:
+        """Mechanism plus the parameter that distinguishes cells on one target (A3 ranking input)."""
+
+        parts = [self.mechanism]
+        for key in ("fact_id", "edit_id", "break_id", "column", "claimed", "model", "cte"):
+            value = self.params.get(key)
+            if value is not None:
+                parts.append(",".join(value) if isinstance(value, (list, tuple)) else str(value))
+        return ":".join(parts)
+
     def label(self) -> str:
         return f"{self.operator}:{self.mode}:{self.mechanism}:{self.target}"
 

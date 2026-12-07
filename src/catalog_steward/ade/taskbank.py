@@ -170,7 +170,13 @@ def base_catalog_path(project: str) -> Path:
     return catalogs_root() / project / "catalog.json"
 
 
-def inherited_issue_assets(project: str) -> list[str]:
+def inherited_issue_assets(project: str, *, clean_only: bool = True) -> list[str]:
+    """Assets of registered inherited issues (B2 audit).
+
+    With ``clean_only`` only issues flagged ``exclude_from_clean_controls`` count;
+    those assets are dropped from every task's scope and never targeted.
+    """
+
     path = catalogs_root() / project / "inherited_issues.yaml"
     if not path.exists():
         return []
@@ -178,6 +184,8 @@ def inherited_issue_assets(project: str) -> list[str]:
     issues = data.get("issues", data if isinstance(data, list) else [])
     assets: set[str] = set()
     for issue in issues:
+        if clean_only and not issue.get("exclude_from_clean_controls", True):
+            continue
         for key in ("asset", "assets", "affected_assets"):
             value = issue.get(key)
             if isinstance(value, str):
@@ -874,27 +882,46 @@ class Generator:
         m.scratch = scratch
         return m
 
-    def select(self, pool: list, count: int, rng: random.Random, *, dev: bool, used_targets: Mapping[str, int] | None = None) -> list:
-        order = list(pool)
-        rng.shuffle(order)
+    def rank(self, candidate, purpose: str) -> str:
+        """A3 ranking key: sha256("20261203|project|mode|family|purpose|target|mechanism")."""
+
+        material = "|".join([str(SEED), self.project, candidate.mode, candidate.family, purpose, candidate.target,
+                             candidate.cell_mechanism])
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+    def layer(self, candidate) -> str:
+        if candidate.target in self.state.manifest["nodes"]:
+            return self.state.layer(candidate.target)
+        from catalog_steward.ade.operators.facts import NEW_MODELS
+
+        model = next((m for m in NEW_MODELS.get(self.project, []) if self.state.uid(m["name"]) == candidate.target), None)
+        folder = model["folder"] if model else ""
+        return {"staging": "staging", "source": "staging", "intermediate": "intermediate"}.get(folder, "mart")
+
+    def select(self, pool: list, count: int, *, purpose: str, used_targets: Mapping[str, int] | None = None) -> list:
+        """Take ranked cells in order, skipping equivalents, a third cell on one target and,
+        for the last slot, a cell that would leave the set on a single layer when another is eligible."""
+
+        ranked = sorted(pool, key=lambda c: self.rank(c, purpose))
+        layers_available = {self.layer(c) for c in ranked}
         chosen: list = []
-        mech: Counter = Counter()
-        layer: Counter = Counter()
         targets: Counter = Counter(used_targets or {})
-        while len(chosen) < count and order:
-            def rank(item):
-                index, c = item
-                lay = self.state.layer(c.target) if c.target in self.state.manifest["nodes"] else "new"
-                return (targets[c.target] > 0, mech[c.mechanism], layer[lay], index)
-            index, candidate = min(enumerate(order), key=rank)
-            order.pop(index)
-            m = self.try_candidate(candidate, dev=dev)
+        for candidate in ranked:
+            if len(chosen) == count:
+                break
+            if purpose == "heldout" and targets[candidate.target] >= 2:
+                continue
+            layers = {self.layer(m.candidate) for m in chosen}
+            if (purpose == "heldout" and len(chosen) == count - 1 and len(layers_available) > 1
+                    and layers | {self.layer(candidate)} == layers and len(layers) == 1):
+                continue
+            m = self.try_candidate(candidate, dev=purpose == "dev")
             if m is None:
                 continue
+            m.candidate = candidate
+            m.rank = self.rank(candidate, purpose)
             chosen.append(m)
-            mech[candidate.mechanism] += 1
             targets[candidate.target] += 1
-            layer[self.state.layer(candidate.target) if candidate.target in self.state.manifest["nodes"] else "new"] += 1
         if len(chosen) < count:
             raise TaskBankError(f"only {len(chosen)} of {count} tasks could be built from {len(pool)} candidates")
         return chosen
@@ -902,34 +929,45 @@ class Generator:
     def run(self) -> dict[str, Any]:
         from catalog_steward.ade.operators.base import CLEAN, FAMILIES
 
-        family, mode, predicate = DEV_PUBLIC[self.project]
-        public = [c for c in self.pool(family, mode) if predicate(c)]
+        public_family, public_mode, predicate = DEV_PUBLIC[self.project]
+        public = [c for c in self.pool(public_family, public_mode) if predicate(c)]
         if len(public) != 1:
             raise TaskBankError(f"public dev example not eligible exactly once ({len(public)})")
-        dev: list = []
         m = self.try_candidate(public[0], dev=True)
         if m is None:
             raise TaskBankError("public dev example failed to materialize")
-        dev.append(m)
+        m.candidate, m.rank = public[0], "public"
+        dev: list = [m]
         held_out_only = lambda c: not c.params.get("dev_only")
         for dev_mode in ("remediation", "change_review"):
-            if dev_mode != mode:
-                pool = [c for f in FAMILIES for c in self.pool(f, dev_mode) if held_out_only(c)]
-                dev += self.select(pool, 1, _rng(self.project, "dev", dev_mode), dev=True)
-            dev += self.select(self.pool(CLEAN, dev_mode), 1, _rng(self.project, "dev", CLEAN, dev_mode), dev=True)
+            if dev_mode != public_mode:
+                families = [f for f in FAMILIES if f != public_family and self.pool(f, dev_mode)]
+                family = min(families, key=lambda f: hashlib.sha256(
+                    f"{SEED}|{self.project}|{dev_mode}|dev-family|{f}".encode()).hexdigest())
+                dev += self.select([c for c in self.pool(family, dev_mode) if held_out_only(c)], 1, purpose="dev")
+            dev += self.select(self.pool(CLEAN, dev_mode), 1, purpose="dev")
         dev_faulty = {(d.spec.family, d.spec.target) for d in dev if d.spec.family != CLEAN}
         dev_clean = {(d.spec.target, d.spec.mechanism) for d in dev if d.spec.family == CLEAN}
         held: list = []
         counts: dict[str, dict[str, int]] = {}
+        selection = {"dev": [_cell(d) for d in dev], "heldout": [], "eligible": {}}
         for cell_family, cell_mode, count in cells():
             pool = [c for c in self.pool(cell_family, cell_mode) if held_out_only(c)
                     and (c.family, c.target) not in dev_faulty and (c.target, c.mechanism) not in dev_clean]
-            used = Counter(h.spec.target for h in held if h.spec.family == cell_family)
-            picked = self.select(pool, count, _rng(self.project, cell_family, cell_mode), dev=False, used_targets=used)
+            picked = self.select(pool, count, purpose="heldout")
             self.log(f"{self.project} {cell_family}/{cell_mode}: {len(picked)} of {len(pool)} eligible")
             held += picked
             counts.setdefault(cell_family, {})[cell_mode] = len(picked)
-        return {"dev": dev, "held_out": held, "counts": counts}
+            selection["heldout"] += [_cell(h) for h in picked]
+            selection["eligible"][f"{cell_family}/{cell_mode}"] = sorted(
+                [{"rank": self.rank(c, "heldout"), "target": c.target, "mechanism": c.cell_mechanism} for c in pool],
+                key=lambda r: r["rank"])
+        return {"dev": dev, "held_out": held, "counts": counts, "selection": selection}
+
+
+def _cell(m) -> dict[str, Any]:
+    c = m.candidate
+    return {"family": c.family, "mode": c.mode, "target": c.target, "mechanism": c.cell_mechanism, "rank": m.rank}
 
 
 def write_bank(project: str, result: Mapping[str, Any], generator: Generator, out_root: Path) -> dict[str, Any]:
@@ -967,8 +1005,11 @@ def write_bank(project: str, result: Mapping[str, Any], generator: Generator, ou
         "rejected_candidates": len(generator.rejected),
         "bank_sha256": bank_hash,
     }
-    (root / "bank.json").write_text(json.dumps({"summary": summary, "tasks": entries, "rejected": generator.rejected},
-                                               indent=2) + "\n", encoding="utf-8")
+    selection = {**result["selection"], "rejected": generator.rejected}
+    (root / "selection.json").write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
+    summary["selection_sha256"] = file_sha256(root / "selection.json")
+    (root / "bank.json").write_text(json.dumps({"summary": summary, "tasks": entries}, indent=2) + "\n",
+                                    encoding="utf-8")
     assert_counts(summary)
     return summary
 
