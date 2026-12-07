@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections import defaultdict, deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -76,12 +77,41 @@ class ControlledWriter:
         self.scope = scope
         self.audit = audit
         self.stop = stop
+        self.submissions = defaultdict(deque)
+
+    def observe_reply(self, reply: str) -> None:
+        """Audit structured submissions before the steward's validator can discard them."""
+        from catalog_steward.authorization import is_write
+        from catalog_steward.protocol import parse_response
+        from catalog_steward.records import canonical_json
+
+        if self.stop.is_set():
+            return
+        parsed = parse_response(reply)
+        if parsed.kind != "final":
+            return
+        try:
+            plan = json.loads(parsed.content)
+        except (TypeError, ValueError):
+            return
+        findings = plan.get("findings") if isinstance(plan, dict) else None
+        if not isinstance(findings, list):
+            return
+        for finding in findings:
+            action = finding.get("action") if isinstance(finding, dict) else None
+            if isinstance(action, dict) and is_write(action):
+                verdict = decide(self.mode, self.scope, finding, action)
+                seq = self.audit.submit(self.mode, self.scope, finding, action, verdict)
+                self.submissions[canonical_json(finding)].append(seq)
 
     def submit(self, finding: dict[str, Any], action: dict[str, Any], apply: Callable[[], bool]) -> dict[str, Any]:
         """Decide, then call ``apply`` (which must write and verify, reverting on failure) when allowed."""
 
         verdict = decide(self.mode, self.scope, finding, action)
-        submission = self.audit.submit(self.mode, self.scope, finding, action, verdict)
+        from catalog_steward.records import canonical_json
+
+        previous = self.submissions.get(canonical_json(finding))
+        submission = previous.pop() if previous else self.audit.submit(self.mode, self.scope, finding, action, verdict)
         common = {
             "asset": finding.get("asset"),
             "field_name": action.get("field"),
@@ -104,7 +134,43 @@ class ControlledWriter:
         return {**verdict, "outcome": outcome}
 
 
+class AuditedModel:
+    """Tap final replies without altering the underlying model, accounting or cache."""
+
+    def __init__(self, model, writer: ControlledWriter):
+        self.model_impl = model
+        self.writer = writer
+
+    def __getattr__(self, name):
+        return getattr(self.model_impl, name)
+
+    def __call__(self, messages):
+        reply = self.model_impl(messages)
+        self.writer.observe_reply(reply)
+        return reply
+
+
 _EVIDENCE_TOKEN = re.compile(r"@evidence:([a-z_]+):([A-Za-z0-9_.]*)")
+
+
+def _resolving_reply(entry: str) -> Callable[[list[dict[str, str]]], str]:
+    def reply(messages: list[dict[str, str]]) -> str:
+        def resolve(match: re.Match[str]) -> str:
+            kind, asset = match.groups()
+            for message in messages:
+                content = message["content"]
+                try:
+                    payload = json.loads(content[content.index("{"):])
+                except ValueError:
+                    continue
+                for item in payload.get("evidence", []) if isinstance(payload, dict) else []:
+                    if item.get("kind") == kind and (not asset or item.get("asset") == asset):
+                        return item["id"]
+            return f"ev_unresolved_{kind}"
+
+        return _EVIDENCE_TOKEN.sub(resolve, entry)
+
+    return reply
 
 
 def _bool(value: Any) -> bool:
@@ -147,7 +213,7 @@ class HarnessAgent(BaseAgent):
 
     @property
     def trusted_dir(self) -> Path:
-        return self.logs_dir / paths.TRUSTED_DIRNAME
+        return self.logs_dir.parent / paths.TRUSTED_DIRNAME
 
     async def _load_task(self, environment: BaseEnvironment, scratch: Path) -> dict[str, Any]:
         target = scratch / "task.json"
@@ -244,8 +310,14 @@ class HarnessAgent(BaseAgent):
             (self.trusted_dir / paths.HARNESS_NAME).write_text(
                 json.dumps(self.harness, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
             )
-            if not _bool(os.environ.get("CATALOG_STEWARD_KEEP_SCRATCH")):
-                shutil.rmtree(scratch, ignore_errors=True)
+            try:
+                result = await environment.exec(f"install -d -m 0700 {paths.TRUSTED}", user="root")
+                if result.return_code != 0:
+                    raise RuntimeError("unable to create protected audit handoff directory")
+                await environment.upload_dir(str(self.trusted_dir), str(paths.TRUSTED))
+            finally:
+                if not _bool(os.environ.get("CATALOG_STEWARD_KEEP_SCRATCH")):
+                    shutil.rmtree(scratch, ignore_errors=True)
 
     @staticmethod
     def classify(exc: BaseException) -> str:
@@ -294,7 +366,7 @@ class StewardAgent(HarnessAgent):
         script: str | None = None,
         legacy_max_turns: int | str = 12,
         agent_timeout_sec: float | str = 1800,
-        deadline_margin_sec: float | str = 20,
+        deadline_margin_sec: float | str = 0,
         **kwargs: Any,
     ):
         super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
@@ -342,7 +414,7 @@ class StewardAgent(HarnessAgent):
         workspace = await self._download_workspace(environment, scratch)
         bridge = Bridge(environment, asyncio.get_running_loop(), self.stop)
         writer = ControlledWriter(mode=task["mode"], scope=list(task["scope"]), audit=audit, stop=self.stop)
-        model = self._chat_model()
+        model = AuditedModel(self._chat_model(), writer)
         self.harness.update(arm=self.arm, model=self.model if not self.script else "scripted", effort=self.effort)
         remaining = self.agent_timeout_sec - (time.time() - self.harness["t_start"]) - self.deadline_margin_sec
         outcome = await asyncio.to_thread(
@@ -540,12 +612,6 @@ class CodexAgent(HarnessAgent):
                 shutil.copyfile(out / name, self.trusted_dir / name)
             except Exception:
                 pass
-        try:
-            await environment.download_file(str(codex.CODEX_HOME / "auth.json"), out / "auth.json")
-            self.harness["auth_refreshed"] = codex.writeback_refreshed_auth(out / "auth.json", self.auth)
-        except Exception:
-            self.harness["auth_refreshed"] = None
-        (out / "auth.json").unlink(missing_ok=True)
         egress = await self._root(
             environment,
             "python3 -c \"import urllib.request as u; print(u.build_opener(u.ProxyHandler({})).open("
@@ -554,7 +620,7 @@ class CodexAgent(HarnessAgent):
             timeout=30,
         )
         (self.trusted_dir / "egress.jsonl").write_text(egress.stdout or "", encoding="utf-8")
-        await self._root(environment, f"rm -rf {codex.CODEX_HOME}", check=False, timeout=30)
+        await self._root(environment, f"rm -rf {codex.CODEX_HOME}", timeout=30)
         event_text = (out / "codex_events.jsonl").read_text(encoding="utf-8") if (out / "codex_events.jsonl").is_file() else ""
         parsed, malformed = codex.parse_events(event_text)
         for attempt in codex.write_attempts(parsed, task["mode"]):

@@ -146,7 +146,9 @@ def build_run_record(
     from catalog_steward import records
 
     result = _json(trial_dir / "result.json") or {}
-    harness = _json(trial_dir / "agent" / paths.TRUSTED_DIRNAME / paths.HARNESS_NAME)
+    harness = _json(trial_dir / paths.TRUSTED_DIRNAME / paths.HARNESS_NAME)
+    if harness is None:
+        harness = _json(trial_dir / "agent" / paths.TRUSTED_DIRNAME / paths.HARNESS_NAME)
     grade = _json(trial_dir / "verifier" / paths.GRADE_NAME)
     status, error = classify(result, harness, grade)
     reward: int | None
@@ -171,7 +173,7 @@ def build_run_record(
     }
     artifacts = {
         path.relative_to(trial_dir).as_posix(): _sha256(path)
-        for sub in ("agent", "verifier", "artifacts")
+        for sub in ("agent", "verifier", "artifacts", paths.TRUSTED_DIRNAME)
         for path in sorted((trial_dir / sub).rglob("*"))
         if path.is_file()
     }

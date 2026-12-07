@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -71,6 +72,8 @@ def copy_text_tree(source: Path, target: Path, hashes: dict[str, str]) -> int:
 
     copied = 0
     for relative, digest in sorted(hashes.items()):
+        if Path(relative).is_absolute() or ".." in Path(relative).parts:
+            raise BundleError(f"non-workspace path in snapshot: {relative!r}")
         path = source / relative
         if (
             relative.endswith(TEXT_SUFFIXES)
@@ -215,7 +218,10 @@ def assemble_bundle(
     agent_name = (harness or {}).get("agent") or "stock"
     runner, monitor = RUNNERS.get(agent_name, (agent_name, "snapshot"))
     if monitor != "controlled_writer":
-        plan_payload = _json(bundle / "plan.json") if (bundle / "plan.json").is_file() else None
+        try:
+            plan_payload = _json(bundle / "plan.json")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            plan_payload = None
         try:
             observed_writes(bundle, mode=task["mode"], scope=list(task["scope"]), plan=plan_payload,
                             before=before, after=after, events=events)
@@ -233,11 +239,25 @@ def assemble_bundle(
                    "audit_intact": audit_intact}
     attestation["attested"] = all((attestation["snapshot_start"], attestation["snapshot_end"], audit_intact))
     (out / "attestation.json").write_text(json.dumps(attestation, sort_keys=True) + "\n", encoding="utf-8")
-    digest = pristine_warehouse_digest(
-        warehouse, before["files"].get(paths.WAREHOUSE_REL), after["files"].get(paths.WAREHOUSE_REL)
-    )
+    start_warehouse = before["files"].get(paths.WAREHOUSE_REL)
+    end_warehouse = after["files"].get(paths.WAREHOUSE_REL)
+    digest = pristine_warehouse_digest(warehouse, start_warehouse, end_warehouse)
+    sealed_digest = start / "warehouse.content.sha256"
+    if sealed_digest.is_file() and start_warehouse and start_warehouse == end_warehouse:
+        digest = sealed_digest.read_text(encoding="utf-8").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise BundleError("invalid content digest in the candidate-at-start seal")
+    # Do not invoke dbt on agent-provided code inside the verifier. When protected inputs
+    # are unchanged, parse the sealed candidate; otherwise fail the protected-state check.
+    protected_start = {name: sha for name, sha in before["files"].items()
+                       if name != paths.OVERRIDES_REL and not name.startswith(SCRATCH_PREFIXES)}
+    protected_end = {name: sha for name, sha in after["files"].items()
+                     if name != paths.OVERRIDES_REL and not name.startswith(SCRATCH_PREFIXES)}
+    checks = post_checks(out / "files_start", warehouse_digest=digest) if protected_start == protected_end else {
+        "dbt_parse_ok": False, "assets_after": None, "warehouse_content_digest": digest,
+    }
     (out / "postchecks.json").write_text(
-        json.dumps(post_checks(out / "files_end", warehouse_digest=digest), sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(checks, sort_keys=True) + "\n", encoding="utf-8"
     )
 
     inputs = {

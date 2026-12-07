@@ -14,7 +14,7 @@ WAREHOUSE_REL = "warehouse.duckdb"
 AGENT_LOGS = PurePosixPath("/logs/agent")
 PLAN = AGENT_LOGS / "plan.json"
 TRUSTED_DIRNAME = "trusted"
-TRUSTED = AGENT_LOGS / TRUSTED_DIRNAME
+TRUSTED = PurePosixPath("/var/lib/catalog-steward/trusted")
 AUDIT_NAME = "write_audit.jsonl"
 HARNESS_NAME = "harness.json"
 
@@ -34,5 +34,5 @@ BUNDLE_NAME = "bundle"
 POST_FILES = "files"
 START = PurePosixPath("/var/lib/catalog-steward/start")
 
-ARTIFACTS = (str(AGENT_LOGS), str(START), str(POST))
+ARTIFACTS = (str(PLAN), str(START), str(POST), str(TRUSTED))
 """Artifacts Harbor transfers from the agent container to the separate verifier."""

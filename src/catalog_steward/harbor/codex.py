@@ -11,7 +11,6 @@ checked) is mounted read-only, auth.json alone is copied into a fresh ``CODEX_HO
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import shlex
@@ -277,29 +276,5 @@ def build_proxy_image() -> None:
         subprocess.run(["docker", "build", "-q", "-t", PROXY_IMAGE, str(context)], check=True, stdout=subprocess.DEVNULL)
 
 
-def writeback_refreshed_auth(container_auth: Path, host_auth: Path) -> bool:
-    """If Codex refreshed its tokens inside the container, keep the user's host login valid."""
-
-    if not container_auth.is_file() or not host_auth.is_file():
-        return False
-    new, old = container_auth.read_bytes(), host_auth.read_bytes()
-    if new == old:
-        return False
-    try:
-        if json.loads(new).get("last_refresh", "") <= json.loads(old).get("last_refresh", ""):
-            return False
-    except (ValueError, AttributeError):
-        return False
-    lock = host_auth.with_suffix(".b5.lock")
-    with lock.open("w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        temporary = host_auth.with_name(f".auth.json.b5-{os.getpid()}")
-        temporary.write_bytes(new)
-        temporary.chmod(0o600)
-        temporary.replace(host_auth)
-    return True
-
-
 def quote(argv: list[str]) -> str:
     return " ".join(shlex.quote(part) for part in argv)
-

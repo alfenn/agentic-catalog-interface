@@ -13,6 +13,7 @@ A task directory built with these helpers has:
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -41,10 +42,29 @@ RUN chmod 0700 /private && chmod 0755 /tests/test.sh
 """
 
 
+SNAPSHOT_SCRIPT = """\
+import hashlib, os
+from pathlib import Path
+for path in sorted(Path('.').rglob('*')):
+    name = path.as_posix()
+    if any(c in name for c in '\\r\\n'):
+        raise ValueError('unsupported newline in workspace path')
+    if path.is_symlink():
+        digest = hashlib.sha256(b'symlink\\0' + os.fsencode(os.readlink(path))).hexdigest()
+    elif path.is_file():
+        with path.open('rb') as handle:
+            digest = hashlib.file_digest(handle, 'sha256').hexdigest()
+    else:
+        continue
+    print(f'{digest}  ./{name}')
+"""
+
+
 def _snapshot_commands(root: str) -> str:
+    snapshot = base64.b64encode(SNAPSHOT_SCRIPT.encode()).decode()
     return (
         f"rm -rf {root} && mkdir -p {root}/{paths.POST_FILES} && cd {paths.WORKSPACE} && "
-        f"find . \\( -type f -o -type l \\) -print0 | LC_ALL=C sort -z | xargs -0r sha256sum > {root}/{paths.POST_MANIFEST_NAME} && "
+        f"echo {snapshot} | base64 -d | python - > {root}/{paths.POST_MANIFEST_NAME} && "
         f"find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {root}/{paths.POST_STAT_NAME} && "
         f"tar -C {paths.WORKSPACE} --exclude=./{paths.WAREHOUSE_REL} --exclude=./project/target --exclude=./project/logs -cf - . "
         f"| tar -C {root}/{paths.POST_FILES} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX,go-rwx {root}"
@@ -83,6 +103,13 @@ def seal_start_run(mode: str) -> str:
             f"if [ -f {paths.OVERRIDES} ]; then chown agent:agent {paths.OVERRIDES} && chmod 0644 {paths.OVERRIDES}; fi",
         ]
     steps += ["umask 077", _snapshot_commands(str(paths.START))]
+    steps.append(
+        "if [ -f /opt/ade/project.py ]; then "
+        "python -c 'import sys; sys.path.insert(0, \"/opt/ade\"); "
+        "from project import warehouse_content_digest; from pathlib import Path; "
+        "print(warehouse_content_digest(Path(\"/workspace/warehouse.duckdb\")))' "
+        f"> {paths.START}/warehouse.content.sha256; fi"
+    )
     return "USER root\nRUN " + " \\\n && ".join(steps) + "\n"
 
 
