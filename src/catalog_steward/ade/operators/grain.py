@@ -60,7 +60,8 @@ class GrainOrJoinDrift(b.Operator):
                                                   true=grain))
             else:
                 for column in state.columns(uid):
-                    if column in grain or not column.lower().endswith(("_id", "_date", "_month")):
+                    tokens = set(column.lower().split("_"))
+                    if column in grain or not tokens & {"id", "date", "month", "name"}:
                         continue
                     row = state.query(
                         f"select count(*) as n, count(distinct {b.quote_ident(column)}) as d, "
