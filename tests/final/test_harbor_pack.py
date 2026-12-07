@@ -276,6 +276,52 @@ def test_verifier_pin_survives_removal_of_original_tag(monkeypatch):
     assert len(calls) == 1
 
 
+def test_image_scan_stops_before_docker_if_archive_volume_is_low(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    scratch = tmp_path / "archive"
+    monkeypatch.setattr(hp.tempfile, "gettempdir", lambda: str(scratch))
+    monkeypatch.setattr(
+        hp.shutil, "disk_usage",
+        lambda path: SimpleNamespace(free=hp.SCAN_MIN_FREE_BYTES - int(path == scratch)),
+    )
+    monkeypatch.setattr(hp.subprocess, "run", lambda *a, **kw: pytest.fail("Docker must not be called"))
+    report = hp.CheckReport(root=str(tmp_path))
+    problems = hp.scan_images(
+        [tmp_path / "task"], platform="linux/arm64", tokens=[], host_markers=[], sealed_hashes=set(), report=report,
+    )
+    assert len(problems) == 1
+    assert f"image scan stopped: {scratch}" in problems[0]
+    assert not report.images_scanned
+
+
+def test_scan_prune_preserves_preexisting_cache_and_checks_once_per_round(monkeypatch):
+    cache = {
+        "old": {"Description": "COPY public/ /workspace/"},
+        "parent": {"Description": "COPY public/ /workspace/", "Parent": "old"},
+        "leaf": {"Description": "snapshot task", "Parent": "parent"},
+        "unrelated": {"Description": "other project"},
+    }
+    inventory_calls = []
+    removed = []
+
+    def inventory():
+        inventory_calls.append(True)
+        return dict(cache)
+
+    def prune(args, **kwargs):
+        record_id = args[-1].removeprefix("id=")
+        removed.append(record_id)
+        del cache[record_id]
+
+    monkeypatch.setattr(hp, "_build_cache_records", inventory)
+    monkeypatch.setattr(hp.subprocess, "run", prune)
+    assert hp.prune_task_build_cache(preserve={"old"}) == 2
+    assert removed == ["leaf", "parent"]
+    assert len(inventory_calls) == 3
+    assert set(cache) == {"old", "unrelated"}
+
+
 @pytest.mark.parametrize(
     ("files", "kind"),
     [(["catalog/catalog.json"], "copy"), (["models/marts/schema.yml"], "recompile"), (["models/marts/x.sql"], "rebuild")],
