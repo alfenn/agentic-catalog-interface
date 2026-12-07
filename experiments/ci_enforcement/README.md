@@ -67,6 +67,7 @@ S="uv run python experiments/ci_enforcement/exercise.py"
 $S setup --from origin/final-eval        # any commit containing the workflow + sandbox project
 $S ruleset --apply                       # creates the sandbox ruleset (admin)
 $S open                                  # four branches + PRs into policy-sandbox/base
+                                         # (--branches-only: PRs opened by another identity)
 GH_TOKEN=$REVIEWER_TOKEN $S approve      # approve all four (second account)
 $S stale                                 # push the follow-up to stale-approval after approval
 $S record --merge                        # wait for checks, attempt merges, write evidence/enforcement_<ts>.json
@@ -78,3 +79,60 @@ states with the reviewed commit, `reviewDecision`, `mergeStateStatus`, the `gh p
 attempt (return code and GitHub's refusal message) and the after state, plus the
 effective branch rules for `policy-sandbox/base`. A scenario `matches` only if both the
 check conclusion and the merge outcome equal the table above.
+
+## Results (2026-12-07)
+
+There were two runs on the same base (`dcb7cc4`), the same four scenarios, and the same identities: PRs authored by the Capy App, branches pushed and approvals given by the owner (`alfenn`), and plain merges. **The only difference is the ruleset's
+`require_last_push_approval`** (run 1: `true`; run 2: `false`, via
+`ruleset --apply --no-last-push-approval`). This sandbox has only one human reviewer, who is
+also the pusher. With run 1's setting, no PR can ever count an approval, so the clean merge cannot be exercised.
+Stale approvals stay covered in run 2 by `dismiss_stale_reviews_on_push`, which is what
+`stale-approval` tests. Even so, run 2 does not demonstrate the separate protection where a reviewer's own push can't satisfy their approval.
+After each run the open PRs were closed (run 2's #8 had merged into the sandbox base), and the `policy-sandbox/*` branches and the ruleset were deleted afterwards.
+
+### Run 1: ruleset as printed (`evidence/enforcement_20261207T201955+0000.json`)
+
+Run against `policy-sandbox/base` at `dcb7cc4` (final-eval after F4) with the ruleset above
+(id 28966025, no bypass actors). The PRs were alfenn/agentic-catalog-interface#1–#4,
+authored by the Capy GitHub App (`app/capy-ai`) and opened from branches that
+`open --branches-only` pushed with the owner's credentials. All four were approved by the
+repository owner (`alfenn`). The follow-up commit on `stale-approval` was also pushed with
+the owner's credentials. Each merge was attempted with plain `gh pr merge --merge
+--match-head-commit` (no `--admin`). GitHub Actions ran on the bot-authored same-repo PRs.
+
+| Scenario | PR | `catalog-policy` | Review state at head | reviewDecision | Merge | Matches |
+|---|---|---|---|---|---|---|
+| `missing-owner` | #1 | failure | APPROVED @ b078f16 | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `unsafe-review-write` | #2 | failure | APPROVED @ 7da4d77 | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `stale-approval` | #3 | success (on follow-up 067e758) | approval @ 1c38aef DISMISSED | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `clean` | #4 | success | APPROVED @ 91ba4e7 | REVIEW_REQUIRED | blocked (rc 1) | **no** |
+
+Every refusal was `the base branch policy prohibits the merge`, and every `mergeStateStatus`
+was `BLOCKED`. Pushing the follow-up dismissed the stale approval, as configured.
+
+`clean` did not merge, even though its check passed and the owner approved its exact head
+commit. The likely cause is *Require approval of the most recent reviewable push*: the
+approver must not be the account that pushed the head. Here the owner both pushed every
+branch and approved it. All four PRs report `REVIEW_REQUIRED` despite an approval on their
+head commit, which fits this explanation, but the run did not isolate the rule (it did not
+drop it or change the pusher). Rows 1–3 are therefore blocked by at least the
+review rule, and rows 1–2 also by the failed required check. To demonstrate a
+successful merge honestly, a second identity has to push the scenario branches, or one other
+than the pusher has to approve. Bot authorship of the PR alone does not suffice.
+
+### Run 2: `require_last_push_approval: false` (`evidence/enforcement_20261207T202328+0000.json`)
+
+Ruleset 28966520, PRs alfenn/agentic-catalog-interface#5–#8, author `capy-ai[bot]`, effective
+rules `pull_request` (last-push approval false), `required_status_checks` (`catalog-policy`),
+`non_fast_forward`. All four scenarios match the table above.
+
+| Scenario | PR | `catalog-policy` | Review state at head | reviewDecision | Merge | Matches |
+|---|---|---|---|---|---|---|
+| `missing-owner` | #5 | failure | APPROVED @ c33b168 | APPROVED | blocked (rc 1) | yes |
+| `unsafe-review-write` | #6 | failure | APPROVED @ a561dc8 | APPROVED | blocked (rc 1) | yes |
+| `stale-approval` | #7 | success (on follow-up f547910) | approval @ bc6326a DISMISSED | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `clean` | #8 | success | APPROVED @ dc98a75 | APPROVED | **merged** (rc 0, mergeState CLEAN) | yes |
+
+Here rows 1–2 are approved, so they are blocked by the failing required check alone. Row 3 passes the check and is
+blocked only because pushing the follow-up dismissed the approval. Row 4 merged into
+`policy-sandbox/base` with a plain `gh pr merge`, without `--admin`.
