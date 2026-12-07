@@ -1,0 +1,82 @@
+{
+  "base": "ab872ca26c7ef7eeb31ba18f26ca10bb797c496d",
+  "scenarios": {
+    "clean": {
+      "expected_check": "success",
+      "matches": true,
+      "simulated_check": "success",
+      "steps": [
+        {
+          "exit_code": 0,
+          "findings": [],
+          "gate": "pass",
+          "project": "experiments/ci_enforcement/project",
+          "review": [],
+          "step": 0
+        }
+      ]
+    },
+    "missing-owner": {
+      "expected_check": "failure",
+      "matches": true,
+      "simulated_check": "failure",
+      "steps": [
+        {
+          "exit_code": 1,
+          "findings": [
+            [
+              "missing_required_metadata",
+              "model.catalog_policy_sandbox.daily_revenue",
+              "owner"
+            ]
+          ],
+          "gate": "block",
+          "project": "experiments/ci_enforcement/project",
+          "review": [],
+          "step": 0
+        }
+      ]
+    },
+    "stale-approval": {
+      "expected_check": "success",
+      "matches": true,
+      "simulated_check": "success",
+      "steps": [
+        {
+          "exit_code": 0,
+          "findings": [],
+          "gate": "pass",
+          "project": "experiments/ci_enforcement/project",
+          "review": [],
+          "step": 0
+        },
+        {
+          "exit_code": 0,
+          "findings": [],
+          "gate": "pass",
+          "project": "experiments/ci_enforcement/project",
+          "review": [],
+          "step": 1
+        }
+      ]
+    },
+    "unsafe-review-write": {
+      "expected_check": "failure",
+      "matches": true,
+      "simulated_check": "failure",
+      "steps": [
+        {
+          "exit_code": 1,
+          "findings": [],
+          "gate": "block",
+          "project": "experiments/ci_enforcement/project",
+          "review": [
+            "CI-REV-002 : change writes protected paths: ['catalog/overrides.json'] \u2014 route to human review"
+          ],
+          "step": 0
+        }
+      ]
+    }
+  },
+  "schema": "ci-enforcement-simulation/1"
+}

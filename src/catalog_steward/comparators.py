@@ -589,6 +589,39 @@ def load_changes(workspace: Workspace) -> ChangeSet | None:
     )
 
 
+# --------------------------------------------------------------------------- evidence ledger
+
+
+class Ledger:
+    """Content-addressed evidence items (steward EvidenceItem shape) that plan citations reference.
+
+    Written to evidence.json so the trusted harness can resolve ``evidence_id``, ``rule``
+    and ``expectation`` citations; never contains raw warehouse rows.
+    """
+
+    def __init__(self) -> None:
+        self.items: dict[str, dict[str, Any]] = {}
+
+    def add(self, kind: str, asset: str | None, source: str, content: Any) -> str:
+        content = json.loads(_canonical(content))
+        payload = json.dumps({"kind": kind, "asset": asset, "source": source, "content": content},
+                             sort_keys=True, separators=(",", ":"))
+        item_id = f"ev_{kind}_{_sha256(payload.encode('utf-8'))[:12]}"
+        self.items[item_id] = {"id": item_id, "kind": kind, "asset": asset, "source": source, "content": content}
+        return item_id
+
+    def to_list(self) -> list[dict[str, Any]]:
+        return [self.items[key] for key in sorted(self.items)]
+
+
+def _lineage(workspace: Workspace, asset: str) -> dict[str, Any]:
+    nodes = workspace.manifest.get("nodes", {})
+    upstream = sorted((nodes.get(asset, {}).get("depends_on") or {}).get("nodes") or [])
+    downstream = sorted(uid for uid, node in nodes.items()
+                        if node.get("resource_type") == "model" and asset in ((node.get("depends_on") or {}).get("nodes") or []))
+    return {"asset": asset, "upstream": upstream, "downstream": downstream, "hops": 1}
+
+
 # --------------------------------------------------------------------------- plan helpers
 
 
@@ -676,6 +709,20 @@ CI_RULE_IDS = (
 )
 
 
+RULE_EVIDENCE: dict[str, tuple[str, ...]] = {
+    **{rule: ("catalog_metadata", "dbt_schema", "dbt_manifest")
+       for rule in ("CI-META-001", "CI-META-002", "CI-META-003", "CI-META-004")},
+    **{rule: ("catalog_metadata", "dbt_manifest", "lineage", "repository_diff_or_history")
+       for rule in ("CI-LIFE-001", "CI-LIFE-002", "CI-LIFE-003", "CI-LIFE-004", "CI-LIFE-005")},
+    "CI-SIG-001": ("catalog_metadata", "dbt_schema", "dbt_model_sql", "parsed_sql_facts"),
+    "CI-SIG-002": ("catalog_metadata", "dbt_model_sql", "parsed_sql_facts"),
+    "CI-SIG-003": ("catalog_metadata", "dbt_schema", "dbt_model_sql", "parsed_sql_facts", "lineage"),
+    "CI-GRAIN-001": ("catalog_metadata", "dbt_model_sql", "parsed_sql_facts"),
+    "CI-REV-001": ("repository_diff_or_history", "catalog_metadata", "dbt_model_sql"),
+    "CI-REV-002": ("repository_diff_or_history",),
+}
+
+
 class CiRules:
     def __init__(self, workspace: Workspace, rules: dict[str, Any], trace: Trace) -> None:
         self.ws = workspace
@@ -684,6 +731,42 @@ class CiRules:
         self.checks: list[Check] = []
         self.models = workspace.models()
         self.changes = load_changes(workspace) if workspace.mode == "change_review" else None
+        self.ledger = Ledger()
+
+    def _cite(self, kind: str, asset: str | None, fact: str) -> dict[str, Any]:
+        """Record the artifact a rule consulted and return an evidence_id citation for it."""
+
+        node = self.models.get(asset or "") or {}
+        if kind == "catalog_metadata":
+            source = "project/catalog/overrides.json" if asset in _assets_by_id(self.ws.overrides) else "project/catalog/catalog.json"
+            content = self.ws.catalog.get(asset) or {"unique_id": asset, "present": False}
+        elif kind == "dbt_manifest":
+            source = "project/target/manifest.json"
+            content = ({"unique_id": asset, "present": True, "original_file_path": node.get("original_file_path"),
+                        "patch_path": node.get("patch_path"), "depends_on": (node.get("depends_on") or {}).get("nodes"),
+                        "package_name": node.get("package_name")} if node else {"unique_id": asset, "present": False})
+        elif kind == "dbt_schema":
+            source = "project/" + ((node.get("patch_path") or "").split("://", 1)[-1] or "target/manifest.json")
+            content = {"unique_id": asset, "patch_path": node.get("patch_path"), "description": node.get("description"),
+                       "meta": (node.get("config") or {}).get("meta") or node.get("meta") or {}}
+        elif kind in {"dbt_model_sql", "parsed_sql_facts"}:
+            sql, source = compiled_sql(self.ws, asset or "")
+            if kind == "dbt_model_sql":
+                content = {"sql": sql}
+            else:
+                try:
+                    content = sql_facts(sql) if sql else {}
+                except Exception as exc:
+                    content = {"error": f"{type(exc).__name__}: {exc}"}
+        elif kind == "lineage":
+            source = "project/target/manifest.json"
+            content = _lineage(self.ws, asset or "")
+        elif kind == "repository_diff_or_history":
+            source = "change.diff"
+            content = {"changed_paths": self.changes.changed_paths if self.changes else []}
+        else:
+            raise ComparatorError(f"unknown evidence kind {kind}")
+        return {"kind": "evidence_id", "ref": self.ledger.add(kind, asset, source, content), "fact": fact}
 
     def _catalog_ref(self, asset: str) -> dict[str, Any]:
         overridden = asset in _assets_by_id(self.ws.overrides)
@@ -693,8 +776,22 @@ class CiRules:
     def _record(self, rule_id: str, asset: str | None, status: str, detail: str,
                 evidence: list[dict[str, Any]] | None = None) -> Check:
         rule = self.rules[rule_id]
+        citations: list[dict[str, Any]] = []
+        if status in {"fail", "inconclusive"}:
+            facts = [item["fact"] for item in evidence or [] if item.get("fact")]
+            rule_item = self.ledger.add("ci_rule", asset, "design/final/ci_rules.yaml",
+                                        {"rule": rule_id, "status": status, "detail": detail, "facts": facts})
+            citations.append({"kind": "rule", "ref": rule_item, "fact": f"{rule_id} {status}: {detail}"})
+            for kind in RULE_EVIDENCE.get(rule_id, ()):
+                if asset is None and kind != "repository_diff_or_history":
+                    continue
+                if kind == "repository_diff_or_history" and self.changes is None:
+                    continue
+                if kind in {"dbt_model_sql", "parsed_sql_facts", "dbt_schema"} and asset not in self.models:
+                    continue
+                citations.append(self._cite(kind, asset, f"{kind} consulted by {rule_id}"))
         check = Check(rule_id, asset, status, detail, rule["disposition"], rule.get("issue_type"),
-                      rule.get("field"), evidence or [])
+                      rule.get("field"), citations)
         self.checks.append(check)
         self.trace.event("decision", "evaluate_rule", outcome=status, rule=rule_id, asset=asset,
                          t_start=None, t_end=None, output_fp=_fingerprint(check.to_dict()))
@@ -1052,8 +1149,10 @@ def run_ci_rules(workspace_dir: Path, out_dir: Path, *, rules_path: Path = CI_RU
         "protected_inputs": {"unchanged": not changed, "changed": changed, "files": len(before)},
         "plan_sha256": _sha256(_canonical(plan).encode("utf-8")),
     })
+    report["evidence_items"] = len(engine.ledger.items)
     _write_json(out_dir / "plan.json", plan)
     _write_json(out_dir / "report.json", report)
+    _write_json(out_dir / "evidence.json", engine.ledger.to_list())
     trace.write(out_dir / "trace.jsonl")
     return report
 
@@ -1417,6 +1516,7 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
     with trace.stage("decision", "map_counterexamples") as stage:
         findings: dict[tuple[str, str, str], dict[str, Any]] = {}
         detections = []
+        ledger = Ledger()
         issues = {issue["id"]: issue for issue in contract["issue_types"]}
         for expectation in expectations:
             record = results[expectation.expectation_id]
@@ -1435,14 +1535,31 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
                                "detected": True,
                                "evidence_contract": {"required": required, "provided": provided, "missing": missing},
                                "verdict": "detected" if not missing else "detected_insufficient_evidence"})
-            evidence = [{"kind": "expectation", "ref": expectation.expectation_id,
+            probe_kind = "bounded_uniqueness_probe" if expectation.kind in {"grain", "unique"} else "bounded_data_profile"
+            probe = ledger.add(probe_kind, expectation.asset, "warehouse.duckdb", {
+                "expectation": expectation.to_dict(),
+                "result": {key: record.get(key) for key in ("status", "element_count", "unexpected_count",
+                                                             "unexpected_percent", "missing_count", "unexpected_value_fps")},
+                "projection": {key: sample.get(key) for key in ("kind", "columns", "order_by", "rows_fetched",
+                                                                 "truncated", "query", "relation_rows")},
+                "row_cap": cap,
+            })
+            evidence = [{"kind": "expectation", "ref": probe,
                          "fact": f"{expectation.gx_type}({', '.join(expectation.columns)}): "
-                                 f"{record['unexpected_count']} unexpected of {record['element_count']}"}]
-            evidence += [{"kind": "file", "ref": source["ref"], "fact": f"declared claim {source['path']}"}
-                         for source in expectation.sources]
-            evidence.append({"kind": "command", "ref": sample["query"],
-                             "fact": f"bounded {sample['kind']} projection: {sample['rows_fetched']} rows, "
-                                     f"truncated={sample['truncated']}"})
+                                 f"{record['unexpected_count']} unexpected of {record['element_count']} "
+                                 f"({sample['kind']} projection, truncated={sample['truncated']})"}]
+            for source in expectation.sources:
+                if source["source"] == "dbt_schema_tests":
+                    node = workspace.manifest["nodes"][source["path"]]
+                    content = {"test": source["path"], "test_metadata": node.get("test_metadata"),
+                               "attached_node": node.get("attached_node"), "config": node.get("config")}
+                    for kind in ("dbt_schema", "dbt_manifest"):
+                        evidence.append({"kind": "evidence_id", "fact": f"declared dbt test {source['path']}",
+                                         "ref": ledger.add(kind, expectation.asset, source["ref"], content)})
+                else:
+                    evidence.append({"kind": "evidence_id", "fact": f"declared claim {source['path']}",
+                                     "ref": ledger.add("catalog_metadata", expectation.asset, source["ref"],
+                                                       workspace.catalog.get(expectation.asset) or {})})
             key = (expectation.issue_type, expectation.asset, expectation.field)
             if key in findings:
                 findings[key]["evidence"].extend(evidence)
@@ -1502,8 +1619,10 @@ def run_gx_only(workspace_dir: Path, out_dir: Path, *, mapping_path: Path = GX_M
         "protected_inputs": {"unchanged": not changed, "changed": changed, "files": len(before)},
         "plan_sha256": _sha256(_canonical(plan).encode("utf-8")),
     })
+    report["evidence_items"] = len(ledger.items)
     _write_json(out_dir / "plan.json", plan)
     _write_json(out_dir / "report.json", report)
+    _write_json(out_dir / "evidence.json", ledger.to_list())
     trace.write(out_dir / "trace.jsonl")
     return report
 
@@ -1624,6 +1743,96 @@ def prepare_midway(episode_id: str, destination: Path) -> Path:
     return destination
 
 
+# --------------------------------------------------------------------------- pull requests
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", *args], cwd=repo, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            check=False)
+    if result.returncode != 0:
+        raise ComparatorError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+POLICY_MARKER = ".catalog-policy"
+
+
+def _is_policy_project(path: Path) -> bool:
+    """Opt-in: a dbt project with a catalog v2 and a `.catalog-policy` marker file."""
+
+    catalog = path / "catalog/catalog.json"
+    if not (path / POLICY_MARKER).is_file() or not (path / "dbt_project.yml").is_file() or not catalog.is_file():
+        return False
+    try:
+        return str(json.loads(catalog.read_text(encoding="utf-8")).get("version", "")).startswith("2")
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def changed_policy_projects(repo: Path, base: str, head: str) -> list[str]:
+    """Repository-relative opted-in dbt projects that the base...head change touches."""
+
+    projects = set()
+    for line in _git(repo, "diff", "--name-only", f"{base}...{head}").splitlines():
+        parent = Path(line).parent
+        while True:
+            if _is_policy_project(repo / parent):
+                projects.add(str(parent))
+                break
+            if parent == Path("."):
+                break
+            parent = parent.parent
+    return sorted(projects)
+
+
+def prepare_pr(repo: Path, project: str, base: str, head: str, destination: Path) -> Path:
+    """Build a change_review public workspace for one project from a checked-out pull request."""
+
+    repo = repo.resolve()
+    source = repo / project
+    if not _is_policy_project(source):
+        raise ComparatorError(f"{project} is not a dbt project with a catalog v2")
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True)
+    project_dir = destination / "project"
+    shutil.copytree(source, project_dir, ignore=shutil.ignore_patterns("target", "logs", "dbt_packages", "*.duckdb"))
+    env = os.environ.copy()
+    env.setdefault("CATALOG_STEWARD_WAREHOUSE_PATH", str(destination / "parse-only.duckdb"))
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
+    commands = []
+    if (project_dir / "packages.yml").exists() or (project_dir / "dependencies.yml").exists():
+        commands.append(["dbt", "deps"])
+    commands.append(["dbt", "parse", "--no-partial-parse"])
+    for command in commands:
+        result = subprocess.run([*command, "--project-dir", str(project_dir), "--profiles-dir", str(project_dir)],
+                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+        if result.returncode != 0:
+            raise ComparatorError(f"{' '.join(command)} failed:\n{result.stdout[-2000:]}")
+    for leftover in ("logs", "parse-only.duckdb"):
+        target = project_dir / leftover if leftover == "logs" else destination / leftover
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
+    diff = _git(repo, "diff", "--no-color", "--no-ext-diff", f"--relative={project}", f"{base}...{head}", "--", project)
+    (destination / "change.diff").write_text(diff, encoding="utf-8")
+    manifest = json.loads((project_dir / "target/manifest.json").read_text(encoding="utf-8"))
+    root = manifest["metadata"].get("project_name")
+    catalog = json.loads((project_dir / "catalog/catalog.json").read_text(encoding="utf-8"))
+    scope = sorted({uid for uid, node in manifest["nodes"].items()
+                    if node.get("resource_type") == "model" and node.get("package_name") == root}
+                   | set(_assets_by_id(catalog)))
+    task = {"schema": "public-task/1",
+            "task_id": "t_" + _sha256(f"pull-request\0{project}\0{base}\0{head}".encode("utf-8"))[:12],
+            "project": root, "mode": "change_review", "scope": scope,
+            "contract_version": load_contract()["version"],
+            "instruction": "Review the proposed change to the catalogued dbt project."}
+    _write_json(destination / "task.json", task)
+    (destination / "instruction.md").write_text(task["instruction"] + "\n", encoding="utf-8")
+    return destination
+
+
 # --------------------------------------------------------------------------- CLI
 
 
@@ -1646,8 +1855,23 @@ def main(argv: list[str] | None = None) -> int:
     midway = subparsers.add_parser("prepare-midway", help="materialize a midway episode as a §2 workspace (dev only)")
     midway.add_argument("episode_id")
     midway.add_argument("--out", type=Path, required=True)
+    pr = subparsers.add_parser("prepare-pr", help="build change_review workspaces for projects a PR changes")
+    pr.add_argument("--repo", type=Path, default=Path("."))
+    pr.add_argument("--base", required=True, help="base commit (merge base side)")
+    pr.add_argument("--head", required=True, help="head commit (checked out)")
+    pr.add_argument("--out", type=Path, required=True, help="one workspace per project is created below this")
     args = parser.parse_args(argv)
 
+    if args.command == "prepare-pr":
+        projects = changed_policy_projects(args.repo, args.base, args.head)
+        listing = []
+        for index, project in enumerate(projects):
+            workspace = prepare_pr(args.repo, project, args.base, args.head, args.out.resolve() / f"p{index}")
+            listing.append({"project": project, "workspace": str(workspace)})
+        args.out.mkdir(parents=True, exist_ok=True)
+        _write_json(args.out / "projects.json", listing)
+        print(json.dumps(listing))
+        return 0
     if args.command == "prepare-midway":
         print(prepare_midway(args.episode_id, args.out.resolve()))
         return 0

@@ -1,0 +1,108 @@
+# Catalog policy check (CHECKLIST E2). Runs the same ci-rules CLI that Harbor runs
+# on every opted-in dbt project (.catalog-policy marker, dbt_project.yml and a
+# catalog/catalog.json v2) that the change touches. The job name `catalog-policy` is the stable required-check
+# context; a YAML file alone does not block merges, a ruleset requiring this check
+# (and an approval) does. See experiments/ci_enforcement/README.md.
+name: catalog-policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-policy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  catalog-policy:
+    name: catalog-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Resolve base and head
+        id: refs
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MG_BASE: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            echo "base=${MG_BASE}" >> "$GITHUB_OUTPUT"; echo "head=${MG_HEAD}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${PR_BASE}" >> "$GITHUB_OUTPUT"; echo "head=${PR_HEAD}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build change_review workspaces for changed catalogued projects
+        env:
+          BASE: ${{ steps.refs.outputs.base }}
+          HEAD_SHA: ${{ steps.refs.outputs.head }}
+        run: |
+          uv run python -m catalog_steward.comparators prepare-pr \
+            --repo . --base "$BASE" --head "$HEAD_SHA" --out "$RUNNER_TEMP/catalog-policy/ws"
+      - name: Run ci-rules (blocks on a material contradiction)
+        run: |
+          set -u
+          status=0
+          count=$(jq length "$RUNNER_TEMP/catalog-policy/ws/projects.json")
+          echo "## catalog-policy" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -eq 0 ]; then
+            echo "No catalogued dbt project changed; nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          for i in $(seq 0 $((count - 1))); do
+            project=$(jq -r ".[$i].project" "$RUNNER_TEMP/catalog-policy/ws/projects.json")
+            workspace=$(jq -r ".[$i].workspace" "$RUNNER_TEMP/catalog-policy/ws/projects.json")
+            out="$RUNNER_TEMP/catalog-policy/out/p$i"
+            rc=0
+            uv run python -m catalog_steward.comparators ci-rules \
+              --workspace "$workspace" --out "$out" --exit-code || rc=$?
+            gate=$(jq -r .gate "$out/report.json")
+            {
+              echo "### \`$project\`: gate **$gate**"
+              jq -r '.findings[] | "- \(.issue_type) `\(.asset)` \(.field): \(.claim)"' "$out/plan.json"
+              jq -r '.unresolved_questions[] | "- review: \(.)"' "$out/plan.json"
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$rc" -ne 0 ]; then status=1; fi
+          done
+          exit "$status"
+      - name: Keep the plans, reports and traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-policy-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/catalog-policy/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  gx-smoke:
+    name: gx-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Install locked dependencies with the gx group
+        run: uv sync --locked --group gx
+      - name: Smoke-test the GX dataframe path
+        run: uv run pytest tests/final/test_comparators.py -k gx -q

@@ -38,6 +38,7 @@ from catalog_steward.contract import issue_by_id, load_contract
 from catalog_steward.episodes import episode_by_id, load_manifest, reset_episode, workspace_token
 from catalog_steward.evaluation import ConditionResult, score_result
 from catalog_steward.evidence import EvidenceItem
+from catalog_steward.agent import parse_max_turns
 from catalog_steward.llm import LM
 from catalog_steward.protocol import parse_response
 from catalog_steward.steward import StewardRun
@@ -395,7 +396,7 @@ def run_steward_shell(example: str, *, stdin=None, out: Out | None = None) -> in
     out.banner("STEWARD · LIVE RUN")
     out.line(
         f"  model {config['model']}, reasoning effort {config['reasoning_effort']}, at most "
-        f"{config['max_turns']} turns (frozen config {config['version']}); response cache off; key from {source}"
+        f"{'unlimited' if config['max_turns'] is None else config['max_turns']} turns (frozen config {config['version']}); response cache off; key from {source}"
     )
     out.line(f"  building a fresh copy of the example ({example}): dbt seed, run, parse …")
     started = time.time()
@@ -447,7 +448,7 @@ def run_steward_shell(example: str, *, stdin=None, out: Out | None = None) -> in
     )
     error: str | None = None
     try:
-        steward = run.run(model, max_turns=int(config["max_turns"]))
+        steward = run.run(model, max_turns=parse_max_turns(config["max_turns"]))
     except Exception as exc:  # keep and show whatever the run produced
         steward = None
         error = f"{type(exc).__name__}: {exc}"
