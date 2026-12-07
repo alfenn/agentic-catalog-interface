@@ -148,7 +148,11 @@ def key_patch_allowed(
 
 
 def value_sha256(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    """sha256 of the value's canonical JSON (records.canonical_json)."""
+
+    from catalog_steward.records import canonical_json
+
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
 # Protected snapshot ----------------------------------------------------------
@@ -198,8 +202,7 @@ def snapshot_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> lis
 
 
 def _row_digest(row: Mapping[str, Any]) -> str:
-    body = {key: value for key, value in row.items() if key != "sha256"}
-    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return value_sha256({key: value for key, value in row.items() if key != "sha256"})
 
 
 class WriteAudit:
