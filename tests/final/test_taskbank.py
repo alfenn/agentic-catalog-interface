@@ -41,6 +41,27 @@ def test_diff_facts_follow_the_changed_lines():
     assert tb.verify_check(b.diff_fact("models/n.sql", added="select 2"), views, diff)[0]
 
 
+def test_oracle_witness_replay_only_runs_exact_sealed_start_citations(tmp_path):
+    import duckdb
+
+    warehouse = tmp_path / "warehouse.duckdb"
+    with duckdb.connect(str(warehouse)) as connection:
+        connection.execute("create table values_in_scope as select 41 as a")
+    query = "select a + 1 as result from values_in_scope"
+    key = {"witness": {"expected": {"checks": [
+        b.probe("select 1", [], state="base"), b.probe(query, [["result", "=", 42]])
+    ]}}}
+    plan = {"findings": [{"evidence": [
+        {"kind": "command", "ref": tb.probe_command(query)},
+        {"kind": "command", "ref": tb.probe_command("select 1")},
+        {"kind": "command", "ref": tb.probe_command("select 17")},
+    ]}]}
+    [event] = tb.replay_oracle_probes(key, plan, warehouse)
+    assert event["source"] == "trusted_oracle_probe"
+    assert event["item"]["command"] == tb.probe_command(query)
+    assert event["item"]["aggregated_output"] == "[(42,)]"
+
+
 def test_file_facts_resolve_catalog_assets():
     catalog = {"version": "2.0", "project": "p", "assets": [
         {"unique_id": "model.p.m", "owner": None, "grain": ["a"], "description": "Keeps rows.",

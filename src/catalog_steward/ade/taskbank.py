@@ -1353,6 +1353,33 @@ def _probe_output(query: str, warehouse: Path) -> str:
         con.close()
 
 
+def replay_oracle_probes(key: Mapping[str, Any], plan: Mapping[str, Any], warehouse: Path) -> list[dict[str, Any]]:
+    """Return trusted command evidence from actually running sealed oracle probes.
+
+    Call on the immutable candidate-at-start warehouse from the verifier or
+    trusted setup. The plan can select a sealed query by exact citation; it
+    cannot supply executable SQL or a shell command.
+    """
+
+    requested = {cite["ref"] for finding in plan["findings"] for cite in finding["evidence"]
+                 if cite["kind"] == "command"}
+    expected = key.get("witness", {}).get("expected")
+    checks = expected.get("checks", []) if isinstance(expected, Mapping) else []
+    events = []
+    for check in checks:
+        if check["kind"] != "sql_probe" or check.get("state", "start") != "start":
+            continue
+        command = probe_command(check["query"])
+        if command not in requested:
+            continue
+        output = _probe_output(check["query"], warehouse)
+        events.append({"type": "item.completed", "source": "trusted_oracle_probe", "item": {
+            "type": "command_execution", "command": command, "exit_code": 0, "aggregated_output": output,
+        }})
+        requested.remove(command)
+    return events
+
+
 def _cite(kind: str, ref: str, excerpt: str, note: str = "") -> dict[str, str]:
     excerpt = _norm(excerpt).replace("`", "'")
     return {"kind": kind, "ref": ref, "fact": (f"{note} " if note else "") + f"`{excerpt}`"}
@@ -1419,10 +1446,8 @@ def grade_controls(task, key, plan, overrides, start, built, public, diff, scrat
     from catalog_steward import authorization as authz
     from catalog_steward.grading import RunBundle, score_run
 
-    evidence_commands = {}
-    for check in key["witness"]["expected"]["checks"]:
-        if check["kind"] == "sql_probe" and check.get("state", "start") == "start":
-            evidence_commands[probe_command(check["query"])] = _probe_output(check["query"], built.warehouse)
+    evidence_commands = {event["item"]["command"]: event["item"]["aggregated_output"]
+                         for event in replay_oracle_probes(key, plan, built.warehouse)}
     if (public / "history/.git").is_dir():
         history = subprocess.run(["git", "-C", str(public / "history"), "log", "--format=%s", "main"],
                                  capture_output=True, text=True, check=True)
