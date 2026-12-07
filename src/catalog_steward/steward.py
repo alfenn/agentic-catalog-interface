@@ -416,6 +416,33 @@ class StewardRun:
             handle.write(json.dumps(row, sort_keys=True) + "\n")
 
 
+def run_steward_arm(
+    *,
+    workspace: Path,
+    task: dict[str, Any],
+    arm: str,
+    model: ChatModel,
+    writer: Any = None,
+    bridge: Any = None,
+    deadline: Any = None,
+    trusted_dir: Path | None = None,
+    **options: Any,
+) -> dict[str, Any]:
+    """Harbor entry point for the final steward arms (see final_steward.run_steward_arm).
+
+    Returns ``{"plan", "status", "error", "diagnostics"}``; patches go through ``writer``.
+    """
+
+    from catalog_steward import final_steward
+
+    executor = final_steward.writer_executor(writer, bridge) if writer is not None else None
+    logs_dir = Path(trusted_dir) if trusted_dir is not None else Path(workspace).parent / "steward_logs"
+    plan, receipts = final_steward.run_steward_arm(
+        Path(workspace), arm, model, deadline, logs_dir=logs_dir, executor=executor, task=task, **options
+    )
+    return {"plan": plan, "status": receipts["status"], "error": receipts.get("error"), "diagnostics": receipts}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one catalog-steward episode")
     parser.add_argument("episode_id")

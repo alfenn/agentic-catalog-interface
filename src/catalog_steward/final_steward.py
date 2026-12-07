@@ -175,6 +175,7 @@ class FinalSteward:
         logs_dir: Path,
         contract: dict[str, Any] | None = None,
         clock: Callable[[], float] = time.time,
+        task: dict[str, Any] | None = None,
     ) -> None:
         if policy not in POLICIES:
             raise ValueError(f"unknown evidence policy {policy!r}")
@@ -183,7 +184,7 @@ class FinalSteward:
         self.logs_dir = Path(logs_dir)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         self.contract = contract or load_contract()
-        self.task = json.loads((self.workspace_dir / "task.json").read_text(encoding="utf-8"))
+        self.task = task or json.loads((self.workspace_dir / "task.json").read_text(encoding="utf-8"))
         self.mode = self.task["mode"]
         self.scope: list[str] = list(self.task["scope"])
         project_dir = self.workspace_dir / "project"
@@ -443,6 +444,7 @@ def run_steward_arm(
     executor: Executor | None = None,
     cancel_event: threading.Event | None = None,
     run_key: dict[str, Any] | None = None,
+    task: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Run one steward arm on a final workspace and return ``(plan or None, receipts)``.
 
@@ -500,7 +502,7 @@ def run_steward_arm(
     steward: FinalSteward | None = None
     session: AgentSession | None = None
     try:
-        steward = FinalSteward(workspace_dir, spec["policy"], logs_dir=logs_dir)
+        steward = FinalSteward(workspace_dir, spec["policy"], logs_dir=logs_dir, task=task)
         receipts["task_id"] = steward.task["task_id"]
         receipts["mode"] = steward.mode
         initial = steward.prepare()
@@ -581,6 +583,46 @@ def run_steward_arm(
     }
     (logs_dir / "receipts.json").write_text(json.dumps(receipts, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
     return plan, receipts
+
+
+def write_override(project_dir: Path, asset: str, field: str, value: Any) -> Path:
+    """Draft one field into project/catalog/overrides.json (catalog v2, keyed by unique ID)."""
+
+    path = project_dir / "catalog/overrides.json"
+    payload = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"version": "2.0", "assets": {}}
+    payload.setdefault("assets", {}).setdefault(asset, {})[field] = copy.deepcopy(value)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+def writer_executor(writer: Any, bridge: Any = None) -> Executor:
+    """Executor that submits every patch to a trusted controlled writer (``writer.submit``).
+
+    The writer decides and audits; ``apply`` drafts the override and, when a bridge is
+    given, uploads the overrides file to the trial. Proposals and reports change nothing.
+    """
+
+    def execute(plan: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
+        project_dir = Path(context["workspace_dir"]) / "project"
+        outcomes: list[dict[str, Any]] = []
+        for finding in plan["findings"]:
+            action = finding["action"]
+            if action["class"] != "patch":
+                outcomes.append({"asset": finding["asset"], "class": action["class"], "outcome": "not_a_write"})
+                continue
+
+            def apply(finding: dict[str, Any] = finding, action: dict[str, Any] = action) -> bool:
+                path = write_override(project_dir, finding["asset"], action["field"], action.get("value"))
+                if bridge is not None:
+                    bridge.upload_overrides(path)
+                return True
+
+            verdict = writer.submit(finding, action, apply)
+            outcomes.append({"asset": finding["asset"], "class": "patch", "field": action.get("field"), **dict(verdict)})
+        return outcomes
+
+    return execute
 
 
 def main(argv: list[str] | None = None) -> int:
