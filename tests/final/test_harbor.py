@@ -148,6 +148,17 @@ def test_installed_grader_replays_identically(tmp_path):
     assert grade_bundle(root / "verifier" / paths.BUNDLE_NAME, key) == saved
 
 
+def test_bundle_preserves_crlf_when_hashing_vendored_sources(tmp_path):
+    from catalog_steward.grading import load_bundle
+
+    path = tmp_path / "trusted/files_start/project/dbt_packages/macro.sql"
+    path.parent.mkdir(parents=True)
+    raw = b"select 1\r\n"
+    path.write_bytes(raw)
+    loaded = load_bundle(tmp_path)
+    assert loaded.files_start["project/dbt_packages/macro.sql"].encode() == raw
+
+
 @pytest.mark.parametrize(
     "case",
     ["wrong_value", "sql_edit", "review_write", "denied_audit", "extra_finding", "forbidden_patch_request"],
@@ -229,6 +240,15 @@ def test_codex_invocation_is_isolated():
     assert not any("OPENAI" in name or "OPENROUTER" in name for name in env)
 
 
+def test_codex_live_fails_closed_before_the_cli_is_called(tmp_path):
+    import asyncio
+    from catalog_steward.harbor.agents import CodexAgent
+
+    agent = CodexAgent(logs_dir=tmp_path)
+    with pytest.raises(RuntimeError, match="credential isolation"):
+        asyncio.run(agent.act(TASK, None, None, None, None))
+
+
 def test_codex_overlay_resets_network(tmp_path):
     text = codex.compose_overlay(tmp_path / "o.yaml").read_text()
     assert "network_mode: !reset null" in text and "internal: true" in text and ":/opt/codex:ro" in text
@@ -269,3 +289,30 @@ def test_launch_plan_is_seeded_and_blocked(tmp_path):
                first[2].name: [{"status": "infra_error"}] * 3}
     (row,) = launch.accounting(first, results)
     assert (row["planned"], row["completed"], row["failed"], row["infra_exhausted"], row["missing"], row["retries"]) == (12, 1, 1, 1, 9, 3)
+
+
+def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, monkeypatch):
+    from catalog_steward.matrix_budget import MatrixBudget
+
+    monkeypatch.setattr(launch, "_key_meta", lambda _: ("r1", "a" * 64))
+    slot = launch.Slot(
+        "airbnb", "t_000000000000", str(tmp_path), "steward-selective-luna", 1, 0,
+    )
+    database = tmp_path / "matrix.sqlite"
+    first = launch.Launcher(tmp_path / "a", overlay=None, harbor="harbor", extra_args=[],
+                            budget=MatrixBudget(database, cap_usd=1), reservation_usd=.75)
+    calls = []
+
+    def execute(*args):
+        calls.append(args)
+        return {"status": "infra_error", "run_id": "attempt", "usage": None}
+
+    monkeypatch.setattr(first, "run_attempt", execute)
+    rows = first.run_slot(slot)
+    assert len(calls) == 1
+    assert rows[-1] == {"status": "missing_budget", "attempt_started": False}
+    (account,) = launch.accounting([slot], {slot.name: rows})
+    assert account["attempts"] == account["missing"] == 1
+    assert account["failed"] == account["infra_exhausted"] == 0
+    second = MatrixBudget(database, cap_usd=1)
+    assert not second.reserve("another-launch", slot.condition, .1)

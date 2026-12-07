@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import random
 import shutil
@@ -138,7 +139,7 @@ class Launcher:
         job = f"{slot.name}__a{attempt}"
         job_dir = self.out / "jobs" / job
         if job_dir.exists():
-            shutil.rmtree(job_dir)
+            raise FileExistsError(f"{job_dir} already exists; use a new --out to preserve existing attempts")
         command = [
             self.harbor, "run", "-p", str(task_dir), "-o", str(self.out / "jobs"), "--job-name", job,
             "-n", "1", "-k", "1", "--max-retries", "0", "-y", "-q", "--delete",
@@ -172,7 +173,6 @@ class Launcher:
             trial = trials[0]
             record = build_run_record(trial, condition=slot.condition, replicate=slot.replicate, attempt=attempt,
                                       retry_of=retry_of)
-            (trial / "run_record.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             try:
                 replay = replay_trial(trial)
                 replay.pop("grade", None)
@@ -180,6 +180,7 @@ class Launcher:
                 replay = {"match": False, "error": f"{type(exc).__name__}: {exc}"}
             if record["status"] != "infra_error" and replay and not replay.get("match"):
                 record["diagnostics"]["replay_mismatch"] = replay
+            (trial / "run_record.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         if record.get("run_id"):
             (self.out / "records" / f"{record['run_id']}.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         disk = sum(path.stat().st_size for path in job_dir.rglob("*") if path.is_file()) if job_dir.is_dir() else 0
@@ -194,18 +195,24 @@ class Launcher:
         rows, retry_of = [], None
         for attempt in range(1, MAX_RETRIES + 2):
             budget = self.budget if slot.condition.startswith("steward-") else None
-            attempt_id = f"{self.out}:{slot.name}:a{attempt}"
-            if budget is not None and self.reservation_usd is None:
-                raise ValueError("the steward condition requires its measured reservation amount")
-            if budget is not None and not budget.reserve(attempt_id, slot.condition, self.reservation_usd):
-                self.log({"event": "missing_budget", "slot": slot.name, "attempt": attempt})
-                rows.append({"status": "missing_budget", "attempt_started": False})
-                break
+            attempt_id = None
+            if budget is not None:
+                if self.reservation_usd is None:
+                    raise ValueError("the steward condition requires its measured reservation amount")
+                revision, digest = _key_meta(Path(slot.task_dir))
+                attempt_id = records.run_id(records.run_key(
+                    project=slot.project, task_id=slot.task_id, task_revision=revision, input_hash=digest,
+                    condition=slot.condition, replicate=slot.replicate, attempt=attempt,
+                ))
+                if not budget.reserve(attempt_id, slot.condition, self.reservation_usd):
+                    self.log({"event": "missing_budget", "slot": slot.name, "attempt": attempt, "run_id": attempt_id})
+                    rows.append({"status": "missing_budget", "attempt_started": False})
+                    break
             row = None
             try:
                 row = self.run_attempt(slot, attempt, retry_of)
             finally:
-                if budget is not None:
+                if budget is not None and attempt_id is not None:
                     budget.settle(attempt_id, ((row or {}).get("usage") or {}).get("cost_usd"))
             rows.append(row)
             if row["status"] != "infra_error":
@@ -257,11 +264,13 @@ def write_accounting(out: Path, rows: list[dict[str, Any]]) -> None:
 def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) -> dict[str, Any]:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    if (out / "plan.json").exists():
+        raise FileExistsError(f"{out} already has a run plan; choose a fresh --out")
     overlay = None
     if args.condition.startswith("codex-"):
-        from catalog_steward.harbor.codex import compose_overlay
+        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
 
-        overlay = compose_overlay(out / "codex-overlay.yaml")
+        raise ValueError(LIVE_DISABLED_REASON)
     slots = []
     for dataset in args.dataset:
         slots += plan_slots(Path(dataset).resolve(), args.condition, args.replicates, args.seed)
@@ -286,10 +295,13 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         cap = config["budget"]["matrix_cap_usd"]
         reserves = projection["reserve_usd_by_arm"]
         planned = projection["planned_slots_by_arm"]
-        projected = sum(reserves[arm] * count for arm, count in planned.items())
         if (projection.get("allowed") is not True or projection.get("cap_usd") != cap
                 or set(reserves) != set(planned) or set(reserves) != set(config["arms"])
-                or not 0 < projected <= cap + 1e-9 or not 0 < len(slots) <= planned[args.condition]):
+                or any(type(amount) not in (int, float) or not math.isfinite(amount) or amount <= 0
+                       for amount in reserves.values())
+                or any(type(count) is not int or count < 1 for count in planned.values())
+                or not 0 < sum(reserves[arm] * count for arm, count in planned.items()) <= cap + 1e-9
+                or not 0 < len(slots) <= planned[args.condition]):
             raise ValueError("matrix projection is denied or does not cover the selected slots and all paid arms")
         reservation_usd = reserves[args.condition]
         if budget is None:
@@ -357,7 +369,12 @@ def main(argv: list[str] | None = None) -> int:
         report["preflight"] = preflight_summary(summary["results"])
         (Path(summary["out"]) / "preflight.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
-    return 0
+    return int(any(
+        row.get("replay_match") is False
+        for attempts in summary["results"].values()
+        for row in attempts
+        if row["status"] != "infra_error"
+    ))
 
 
 if __name__ == "__main__":

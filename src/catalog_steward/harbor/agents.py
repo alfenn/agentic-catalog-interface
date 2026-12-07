@@ -396,7 +396,12 @@ class StewardAgent(HarnessAgent):
             final_steward = None
         if final_steward is not None and self.condition in final_steward.load_final_config()["arms"]:
             self.model = final_steward.resolve_arm(self.condition, final_steward.load_final_config())["model"]
-            return final_steward.build_arm_model(self.condition, tag=f"harbor/{self.condition}")
+            model = final_steward.build_arm_model(self.condition, tag=f"harbor/{self.condition}")
+            model.cache_dir = self.trusted_dir / "lm"
+            if self.budget_usd is not None:
+                model.budget_usd = self.budget_usd
+                model.per_call_budget = True
+            return model
         from catalog_steward.llm import LM
 
         return LM(
@@ -518,9 +523,9 @@ print(json.dumps(out, sort_keys=True))
 class CodexAgent(HarnessAgent):
     """Both Codex arms (``condition=codex-luna|codex-sol``): pinned ``codex exec`` inside the container.
 
-    Requires the Codex compose overlay (``catalog_steward.harbor.codex.compose_overlay``) so the binary
-    is mounted and egress is limited to the model endpoints. Auth comes from the host's
-    ``~/.codex/auth.json`` only (``auth`` kwarg overrides the path).
+    Requires the Codex compose overlay for the pinned binary and egress proxy. A live
+    credential backend is not enabled: mounting the user's auth file in a same-UID
+    task container is not a credential boundary.
     """
 
     ACTOR = "codex"
@@ -533,7 +538,6 @@ class CodexAgent(HarnessAgent):
         condition: str = "codex-luna",
         model: str | None = None,
         effort: str | None = None,
-        auth: str | None = None,
         **kwargs: Any,
     ):
         from catalog_steward.harbor import codex
@@ -543,7 +547,6 @@ class CodexAgent(HarnessAgent):
         super().__init__(logs_dir=logs_dir, model_name=model_name, condition=condition, **kwargs)
         self.model = model or codex.CONDITIONS[condition]["model"]
         self.effort = effort or codex.CONDITIONS[condition]["effort"]
-        self.auth = Path(auth).expanduser() if auth else Path.home() / ".codex/auth.json"
 
     @staticmethod
     def name() -> str:
@@ -556,6 +559,12 @@ class CodexAgent(HarnessAgent):
         return result
 
     async def act(self, task, environment, scratch, audit, context):
+        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
+
+        raise RuntimeError(LIVE_DISABLED_REASON)
+
+    async def _run_isolated_cli(self, task, environment, scratch, audit, context):
+        """Run the pinned CLI without copying host credentials."""
         from catalog_steward.harbor import codex
 
         version = await self._root(
@@ -589,14 +598,12 @@ class CodexAgent(HarnessAgent):
         argv = codex.codex_argv(model=self.model, effort=self.effort, schema=schema, final=final)
         env = codex.codex_env()
         await self._root(environment, f"rm -rf {codex.CODEX_HOME} {codex.RUN_DIR} && mkdir -p {codex.CODEX_HOME} {codex.RUN_DIR}")
-        await environment.upload_file(source_path=self.auth, target_path=str(codex.CODEX_HOME / "auth.json"))
         await environment.upload_file(source_path=staging / "config.toml", target_path=str(codex.CODEX_HOME / "config.toml"))
         await environment.upload_file(source_path=schema_local, target_path=str(schema))
         await environment.upload_file(source_path=staging / "prompt.md", target_path=str(codex.RUN_DIR / "prompt.md"))
         await self._root(
             environment,
-            f"chown -R agent:agent {codex.CODEX_HOME} {codex.RUN_DIR} && chmod 0700 {codex.CODEX_HOME} {codex.RUN_DIR} "
-            f"&& chmod 0600 {codex.CODEX_HOME}/auth.json",
+            f"chown -R agent:agent {codex.CODEX_HOME} {codex.RUN_DIR} && chmod 0700 {codex.CODEX_HOME} {codex.RUN_DIR}",
         )
         env_args = " ".join(f"{key}={json.dumps(value)}" for key, value in env.items())
         command = (

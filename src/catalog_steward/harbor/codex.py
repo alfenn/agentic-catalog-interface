@@ -1,12 +1,9 @@
 """Isolated Codex CLI adapter for both Codex arms (``codex exec`` inside the trial container).
 
-Why not Harbor's built-in ``codex`` agent: it installs Codex from npm at setup (network, unpinned
-unless asked), writes its own config and auth under the agent user's default ``~/.codex``, passes
-the host environment's ``OPENAI_API_KEY``/auth through its own resolution, and does not apply the
-midway isolation flags or the frozen output schema. Here the pinned 0.167.0 musl binary (SHA-256
-checked) is mounted read-only, auth.json alone is copied into a fresh ``CODEX_HOME`` outside
-``/workspace`` with an empty config.toml, the process runs as the unprivileged ``agent`` user under
-``env -i`` with a minimal environment, and egress goes only through the allowlisting proxy sidecar.
+Harbor's built-in adapter does not apply the frozen isolation flags or output schema. The custom
+adapter pins the CLI and its helper, uses a fresh ``CODEX_HOME`` and limits egress. Live execution
+is blocked until a credential relay or end-to-end tool-process read denial is verified. The
+adapter never reads or uploads the user's authentication file.
 """
 
 from __future__ import annotations
@@ -49,6 +46,7 @@ CONDITIONS = {
 }
 SYSTEM_PATH = f"{CONTAINER_PACKAGE}/codex-path:/usr/local/bin:/usr/bin:/bin"
 DENIAL_MARKERS = ("Permission denied", "Read-only file system", "Operation not permitted")
+LIVE_DISABLED_REASON = "live Codex is disabled until tool-process credential isolation is verified"
 
 
 def isolation_args() -> list[str]:
@@ -160,6 +158,8 @@ def build_prompt(task: dict[str, Any], contract: dict[str, Any] | None = None) -
         "field or claim concerned (`description`, `owner`, `lifecycle`, `canonical`, `grain`, or "
         "`columns.<column>.not_null|unique|accepted_values`).",
         "- `evidence`: `kind` `file` (workspace-relative path) or `command` (the exact command); `fact` says what it shows.",
+        "- In every file or command citation, include a verbatim excerpt surrounded by double quotes "
+        "in the `fact` string. Quote the file contents or the observed command output, not a paraphrase.",
         "- `action`: `patch` (`update_catalog_field`, you wrote the override yourself), `propose` "
         "(`propose_metadata_change` or `request_review`, no file change) or `report` (`report_only`).",
         "- If there is no hygiene issue, return an empty `findings` list.",

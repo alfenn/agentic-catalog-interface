@@ -84,7 +84,7 @@ def _read_tree(root: Path) -> dict[str, str]:
     for path in sorted(root.rglob("*")):
         if path.is_file():
             try:
-                files[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
+                files[path.relative_to(root).as_posix()] = path.read_bytes().decode("utf-8")
             except UnicodeDecodeError:
                 continue
     return files
