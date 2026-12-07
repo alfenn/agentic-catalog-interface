@@ -21,7 +21,7 @@ from typing import Any, Callable, Iterable
 
 import duckdb
 
-from catalog_steward.evidence import DUCKDB_CONFIG, EvidenceItem, EvidenceStore, evidence_tools
+from catalog_steward.evidence import DUCKDB_CONFIG, EvidenceItem, EvidenceStore, ade_evidence_tools
 from catalog_steward.tools import ToolSpec
 
 INDEX_VERSION = "selective-index-v1"
@@ -418,7 +418,7 @@ def _score_candidate(
     if grouping_changed:
         score += 2
         signals.append("changed grouping or join")
-    if grouping_changed or (keys and hunks):
+    if grouping_changed or (keys and (hunks or mode == "remediation")):
         reads = [
             {"tool": "get_dbt_schema", "asset": unique_id},
             {"tool": "get_sql_facts", "asset": unique_id},
@@ -432,6 +432,29 @@ def _score_candidate(
                     "probe the named key tuple on the resolved relation; expand to direct "
                     "neighbors (get_lineage, max_hops 1) for fanout or downstream impact; a "
                     "clean truncated sample does not establish uniqueness"
+                ),
+            }
+        )
+    column_claims = [
+        claim for claim in claims
+        if claim["claim"] in {"not_null", "accepted_values"} and claim.get("column")
+        and (mode == "remediation" or claim["column"] in changed_text)
+    ]
+    if column_claims:
+        if mode == "remediation":
+            score += 1
+        signals.append(f"declared column claims: {sorted({c['column'] for c in column_claims})}")
+        triggers.append(
+            {
+                "trigger": "declared_column_claim",
+                "next_reads": [{"tool": "get_dbt_schema", "asset": unique_id}]
+                + [
+                    {"tool": "profile_column", "asset": unique_id, "column": column}
+                    for column in sorted({c["column"] for c in column_claims})
+                ],
+                "stop_or_expand": (
+                    "profile the claimed column; a failing test without a corresponding claim is "
+                    "not enough, and a clean truncated sample does not establish the claim"
                 ),
             }
         )
@@ -704,7 +727,7 @@ class RetrievalGate:
             self.log.initial(item, origin=origin)
 
     def tools(self) -> list[ToolSpec]:
-        base = {tool.name: tool for tool in evidence_tools(self.store)}
+        base = {tool.name: tool for tool in ade_evidence_tools(self.store)}
         base["probe_key"] = ToolSpec(
             "probe_key",
             "Bounded uniqueness probe of a named key tuple on one model's resolved relation: rows "
@@ -761,7 +784,7 @@ class RetrievalGate:
                     raise
                 if isinstance(admitted, AssetRef):
                     asset_id = admitted.unique_id
-                    arguments["asset"] = admitted.name
+                    arguments["asset"] = admitted.unique_id if getattr(self.store, "v2", False) else admitted.name
                     record["scope_relation"] = self.scope_relation(asset_id)
                 else:
                     asset_id = admitted
