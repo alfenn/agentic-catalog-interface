@@ -64,7 +64,7 @@ def _snapshot_commands(root: str) -> str:
     snapshot = base64.b64encode(SNAPSHOT_SCRIPT.encode()).decode()
     return (
         f"rm -rf {root} && mkdir -p {root}/{paths.POST_FILES} && cd {paths.WORKSPACE} && "
-        f"echo {snapshot} | base64 -d | python - > {root}/{paths.POST_MANIFEST_NAME} && "
+        f"echo {snapshot} | base64 -d | python -I - > {root}/{paths.POST_MANIFEST_NAME} && "
         f"find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {root}/{paths.POST_STAT_NAME} && "
         f"tar -C {paths.WORKSPACE} --exclude=./{paths.WAREHOUSE_REL} --exclude=./project/target --exclude=./project/logs -cf - . "
         f"| tar -C {root}/{paths.POST_FILES} --no-same-owner --no-same-permissions -xf - && "
@@ -79,7 +79,8 @@ def _replay_commands(root: str) -> str:
     script = f"{root}/.probe_replay.py"
     return (
         f"echo {source} | base64 -d > {script} && "
-        f"(python {script} {paths.PLAN} > {root}/command_replay.json || rm -f {root}/command_replay.json); "
+        f"(python -I {script} {paths.PLAN} {paths.START}/{paths.POST_MANIFEST_NAME} "
+        f"{root}/{paths.POST_MANIFEST_NAME} > {root}/command_replay.json || rm -f {root}/command_replay.json); "
         f"rm -f {script}"
     )
 

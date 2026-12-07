@@ -244,7 +244,7 @@ def _resolved(root: Path) -> list[str]:
     return [grading.resolve_citation(item, bundle, commands)["status"] for item in bundle.plan["findings"][0]["evidence"]]
 
 
-@pytest.mark.parametrize("case", ["pristine", "warehouse_changed", "agent_log_only"])
+@pytest.mark.parametrize("case", ["pristine", "warehouse_changed", "post_snapshot_changed", "agent_log_only", "substring", "failed"])
 def test_command_citations_resolve_only_against_trusted_replay(tmp_path, case):
     import hashlib
 
@@ -252,9 +252,16 @@ def test_command_citations_resolve_only_against_trusted_replay(tmp_path, case):
     root = _container(tmp_path, mode="change_review", plan=plan)
     sealed = hashlib.sha256(b"duck").hexdigest()
     entry = {"command": PROBE, "status": "replayed", "exit_code": 0, "output": "[(432,)]\n"}
+    if case == "failed":
+        entry["status"] = "failed"
+    if case == "substring":
+        entry["command"] += " && false"
+    if case == "post_snapshot_changed":
+        post = root / "post" / paths.POST_MANIFEST_NAME
+        post.write_text(post.read_text().replace(sealed, "0" * 64))
     if case != "agent_log_only":
         record = {"schema": "command-replay/1", "warehouse_sha256_before": sealed,
-                  "warehouse_sha256_after": sealed if case == "pristine" else "0" * 64, "commands": [entry]}
+                  "warehouse_sha256_after": "0" * 64 if case == "warehouse_changed" else sealed, "commands": [entry]}
         (root / "post/command_replay.json").write_text(json.dumps(record))
     else:
         event = {"type": "item.completed", "item": {"type": "command_execution", "command": PROBE, "exit_code": 0,
@@ -262,11 +269,13 @@ def test_command_citations_resolve_only_against_trusted_replay(tmp_path, case):
         (root / "logs/agent/trusted/codex_events.jsonl").write_text(json.dumps(event) + "\n")
     _verify(root, _key("change_review"))
     replay = json.loads((root / "verifier" / paths.BUNDLE_NAME / "trusted/command_replay.json").read_text())
-    assert replay["state_verified"] is (case == "pristine")
+    assert replay["state_verified"] is (case in {"pristine", "substring", "failed"})
     assert _resolved(root) == (["resolved"] if case == "pristine" else ["unresolved"])
 
 
 def test_probe_replay_runs_only_bounded_read_only_probes(tmp_path):
+    import shlex
+
     import duckdb
 
     from catalog_steward.harbor import probe_replay
@@ -276,14 +285,27 @@ def test_probe_replay_runs_only_bounded_read_only_probes(tmp_path):
     connection = duckdb.connect(str(workspace / "warehouse.duckdb"))
     connection.execute("create table t as select range as id from range(432)")
     connection.close()
-    python_probe = ("python3 -c 'import duckdb; c = duckdb.connect(\"/workspace/warehouse.duckdb\", read_only=True); "
-                    "c.execute(\"SET TimeZone = \x27UTC\x27\"); print(c.execute(\"select count(*) from t\").fetchall())'")
+    from catalog_steward.ade.taskbank import HISTORY_COMMAND, probe_command
+
+    python_probe = probe_command("select count(*) from t")
+    multiple = "duckdb /workspace/warehouse.duckdb -c 'select 1; select 2'"
+    too_many = "duckdb /workspace/warehouse.duckdb -c 'select i from range(1001) as t(i)'"
+    disguised_python = "python3 -c " + shlex.quote(shlex.split(python_probe)[2] + "; print('fake')")
     refused = [
         "cat /etc/passwd",
         "duckdb /workspace/warehouse.duckdb -c \"copy (select 1) to '/tmp/x.csv'\"",
         "python3 -c \"import duckdb; duckdb.connect('/tmp/other.duckdb').execute('select 1')\"",
         "git -C /workspace/history log --output=/tmp/x",
         "duckdb /workspace/warehouse.duckdb -c 'select 1' | tee /tmp/x",
+        "duckdb /workspace/warehouse.duckdb -c \"set timezone = 'UTC'; set threads = 8; select 1\"",
+        "duckdb /workspace/warehouse.duckdb -c 'pragma show_tables'",
+        "duckdb /workspace/warehouse.duckdb -c 'select 1' && duckdb /workspace/warehouse.duckdb -c 'select 2'",
+        "duckdb 'unterminated",
+        "cd /workspace/history && git log --format=%s main --output /tmp/x",
+        HISTORY_COMMAND,
+        disguised_python,
+        multiple,
+        too_many,
     ]
     external = "duckdb /workspace/warehouse.duckdb -c \"select * from read_csv('/etc/passwd')\""
     plan = {"findings": [{"evidence": [{"kind": "command", "ref": ref} for ref in [PROBE, python_probe, *refused, external]]}]}
@@ -291,9 +313,57 @@ def test_probe_replay_runs_only_bounded_read_only_probes(tmp_path):
     rows = {row["command"]: row for row in record["commands"]}
     assert rows[PROBE]["status"] == rows[python_probe]["status"] == "replayed"
     assert "[(432,)]" in rows[PROBE]["output"] and "[(432,)]" in rows[python_probe]["output"]
-    assert all(rows[ref]["status"] == "unsupported" and rows[ref]["exit_code"] is None for ref in refused)
+    for ref in refused:
+        assert (rows[ref]["status"], rows[ref]["exit_code"]) == ("unsupported", None), rows[ref]
     assert rows[external]["status"] == "failed" and "root:" not in rows[external]["output"]
     assert record["warehouse_sha256_before"] == record["warehouse_sha256_after"]
+    wrong_seal = probe_replay.replay(plan, root=str(workspace), expected_warehouse="0" * 64)
+    assert all(r["status"] == "unsupported" for r in wrong_seal["commands"])
+
+
+def test_probe_collect_refuses_nonregular_and_oversized_plans(tmp_path):
+    import os
+
+    from catalog_steward.harbor import probe_replay
+
+    plan = tmp_path / "plan.json"
+    plan.write_text('{"findings": []}')
+    link = tmp_path / "link"
+    link.symlink_to(plan)
+    fifo = tmp_path / "fifo"
+    os.mkfifo(fifo)
+    assert probe_replay.read_plan(str(plan)) == {"findings": []}
+    assert probe_replay.read_plan(str(link)) is None
+    assert probe_replay.read_plan(str(fifo)) is None
+    plan.write_bytes(b" " * probe_replay.MAX_PLAN_BYTES + b"{}")
+    assert probe_replay.read_plan(str(plan)) is None
+
+
+def test_history_replay_requires_the_sealed_task_history(tmp_path):
+    import duckdb
+
+    from catalog_steward.ade.taskbank import HISTORY_COMMAND, write_history
+    from catalog_steward.harbor import probe_replay
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    duckdb.connect(str(workspace / "warehouse.duckdb")).close()
+    subject = "Document the model migration"
+    write_history(workspace / "history", [(subject, {"models/m.sql": "select 1"}, 1)])
+    start, post = tmp_path / "start.manifest", tmp_path / "post.manifest"
+    start.write_text(build_manifest(workspace))
+    post.write_text(start.read_text())
+    plan = {"findings": [{"evidence": [{"kind": "command", "ref": HISTORY_COMMAND}]}]}
+    for changed in (False, True):
+        if changed:
+            (workspace / "history/.git/config").write_text("[core]\n\tbare = false\n")
+            post.write_text(build_manifest(workspace))
+        seal, history_verified = probe_replay._sealed_inputs(str(start), str(post))
+        record = probe_replay.replay(plan, root=str(workspace), expected_warehouse=seal, history_verified=history_verified)
+        result, = record["commands"]
+        assert history_verified is not changed
+        assert result["status"] == ("unsupported" if changed else "replayed")
+        assert result["output"] == ("" if changed else subject + "\n")
 
 
 def test_collect_hook_embeds_the_probe_replay():
