@@ -104,14 +104,23 @@ class BankTask:
     def mode(self) -> str:
         return self.public_task["mode"]
 
-    def needs_rebuild(self) -> bool:
-        if self.delete:
-            return True
+    def changed_files(self) -> list[str]:
         if self.overlay is None:
-            return False
-        return any(
-            p.is_file() and p.relative_to(self.overlay).parts[0] != "catalog" for p in self.overlay.rglob("*")
-        )
+            return []
+        return sorted(p.relative_to(self.overlay).as_posix() for p in self.overlay.rglob("*") if p.is_file())
+
+    def build_kind(self) -> str:
+        """`rebuild` (warehouse inputs change), `recompile` (dbt metadata only) or `copy` (catalog only)."""
+
+        if self.delete:
+            return "rebuild"
+        project_files = [f for f in self.changed_files() if not f.startswith("catalog/")]
+        if any(f.endswith(".sql") or f in {"dbt_project.yml", "packages.yml"} for f in project_files):
+            return "rebuild"
+        return "recompile" if project_files else "copy"
+
+    def needs_rebuild(self) -> bool:
+        return self.build_kind() == "rebuild"
 
 
 def load_bank_dir(bank: Path) -> list[BankTask]:
@@ -266,6 +275,18 @@ def dockerfile(task: BankTask, image: str, frozen_now: str, *, seal_start: str =
             "      --record /opt/ade/build/task_build_record.json; \\\n"
             "    rm -rf /workspace/project/logs /workspace/project/target/partial_parse.msgpack; \\\n"
             "    chmod -R a+rX,go-w /workspace /opt/ade; chmod 0444 /workspace/warehouse.duckdb"
+        )
+    elif task.build_kind() == "recompile":
+        lines.append(
+            "RUN --mount=type=bind,source=build,target=/tmp/task-build \\\n"
+            "    set -eu; before=$(sha256sum /workspace/warehouse.duckdb); \\\n"
+            "    cp -R /tmp/task-build/project/. /workspace/project/; \\\n"
+            "    cd /workspace/project && rm -rf target && \\\n"
+            "    dbt docs generate --target dev --target-path target --no-use-colors --quiet && \\\n"
+            "    dbt compile --full-refresh --target dev --target-path target --no-use-colors --quiet; \\\n"
+            "    rm -rf /workspace/project/logs /workspace/project/target/partial_parse.msgpack; \\\n"
+            "    test \"$before\" = \"$(sha256sum /workspace/warehouse.duckdb)\"; \\\n"
+            "    chmod -R a+rX,go-w /workspace/project"
         )
     elif task.overlay is not None:
         lines.append("COPY build/project/ /workspace/project/")
@@ -564,6 +585,7 @@ class CheckReport:
     task_ids: list[str] = field(default_factory=list)
     harbor_discovered: int | None = None
     images_scanned: int = 0
+    task_layer_bytes: dict[str, int] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
 
     @property
@@ -833,6 +855,7 @@ def check_root(
     images: bool = False,
     harbor: bool = True,
     platform: str = "linux/arm64",
+    prune: bool = False,
 ) -> CheckReport:
     """Run the release checks on one flat dataset root."""
 
@@ -877,12 +900,14 @@ def check_root(
         if report.harbor_discovered != len(directories):
             report.problems.append(f"harbor discovered {report.harbor_discovered} of {len(directories)} task directories")
     if images and not report.problems:
-        report.problems += scan_images(directories, platform=platform, tokens=tokens, host_markers=host_markers, sealed_hashes=sealed_hashes, report=report)
+        report.problems += scan_images(directories, platform=platform, tokens=tokens, host_markers=host_markers,
+                                       sealed_hashes=sealed_hashes, report=report, prune=prune)
     return report
 
 
 def scan_images(
-    directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport
+    directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport,
+    prune: bool = False,
 ) -> list[str]:
     problems = []
     base_layers: dict[str, int] = {}
@@ -911,10 +936,76 @@ def scan_images(
             found, _ = scan_image_layers(tag, skip_layers=base_layers[base], host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=False)
             problems += found
             problems += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
+            report.task_layer_bytes[directory.name] = added_layer_bytes(tag, base)
             report.images_scanned += 1
         finally:
             subprocess.run(["docker", "image", "rm", "-f", tag], check=False, capture_output=True)
+            if prune:
+                prune_task_build_cache()
     return problems
+
+
+def _history_sizes(tag: str) -> list[int]:
+    out = subprocess.run(
+        ["docker", "history", "--human=false", "--format", "{{.Size}}", tag], capture_output=True, text=True, check=True
+    ).stdout
+    return [int(size) for size in out.split()]
+
+
+def added_layer_bytes(tag: str, base: str) -> int:
+    """Bytes the task image adds on top of its project image, from \`docker history\`."""
+
+    task, project = _history_sizes(tag), _history_sizes(base)
+    return sum(task[: len(task) - len(project)])
+
+
+TASK_CACHE_MARKERS = ("/tmp/task-build", "COPY public/ /workspace/", "COPY build/project/ /workspace/project/")
+
+
+def _build_cache_records() -> dict[str, dict[str, str]]:
+    out = subprocess.run(["docker", "buildx", "du", "--verbose"], capture_output=True, text=True, check=True).stdout
+    records_by_id = {}
+    for block in out.split("\n\n"):
+        fields = dict(re.findall(r"^(\w[\w ]*):\s*(.*)$", block, re.M))
+        if "ID" in fields:
+            records_by_id[fields["ID"]] = fields
+    return records_by_id
+
+
+def prune_task_build_cache(max_rounds: int = 20) -> int:
+    """Remove reclaimable BuildKit records created by task-image builds of these roots.
+
+    Selects records whose description carries a task-Dockerfile step (or that descend from
+    one) and prunes them leaves-first, since BuildKit keeps a record while a child refers to
+    it. Other build cache on the machine is left alone. Returns the records removed.
+    """
+
+    records_by_id = _build_cache_records()
+    parents = {i: [p.strip() for p in r.get("Parent", "").split(",") if p.strip()] for i, r in records_by_id.items()}
+    memo: dict[str, bool] = {}
+
+    def ours(record_id: str, path: tuple[str, ...] = ()) -> bool:
+        if record_id not in memo:
+            description = records_by_id[record_id].get("Description", "")
+            memo[record_id] = any(m in description for m in TASK_CACHE_MARKERS) or any(
+                p in records_by_id and p not in path and ours(p, path + (record_id,)) for p in parents[record_id]
+            )
+        return memo[record_id]
+
+    selected = {i for i in records_by_id if ours(i)}
+    start = len(selected)
+    for _ in range(max_rounds):
+        referenced = {p for i in selected for p in parents[i]}
+        leaves = [i for i in selected if i not in referenced]
+        if not leaves:
+            break
+        for record_id in leaves:
+            subprocess.run(["docker", "buildx", "prune", "-f", "--filter", f"id={record_id}"], capture_output=True, check=False)
+        remaining = {i for i in selected if i in _build_cache_records()}
+        if remaining == selected:
+            break
+        selected = remaining
+    return start - len(selected)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -937,8 +1028,13 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--images", action="store_true", help="build each task image and scan its layers, env and history")
     check.add_argument("--no-harbor", action="store_true", help="skip Harbor discovery")
     check.add_argument("--platform", default="linux/arm64")
+    check.add_argument("--prune", action="store_true", help="after each scanned task, drop its image and its own build cache")
+    sub.add_parser("prune-cache", help="remove reclaimable build cache created by task-image builds")
     args = parser.parse_args(argv)
 
+    if args.command == "prune-cache":
+        print(json.dumps({"removed_records": prune_task_build_cache()}))
+        return 0
     if args.command == "build":
         projects = args.project or list(res.PROJECTS)
         if args.bank:
@@ -961,9 +1057,11 @@ def main(argv: list[str] | None = None) -> int:
         images=args.images,
         harbor=not args.no_harbor,
         platform=args.platform,
+        prune=args.prune,
     )
     print(json.dumps({"root": report.root, "tasks": len(report.task_ids), "harbor_discovered": report.harbor_discovered,
-                      "images_scanned": report.images_scanned, "problems": report.problems}, indent=2))
+                      "images_scanned": report.images_scanned, "task_layer_bytes": report.task_layer_bytes,
+                      "problems": report.problems}, indent=2))
     return 0 if report.ok else 1
 
 
