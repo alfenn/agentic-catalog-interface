@@ -32,6 +32,7 @@ MARKS = {
     "incomplete": ("v", "#ac6600"),
     "repair": ("^", "#ac6600"),
     "final": ("*", "#181e29"),
+    "missing_final": ("v", "#bb4e59"),
     "other": (".", "#797e86"),
 }
 METRICS = {
@@ -108,11 +109,11 @@ def load_tables(root: Path, cohort: str) -> tuple[list[dict[str, Any]], dict[str
         raise ValueError(f"{cohort} requires a nonempty F1 export exclusively of {study}")
     runs = []
     seen = set()
-    for row in source_runs:
+    for line, row in enumerate(source_runs, start=2):
         if row["run_id"] in seen:
             raise ValueError(f"duplicate run_id: {row['run_id']}")
         seen.add(row["run_id"])
-        runs.append({**row, "facet": row["project"] or "project unavailable"})
+        runs.append({**row, "facet": row["project"] or "project unavailable", "normalized_line": line})
     events: dict[str, list[dict[str, Any]]] = defaultdict(list)
     with (root / "events.jsonl").open(encoding="utf-8") as handle:
         for line in handle:
@@ -141,6 +142,7 @@ def _pilot_outcomes(runs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             outcomes[run["run_id"]] = {
                 "outcome": "success" if score["episode_success"] else "failure",
                 "score_version": score.get("scoring_version") or "midway archive",
+                "required_missed": score.get("false_negatives"),
                 "source_artifact": run["artifact"],
                 "source_line": None,
             }
@@ -157,6 +159,8 @@ def outcomes_for(runs: list[dict[str, Any]], cohort: str, scores: Path | None) -
             expected = "midpoint-score-v1" if cohort == "pilot" else "final-score-v3"
             if row["score_version"] != expected or row["outcome"] not in {"success", "failure"} or not row["source_artifact"]:
                 raise ValueError(f"invalid score row for {row['run_id']}: need {expected}, a scored outcome and locator")
+            if row.get("required_missed") and not row["required_missed"].isdecimal():
+                raise ValueError(f"required_missed must be a nonnegative integer: {row['run_id']}")
             provided[row["run_id"]] = row
         if set(provided) - {run["run_id"] for run in runs}:
             raise ValueError("score CSV includes runs outside the selected cohort")
@@ -188,6 +192,7 @@ def _trace_available(run: dict[str, Any], items: list[dict[str, Any]]) -> bool:
 def activity_data(runs, events):
     counts = Counter()
     members = defaultdict(list)
+    telemetry_runs = defaultdict(set)
     sources = []
     for run in runs:
         run_id, actor = run["run_id"], run["actor"]
@@ -198,6 +203,8 @@ def activity_data(runs, events):
         group = (panel, run["condition"], run["facet"])
         members[group].append({**run, "trace_available": _trace_available(run, items)})
         for event in items:
+            if event["action"] == "unknown":
+                continue
             category = f1.event_category(event)
             target = group
             if event["phase"] == "preload":
@@ -206,6 +213,8 @@ def activity_data(runs, events):
                 target, category = ("separate telemetry", *group[1:]), "external_verifier_event"
             if category not in ACTIVITY and target == group:
                 continue
+            if target != group:
+                telemetry_runs[target, category].add(run_id)
             failed = (event.get("detail") or {}).get("category") == f1.TOOL_FAILURE
             counts[target, category] += 1
             counts[target, category, "failed"] += failed
@@ -221,9 +230,8 @@ def activity_data(runs, events):
                            "failed": counts[group, name, "failed"]})
         separate = ("separate telemetry", *group[1:])
         for name in ("preload_event", "external_verifier_event"):
-            event_runs = {row["run_id"] for row in sources if row["panel"] == separate[0] and
-                          (row["condition"], row["facet"], row["category"]) == (*group[1:], name)}
-            output.append({**_group_columns(separate), "n_available": len(event_runs), "n_eligible": len(rows),
+            output.append({**_group_columns(separate), "n_available": len(telemetry_runs[separate, name]),
+                           "n_eligible": len(rows),
                            "category": name, "numerator": counts[separate, name], "denominator": None, "share": None,
                            "failed": counts[separate, name, "failed"]})
     return output, sources
@@ -275,13 +283,14 @@ def popularity_data(runs, events):
 
 
 def _lane_events(run, items):
+    has_plan_marker = any(event["action"] == "final_plan" for event in items)
     for event in items:
         action = event["action"]
-        if action == "final_plan":
+        if action == "final_plan" or (not has_plan_marker and action == "reward" and event["actor"] == "verifier"):
             yield event
         elif event["actor"] == run["actor"] and (
             action in CALL_EVENTS or action == "final_rejected" or
-            (run["actor"] in {"ci", "gx"} and f1.event_category(event) is not None)
+            (run["actor"] in {"ci", "gx"} and action != "unknown" and f1.event_category(event) is not None)
         ):
             yield event
 
@@ -311,12 +320,13 @@ def timeline_data(runs, events, outcomes, task_id, run_ids=()):
                 "attempt": run["attempt"], "outcome": outcomes[run_id]["outcome"],
                 "outcome_source_artifact": outcomes[run_id]["source_artifact"],
                 "outcome_source_line": outcomes[run_id].get("source_line"),
+                "required_missed": outcomes[run_id].get("required_missed"),
                 "trace_available": _trace_available(run, items)}
         for event in _lane_events(run, items):
             action, mark, prior = event["action"], "other", None
             identity = (event["tool"], event["input_fp"])
-            if action == "final_plan":
-                mark = "final"
+            if action in {"final_plan", "reward"}:
+                mark = "missing_final" if event["outcome"] == "missing" else "final"
             elif action == "final_rejected":
                 mark = "repair"
             else:
@@ -336,7 +346,7 @@ def timeline_data(runs, events, outcomes, task_id, run_ids=()):
                                 ) if output and prior_output else "repeat_unknown_output"
                 if event["input_fp"] and event["outcome"] != "incomplete":
                     previous[identity] = event
-            if mark not in {"final", "repair"}:
+            if mark not in {"final", "missing_final", "repair"}:
                 ordinal += 1
             rows.append({**base, **_event_locator(event), "ordinal": ordinal, "mark": mark, "action": action,
                          "tool": event["tool"], "input_fp": event["input_fp"], "output_fp": event["output_fp"],
@@ -384,7 +394,8 @@ def distribution_data(runs, events, outcomes, cohort):
                 value = _number(run.get(metric))
             info = outcomes[run_id]
             rows.append({**(_event_locator(event) if event is not None else _run_locator(run)),
-                         "condition": run["condition"], "outcome": info["outcome"], "metric": metric, "value": value,
+                         "normalized_run_line": run.get("normalized_line"), "condition": run["condition"],
+                         "outcome": info["outcome"], "metric": metric, "value": value,
                          "score_version": info["score_version"], "outcome_source_artifact": info["source_artifact"],
                          "outcome_source_line": info.get("source_line")})
     return rows
@@ -413,7 +424,8 @@ def distribution_coverage(rows):
 def _activity_plot(plt, rows, title):
     panels = ("agent calls", "deterministic steps", "separate telemetry")
     colors = ("#237a8a", "#553598", "#ba5c18", "#317244", "#687282")
-    fig, axes = plt.subplots(3, 1, figsize=(13, 10), layout="constrained")
+    height = max(10, max((sum(row["panel"] == panel for row in rows) / 5 for panel in panels[:2]), default=0) * 1.9)
+    fig, axes = plt.subplots(3, 1, figsize=(13, height), layout="constrained")
     fig.suptitle(f"{title} · Activity frequency (not elapsed effort)")
     for ax, panel in zip(axes, panels):
         entries = defaultdict(list)
@@ -448,8 +460,15 @@ def _activity_plot(plt, rows, title):
                 ax.text(1.01 if offset else .015, y,
                         f"n={group[0]['denominator']}; {sum(row['failed'] for row in group)} failed" if offset else
                         "No observed activity denominator", va="center", fontsize=8)
+                if offset:
+                    labels_by_category = "   ·   ".join(
+                        f"{ACTIVITY[row['category']]} {row['numerator']}/{row['denominator']} ({row['share']:.1%})"
+                        for row in group
+                    )
+                    ax.text(.005, y + .48, labels_by_category, va="center", fontsize=7)
             labels.append(condition + (f" / {facet}" if facet != "project unavailable" else "") + suffix)
         ax.set_yticks(range(len(labels)), labels, fontsize=8)
+        ax.set_ylim(-.52, len(labels) - .26)
         ax.invert_yaxis()
         if panel == "separate telemetry":
             ax.set_xlabel("Logged events (not included in activity shares)")
@@ -486,25 +505,24 @@ def _popularity_plot(plt, rows, title):
                 continue
             index = {(row["condition"], row["facet"], row["pattern"]): row for row in entries}
             columns = sorted({(row["condition"], row["facet"]) for row in entries})
-            for col_page in _batched(columns, len(columns)):
-                matrix = [[index[(*col, pattern)]["share"] for col in col_page] for pattern in patterns]
-                ax.imshow([[v if v is not None else math.nan for v in row] for row in matrix],
-                          vmin=0, vmax=1, cmap="Blues", aspect="auto")
-                ax.set_facecolor("#eceff2")
-                for i, row in enumerate(matrix):
-                    for j, value in enumerate(row):
-                        source = index[(*col_page[j], patterns[i])]
-                        text = "—" if value is None else f"{source['numerator']}/{source['denominator']}\n{value:.0%}"
-                        ax.text(j, i, text, ha="center", va="center", fontsize=7,
-                                color="white" if value is not None and value > .57 else "#181e29")
-                labels = []
-                for col in col_page:
-                    coverage = index[(*col, patterns[0])]
-                    labels.append(f"{col[0]}" + (f" / {col[1]}" if col[1] != "project unavailable" else "") +
-                                  f"\n{coverage['n_available']}/{coverage['n_eligible']} traced")
-                ax.set_xticks(range(len(labels)), labels, rotation=22, ha="right", fontsize=8)
-                ax.set_yticks(range(len(patterns)), patterns, fontsize=8)
-                ax.set_xlabel(f"Denominator: {unit}")
+            matrix = [[index[(*col, pattern)]["share"] for col in columns] for pattern in patterns]
+            ax.imshow([[v if v is not None else math.nan for v in row] for row in matrix],
+                      vmin=0, vmax=1, cmap="Blues", aspect="auto")
+            ax.set_facecolor("#eceff2")
+            for i, row in enumerate(matrix):
+                for j, value in enumerate(row):
+                    source = index[(*columns[j], patterns[i])]
+                    text = "—" if value is None else f"{source['numerator']}/{source['denominator']}\n{value:.0%}"
+                    ax.text(j, i, text, ha="center", va="center", fontsize=7,
+                            color="white" if value is not None and value > .57 else "#181e29")
+            labels = []
+            for col in columns:
+                coverage = index[(*col, patterns[0])]
+                labels.append(f"{col[0]}" + (f" / {col[1]}" if col[1] != "project unavailable" else "") +
+                              f"\n{coverage['n_available']}/{coverage['n_eligible']} traced")
+            ax.set_xticks(range(len(labels)), labels, rotation=22, ha="right", fontsize=8)
+            ax.set_yticks(range(len(patterns)), patterns, fontsize=8)
+            ax.set_xlabel(f"Denominator: {unit}")
         for ax in list(axes.flat)[len(batch):]:
             ax.set_axis_off()
         yield fig
@@ -522,7 +540,10 @@ def _timeline_plot(plt, rows, title):
     labels = []
     for y, (run_id, group) in enumerate(groups.items()):
         first = group[0]
-        labels.append(f"{first['condition']} r{first['replicate']} a{first['attempt']} · {first['outcome']} · {run_id[:7]}")
+        label = f"{first['condition']} r{first['replicate']} a{first['attempt']} · {first['outcome']}"
+        if _number(first.get("required_missed")):
+            label += f" · missed {first['required_missed']}"
+        labels.append(f"{label} · {run_id[:7]}")
         x = [row["ordinal"] for row in group if row.get("ordinal") is not None]
         ax.hlines(y, 0, max(x, default=0), color="#c6cbd4", linewidth=1)
         if not first["trace_available"]:
@@ -532,7 +553,7 @@ def _timeline_plot(plt, rows, title):
                 continue
             mark = row["mark"]
             marker, color = MARKS[mark]
-            y_mark = y - .13 if mark == "repair" else y + .13 if mark == "final" else y
+            y_mark = y - .13 if mark == "repair" else y + .13 if mark in {"final", "missing_final"} else y
             ax.scatter(row["ordinal"], y_mark, marker=marker, color=color, s=45, zorder=3)
     ax.set_yticks(range(len(labels)), labels, fontsize=8)
     ax.set_xlabel("Within-stream call/step ordinal; repair and final markers do not increment it")
@@ -614,7 +635,7 @@ def render(tables: Path, output: Path, *, cohort: str, task_id: str, run_ids=(),
     group = ["panel", "condition", "facet"]
     totals = ["n_available", "n_eligible", "numerator", "denominator", "share"]
     scored = ["outcome", "outcome_source_artifact", "outcome_source_line"]
-    timeline_columns = ["task_id", "condition", "replicate", "attempt", *scored, "trace_available", "ordinal",
+    timeline_columns = ["task_id", "condition", "replicate", "attempt", *scored, "required_missed", "trace_available", "ordinal",
                         "mark", "action", "tool", "input_fp", "output_fp", "event_outcome", "previous_seq", "failed"]
     for filename, rows, columns in (
         ("activity", activity, [*group, "category", *totals, "failed"]),
@@ -622,7 +643,8 @@ def render(tables: Path, output: Path, *, cohort: str, task_id: str, run_ids=(),
         ("popularity", popularity, [*group, "pattern", *totals]),
         ("popularity_sources", popularity_sources, [*LOCATOR_FIELDS, *group, "contribution", "pattern"]),
         ("timeline", timeline, [*LOCATOR_FIELDS, *timeline_columns]),
-        ("distributions", distributions, [*LOCATOR_FIELDS, "condition", "metric", "value", "score_version", *scored]),
+        ("distributions", distributions, [*LOCATOR_FIELDS, "normalized_run_line", "condition", "metric", "value",
+                                           "score_version", *scored]),
         ("distribution_coverage", coverage, ["metric", "condition", "outcome", "n_available", "n_eligible"]),
     ):
         _write_csv(output / f"{filename}.csv", rows, columns)
