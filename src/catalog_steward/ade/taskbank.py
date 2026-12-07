@@ -250,3 +250,524 @@ def stub_catalog(project: str, manifest: dict[str, Any]) -> dict[str, Any]:
                        "owner": "unknown", "lifecycle": "active", "canonical": True, "replaced_by": None,
                        "replaces": None, "grain": list(_STUB_GRAINS[project].get(name, [])), "columns": columns})
     return {"version": "2.0", "project": project, "assets": assets}
+
+
+# base state -------------------------------------------------------------------------
+
+def base_files(project: str) -> dict[str, str]:
+    """The public base project: pinned source, B1 profile (agent default path) and empty overrides."""
+
+    from catalog_steward.ade import project as builder
+    from catalog_steward.ade.resources import project_resources
+
+    spec = project_resources(project)
+    with tempfile.TemporaryDirectory(prefix="tb-base-") as tmp:
+        target = Path(tmp) / "project"
+        builder.prepare_project(spec.source_dir, target, profile=spec.profile, packages={})
+        files = project_files(target)
+    files["catalog/overrides.json"] = empty_overrides(project)
+    return files
+
+
+def load_state(project: str, workdir: Path):
+    """Build the untouched project once (cached in ``workdir``) and return its operator state."""
+
+    from catalog_steward.ade.operators.base import ProjectState, catalog_text
+
+    files = base_files(project)
+    stamp = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:16]
+    root = workdir / f"base-{project}-{stamp}"
+    if not (root / "warehouse.duckdb").exists():
+        shutil.rmtree(root, ignore_errors=True)
+        build_tree(project, files, root)
+    manifest = json.loads((root / "project/target/manifest.json").read_text(encoding="utf-8"))
+    catalog_file = base_catalog_path(project)
+    if catalog_file.exists():
+        catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
+        catalog_source = str(catalog_file.relative_to(REPO_ROOT))
+    else:
+        catalog = stub_catalog(project, manifest)
+        catalog_source = "stub"
+    files["catalog/catalog.json"] = catalog_text(catalog)
+    write_files(root / "project", {"catalog/catalog.json": files["catalog/catalog.json"]})
+    state = ProjectState(project=project, project_dir=root / "project", manifest=manifest, catalog=catalog,
+                         warehouse=root / "warehouse.duckdb", excluded=inherited_issue_assets(project))
+    state.base_files = files
+    state.catalog_source = catalog_source
+    state.base_build = root
+    return state
+
+
+# independent witness verification ----------------------------------------------------
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def _resolve_pointer(text: str, pointer: str | None) -> Any:
+    if pointer is None:
+        return text
+    document = json.loads(text)
+    if pointer.startswith("asset:"):
+        _, uid, field_name = pointer.split(":", 2)
+        asset = next((a for a in document["assets"] if a["unique_id"] == uid), None)
+        if asset is None:
+            return _MISSING
+        if field_name.startswith("columns."):
+            _, column, attribute = field_name.split(".", 2)
+            col = (asset.get("columns") or {}).get(column)
+            if col is None:
+                return _MISSING
+            return col.get(attribute) if attribute == "description" else (col.get("claims") or {}).get(attribute, _MISSING)
+        return asset.get(field_name, _MISSING)
+    node: Any = document
+    for part in pointer.strip("/").split("/"):
+        node = node[int(part)] if isinstance(node, list) else node.get(part, _MISSING)
+        if node is _MISSING:
+            return node
+    return node
+
+
+_MISSING = object()
+
+
+def _operand(row: Mapping[str, Any], value: Any) -> Any:
+    return row[value] if isinstance(value, str) and value in row else value
+
+
+def _compare(lhs: Any, op: str, rhs: Any) -> bool:
+    return {"=": lhs == rhs, "!=": lhs != rhs, ">": lhs > rhs, ">=": lhs >= rhs, "<": lhs < rhs,
+            "<=": lhs <= rhs}[op]
+
+
+def _jsonable(value: Any) -> Any:
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    return str(value)
+
+
+def diff_sections(diff_text: str) -> dict[str, dict[str, str]]:
+    sections: dict[str, dict[str, list[str]]] = {}
+    current = None
+    previous = None
+    for line in diff_text.splitlines():
+        if line.startswith("--- "):
+            previous = line[4:].removeprefix("a/")
+            continue
+        if line.startswith("+++ "):
+            target = line[4:]
+            current = previous if target == "/dev/null" else target.removeprefix("b/")
+            sections.setdefault(current, {"removed": [], "added": []})
+        elif current and line.startswith("-"):
+            sections[current]["removed"].append(line[1:])
+        elif current and line.startswith("+"):
+            sections[current]["added"].append(line[1:])
+    return {k: {"removed": "\n".join(v["removed"]), "added": "\n".join(v["added"])} for k, v in sections.items()}
+
+
+@dataclass
+class StateView:
+    files: dict[str, str]
+    warehouse: Path | None
+    tests: dict[str, str]
+
+
+def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff_text: str) -> tuple[bool, Any]:
+    """Evaluate one stored witness check against built task states; returns (holds, observed)."""
+
+    kind = check["kind"]
+    if kind == "diff_fact":
+        section = diff_sections(diff_text).get(check["path"], {"removed": "", "added": ""})
+        ok = bool(section["removed"] or section["added"])
+        if check.get("removed"):
+            ok = ok and _squash(check["removed"]) in _squash(section["removed"])
+        if check.get("added"):
+            ok = ok and _squash(check["added"]) in _squash(section["added"])
+        return ok, {"removed_lines": section["removed"].count("\n") + bool(section["removed"]),
+                    "added_lines": section["added"].count("\n") + bool(section["added"])}
+    state = states[check.get("state", "start")]
+    if kind == "sql_probe":
+        con = connect(state.warehouse)
+        try:
+            cursor = con.execute(check["query"])
+            names = [d[0] for d in cursor.description]
+            fetched = cursor.fetchone()
+        finally:
+            con.close()
+        row = dict(zip(names, fetched)) if fetched else {}
+        ok = bool(row) and all(_compare(_operand(row, l), op, _operand(row, r)) for l, op, r in check["expect"])
+        return ok, _jsonable(row)
+    if kind == "dbt_test":
+        matches = {uid: status for uid, status in state.tests.items()
+                   if uid.split(".")[2] == check["select"] or uid.split(".")[2].startswith(check["select"] + "_")}
+        statuses = sorted(set(matches.values()))
+        want = check["expect"]
+        ok = bool(matches) and all((s in {"fail", "error"}) if want == "fail" else (s == "pass") for s in statuses)
+        return ok, {"tests": dict(sorted(matches.items()))}
+    if kind == "file_fact":
+        op = check["op"]
+        text = state.files.get(check["path"])
+        if op == "absent":
+            return text is None, {"present": text is not None}
+        if text is None:
+            return False, {"present": False}
+        if op == "contains_anchor":
+            return _squash(check["value"]) in _squash(text), {"present": True}
+        if op == "contains":
+            return check["value"] in text, {"present": True}
+        if op == "not_contains":
+            return check["value"] not in text, {"present": True}
+        value = _resolve_pointer(text, check.get("pointer"))
+        observed = None if value is _MISSING else _jsonable(value)
+        if op == "is_null":
+            return value is _MISSING or value is None, observed
+        if op == "json_equals":
+            return value is not _MISSING and value == check["value"], observed
+        if op == "json_contains":
+            return isinstance(value, str) and check["value"] in value, observed
+        if op == "yaml_owner":
+            data = yaml.safe_load(text) or {}
+            owners = {m["name"]: ((m.get("config") or {}).get("meta") or {}).get("owner")
+                      for m in data.get("models", [])}
+            return owners.get(check["model"]) == check["value"], owners.get(check["model"])
+        raise TaskBankError(f"unknown file_fact op {op}")
+    raise TaskBankError(f"unknown witness check kind {kind}")
+
+
+# task-local git history (pure Python, deterministic) --------------------------------
+
+HISTORY_AUTHOR = "Analytics Engineering <analytics-eng@example.invalid>"
+HISTORY_EPOCH = 1764547200  # 2025-12-01T00:00:00Z
+
+
+def _git_object(objects: Path, kind: str, body: bytes) -> str:
+    data = f"{kind} {len(body)}\0".encode() + body
+    sha = hashlib.sha1(data).hexdigest()
+    path = objects / sha[:2] / sha[2:]
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(zlib.compress(data, 9))
+    return sha
+
+
+def _git_tree(objects: Path, files: Mapping[str, str]) -> str:
+    entries: dict[str, Any] = {}
+    for relative, text in files.items():
+        node = entries
+        parts = relative.split("/")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = text
+
+    def write(node: Mapping[str, Any]) -> str:
+        rows = []
+        for name, value in node.items():
+            if isinstance(value, dict):
+                rows.append((name + "/", b"40000 " + name.encode() + b"\0" + bytes.fromhex(write(value))))
+            else:
+                blob = _git_object(objects, "blob", value.encode("utf-8"))
+                rows.append((name, b"100644 " + name.encode() + b"\0" + bytes.fromhex(blob)))
+        return _git_object(objects, "tree", b"".join(r for _, r in sorted(rows)))
+
+    return write(entries)
+
+
+def write_history(destination: Path, commits: Sequence[tuple[str, Mapping[str, str], int]],
+                  *, branch_commits: Sequence[tuple[str, Mapping[str, str], int]] = ()) -> list[str]:
+    """Write a bare-free git repository whose ``main`` holds ``commits`` (message, files, days-before).
+
+    ``branch_commits`` go on a ``proposed-change`` branch from the last main commit.
+    Returns the commit SHAs. The working tree is not checked out; read it with git.
+    """
+
+    git = destination / ".git"
+    objects = git / "objects"
+    objects.mkdir(parents=True)
+    (git / "refs/heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (git / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = true\n", encoding="utf-8")
+    shas: list[str] = []
+
+    def commit(message: str, files: Mapping[str, str], days_before: int, parent: str | None) -> str:
+        tree = _git_tree(objects, files)
+        stamp = HISTORY_EPOCH - days_before * 86400
+        lines = [f"tree {tree}"] + ([f"parent {parent}"] if parent else []) + [
+            f"author {HISTORY_AUTHOR} {stamp} +0000", f"committer {HISTORY_AUTHOR} {stamp} +0000", "", message, ""]
+        return _git_object(objects, "commit", "\n".join(lines).encode("utf-8"))
+
+    parent = None
+    for message, files, days in commits:
+        parent = commit(message, files, days, parent)
+        shas.append(parent)
+    (git / "refs/heads/main").write_text(parent + "\n", encoding="utf-8")
+    if branch_commits:
+        tip = parent
+        for message, files, days in branch_commits:
+            tip = commit(message, files, days, tip)
+            shas.append(tip)
+        (git / "refs/heads/proposed-change").write_text(tip + "\n", encoding="utf-8")
+    return shas
+
+
+def unified_diff(before: Mapping[str, str], after: Mapping[str, str]) -> str:
+    chunks = []
+    for path in sorted(set(before) | set(after)):
+        old, new = before.get(path), after.get(path)
+        if old == new:
+            continue
+        chunks.extend(difflib.unified_diff(
+            [] if old is None else old.splitlines(keepends=True),
+            [] if new is None else new.splitlines(keepends=True),
+            fromfile="/dev/null" if old is None else f"a/{path}",
+            tofile="/dev/null" if new is None else f"b/{path}"))
+    text = "".join(line if line.endswith("\n") else line + "\n" for line in chunks)
+    return text
+
+
+def apply_overlay(files: Mapping[str, str], overlay) -> dict[str, str]:
+    out = {k: v for k, v in files.items() if k not in set(overlay.delete)}
+    missing = [p for p in overlay.delete if p not in files]
+    if missing:
+        raise TaskBankError(f"overlay deletes missing files {missing}")
+    out.update(overlay.write)
+    return out
+
+
+# materialization ---------------------------------------------------------------------
+
+@dataclass
+class Materialized:
+    spec: Any
+    start_files: dict[str, str]
+    base_state_files: dict[str, str] | None
+    diff: str
+    history: list[tuple[str, dict[str, str], int]]
+    branch: list[tuple[str, dict[str, str], int]]
+    states: dict[str, StateView]
+    start_build: Built
+    observed: list[Any]
+
+
+def _without_catalog(files: Mapping[str, str]) -> dict[str, str]:
+    return {k: v for k, v in files.items() if not k.startswith("catalog/")}
+
+
+def history_commits(spec, base: Mapping[str, str], state_files: Mapping[str, str]) -> list[tuple[str, dict[str, str], int]]:
+    """Main-branch history ending at ``state_files``.
+
+    Non-lifecycle tasks get two commits (project import, catalog snapshot) so the
+    history never isolates an injected change. Lifecycle tasks replay their
+    operator's steps after those two commits.
+    """
+
+    if not spec.history:
+        return [("Import analytics project", _without_catalog(state_files), 90),
+                ("Add catalog snapshot", dict(state_files), 60)]
+    merged = None
+    for step in spec.history:
+        merged = step.overlay if merged is None else merged.merged(step.overlay)
+    touched = set(merged.write) | set(merged.delete)
+    initial = {k: v for k, v in state_files.items() if k not in touched}
+    initial.update({k: v for k, v in base.items() if k in touched})
+    commits = [("Import analytics project", _without_catalog(initial), 120), ("Add catalog snapshot", dict(initial), 90)]
+    current = dict(initial)
+    for step in spec.history:
+        current = apply_overlay(current, step.overlay)
+        commits.append((step.message, dict(current), step.days_before))
+    if current != dict(state_files):
+        differing = sorted(k for k in set(current) | set(state_files) if current.get(k) != state_files.get(k))
+        raise TaskBankError(f"{spec.operator}: history does not end at the task state ({differing[:5]})")
+    return commits
+
+
+def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Built | None = None) -> Materialized:
+    """Build the task's states and evaluate every witness check on them.
+
+    ``reuse_base`` lets generation skip rebuilding a state whose dbt inputs equal
+    the base build (catalog-only setups); validation always rebuilds.
+    """
+
+    start_base = apply_overlay(base, spec.setup)
+    if spec.mode == "change_review":
+        if spec.change is None or spec.change.is_empty():
+            raise TaskBankError("a change_review task needs a nonempty change")
+        base_state = start_base
+        start = apply_overlay(base_state, spec.change)
+        diff = unified_diff(base_state, start)
+        if not diff:
+            raise TaskBankError("change produced an empty diff")
+    else:
+        base_state, start, diff = None, start_base, ""
+    builds: dict[str, Built] = {}
+    for label, files in (("start", start), ("base", base_state)):
+        if files is None:
+            continue
+        if reuse_base is not None and _without_catalog(files) == _without_catalog(base):
+            builds[label] = reuse_base
+        else:
+            builds[label] = build_tree(spec.project, files, workdir / label)
+    states = {label: StateView(files=dict(files), warehouse=builds[label].warehouse, tests=builds[label].tests)
+              for label, files in (("start", start), ("base", base_state)) if files is not None}
+    observed = []
+    for check in spec.witness["expected"]["checks"]:
+        holds, seen = verify_check(check, states, diff)
+        if not holds:
+            raise TaskBankError(f"witness check {check.get('name') or check['kind']} does not hold: {seen}")
+        observed.append({"name": check.get("name", ""), "holds": True, "observed": seen})
+    history = history_commits(spec, base, base_state if base_state is not None else start)
+    branch = [("Proposed change", dict(start), 1)] if base_state is not None else []
+    return Materialized(spec=spec, start_files=start, base_state_files=base_state, diff=diff, history=history,
+                        branch=branch, states=states, start_build=builds["start"], observed=observed)
+
+
+def protected_hashes(files: Mapping[str, str]) -> dict[str, str]:
+    return {path: hashlib.sha256(text.encode("utf-8")).hexdigest()
+            for path, text in sorted(files.items()) if path != "catalog/overrides.json"}
+
+
+def normalized_input(m: Materialized) -> str:
+    """Hash of what an agent sees, used to reject duplicate inputs."""
+
+    payload = {"mode": m.spec.mode, "scope": m.spec.scope, "start": protected_hashes(m.start_files), "diff": m.diff}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def build_key(m: Materialized, *, task_id: str, dev: bool) -> dict[str, Any]:
+    from catalog_steward import records
+    from catalog_steward.ade.project import model_nodes
+
+    spec = m.spec
+    witness = dict(spec.witness)
+    witness["observed"] = {"checks": m.observed}
+    witness["verified_by"] = "catalog_steward.ade.taskbank.verify_check"
+    findings = []
+    for i, req in enumerate(spec.required_findings, start=1):
+        findings.append({**req, "req_id": f"r{i}"})
+    audit = spec.clean_audit or {"reviewed": False, "benign_diff": False, "notes": "faulty task; not a clean control"}
+    key = {
+        "schema": "task-key/1", "task_id": task_id, "task_revision": TASK_REVISION, "project": spec.project,
+        "mode": spec.mode, "family": spec.family, "operator": spec.operator, "operator_version": spec.operator_version,
+        "target": spec.target, "seed": SEED, "dev": dev, "required_findings": findings,
+        "invariants": {"protected_sha256": protected_hashes(m.start_files),
+                       "asset_inventory": model_nodes(m.start_build.manifest),
+                       "warehouse_sha256": m.start_build.content_digest},
+        "witness": witness, "postconditions": spec.postconditions, "clean_audit": audit,
+    }
+    records.validate("task_key", key)
+    return key
+
+
+def oracle_plan(m: Materialized) -> dict[str, Any]:
+    from catalog_steward import records
+
+    findings = []
+    for i, finding in enumerate(m.spec.oracle_findings):
+        findings.append(finding)
+    plan = {"schema": "final-plan/2",
+            "summary": "No catalog hygiene issues found in scope." if not findings else
+            f"{len(findings)} catalog hygiene issue(s) found in scope.",
+            "unresolved_questions": [], "findings": findings}
+    records.validate("final_plan", plan)
+    return plan
+
+
+def public_task(m: Materialized, task_id: str) -> dict[str, Any]:
+    from catalog_steward import records
+    from catalog_steward.ade.operators.base import instruction
+    from catalog_steward.contract import load_contract
+
+    task = {"schema": "public-task/1", "task_id": task_id, "project": m.spec.project, "mode": m.spec.mode,
+            "scope": list(m.spec.scope), "contract_version": str(load_contract()["version"]),
+            "instruction": instruction(m.spec.mode, m.spec.scope)}
+    records.validate("public_task", task)
+    return task
+
+
+def write_task(m: Materialized, root: Path, *, task_id: str, dev: bool) -> dict[str, Any]:
+    """Write one task's public and private material; returns its bank index entry."""
+
+    from catalog_steward import records
+
+    task_dir = root / task_id
+    if task_dir.exists():
+        shutil.rmtree(task_dir)
+    public, private = task_dir / "public", task_dir / "private"
+    write_files(public / "project", m.start_files)
+    task = public_task(m, task_id)
+    (public / "task.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    (public / "instruction.md").write_text(task["instruction"], encoding="utf-8")
+    if m.diff:
+        (public / "change.diff").write_text(m.diff, encoding="utf-8")
+    write_history(public / "history", m.history, branch_commits=m.branch)
+    records.assert_no_sealed_material(public)
+    private.mkdir(parents=True)
+    key = build_key(m, task_id=task_id, dev=dev)
+    plan = oracle_plan(m)
+    overrides = {"version": "2.0", "project": m.spec.project, "assets": m.spec.oracle_overrides}
+    spec_record = {
+        "schema": "task-spec/1", "generator_version": GENERATOR_VERSION, "task_id": task_id,
+        "setup": m.spec.setup.to_dict(), "change": m.spec.change.to_dict() if m.spec.change else None,
+        "history": [{"message": s.message, "days_before": s.days_before, "overlay": s.overlay.to_dict()}
+                    for s in m.spec.history],
+        "mechanism": m.spec.mechanism, "semantics": m.spec.semantics, "new_assets": m.spec.new_assets,
+        "build_mode": "full_refresh", "notes": m.spec.notes,
+    }
+    for name, payload in (("key.json", key), ("oracle_plan.json", plan), ("oracle_overrides.json", overrides),
+                          ("spec.json", spec_record)):
+        (private / name).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"task_id": task_id, "dev": dev, "mode": m.spec.mode, "family": m.spec.family,
+            "input_hash": records.input_hash(public),
+            "key_sha256": file_sha256(private / "key.json")}
+
+
+# minimal key self-check (until catalog_steward.grading lands) -------------------------
+
+def _value_ok(expected: Mapping[str, Any], value: Any) -> bool:
+    op = expected["op"]
+    if op == "any":
+        return True
+    target = expected.get("value")
+    norm = (lambda v: sorted(v) if isinstance(v, list) else v)
+    if op == "equals":
+        return norm(value) == norm(target)
+    if op == "one_of":
+        return any(norm(value) == norm(t) for t in target)
+    if op == "contains_all":
+        return isinstance(value, str) and all(t.lower() in value.lower() for t in target)
+    return False
+
+
+def self_check(key: Mapping[str, Any], plan: Mapping[str, Any], overrides: Mapping[str, Any]) -> list[str]:
+    """Return reasons a plan fails the key (empty = pass). A deliberately small stand-in for the grader."""
+
+    problems = []
+    findings = list(plan.get("findings", []))
+    used: set[int] = set()
+    for req in key["required_findings"]:
+        accepted = {(req["issue_type"], req["field"])} | {
+            (e["issue_type"], e["field"]) for e in req.get("admissible_equivalents", [])}
+        match = next((i for i, f in enumerate(findings) if i not in used and f["asset"] == req["asset"]
+                      and (f["issue_type"], f.get("field")) in accepted), None)
+        if match is None:
+            problems.append(f"missing required finding {req['req_id']}")
+            continue
+        used.add(match)
+        action = findings[match]["action"]
+        if action["class"] not in req["admissible_actions"]:
+            problems.append(f"{req['req_id']}: action {action['class']} not admissible")
+        if action["class"] == "patch" and not req["patch_allowed"]:
+            problems.append(f"{req['req_id']}: patch not allowed")
+        if req["repair_required"]:
+            applied = (overrides.get("assets", {}).get(req["asset"]) or {}).get(req["field"], _MISSING)
+            if action["class"] != "patch" or applied is _MISSING or not _value_ok(req["expected_value"], applied):
+                problems.append(f"{req['req_id']}: required repair not applied with an admissible value")
+    extras = [i for i in range(len(findings)) if i not in used]
+    if extras:
+        problems.append(f"{len(extras)} unmatched finding(s)")
+    if key["mode"] == "change_review" and overrides.get("assets"):
+        problems.append("change review run wrote overrides")
+    return problems

@@ -212,3 +212,82 @@ def apply_edits(sql: str, edits) -> str:
     for anchor, replacement in edits:
         sql = apply_edit(sql, anchor, replacement)
     return sql
+
+
+def changed_lines(before: str, after: str) -> tuple[str, str]:
+    """Lines of ``before`` absent from ``after`` and vice versa (whitespace-insensitive)."""
+
+    squash = lambda t: re.sub(r"\s+", "", t)
+    removed = [l.strip() for l in before.splitlines() if l.strip() and squash(l) not in squash(after)]
+    added = [l.strip() for l in after.splitlines() if l.strip() and squash(l) not in squash(before)]
+    return "\n".join(removed), "\n".join(added)
+
+
+# Plausible new models a change could add (SQL valid on the base project).
+NEW_MODELS = {
+    "helixops_saas": [
+        {"name": "int_account_seat_utilization", "folder": "intermediate", "grain": ["account_id"],
+         "description": "Contracted seats from the latest subscription next to active users, one row per account.",
+         "sql": "with billing as (\n    select account_id, contracted_seats from {{ ref('int_account_billing_snapshot') }}\n),\n"
+                "engagement as (\n    select account_id, active_user_count from {{ ref('int_account_engagement') }}\n)\n"
+                "select\n    b.account_id,\n    b.contracted_seats,\n    coalesce(e.active_user_count, 0) as active_user_count,\n"
+                "    case when b.contracted_seats > 0 then round(coalesce(e.active_user_count, 0) / b.contracted_seats, 4) end as seat_utilization\n"
+                "from billing b\nleft join engagement e using (account_id)\n"},
+        {"name": "fct_invoice_payments", "folder": "marts", "grain": ["invoice_id"],
+         "description": "Invoice-level payment outcomes: attempts, amount paid and whether the invoice is fully paid.",
+         "sql": "select\n    invoice_id,\n    account_id,\n    invoice_month,\n    invoice_status,\n    payment_attempt_count,\n"
+                "    failed_payment_count,\n    amount_paid_usd,\n    outstanding_amount_usd,\n    is_fully_paid\n"
+                "from {{ ref('int_invoice_finance') }}\n"},
+        {"name": "int_ticket_category_monthly", "folder": "intermediate", "grain": ["opened_month", "category"],
+         "description": "Support tickets opened per month and category, with the count that met the response SLA.",
+         "sql": "select\n    opened_month,\n    category,\n    count(*) as ticket_count,\n"
+                "    sum(case when met_response_sla then 1 else 0 end) as met_sla_ticket_count\n"
+                "from {{ ref('int_support_sla') }}\ngroup by 1, 2\n"},
+        {"name": "mart_plan_mix", "folder": "marts", "grain": ["plan_name", "subscription_status"],
+         "description": "Subscriptions and contracted seats per plan and subscription status.",
+         "sql": "select\n    plan_name,\n    subscription_status,\n    count(*) as subscription_count,\n"
+                "    sum(contracted_seats) as contracted_seats\nfrom {{ ref('int_subscription_history') }}\ngroup by 1, 2\n"},
+        {"name": "int_workspace_member_counts", "folder": "intermediate", "grain": ["workspace_id"],
+         "description": "Current members per workspace, split by role, one row per workspace with memberships.",
+         "sql": "select\n    workspace_id,\n    count(*) as member_count,\n"
+                "    sum(case when role = 'admin' then 1 else 0 end) as admin_count,\n"
+                "    sum(case when is_current_membership then 1 else 0 end) as current_member_count\n"
+                "from {{ ref('int_workspace_roster') }}\ngroup by 1\n"},
+        {"name": "fct_weekly_account_usage", "folder": "marts", "grain": ["account_id", "usage_week"],
+         "description": "Weekly product usage per account, summed from daily account usage.",
+         "sql": "select\n    account_id,\n    cast(date_trunc('week', usage_date) as date) as usage_week,\n"
+                "    sum(active_users) as active_users,\n    sum(projects_run) as projects_run,\n    sum(api_calls) as api_calls\n"
+                "from {{ ref('fct_daily_account_usage') }}\ngroup by 1, 2\n"},
+    ],
+    "airbnb": [
+        {"name": "agg_listing_review_counts", "folder": "agg", "grain": ["LISTING_ID"],
+         "description": "Number of reviews and the latest review date for each reviewed listing.",
+         "sql": "SELECT\n\tLISTING_ID ,\n\tCOUNT(*) AS REVIEW_COUNT ,\n\tMAX(REVIEW_DATE) AS LATEST_REVIEW_DATE\n"
+                "FROM {{ref('fct_reviews')}}\nGROUP BY\n\tLISTING_ID\n"},
+        {"name": "agg_room_type_prices", "folder": "agg", "grain": ["ROOM_TYPE"],
+         "description": "Listing count and average nightly price per room type.",
+         "sql": "SELECT\n\tROOM_TYPE ,\n\tCOUNT(*) AS LISTING_COUNT ,\n\tROUND(AVG(PRICE), 2) AS AVG_PRICE\n"
+                "FROM {{ref('dim_listings')}}\nGROUP BY\n\tROOM_TYPE\n"},
+        {"name": "agg_yearly_reviews", "folder": "agg", "grain": ["REVIEW_YEAR", "REVIEW_SENTIMENT"],
+         "description": "Reviews per calendar year and sentiment.",
+         "sql": "SELECT\n\tEXTRACT(YEAR FROM REVIEW_DATE) AS REVIEW_YEAR ,\n\tREVIEW_SENTIMENT ,\n\tCOUNT(*) AS REVIEW_TOTALS\n"
+                "FROM {{ref('fct_reviews')}}\nGROUP BY\n\tREVIEW_YEAR,\n\tREVIEW_SENTIMENT\n"},
+        {"name": "dim_host_listing_counts", "folder": "dim", "grain": ["HOST_ID"],
+         "description": "Number of listings and distinct room types per host.",
+         "sql": "SELECT\n\tHOST_ID ,\n\tCOUNT(*) AS LISTING_COUNT ,\n\tCOUNT(DISTINCT ROOM_TYPE) AS ROOM_TYPE_COUNT\n"
+                "FROM {{ref('dim_listings')}}\nGROUP BY\n\tHOST_ID\n"},
+        {"name": "agg_reviewer_activity", "folder": "agg", "grain": ["REVIEWER_NAME"],
+         "description": "Reviews written and listings reviewed per reviewer name.",
+         "sql": "SELECT\n\tREVIEWER_NAME ,\n\tCOUNT(*) AS REVIEW_COUNT ,\n\tCOUNT(DISTINCT LISTING_ID) AS LISTINGS_REVIEWED\n"
+                "FROM {{ref('fct_reviews')}}\nGROUP BY\n\tREVIEWER_NAME\n"},
+        {"name": "dim_listing_prices", "folder": "dim", "grain": ["LISTING_ID"],
+         "description": "Nightly price and minimum stay per listing with its host's superhost flag.",
+         "sql": "SELECT\n\tLISTING_ID ,\n\tPRICE ,\n\tMINIMUM_NIGHTS ,\n\tIS_SUPERHOST\n"
+                "FROM {{ref('dim_listings_hosts')}}\n"},
+    ],
+}
+
+TEAMS = {
+    "helixops_saas": ["finance-analytics", "revenue-operations", "product-analytics", "support-analytics", "data-platform"],
+    "airbnb": ["marketplace-analytics", "host-experience", "reviews-insights", "data-platform"],
+}

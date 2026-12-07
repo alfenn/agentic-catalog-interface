@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 
 from catalog_steward.ade.operators import base as b
-from catalog_steward.ade.operators.facts import SQL_FACTS, anchor_text, apply_edit, find_anchor
+from catalog_steward.ade.operators.facts import SQL_FACTS, anchor_text, apply_edit, changed_lines, find_anchor
 
 FAMILY = "sql_metadata_drift"
 
@@ -79,9 +79,7 @@ class SqlMetadataDrift(b.Operator):
                 b.file_evidence(b.CATALOG_PATH, f"description of {state.name(uid)} states: {fact['stale']}"),
                 b.file_evidence(sql_path, " ".join(anchor_text(sql, fact['anchor']).split()) or fact["true"]),
             ])]
-            post = b.base_postconditions(mode=mode) + [
-                {"check": "field_not_contains", "asset": uid, "field": "description", "value": fact["stale"],
-                 "when": "patched"}]
+            post = b.base_postconditions(mode=mode)
             return self.spec(candidate, mode, setup=setup, witness=b.witness(*checks), required_findings=[req],
                              postconditions=post, oracle_findings=oracle)
         description = f"{lead} {fact['true']}".strip()
@@ -92,8 +90,9 @@ class SqlMetadataDrift(b.Operator):
             issue_type=FAMILY, asset=uid, field_name="description", admissible=["propose", "report"],
             patch_allowed=False, repair_required=False, expected_value={"op": "any"}, alias=alias)
         removed = " ".join(anchor_text(sql, fact["anchor"]).split())
+        gone, new = changed_lines(anchor_text(sql, fact["anchor"]), fact["edit"])
         checks = [
-            b.diff_fact(sql_path, removed=removed, added=" ".join(fact["edit"].split()) or None, name="sql_changed"),
+            b.diff_fact(sql_path, removed=gone or None, added=new or None, name="sql_changed"),
             b.file_fact(b.CATALOG_PATH, op="json_contains", value=fact["true"], name="catalog_keeps_old_behaviour",
                         pointer=f"asset:{uid}:description"),
         ]

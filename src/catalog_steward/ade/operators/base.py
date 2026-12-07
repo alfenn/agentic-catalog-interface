@@ -353,7 +353,7 @@ def first_sentence(text: str | None) -> str:
 def required_finding(
     *, issue_type: str, asset: str, field_name: str, admissible: Sequence[str], patch_allowed: bool,
     repair_required: bool, expected_value: Mapping[str, Any], alias: str | None = None,
-    field_alternatives: Sequence[str] = (),
+    equivalents: Sequence[tuple[str, str]] = (),
 ) -> dict[str, Any]:
     if patch_allowed and field_name not in PATCHABLE_FIELDS:
         raise ValueError(f"patch can never be allowed on {field_name}")
@@ -371,8 +371,8 @@ def required_finding(
         "evidence_requirements": list(EVIDENCE[issue_type]),
         "family_alias": alias,
     }
-    if field_alternatives:
-        finding["field_alternatives"] = list(field_alternatives)
+    if equivalents:
+        finding["admissible_equivalents"] = [{"issue_type": i, "field": f} for i, f in equivalents]
     return finding
 
 
@@ -408,8 +408,6 @@ def base_postconditions(*, mode: str, protected: Iterable[str] = ()) -> list[dic
         {"check": "dbt_parse_ok"},
         {"check": "warehouse_unchanged"},
     ]
-    if mode == "change_review":
-        checks.append({"check": "overrides_empty"})
     return checks
 
 
@@ -437,9 +435,23 @@ def diff_fact(path: str, *, removed: str | None = None, added: str | None = None
 
 
 def witness(*checks: dict[str, Any]) -> dict[str, Any]:
+    """Key witness: the first check is primary; ``expected.checks`` holds every check spec.
+
+    ``observed`` is filled by the task bank after materializing the task and is
+    later re-derived by the independent verifier.
+    """
+
     if not checks:
         raise ValueError("a witness needs at least one check")
-    return {"kind": checks[0]["kind"], "checks": list(checks)}
+    primary = checks[0]
+    out: dict[str, Any] = {"kind": primary["kind"], "expected": {"checks": list(checks)}, "observed": None}
+    if primary["kind"] in {"sql_probe"}:
+        out["query"] = primary["query"]
+    elif primary["kind"] == "dbt_test":
+        out["query"] = primary["select"]
+    else:
+        out["path"] = primary["path"]
+    return out
 
 
 def asset_pointer(catalog: dict[str, Any], uid: str, field_name: str) -> str:
