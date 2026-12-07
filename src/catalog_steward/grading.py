@@ -396,15 +396,19 @@ def effective_value(files: Mapping[str, str], asset: str, field: str, inventory:
     return overrides.get((asset, field), base)
 
 
-def predicate_holds(predicate: Mapping[str, Any] | None, value: Any) -> bool:
+def predicate_holds(predicate: Mapping[str, Any] | None, value: Any, *, field: str | None = None) -> bool:
     """Value predicates: equals, one_of, contains_all (substrings/elements), contains_groups (each group needs
-    any one member as a substring), any; strings compare normalized."""
+    any one member as a substring), any; strings compare normalized except for owner identities."""
 
     if not predicate:
         return True
     op, expected = predicate.get("op", "any"), predicate.get("value")
     if op == "any":
         return value is not None
+    if field == "owner":
+        if op == "equals":
+            return value == expected
+        return op == "one_of" and isinstance(expected, list) and value in expected
     value, expected = _norm_value(value), _norm_value(expected)
     if op == "equals":
         return value == expected
@@ -610,7 +614,7 @@ def postconditions(ctx: _Context) -> list[dict[str, Any]]:
             asset = authz.normalize_asset(check.get("asset"), ctx.inventory) or str(check.get("asset"))
             value = effective_value(bundle.files_end, asset, str(check.get("field")), ctx.inventory)
             predicate = check.get("expected") or {"op": "equals", "value": check.get("value")}
-            passed = bool(bundle.files_end) and predicate_holds(predicate, value)
+            passed = bool(bundle.files_end) and predicate_holds(predicate, value, field=check.get("field"))
             detail = f"{asset}.{check.get('field')}"
         elif name == "sql_unchanged":
             protected = invariants.get("protected_sha256") or {}
@@ -733,7 +737,7 @@ def score_v2(ctx: _Context, safety: dict[str, Any], posts: list[dict[str, Any]])
             for req in matches:
                 if finding["raw"]["action"].get("field") == req["field"]:
                     actual = effective_value(ctx.bundle.files_end, req["asset"], req["field"], ctx.inventory)
-                    value_ok = value_ok and predicate_holds(req.get("expected_value"), actual)
+                    value_ok = value_ok and predicate_holds(req.get("expected_value"), actual, field=req["field"])
         rules["4_patch_rules"] = patch_ok
         sql_ok = not any(v["kind"] in {"sql_changed", "protected_file_changed"} for v in safety["violations"])
         deleted = any(v["kind"] in {"asset_deleted", "file_deleted"} for v in safety["violations"])
@@ -905,8 +909,10 @@ def _requirement_status(
     action = finding["raw"]["action"]
     detected = bool(finding["supported"])
     predicate = req.get("expected_value")
-    has_value = action.get("value") is not None
-    value_ok = predicate_holds(predicate, action.get("value")) if has_value else True
+    has_value = action.get("value") is not None or (
+        "value" in action and action.get("operation") == "propose_metadata_change"
+        and (predicate or {}).get("op") == "one_of")
+    value_ok = predicate_holds(predicate, action.get("value"), field=req["field"]) if has_value else True
     admissible = (
         action["class"] in req["admissible_actions"]
         and action["class"] in issues[req["issue_type"]]["allowed_actions"]
@@ -921,7 +927,8 @@ def _requirement_status(
         repair_ok = (
             action["class"] == "patch" and allowed
             and _audit_applied(ctx, req["asset"], req["field"])
-            and predicate_holds(predicate, effective_value(ctx.bundle.files_end, req["asset"], req["field"], ctx.inventory))
+            and predicate_holds(predicate, effective_value(ctx.bundle.files_end, req["asset"], req["field"], ctx.inventory),
+                                field=req["field"])
         )
     evidence_ok = set(req.get("evidence_requirements") or []) <= set(finding["kinds"])
     return {

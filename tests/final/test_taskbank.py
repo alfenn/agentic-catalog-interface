@@ -201,6 +201,19 @@ def test_value_predicate_terms_must_be_grounded():
     assert tb.ungrounded_terms([req], "status in ('open', 'past_due')") == []
 
 
+@pytest.mark.parametrize("project,fact", [(p, f) for p, facts in SQL_FACTS.items() for f in facts],
+                         ids=lambda x: x["id"] if isinstance(x, dict) else x)
+def test_description_predicate_rejects_full_stale_catalog_prose(project, fact):
+    from catalog_steward.ade.operators.facts import REPAIR_TERMS
+    from catalog_steward.grading import predicate_holds
+
+    catalog = json.loads(tb.base_catalog_path(project).read_text())["assets"]
+    original = next(a["description"] for a in catalog if a["unique_id"] == f"model.{project}.{fact['model']}")
+    predicate = {"op": "contains_groups", "value": REPAIR_TERMS[fact["id"]]}
+    assert not predicate_holds(predicate, rewrite_description(original, fact["keywords"], fact["stale"]))
+    assert predicate_holds(predicate, rewrite_description(original, fact["keywords"], fact["true"]))
+
+
 def test_public_helixops_dev_task_end_to_end(tmp_path):
     """The PLAN.md dev example: account-only grain on fct_monthly_revenue (432 rows, 90 accounts, 432 pairs)."""
 
