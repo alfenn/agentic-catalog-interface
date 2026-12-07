@@ -272,3 +272,36 @@ def test_real_project_evidence_resolution(ade_build: tuple[str, Path]) -> None:
         assert "NOT REVIEW_TEXT IS NULL" in store.sql_facts("fct_reviews").content["filters"][0]["predicate"]
         sentiment = store.claim_profile("fct_reviews", "REVIEW_SENTIMENT", accepted_values=["positive", "negative", "neutral"]).content
         assert sentiment["truncated"] is True and sentiment["verdicts"]["accepted_values"] == "inconclusive_truncated"
+
+
+def test_real_project_audit_reproduces_registered_issues(ade_build: tuple[str, Path]) -> None:
+    from catalog_steward.ade.catalog import audit_project
+
+    name, destination = ade_build
+    result = audit_project(name, destination)
+    assert [item["id"] for item in result["issues"] if item["reproduced"] is False] == []
+    assert all(row.get("grain_full_relation", "unique") == "unique" for row in result["assets"])
+    assert all(item["full_relation_violations"] == 0 for row in result["assets"] for item in row["claims"])
+    if name == "airbnb":
+        assert set(result["excluded_targets"]) == {
+            "model.airbnb.dim_dates",
+            "model.airbnb.fct_reviews",
+            "model.airbnb.mom_agg_reviews",
+            "model.airbnb.src_reviews",
+            "model.airbnb.wow_agg_reviews",
+        }
+    else:
+        assert result["excluded_targets"] == {}
+
+
+def test_excluded_targets_cover_direct_neighbors() -> None:
+    from catalog_steward.ade.catalog import excluded_targets
+
+    manifest = {"nodes": {
+        "model.p.a": {"resource_type": "model", "depends_on": {"nodes": []}},
+        "model.p.b": {"resource_type": "model", "depends_on": {"nodes": ["model.p.a"]}},
+        "model.p.c": {"resource_type": "model", "depends_on": {"nodes": ["model.p.b"]}},
+        "model.p.d": {"resource_type": "model", "depends_on": {"nodes": ["model.p.c"]}},
+    }}
+    issues = [{"id": "x", "assets": ["model.p.b"], "exclude_from_clean_controls": True}, {"id": "y", "assets": ["model.p.d"]}]
+    assert excluded_targets(manifest, issues) == {"model.p.a": ["x"], "model.p.b": ["x"], "model.p.c": ["x"]}

@@ -506,11 +506,14 @@ def _column_claims(store, unique_id, schema, tests, results, grain, grain_source
         for column in schema.get("columns") or []:
             declared_columns[column["name"]] = column
     tested = {item.get("column_name") for item in tests if item.get("column_name")}
-    for name in sorted(set(declared_columns) | tested, key=str.lower):
-        yaml_column = declared_columns.get(name, {})
+    with store._connect() as connection:
+        relation_columns = {column.lower(): column for column in store._column_types(connection, store.node_relation(store.resolve_node(unique_id)[1]))}
+    for declared in sorted(set(declared_columns) | tested, key=str.lower):
+        yaml_column = declared_columns.get(declared, {})
+        name = relation_columns.get(declared.lower(), declared)
         claims: dict[str, Any] = {"not_null": None, "unique": None, "accepted_values": None}
         for item in tests:
-            if (item.get("column_name") or "") != name or item["test"] not in CLAIM_TESTS:
+            if (item.get("column_name") or "") != declared or item["test"] not in CLAIM_TESTS:
                 continue
             claim = CLAIM_TESTS[item["test"]]
             claims[claim] = item["kwargs"].get("values") if claim == "accepted_values" else True
@@ -525,6 +528,8 @@ def _column_claims(store, unique_id, schema, tests, results, grain, grain_source
         columns[name] = {"description": description, "claims": claims}
         if description:
             provenance[f"columns.{name}.description"] = {"kind": "schema_yaml", **(yaml_ref or {}), "file_sha256": yaml_sha, "transform": "rstrip"}
+            if name != declared:
+                provenance[f"columns.{name}.description"]["yaml_column_name"] = declared
     if grain and len(grain) == 1 and grain_source.get("kind") == "derived_from_sql+key_probe":
         key = grain[0]
         existing = next((name for name in columns if name.lower() == key.lower()), None)
@@ -603,6 +608,225 @@ def write_base_catalog(project: str, build_dir: Path, out_dir: Path = CATALOGS_D
     return built
 
 
+TIME_FUNCTIONS = ("now()", "current_date", "current_timestamp", "get_current_timestamp", "today()")
+LIVE_AUDIT_COMMANDS = {
+    "steward": "uv run python -m catalog_steward.harbor ... (B5/D: untouched-project audit run, steward arm, 1 run per project)",
+    "codex": "uv run python -m catalog_steward.harbor ... (B5: untouched-project audit run, codex arm, 1 run per project)",
+}
+
+
+def load_issues(project: str, out_dir: Path = CATALOGS_DIR) -> list[dict[str, Any]]:
+    import yaml
+
+    path = out_dir / project / "inherited_issues.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return list(document.get("issues") or [])
+
+
+def _neighbors(manifest: dict[str, Any], unique_id: str) -> set[str]:
+    models = {key for key, node in manifest["nodes"].items() if node.get("resource_type") == "model"}
+    parents = set(manifest["nodes"].get(unique_id, {}).get("depends_on", {}).get("nodes", []))
+    children = {key for key in models if unique_id in manifest["nodes"][key].get("depends_on", {}).get("nodes", [])}
+    return (parents | children) & models
+
+
+def excluded_targets(manifest: dict[str, Any], issues: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Targets whose scope (target plus direct parents and children) contains an excluded issue asset."""
+
+    excluded: dict[str, set[str]] = {}
+    for issue in issues:
+        if not issue.get("exclude_from_clean_controls"):
+            continue
+        for asset in issue.get("assets") or []:
+            for target in {asset} | _neighbors(manifest, asset):
+                excluded.setdefault(target, set()).add(issue["id"])
+    return {key: sorted(value) for key, value in sorted(excluded.items())}
+
+
+def _jsonable_rows(rows: list[tuple[Any, ...]]) -> list[list[Any]]:
+    return json.loads(json.dumps([list(row) for row in rows], default=str))
+
+
+def audit_project(project: str, build_dir: Path, out_dir: Path = CATALOGS_DIR) -> dict[str, Any]:
+    """Deterministic blind audit of an untouched build against its base catalog.
+
+    Bounded probes are what an agent could see; the full-relation checks are
+    trusted offline queries used only to classify inherited defects.
+    """
+
+    import duckdb
+
+    from catalog_steward.episodes import project_workspace
+    from catalog_steward.evidence import EvidenceStore
+
+    project_dir = build_dir / "project"
+    warehouse = build_dir / "warehouse.duckdb"
+    record = json.loads((build_dir / BUILD_RECORD).read_text(encoding="utf-8"))
+    tests = record.get("tests") or {}
+    catalog = json.loads((out_dir / project / "catalog.json").read_text(encoding="utf-8"))
+    store = EvidenceStore(project_workspace(project_dir, warehouse), layout="v2")
+    manifest = store.manifest()
+    issues = load_issues(project, out_dir)
+    connection = duckdb.connect(str(warehouse), read_only=True, config={"enable_external_access": False})
+    connection.execute("set TimeZone = 'UTC'")
+    rows: list[dict[str, Any]] = []
+    for entry in catalog["assets"]:
+        unique_id = entry["unique_id"]
+        node = manifest["nodes"][unique_id]
+        relation = store.node_relation(node)
+        compiled = store.model_sql(unique_id, compiled=True).content["sql"].lower()
+        types = store._column_types(connection, relation)
+        lowered = {column.lower() for column in types}
+        row: dict[str, Any] = {
+            "asset": unique_id,
+            "rows": int(connection.execute(f"select count(*) from {relation}").fetchone()[0]),
+            "description_present": bool(entry.get("description")),
+            "owner": entry.get("owner"),
+            "lifecycle": entry.get("lifecycle"),
+            "grain": entry.get("grain"),
+            "time_functions": sorted(name for name in TIME_FUNCTIONS if name in compiled),
+            "catalog_columns_missing_from_relation": sorted(name for name in entry.get("columns", {}) if name.lower() not in lowered),
+        }
+        schema = store.dbt_schema(unique_id).content
+        row["yaml_columns_missing_from_relation"] = sorted(
+            column["name"] for column in schema.get("columns") or [] if column["name"].lower() not in lowered
+        ) if schema.get("present") else []
+        row["yaml_column_case_mismatch"] = sorted(
+            column["name"] for column in schema.get("columns") or [] if column["name"].lower() in lowered and column["name"] not in types
+        ) if schema.get("present") else []
+        if entry.get("grain"):
+            keys = ", ".join('"' + column.replace('"', '""') + '"' for column in entry["grain"])
+            probe = store.key_probe(unique_id, entry["grain"]).content
+            total, distinct = connection.execute(f"select count(*), count(distinct ({keys})) from {relation}").fetchone()
+            row["grain_probe"] = probe["verdict"]
+            row["grain_full_relation"] = "unique" if int(total) == int(distinct) else f"violated ({int(total) - int(distinct)} extra rows)"
+        claims = []
+        for column, spec in entry.get("columns", {}).items():
+            for claim, value in spec["claims"].items():
+                if value is None:
+                    continue
+                quoted = '"' + column.replace('"', '""') + '"'
+                if claim == "not_null":
+                    bad = connection.execute(f"select count(*) from {relation} where {quoted} is null").fetchone()[0]
+                elif claim == "unique":
+                    bad = connection.execute(
+                        f"select coalesce(sum(n - 1), 0) from (select count(*) n from {relation} where {quoted} is not null group by {quoted} having count(*) > 1)"
+                    ).fetchone()[0]
+                else:
+                    allowed = ", ".join("'" + str(item).replace("'", "''") + "'" for item in value)
+                    bad = connection.execute(f"select count(*) from {relation} where {quoted} is not null and {quoted} not in ({allowed})").fetchone()[0]
+                profile = store.claim_profile(unique_id, column, accepted_values=value if claim == "accepted_values" else None).content
+                claims.append({"column": column, "claim": claim, "probe": profile["verdicts"][claim], "full_relation_violations": int(bad)})
+        row["claims"] = claims
+        row["failing_tests"] = sorted(key for key, status in tests.items() if status != "pass" and manifest["nodes"].get(key, {}).get("attached_node") == unique_id)
+        rows.append(row)
+    outputs = {
+        entry["unique_id"]: {column.lower() for column in store.sql_facts(entry["unique_id"]).content["output_columns"]}
+        for entry in catalog["assets"]
+    }
+    duplicates = []
+    names = sorted(outputs)
+    for index, left in enumerate(names):
+        for right in names[index + 1:]:
+            union = outputs[left] | outputs[right]
+            if "*" in union or not union:
+                continue
+            overlap = len(outputs[left] & outputs[right]) / len(union)
+            same_grain = catalog_grain(catalog, left) == catalog_grain(catalog, right) and catalog_grain(catalog, left) is not None
+            if overlap >= 0.6 and same_grain:
+                duplicates.append({"pair": [left, right], "column_jaccard": round(overlap, 3), "same_grain": same_grain})
+    issue_results = []
+    for issue in issues:
+        check = issue.get("check")
+        if not check:
+            issue_results.append({"id": issue["id"], "reproduced": None})
+            continue
+        observed = _jsonable_rows(connection.execute(check["sql"]).fetchall())
+        issue_results.append({"id": issue["id"], "reproduced": observed == check["expect"], "observed": observed})
+    connection.close()
+    return {
+        "project": project,
+        "catalog_sha256": sha256_bytes(canonical_json(catalog).encode("utf-8")),
+        "warehouse_content_digest": record.get("warehouse_content_digest"),
+        "frozen_now": record.get("frozen_now"),
+        "assets": rows,
+        "duplicate_candidates": duplicates,
+        "issues": issue_results,
+        "excluded_targets": excluded_targets(manifest, issues),
+    }
+
+
+def catalog_grain(catalog: dict[str, Any], unique_id: str) -> list[str] | None:
+    for entry in catalog["assets"]:
+        if entry["unique_id"] == unique_id:
+            return entry.get("grain")
+    return None
+
+
+def render_audit(result: dict[str, Any], issues: list[dict[str, Any]], notes: str = "") -> str:
+    lines = [
+        f"# Blind audit: {result['project']} (untouched base)",
+        "",
+        "Generated by `uv run python -m catalog_steward.ade.catalog audit " + result["project"] + " --build-dir DIR`; do not edit by hand.",
+        "",
+        f"- Catalog sha256: `{result['catalog_sha256']}`",
+        f"- Warehouse content digest: `{result['warehouse_content_digest']}`; pinned clock `{result['frozen_now']}`",
+        "- Probe columns show what an agent can see (bounded, 10,000 rows); full-relation columns are trusted offline checks used only for classification.",
+        "",
+        "## Per-asset checks",
+        "",
+        "| asset | rows | owner | grain | grain probe | grain full | claims (probe / full violations) | YAML/catalog column issues | now()-dependent | failing tests |",
+        "|---|---:|---|---|---|---|---|---|---|---|",
+    ]
+    for row in result["assets"]:
+        claims = "; ".join(f"{item['column']}.{item['claim']}: {item['probe']} / {item['full_relation_violations']}" for item in row["claims"]) or "-"
+        column_issues = ", ".join(
+            [f"missing: {name}" for name in row["yaml_columns_missing_from_relation"] + row["catalog_columns_missing_from_relation"]]
+            + [f"case: {name}" for name in row["yaml_column_case_mismatch"]]
+        ) or "-"
+        grain = ", ".join(row["grain"]) if row["grain"] else "unknown"
+        lines.append(
+            f"| `{row['asset'].split('.')[-1]}` | {row['rows']} | {row['owner']} | {grain} | {row.get('grain_probe', '-')} | {row.get('grain_full_relation', '-')} "
+            f"| {claims} | {column_issues} | {', '.join(row['time_functions']) or '-'} | {', '.join(row['failing_tests']) or '-'} |"
+        )
+    lines += ["", "## Lifecycle duplicate candidates", ""]
+    if result["duplicate_candidates"]:
+        lines += [f"- {item['pair'][0]} / {item['pair'][1]}: column Jaccard {item['column_jaccard']}, same grain" for item in result["duplicate_candidates"]]
+    else:
+        lines.append("None: no two models share a grain with output-column Jaccard >= 0.6; no deprecation, version or replacement metadata exists.")
+    lines += ["", "## Inherited issues", "", "| id | side | status | excluded from clean controls | reproduced | observed |", "|---|---|---|---|---|---|"]
+    by_id = {item["id"]: item for item in result["issues"]}
+    for issue in issues:
+        outcome = by_id[issue["id"]]
+        lines.append(
+            f"| `{issue['id']}` | {issue['side']} | {issue['status']} | {'yes' if issue.get('exclude_from_clean_controls') else 'no'} "
+            f"| {outcome['reproduced'] if outcome['reproduced'] is not None else 'n/a'} | {json.dumps(outcome.get('observed')) if outcome.get('observed') is not None else '-'} |"
+        )
+    lines += ["", "Details for each issue are in `inherited_issues.yaml`.", "", "## Targets excluded from clean controls", ""]
+    if result["excluded_targets"]:
+        lines += [f"- `{key}` ({', '.join(value)})" for key, value in result["excluded_targets"].items()]
+    else:
+        lines.append("None.")
+    if notes:
+        lines += ["", notes.rstrip()]
+    lines += [
+        "",
+        "## Live untouched-project audit runs (pending)",
+        "",
+        "The protocol also asks for one steward and one Codex audit run on each untouched project. They are not run here",
+        "(no model keys). Run them on the laptop once the Harbor agents exist, with the untouched build as the task state",
+        "and every model in scope, then add each run's supported findings to `inherited_issues.yaml` and re-run this audit:",
+        "",
+        "```",
+        f"uv run python -m catalog_steward.ade.project build {result['project']} --out .artifacts/audit/{result['project']}",
+        f"uv run python -m catalog_steward.ade.catalog audit {result['project']} --build-dir .artifacts/audit/{result['project']}",
+        "# steward and Codex: one live run each over the untouched build (B5/D entry points; see design/final_evaluation_protocol.md)",
+        "```",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build and inspect ADE-project catalogs (v2)")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -610,6 +834,10 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("project", choices=PROJECTS)
     build.add_argument("--build-dir", type=Path, required=True, help="output of `python -m catalog_steward.ade.project build`")
     build.add_argument("--out", type=Path, default=CATALOGS_DIR)
+    audit = subparsers.add_parser("audit", help="run the blind audit and write audit.md")
+    audit.add_argument("project", choices=PROJECTS)
+    audit.add_argument("--build-dir", type=Path, required=True)
+    audit.add_argument("--out", type=Path, default=CATALOGS_DIR)
     show = subparsers.add_parser("show", help="print one asset of an effective catalog (base + overrides)")
     show.add_argument("--project-dir", type=Path, required=True)
     show.add_argument("asset")
@@ -618,6 +846,15 @@ def main(argv: list[str] | None = None) -> int:
         built = write_base_catalog(args.project, args.build_dir, args.out)
         print(f"{args.project}: {len(built.catalog['assets'])} assets, catalog sha256 {built.provenance['catalog_sha256']}")
         return 0
+    if args.command == "audit":
+        issues = load_issues(args.project, args.out)
+        result = audit_project(args.project, args.build_dir, args.out)
+        notes_path = args.out / args.project / "audit_notes.md"
+        notes = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
+        (args.out / args.project / "audit.md").write_text(render_audit(result, issues, notes), encoding="utf-8")
+        failed = [item["id"] for item in result["issues"] if item["reproduced"] is False]
+        print(f"{args.project}: {len(result['assets'])} assets audited, {len(issues)} issues, not reproduced: {failed or 'none'}")
+        return 1 if failed else 0
     catalog = load_catalog(args.project_dir)
     entry = catalog.get(args.asset)
     if entry is None:

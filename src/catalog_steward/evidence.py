@@ -788,11 +788,14 @@ class EvidenceStore:
             sources.append(self._source_pointer(override_path))
         catalog = Catalog.from_documents(json.loads(catalog_path.read_text(encoding="utf-8")), overrides)
         unique_id = catalog.resolve(asset)
+        label = asset
         if unique_id is None:
             try:
                 label = self.resolve(asset)
             except (FileNotFoundError, KeyError):
                 label = asset
+            unique_id = label if label in catalog.assets else None
+        if unique_id is None:
             content: dict[str, Any] = {"present": False, "asset": label}
         else:
             label = unique_id
