@@ -134,14 +134,14 @@ def commit_change(branch: str, start: str, message: str, change: Callable[[Path]
 def pr_for(branch: str) -> dict[str, Any] | None:
     out = run("gh", "pr", "list", "--head", sandbox_ref(branch), "--base", BASE, "--state", "all",
               "--json", "number,state,headRefOid,url").stdout
-    items = json.loads(out or "[]")
+    items = sorted(json.loads(out or "[]"), key=lambda item: (item["state"] != "OPEN", -item["number"]))
     return items[0] if items else None
 
 
 # --------------------------------------------------------------------------- commands
 
 
-def ruleset_payload() -> dict[str, Any]:
+def ruleset_payload(last_push_approval: bool = True) -> dict[str, Any]:
     return {
         "name": "catalog-policy sandbox",
         "target": "branch",
@@ -151,7 +151,7 @@ def ruleset_payload() -> dict[str, Any]:
         "rules": [
             {"type": "pull_request", "parameters": {
                 "required_approving_review_count": 1, "dismiss_stale_reviews_on_push": True,
-                "require_last_push_approval": True, "require_code_owner_review": False,
+                "require_last_push_approval": last_push_approval, "require_code_owner_review": False,
                 "required_review_thread_resolution": False}},
             {"type": "required_status_checks", "parameters": {
                 "strict_required_status_checks_policy": False,
@@ -162,7 +162,7 @@ def ruleset_payload() -> dict[str, Any]:
 
 
 def cmd_ruleset(args: argparse.Namespace) -> None:
-    payload = ruleset_payload()
+    payload = ruleset_payload(not getattr(args, "no_last_push_approval", False))
     print(json.dumps(payload, indent=2))
     if args.apply:
         slug = repo_slug()
@@ -353,6 +353,8 @@ def main(argv: list[str] | None = None) -> int:
     setup.add_argument("--from", dest="from_ref", required=True)
     ruleset = sub.add_parser("ruleset")
     ruleset.add_argument("--apply", action="store_true", help="create it (admin credentials required)")
+    ruleset.add_argument("--no-last-push-approval", action="store_true",
+                         help="let the account that pushed the head approve it (single-reviewer sandbox)")
     opener = sub.add_parser("open")
     opener.add_argument("--branches-only", action="store_true",
                         help="push scenario branches but leave opening the PRs to a second identity")
