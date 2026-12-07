@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("harbor")
 
 from catalog_steward.harbor import codex, egress_proxy, launch, paths, verify
-from catalog_steward.harbor.agents import ControlledWriter
+from catalog_steward.harbor.agents import AuditedModel, ControlledWriter
 from catalog_steward.harbor.grade import grade_bundle
 from catalog_steward.harbor.plans import empty_plan, from_steward_v1, schema_errors
 from catalog_steward.harbor.policy import WriteAudit, read_audit
@@ -199,6 +199,23 @@ def test_legacy_steward_plan_converts_to_final_plan():
     plan = from_steward_v1(legacy, {}, [UID])
     assert schema_errors(plan) == []
     assert plan["findings"][0]["asset"] == UID and plan["findings"][0]["field"] == "description"
+
+
+def test_rejected_final_patch_reaches_trusted_audit(tmp_path):
+    from catalog_steward import authorization
+
+    audit = WriteAudit(tmp_path / "audit.jsonl", {}, "steward")
+    writer = ControlledWriter(mode="change_review", scope=[UID], audit=audit, stop=threading.Event())
+    forbidden = {**empty_plan(), "findings": [_finding()]}
+    replies = iter([json.dumps({"type": "final", "content": plan}) for plan in (forbidden, empty_plan())])
+    model = AuditedModel(lambda _: next(replies), writer)
+    model([])
+    model([])
+    rows = read_audit(audit.path)
+    assert not authorization.verify_audit(rows)
+    assert [(row["stage"], row["decision"], row["outcome"]) for row in rows] == [
+        ("submission", "deny", "denied"),
+    ]
 
 
 def test_codex_invocation_is_isolated():

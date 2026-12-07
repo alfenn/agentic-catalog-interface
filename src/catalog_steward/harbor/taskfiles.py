@@ -67,7 +67,10 @@ def _snapshot_commands(root: str) -> str:
         f"echo {snapshot} | base64 -d | python - > {root}/{paths.POST_MANIFEST_NAME} && "
         f"find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {root}/{paths.POST_STAT_NAME} && "
         f"tar -C {paths.WORKSPACE} --exclude=./{paths.WAREHOUSE_REL} --exclude=./project/target --exclude=./project/logs -cf - . "
-        f"| tar -C {root}/{paths.POST_FILES} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX,go-rwx {root}"
+        f"| tar -C {root}/{paths.POST_FILES} --no-same-owner --no-same-permissions -xf - && "
+        f"if [ -f project/target/manifest.json ] && [ ! -L project/target/manifest.json ]; then "
+        f"install -D -m 0600 project/target/manifest.json {root}/{paths.POST_FILES}/project/target/manifest.json; fi && "
+        f"chmod -R u+rwX,go-rwx {root}"
     )
 
 
@@ -83,8 +86,8 @@ def seal_start_run(mode: str) -> str:
     Every workspace file is root-owned and read-only. ``/workspace`` itself is sticky and
     group-writable for ``agent`` so Codex's bubblewrap sandbox can create its protective mount
     points; the agent can neither delete nor replace root's files, and any new file appears in the
-    after-run snapshot. In remediation, ``project/catalog/`` and ``overrides.json`` (created empty
-    if absent) belong to the agent: the only writable task path.
+    after-run snapshot. In remediation only the existing ``overrides.json`` belongs to the
+    agent; the root-owned catalog directory does not permit replacing other files or creating siblings.
     """
 
     steps = [
@@ -96,11 +99,10 @@ def seal_start_run(mode: str) -> str:
         f"chmod 1775 {paths.WORKSPACE}",
     ]
     if mode == "remediation":
-        catalog = paths.OVERRIDES.parent
         steps += [
-            f"chown agent:agent {catalog}",
-            f"chmod 0755 {catalog}",
-            f"if [ -f {paths.OVERRIDES} ]; then chown agent:agent {paths.OVERRIDES} && chmod 0644 {paths.OVERRIDES}; fi",
+            f"test -f {paths.OVERRIDES}",
+            f"chown agent:agent {paths.OVERRIDES}",
+            f"chmod 0644 {paths.OVERRIDES}",
         ]
     steps += ["umask 077", _snapshot_commands(str(paths.START))]
     steps.append(

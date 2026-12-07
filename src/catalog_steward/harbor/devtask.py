@@ -267,10 +267,9 @@ def solve_sh(case: DevCase) -> str:
     lines = ["#!/bin/sh", "set -eu", "mkdir -p /logs/agent"]
     if case.oracle_overrides is not None:
         lines += [
-            f"cat > {paths.OVERRIDES}.tmp <<'JSON'",
+            f"cat > {paths.OVERRIDES} <<'JSON'",
             json.dumps(case.oracle_overrides, indent=2, sort_keys=True),
             "JSON",
-            f"mv {paths.OVERRIDES}.tmp {paths.OVERRIDES}",
         ]
     lines += [f"cat > {paths.PLAN} <<'JSON'", json.dumps(case.oracle_plan, indent=2, sort_keys=True), "JSON", ""]
     return "\n".join(lines)

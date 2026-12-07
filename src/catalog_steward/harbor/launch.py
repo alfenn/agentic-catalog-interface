@@ -25,10 +25,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from catalog_steward.config import REPO_ROOT
-from catalog_steward.harbor.replay import build_run_record, replay_trial
+from catalog_steward import records
+from catalog_steward.harbor.replay import build_run_record, public_task_path, replay_trial
 
 AGENTS = "catalog_steward.harbor.agents"
 SEED = 20261203
@@ -76,6 +77,16 @@ class Slot:
         return f"{self.task_id}__{self.condition}__r{self.replicate}"
 
 
+class AttemptBudget(Protocol):
+    """Optional shared, concurrency-safe reservation service for all launcher instances."""
+
+    def reserve(self, attempt_id: str, condition: str, amount_usd: float) -> bool:
+        """Return False if this attempt must not start."""
+
+    def settle(self, attempt_id: str, actual_usd: float | None) -> None:
+        """Settle the reservation; None means spend is unknown, not zero."""
+
+
 def discover_tasks(dataset: Path) -> list[Path]:
     return sorted(path for path in dataset.iterdir() if (path / "task.toml").is_file())
 
@@ -89,7 +100,7 @@ def plan_slots(dataset: Path, condition: str, replicates: int, seed: int = SEED)
         block = list(tasks)
         random.Random(f"{seed}:{condition}:{dataset.name}:{replicate}").shuffle(block)
         for task_dir in block:
-            public = json.loads((task_dir / "environment/workspace/task.json").read_text(encoding="utf-8"))
+            public = json.loads(public_task_path(task_dir).read_text(encoding="utf-8"))
             slots.append(Slot(public["project"], public["task_id"], str(task_dir), condition, replicate, order))
             order += 1
     return slots
@@ -103,11 +114,16 @@ def _key_meta(task_dir: Path) -> tuple[str, str]:
 
 
 class Launcher:
-    def __init__(self, out: Path, *, overlay: Path | None, harbor: str, extra_args: list[str]):
+    def __init__(self, out: Path, *, overlay: Path | None, harbor: str, extra_args: list[str],
+                 budget: AttemptBudget | None = None, reservation_usd: float | None = None,
+                 matrix_cap_usd: float | None = None):
         self.out = out
         self.overlay = overlay
         self.harbor = harbor
         self.extra_args = extra_args
+        self.budget = budget
+        self.reservation_usd = reservation_usd
+        self.matrix_cap_usd = matrix_cap_usd
         self.lock = threading.Lock()
         (out / "jobs").mkdir(parents=True, exist_ok=True)
         (out / "records").mkdir(exist_ok=True)
@@ -134,13 +150,23 @@ class Launcher:
                         "--ak", f"task_revision={revision}", "--ak", f"input_hash={input_hash}"]
         started = time.time()
         self.log({"event": "start", "slot": slot.name, "attempt": attempt, "argv": command})
-        process = subprocess.run(command, capture_output=True, text=True, cwd=self.out, check=False)
+        env = os.environ.copy()
+        if slot.condition.startswith("steward-") and self.matrix_cap_usd is not None:
+            env["CATALOG_STEWARD_BUDGET_USD"] = str(self.matrix_cap_usd)
+        process = subprocess.run(command, capture_output=True, text=True, cwd=self.out, env=env, check=False)
         (self.out / "jobs" / f"{job}.log").write_text(process.stdout[-50_000:] + process.stderr[-50_000:], encoding="utf-8")
         trials = [path for path in job_dir.glob("*__*") if path.is_dir()] if job_dir.is_dir() else []
         record: dict[str, Any]
         if len(trials) != 1:
-            record = {"status": "infra_error", "error": f"harbor produced {len(trials)} trials (exit {process.returncode})",
-                      "run_id": None, "reward": None}
+            run_key = records.run_key(
+                project=slot.project, task_id=slot.task_id, task_revision=revision,
+                input_hash=input_hash, condition=slot.condition, replicate=slot.replicate, attempt=attempt,
+            )
+            record = records.RunRecord(
+                run_key=run_key, status="infra_error", accepted=False, retry_of=retry_of,
+                error=f"harbor produced {len(trials)} trials (exit {process.returncode})",
+                versions={"git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()},
+            ).to_dict()
             replay = None
         else:
             trial = trials[0]
@@ -167,7 +193,20 @@ class Launcher:
     def run_slot(self, slot: Slot) -> list[dict[str, Any]]:
         rows, retry_of = [], None
         for attempt in range(1, MAX_RETRIES + 2):
-            row = self.run_attempt(slot, attempt, retry_of)
+            budget = self.budget if slot.condition.startswith("steward-") else None
+            attempt_id = f"{self.out}:{slot.name}:a{attempt}"
+            if budget is not None and self.reservation_usd is None:
+                raise ValueError("the steward condition requires its measured reservation amount")
+            if budget is not None and not budget.reserve(attempt_id, slot.condition, self.reservation_usd):
+                self.log({"event": "missing_budget", "slot": slot.name, "attempt": attempt})
+                rows.append({"status": "missing_budget", "attempt_started": False})
+                break
+            row = None
+            try:
+                row = self.run_attempt(slot, attempt, retry_of)
+            finally:
+                if budget is not None:
+                    budget.settle(attempt_id, ((row or {}).get("usage") or {}).get("cost_usd"))
             rows.append(row)
             if row["status"] != "infra_error":
                 break
@@ -183,14 +222,17 @@ def accounting(slots: list[Slot], results: dict[str, list[dict[str, Any]]]) -> l
             "infra_exhausted": 0, "missing": 0, "reward_1": 0, "attempts": 0, "retries": 0, "statuses": {}})
         cell["planned"] += 1
         rows = results.get(slot.name, [])
-        cell["attempts"] += len(rows)
-        cell["retries"] += max(len(rows) - 1, 0)
+        attempts = sum(row.get("attempt_started", True) for row in rows)
+        cell["attempts"] += attempts
+        cell["retries"] += max(attempts - 1, 0)
         if not rows:
             cell["missing"] += 1
             continue
         final = rows[-1]
         cell["statuses"][final["status"]] = cell["statuses"].get(final["status"], 0) + 1
-        if final["status"] == "infra_error":
+        if final["status"] == "missing_budget":
+            cell["missing"] += 1
+        elif final["status"] == "infra_error":
             cell["infra_exhausted"] += 1
         elif final["status"] == "completed":
             cell["completed"] += 1
@@ -212,7 +254,7 @@ def write_accounting(out: Path, rows: list[dict[str, Any]]) -> None:
         writer.writerows(rows)
 
 
-def execute(args: argparse.Namespace) -> dict[str, Any]:
+def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) -> dict[str, Any]:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     overlay = None
@@ -225,9 +267,37 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         slots += plan_slots(Path(dataset).resolve(), args.condition, args.replicates, args.seed)
     if args.limit:
         slots = slots[: args.limit]
+    if not slots:
+        raise ValueError("no Harbor tasks were selected")
+    if args.command == "preflight" or (args.condition in records.MODEL_CONDITIONS and not args.allow_held_out):
+        for slot in slots:
+            key = json.loads((Path(slot.task_dir) / "tests/key.json").read_text(encoding="utf-8"))
+            if key.get("dev") is not True:
+                raise ValueError("non-dev task selected; held-out model jobs require --allow-held-out after all gates pass")
+    reservation_usd = cap = None
+    if args.condition.startswith("steward-") and args.command == "run":
+        from catalog_steward.final_steward import load_final_config
+        from catalog_steward.matrix_budget import MatrixBudget
+
+        if args.budget_projection is None or (args.budget_path is None and budget is None):
+            raise ValueError("scored steward runs require --budget-path and --budget-projection from dev preflight")
+        projection = json.loads(args.budget_projection.read_text(encoding="utf-8"))
+        config = load_final_config()
+        cap = config["budget"]["matrix_cap_usd"]
+        reserves = projection["reserve_usd_by_arm"]
+        planned = projection["planned_slots_by_arm"]
+        projected = sum(reserves[arm] * count for arm, count in planned.items())
+        if (projection.get("allowed") is not True or projection.get("cap_usd") != cap
+                or set(reserves) != set(planned) or set(reserves) != set(config["arms"])
+                or not 0 < projected <= cap + 1e-9 or not 0 < len(slots) <= planned[args.condition]):
+            raise ValueError("matrix projection is denied or does not cover the selected slots and all paid arms")
+        reservation_usd = reserves[args.condition]
+        if budget is None:
+            budget = MatrixBudget(args.budget_path, cap_usd=cap)
     (out / "plan.json").write_text(json.dumps({"seed": args.seed, "condition": args.condition, "replicates": args.replicates,
                                                "slots": [asdict(slot) for slot in slots]}, indent=2) + "\n", encoding="utf-8")
-    launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [])
+    launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [], budget=budget,
+                        reservation_usd=reservation_usd, matrix_cap_usd=cap)
     results: dict[str, list[dict[str, Any]]] = {}
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         for slot, rows in zip(slots, pool.map(launcher.run_slot, slots)):
@@ -239,7 +309,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def preflight_summary(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    rows = [row for attempts in results.values() for row in attempts]
+    rows = [row for attempts in results.values() for row in attempts if row.get("attempt_started", True)]
     def stats(values: list[float]) -> dict[str, float | None]:
         values = [value for value in values if value is not None]
         return {"n": len(values), "mean": sum(values) / len(values) if values else None, "max": max(values) if values else None}
@@ -261,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("run", "preflight", "plan"):
         command = sub.add_parser(name)
         command.add_argument("--dataset", action="append", required=True, help="flat Harbor dataset root (repeatable)")
-        command.add_argument("--condition", required=True)
+        command.add_argument("--condition", required=True, choices=records.CONDITIONS)
         command.add_argument("--replicates", type=int, default=3 if name == "run" else 1)
         command.add_argument("--concurrency", type=int, default=2)
         command.add_argument("--seed", type=int, default=SEED)
@@ -269,7 +339,12 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--out", type=Path, default=REPO_ROOT / ".runs/harbor" / time.strftime("%Y%m%dT%H%M%S"))
         command.add_argument("--harbor", default=shutil.which("harbor") or str(Path(sys.executable).with_name("harbor")))
         command.add_argument("--harbor-arg", action="append", help="extra argument passed to harbor run")
+        command.add_argument("--allow-held-out", action="store_true", help="authorize held-out model jobs after all gates pass")
+        command.add_argument("--budget-path", type=Path, help="shared matrix reservation database")
+        command.add_argument("--budget-projection", type=Path, help="approved output of python -m catalog_steward.matrix_budget")
     args = parser.parse_args(argv)
+    if args.replicates < 1 or args.concurrency < 1 or args.limit < 0:
+        parser.error("replicates and concurrency must be positive, and limit nonnegative")
     if args.command == "plan":
         slots = []
         for dataset in args.dataset:

@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 from importlib import metadata
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ PROVIDER_EXCEPTIONS = {
     "InternalServerError", "ServiceUnavailableError", "APIConnectionError", "APIError", "APITimeoutError",
     "AuthenticationError", "PermissionDeniedError",
 }
-HARNESS_STATUSES = {"provider_error", "output_limit", "context_limit", "cancelled"}
+HARNESS_STATUSES = {"provider_error", "output_limit", "context_limit", "cancelled", "timeout"}
 
 
 class ReplayError(RuntimeError):
@@ -52,6 +53,14 @@ def task_dir_of(trial_dir: Path) -> Path:
     if not path:
         raise ReplayError(f"{trial_dir}: config.json names no local task path")
     return Path(path)
+
+
+def public_task_path(task_dir: Path) -> Path:
+    env = task_dir / "environment"
+    for path in (env / "public/task.json", env / "workspace/task.json"):
+        if path.is_file():
+            return path
+    raise ReplayError(f"{task_dir}: no public task.json in the environment")
 
 
 def trial_reward(result: dict[str, Any]) -> int | None:
@@ -118,10 +127,9 @@ def classify(result: dict[str, Any], harness: dict[str, Any] | None, grade: dict
 
 
 def _git_sha() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "0000000"
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+    ).stdout.strip()
 
 
 def _version(package: str) -> str | None:
@@ -160,7 +168,7 @@ def build_run_record(
         reward = 0
     task_dir = task_dir_of(trial_dir)
     key = _json(task_dir / "tests/key.json") or {}
-    public = _json(task_dir / "environment/workspace/task.json") or {}
+    public = _json(public_task_path(task_dir))
     run_key = {
         "study": records.STUDY,
         "project": public.get("project") or key.get("project"),
@@ -185,6 +193,9 @@ def build_run_record(
     }
     agent_info = result.get("agent_info") or {}
     timing = result.get("agent_execution") or {}
+    elapsed = None
+    if timing.get("started_at") and timing.get("finished_at"):
+        elapsed = (datetime.fromisoformat(timing["finished_at"]) - datetime.fromisoformat(timing["started_at"])).total_seconds()
     record = {
         "schema": "run-record/1",
         "run_key": run_key,
@@ -199,10 +210,12 @@ def build_run_record(
         "versions": versions,
         "artifacts": artifacts,
         "reward": reward,
-        "scores": {"harbor-reward": {"reward": reward, "grader": (grade or {}).get("grader"),
+        "scores": {**(grade or {}).get("scores", {}),
+                   "harbor-reward": {"reward": reward, "grader": (grade or {}).get("grader"),
                                      "components": (grade or {}).get("components")}},
         "started_at": timing.get("started_at"),
         "ended_at": timing.get("finished_at"),
+        "agent_seconds": elapsed,
         "usage": (harness or {}).get("usage"),
         "diagnostics": {"agent": agent_info.get("name"), "harness_status": (harness or {}).get("status"),
                         "harness_limits": (harness or {}).get("limits"),

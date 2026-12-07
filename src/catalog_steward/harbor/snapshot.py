@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,7 +17,12 @@ def parse_manifest(text: str) -> dict[str, str]:
         digest, _, name = line.partition("  ")
         if not name:
             digest, _, name = line.partition(" *")
-        entries[name[2:] if name.startswith("./") else name] = digest
+        path = name.removeprefix("./")
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not path or path in entries:
+            raise ValueError("invalid or duplicate path in workspace hash manifest")
+        if Path(path).is_absolute() or ".." in Path(path).parts:
+            raise ValueError("non-workspace path in workspace hash manifest")
+        entries[path] = digest
     return entries
 
 
@@ -24,9 +31,14 @@ def build_manifest(root: Path) -> str:
 
     lines = []
     for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix().encode()):
-        if path.is_file():
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            lines.append(f"{digest}  ./{path.relative_to(root).as_posix()}")
+        if path.is_symlink():
+            digest = hashlib.sha256(b"symlink\0" + os.fsencode(os.readlink(path))).hexdigest()
+        elif path.is_file():
+            with path.open("rb") as handle:
+                digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        else:
+            continue
+        lines.append(f"{digest}  ./{path.relative_to(root).as_posix()}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 

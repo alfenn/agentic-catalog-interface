@@ -153,9 +153,12 @@ def grade_bundle(bundle: Path, key: dict[str, Any]) -> dict[str, Any]:
     grading = _grading()
     if grading is None:
         return b5_stub_grade(bundle, key)
-    grade = dict(grading.score_run(grading.load_bundle(bundle), key))
     loaded = grading.load_bundle(bundle)
-    grade["status"] = "invalid_final" if any(item.get("kind") == "invalid_final" for item in grade.get("diagnostics", [])) else "completed"
+    grade = dict(grading.score_run(loaded, key))
+    invalid = any(item.get("kind") == "invalid_final" for item in grade.get("diagnostics", []))
+    grade["status"] = loaded.status if loaded.status != "completed" else "invalid_final" if invalid else "completed"
+    if grade["status"] != "completed":
+        grade["reward"] = 0
     grade["plan_error"] = loaded.plan_error
     grade["grader"] = grade.get("grader_version", "catalog_steward.grading")
     return grade

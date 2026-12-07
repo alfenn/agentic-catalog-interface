@@ -77,9 +77,10 @@ def copy_text_tree(source: Path, target: Path, hashes: dict[str, str]) -> int:
         path = source / relative
         if (
             relative.endswith(TEXT_SUFFIXES)
-            and not relative.startswith(SCRATCH_PREFIXES)
+            and (not relative.startswith(SCRATCH_PREFIXES) or relative == "project/target/manifest.json")
             and path.is_file()
             and not path.is_symlink()
+            and path.resolve().is_relative_to(source.resolve())
             and path.stat().st_size <= MAX_TEXT_BYTES
             and sha256_file(path) == digest
         ):

@@ -472,14 +472,24 @@ class ComparatorAgent(HarnessAgent):
         workspace = await self._download_workspace(environment, scratch)
         out = scratch / "comparator"
         command = [sys.executable, "-m", "catalog_steward.comparators", self.arm, "--workspace", str(workspace), "--out", str(out)]
+        env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "LANG") if key in os.environ}
         process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, "TZ": "UTC"}
+            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+            env={**env, "TZ": "UTC", "HOME": str(scratch)},
         )
-        output, _ = await process.communicate()
+        try:
+            output, _ = await process.communicate()
+        except asyncio.CancelledError:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+            raise
         (self.trusted_dir / "comparator.log").write_bytes(output[-200_000:])
         for name in ("trace.jsonl", "report.json", "checks.json"):
             if (out / name).is_file():
                 shutil.copyfile(out / name, self.trusted_dir / f"comparator_{name}")
+        if (out / "evidence.json").is_file():
+            shutil.copyfile(out / "evidence.json", self.trusted_dir / "evidence.json")
         self.harness.update(arm=self.arm, model=None, effort=None, usage={"llm_calls": 0}, returncode=process.returncode)
         context.metadata = {"condition": self.condition, "arm": self.arm, "llm_calls": 0}
         if process.returncode not in (0, 1) or not (out / "plan.json").is_file():
@@ -548,10 +558,24 @@ class CodexAgent(HarnessAgent):
     async def act(self, task, environment, scratch, audit, context):
         from catalog_steward.harbor import codex
 
-        version = await self._root(environment, f"{codex.CONTAINER_CODEX} --version 2>/dev/null; sha256sum {codex.CONTAINER_CODEX}")
+        version = await self._root(
+            environment, f"{codex.CONTAINER_CODEX} --version 2>/dev/null && "
+            f"sha256sum {codex.CONTAINER_CODEX} {codex.CONTAINER_PACKAGE}/codex-resources/bwrap",
+        )
         lines = (version.stdout or "").strip().splitlines()
-        if f"codex-cli {codex.CODEX_VERSION}" not in lines or codex.CODEX_SHA256 not in (version.stdout or ""):
+        if (
+            f"codex-cli {codex.CODEX_VERSION}" not in lines
+            or codex.CODEX_SHA256 not in (version.stdout or "")
+            or codex.BWRAP_SHA256 not in (version.stdout or "")
+        ):
             raise RuntimeError(f"pinned Codex binary not mounted: {version.stdout!r}")
+        probe = await self._root(environment, f"python3 -c {shlex.quote(EGRESS_PROBE)}", check=False, timeout=60)
+        self.harness["egress_probe"] = (probe.stdout or "").strip()
+        isolation = json.loads(self.harness["egress_probe"])
+        if isolation.get("proxy_example.com") != "refused_by_proxy" or not str(
+            isolation.get("direct_1.1.1.1:443", "")
+        ).startswith("blocked:"):
+            raise RuntimeError("Codex egress isolation preflight failed")
         schema_local = codex.output_schema_path()
         prompt = codex.build_prompt(task)
         staging = scratch / "codex"
@@ -576,7 +600,7 @@ class CodexAgent(HarnessAgent):
         )
         env_args = " ".join(f"{key}={json.dumps(value)}" for key, value in env.items())
         command = (
-            f"cd {paths.WORKSPACE} && env -i {env_args} {codex.quote(argv)} "
+            f"cd {paths.WORKSPACE} && echo $$ > {codex.RUN_DIR}/pid && exec env -i {env_args} {codex.quote(argv)} "
             f"< {codex.RUN_DIR}/prompt.md > {events} 2> {stderr}"
         )
         self.harness.update(
@@ -585,8 +609,6 @@ class CodexAgent(HarnessAgent):
             allowed_hosts=list(codex.ALLOWED_HOSTS),
         )
         (self.trusted_dir / "codex_prompt.md").write_text(prompt, encoding="utf-8")
-        probe = await self._root(environment, f"python3 -c {shlex.quote(EGRESS_PROBE)}", check=False, timeout=60)
-        self.harness["egress_probe"] = (probe.stdout or "").strip()
         started = time.time()
         try:
             result = await environment.exec(command, user="agent")
@@ -594,7 +616,8 @@ class CodexAgent(HarnessAgent):
         except asyncio.CancelledError:
             await self._root(
                 environment,
-                f"for p in /proc/[0-9]*; do grep -qs {codex.CONTAINER_CODEX} $p/cmdline && kill -9 ${{p#/proc/}}; done; true",
+                f"pid=$(cat {codex.RUN_DIR}/pid) && grep -qs {codex.CONTAINER_CODEX} /proc/$pid/cmdline "
+                '&& kill -TERM "$pid"; true',
                 check=False,
                 timeout=30,
             )
