@@ -814,7 +814,7 @@ AGENT_PATHS = ("workspace", "opt/ade", "home", "root", "tmp", "logs", "var/lib/c
 
 
 def scan_container_fs(tag: str, *, host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
-    """Scan what a container of \`tag\` can see under the agent-relevant paths (merged layers)."""
+    """Scan what a container of `tag` can see under the agent-relevant paths (merged layers)."""
 
     command = [
         "docker", "run", "--rm", "--network", "none", "--user", "root", "--entrypoint", "tar", tag,
@@ -1021,7 +1021,7 @@ def _history_sizes(tag: str) -> list[int]:
 
 
 def added_layer_bytes(tag: str, base: str) -> int:
-    """Bytes the task image adds on top of its project image, from \`docker history\`."""
+    """Bytes the task image adds on top of its project image, from `docker history`."""
 
     task, project = _history_sizes(tag), _history_sizes(base)
     return sum(task[: len(task) - len(project)])
