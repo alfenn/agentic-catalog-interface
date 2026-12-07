@@ -1,0 +1,68 @@
+# Frozen mapping from PUBLIC declared claims to Great Expectations Core expectations
+# for the `gx-only` comparator (PLAN.md §4, CHECKLIST E3). This is a rule, not a list
+# of per-task answers: the runner applies it to whatever claims the task workspace
+# declares, writes the resolved suite (expectations.json) and only then reads data.
+# Reviewed and frozen before any held-out run; changing it requires a new version.
+version: "gx-mapping/1"
+engine:
+  great_expectations: "1.25.0"
+  pandas: "3.1.2"
+  duckdb: "1.5.6"
+  path: >-
+    read_only DuckDB connection -> bounded, deterministically ordered projection
+    (ORDER BY every projected column, NULLS LAST; LIMIT row_cap + 1) -> pandas
+    DataFrame -> ephemeral GX context, pandas datasource, dataframe asset, whole-
+    dataframe batch definition -> ValidationDefinition.run. The DuckDB SQLAlchemy
+    path is not used.
+  row_cap_from: design/hygiene_contract.yaml#scope.max_probe_rows
+sources:
+  # Claim sources, in precedence order. Identical (asset, kind, columns, values) claims
+  # from several sources become one expectation that cites every source.
+  - id: catalog_column_claims
+    from: effective catalog (catalog.json + overrides.json) columns.<column>.claims
+    note: >-
+      not_null true and unique true are claims; false/null mean "no claim" and produce
+      no expectation. accepted_values is a claim when it is a non-empty list.
+  - id: catalog_grain
+    from: effective catalog grain (list of columns)
+    note: >-
+      One column -> single-column uniqueness; several columns -> compound uniqueness.
+  - id: dbt_schema_tests
+    from: target/manifest.json generic test nodes attached to the model
+    note: >-
+      Supported tests: not_null, unique, accepted_values, dbt_utils
+      unique_combination_of_columns. Tests with a `where` config, a non-default
+      severity of warn, or any other test name are recorded as not_applicable
+      (unsupported), never as pass.
+expectations:
+  not_null:
+    gx: ExpectColumnValuesToNotBeNull
+    kwargs: {column: "<column>"}
+    finding: {issue_type: unsupported_reliability_claim, field: "columns.<column>.not_null"}
+  unique:
+    gx: ExpectColumnValuesToBeUnique
+    kwargs: {column: "<column>"}
+    finding: {issue_type: unsupported_reliability_claim, field: "columns.<column>.unique"}
+  accepted_values:
+    gx: ExpectColumnValuesToBeInSet
+    kwargs: {column: "<column>", value_set: "<values>"}
+    finding: {issue_type: unsupported_reliability_claim, field: "columns.<column>.accepted_values"}
+  grain:
+    gx: ExpectCompoundColumnsToBeUnique
+    single_column_gx: ExpectColumnValuesToBeUnique
+    kwargs: {column_list: "<columns>"}
+    finding: {issue_type: grain_or_join_drift, field: grain}
+    note: >-
+      Applies to catalog grain and to dbt_utils.unique_combination_of_columns. The
+      finding is detection only: gx-only has no SQL facts or lineage, so it cannot
+      meet the grain_or_join_drift evidence contract (detected / insufficient evidence).
+outcomes:
+  fail: The batch contains at least one counterexample to the declared claim (valid even when the sample is truncated).
+  pass: No counterexample and the projection covers every row of the relation.
+  inconclusive: No counterexample but the projection was truncated at the row cap.
+  error: Relation/column resolution, query or GX metric failure. A runner error, never a finding.
+  not_applicable: Claim source exists but is outside the supported mapping.
+recorded: >-
+  status, expectation type and columns, element/unexpected counts, unexpected
+  percentage, sample bounds (rows fetched, row cap, relation row count, truncated,
+  order). Offending values are recorded only as SHA-256 prefixes; raw rows never.
