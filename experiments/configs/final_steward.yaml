@@ -1,0 +1,69 @@
+# Final-evaluation steward arms (INTERFACES.md §7). Not frozen until F2: values may change
+# on dev until the seal, after which `frozen: true` and the hash go into the seal record.
+version: "2.0.0-dev"
+frozen: false
+study: final-v1
+plan_schema: final-plan/2
+contract: design/hygiene_contract.yaml
+# No turn ceiling. The only stop on the agent phase is the wall-clock cap below, shared
+# with the Codex arms (codex section), plus explicit terminal conditions (INTERFACES.md §8).
+max_turns: null
+agent_timeout_sec: 1800
+# Malformed protocol replies in a row before the run ends as invalid_final; recorded.
+max_consecutive_errors: 3
+final_repair_turns: 1
+temperature: 0.0
+# Upper bound on generated tokens per reply (reasoning tokens included on OpenRouter).
+# Sized well above observed replies so it does not act as a hidden cap; finish_reason
+# "length" is recorded and a persistent truncation ends the run as output_limit.
+max_tokens: 32768
+response_cache: false
+provider:
+  base_url: https://openrouter.ai/api/v1
+  # Per-HTTP-request timeout equals the agent cap so it can never bind first.
+  request_timeout_sec: 1800
+  max_retries: 4
+budget:
+  # Checked once before a run starts (llm.preflight_budget); never aborts a started run.
+  # The reserves are provisional until dev cost is measured at F2.
+  mode: preflight
+  per_run_reserve_usd:
+    openai/gpt-6-luna: 0.25
+    openai/gpt-6.1-sol: 5.00
+prompt_versions:
+  steward: final-steward-v1
+  index: selective-index-v1
+policies: [eager, tools-only, selective]
+arms:
+  steward-eager-luna:
+    policy: eager
+    model: openai/gpt-6-luna
+    reasoning_effort: low
+  steward-toolsonly-luna:
+    policy: tools-only
+    model: openai/gpt-6-luna
+    reasoning_effort: low
+  steward-selective-luna:
+    policy: selective
+    model: openai/gpt-6-luna
+    reasoning_effort: low
+  steward-selective-sol:
+    policy: selective
+    model: openai/gpt-6.1-sol
+    reasoning_effort: medium
+codex:
+  # Codex keeps the midway argv and isolation flags (codex_baseline_v1.yaml); only the
+  # agent-phase cap is taken from this file so both families share one value.
+  # Audit (Dec 7): `codex exec` argv carries no turn, step or token cap, and Codex CLI
+  # 0.167.0 exposes none; the only stop is the 1,800 s subprocess timeout (kill on
+  # expiry). Codex's internal model turns, retries and context compaction are not
+  # observable: only the --json item stream (commands, messages) is recorded, so no
+  # Codex "turn count" is reported as a model-turn measure.
+  base_config: experiments/configs/codex_baseline_v1.yaml
+  arms:
+    codex-luna:
+      model: gpt-6-luna
+      reasoning_effort: low
+    codex-sol:
+      model: gpt-6.1-sol
+      reasoning_effort: medium

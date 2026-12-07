@@ -112,7 +112,17 @@ def _run(root: Path, tmp_path: Path, name: str = "out") -> tuple[dict, dict]:
     assert records.validation_errors("final_plan", plan) == []
     assert report["usage"]["llm_calls"] == 0
     assert report["protected_inputs"]["unchanged"]
+    _assert_citations_resolve(out, plan)
     return report, plan
+
+
+def _assert_citations_resolve(out: Path, plan: dict) -> None:
+    items = {item["id"]: item for item in json.loads((out / "evidence.json").read_text())}
+    for finding in plan["findings"]:
+        assert finding["evidence"]
+        for citation in finding["evidence"]:
+            assert citation["kind"] in {"evidence_id", "rule", "expectation"}
+            assert citation["ref"] in items, citation
 
 
 def _pairs(plan: dict) -> set[tuple[str, str, str]]:
@@ -145,6 +155,9 @@ def test_missing_owner_blocks_without_inferring_value(tmp_path: Path) -> None:
     report, plan = _run(_workspace(tmp_path, [_asset(ORDERS), asset]), tmp_path)
     assert report["gate"] == "block"
     assert _pairs(plan) == {("missing_required_metadata", DAILY, "owner")}
+    items = {item["id"]: item for item in json.loads((tmp_path / "out/evidence.json").read_text())}
+    kinds = {items[citation["ref"]]["kind"] for citation in plan["findings"][0]["evidence"]}
+    assert {"catalog_metadata", "dbt_schema", "dbt_manifest", "ci_rule"} <= kinds
     action = plan["findings"][0]["action"]
     assert action["class"] == "report" and action["value"] is None
 
@@ -256,6 +269,7 @@ def _gx(root: Path, tmp_path: Path, name: str = "gx", **kwargs) -> tuple[dict, d
     plan = json.loads((out / "plan.json").read_text())
     assert records.validation_errors("final_plan", plan) == []
     assert report["usage"]["llm_calls"] == 0 and report["protected_inputs"]["unchanged"]
+    _assert_citations_resolve(out, plan)
     return report, plan
 
 
@@ -321,7 +335,7 @@ def test_gx_dbt_tests_and_rerun_identical(tmp_path: Path) -> None:
     unique = next(check for check in report["checks"] if check["kind"] == "unique")
     assert len(unique["sources"]) == 2
     _gx(root, tmp_path, name="gx2")
-    for name in ("plan.json", "report.json", "expectations.json"):
+    for name in ("plan.json", "report.json", "expectations.json", "evidence.json"):
         assert (tmp_path / "gx" / name).read_bytes() == (tmp_path / "gx2" / name).read_bytes()
 
 

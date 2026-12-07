@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable
 import jsonschema
 import yaml
 
-from catalog_steward.agent import AgentConfig, AgentSession, validator_from
+from catalog_steward.agent import AgentConfig, AgentSession, parse_max_turns, validator_from
 from catalog_steward.config import REPO_ROOT, load_settings
 from catalog_steward.contract import issue_by_id, load_contract
 from catalog_steward.episodes import (
@@ -277,7 +277,7 @@ def run_generic(
     episode: dict[str, Any],
     model: ChatModel,
     *,
-    max_turns: int = 12,
+    max_turns: int | None = 12,
 ) -> ConditionResult:
     started = time.time()
     store = EvidenceStore(workspace)
@@ -356,7 +356,7 @@ def run_steward(
     episode: dict[str, Any],
     model: ChatModel,
     *,
-    max_turns: int = 12,
+    max_turns: int | None = 12,
 ) -> ConditionResult:
     started = time.time()
     run = StewardRun(workspace)
@@ -479,7 +479,12 @@ def load_config(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
         raise ValueError(
             f"evaluation config version {config.get('version')!r} does not match implementation {CONFIG_VERSION!r}"
         )
-    missing = [key for key in RUN_SETTING_KEYS if config.get(key) in (None, "")]
+    missing = [
+        key
+        for key in RUN_SETTING_KEYS
+        if key not in config or (config[key] in (None, "") and key != "max_turns")
+    ]
+    parse_max_turns(config.get("max_turns"))
     if missing:
         raise ValueError(f"evaluation config must pin {', '.join(missing)}")
     if config["prompt_versions"] != {
@@ -531,9 +536,9 @@ def run_evaluation(
                         raise ValueError("model_factory is required for agent conditions")
                     model = model_factory(condition, episode_id)
                     result = (
-                        run_generic(workspace, episode, model, max_turns=int(config["max_turns"]))
+                        run_generic(workspace, episode, model, max_turns=parse_max_turns(config["max_turns"]))
                         if condition == "generic"
-                        else run_steward(workspace, episode, model, max_turns=int(config["max_turns"]))
+                        else run_steward(workspace, episode, model, max_turns=parse_max_turns(config["max_turns"]))
                     )
                 score = score_result(result, episode, contract)
                 payload = {"result": result.to_dict(), "score": score, "run_settings": settings}
