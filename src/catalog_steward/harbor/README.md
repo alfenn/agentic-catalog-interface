@@ -113,6 +113,13 @@ nonsecret sentinel in `CODEX_HOME`, list `/proc`, or connect to the relay. A
 non-sandboxed preflight checks that the negative controls exist and that the
 relay rejects non-model routes and wrong models.
 
+The Linux/arm64 Docker Desktop smoke passed on 2026-12-07 with Codex 0.167.0
+and the bundled `bwrap` checked against their pins. The relay handled two
+model requests, the CLI recorded one completed command, and all four tool
+controls matched. The custom provider request did not advertise tool schemas;
+the mock sent a scripted `exec_command` response anyway, and the proof checked
+that the pinned CLI actually executed it. No live calls were made.
+
 This proof does not validate a production credential flow. A custom
 [Responses provider](https://developers.openai.com/codex/config-file/config-advanced)
 can point at a trusted API relay that keeps an upstream API key outside the

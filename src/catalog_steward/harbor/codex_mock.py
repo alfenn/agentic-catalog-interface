@@ -84,11 +84,6 @@ class MockResponses:
         if not secrets.compare_digest(authorization, f"Bearer {self._stand_ins[turn]}"):
             return 403, b""
         if turn == 0:
-            tools = payload.get("tools")
-            if not isinstance(tools, list) or not any(
-                isinstance(tool, dict) and tool.get("name") == "exec_command" for tool in tools
-            ):
-                return 422, b""
             item = {
                 "type": "function_call", "id": "fc_b5_sandbox", "name": "exec_command", "call_id": CALL_ID,
                 "arguments": json.dumps({"cmd": probe_command(), "workdir": "/workspace", "yield_time_ms": 10000}),
@@ -99,7 +94,7 @@ class MockResponses:
                       and entry.get("type") == "function_call_output" and entry.get("call_id") == CALL_ID
                       ] if isinstance(inputs, list) else []
             if len(output) != 1 or not isinstance(output[0], str):
-                return 422, b""
+                return 422, b'{"error":"expected one text function_call_output for the mock call"}'
             statuses = {line.strip() for line in output[0].splitlines() if line.strip().startswith("B5_")}
             self._passed = statuses == PROBE_RESULT
             item = {
@@ -221,6 +216,7 @@ cp /tmp/b5-proof/final.json /proof-reports/final.json
         "services": {
             "relay": {
                 "image": image, "pull_policy": "never", "user": "root",
+                "stop_grace_period": "1s",
                 "volumes": [f"{out / 'mock.py'}:/proof/mock.py:ro", f"{out / 'reports/relay'}:/proof-reports:rw"],
                 "networks": ["proof"],
                 "entrypoint": ["python3", "-I", "/proof/mock.py", "serve", "--model", arm["model"],

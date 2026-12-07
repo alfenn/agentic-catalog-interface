@@ -22,11 +22,10 @@ def request(mock, payload, *, method="POST", path=codex_mock.MOCK_ROUTE, headers
     ("POST", "/v1/responses", {"Content-Type": "application/json-extra"}, FIRST, 415),
     ("POST", "/v1/responses", {}, {**FIRST, "model": "wrong"}, 400),
     ("POST", "/v1/responses", {}, {**FIRST, "stream": False}, 400),
-    ("POST", "/v1/responses", {}, {**FIRST, "tools": []}, 422),
 ])
 def test_relay_refuses_non_model_requests(method, path, extra, payload, status):
     mock = codex_mock.MockResponses(MODEL)
-    assert request(mock, payload, method=method, path=path, headers={**HEADERS, **extra}) == (status, b"")
+    assert request(mock, payload, method=method, path=path, headers={**HEADERS, **extra})[0] == status
     assert mock.report()["requests"] == 0
 
 
