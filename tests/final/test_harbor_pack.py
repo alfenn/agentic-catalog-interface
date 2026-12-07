@@ -274,3 +274,21 @@ def test_verifier_pin_survives_removal_of_original_tag(monkeypatch):
     assert pinned == {"tag": f"{hp.VERIFIER_REPOSITORY}:sha256-{'ab' * 32}", "id": FAKE_IMAGE_ID}
     assert hp.pin_verifier_image(pinned["tag"]) == pinned
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("files", "kind"),
+    [(["catalog/catalog.json"], "copy"), (["models/marts/schema.yml"], "recompile"), (["models/marts/x.sql"], "rebuild")],
+)
+def test_build_kind_reuses_the_project_warehouse_unless_sql_changes(tmp_path: Path, files, kind):
+    overlay = tmp_path / "overlay"
+    for name in files:
+        (overlay / name).parent.mkdir(parents=True, exist_ok=True)
+        (overlay / name).write_text("x\n")
+    task = hp.BankTask(**{**vars(_task(tmp_path, 20, "change_review")), "overlay": overlay})
+    assert task.build_kind() == kind
+    docker = hp.dockerfile(task, "img", "2025-07-01 00:00:00")
+    assert ("project.py rebuild" in docker) == (kind == "rebuild")
+    assert ("dbt docs generate --target dev" in docker) == (kind == "recompile")
+    if kind == "recompile":
+        assert 'test "$before" = "$(sha256sum /workspace/warehouse.duckdb)"' in docker

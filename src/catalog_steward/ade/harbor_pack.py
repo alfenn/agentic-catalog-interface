@@ -104,14 +104,23 @@ class BankTask:
     def mode(self) -> str:
         return self.public_task["mode"]
 
-    def needs_rebuild(self) -> bool:
-        if self.delete:
-            return True
+    def changed_files(self) -> list[str]:
         if self.overlay is None:
-            return False
-        return any(
-            p.is_file() and p.relative_to(self.overlay).parts[0] != "catalog" for p in self.overlay.rglob("*")
-        )
+            return []
+        return sorted(p.relative_to(self.overlay).as_posix() for p in self.overlay.rglob("*") if p.is_file())
+
+    def build_kind(self) -> str:
+        """`rebuild` (warehouse inputs change), `recompile` (dbt metadata only) or `copy` (catalog only)."""
+
+        if self.delete:
+            return "rebuild"
+        project_files = [f for f in self.changed_files() if not f.startswith("catalog/")]
+        if any(f.endswith(".sql") or f in {"dbt_project.yml", "packages.yml"} for f in project_files):
+            return "rebuild"
+        return "recompile" if project_files else "copy"
+
+    def needs_rebuild(self) -> bool:
+        return self.build_kind() == "rebuild"
 
 
 def load_bank_dir(bank: Path) -> list[BankTask]:
@@ -266,6 +275,18 @@ def dockerfile(task: BankTask, image: str, frozen_now: str, *, seal_start: str =
             "      --record /opt/ade/build/task_build_record.json; \\\n"
             "    rm -rf /workspace/project/logs /workspace/project/target/partial_parse.msgpack; \\\n"
             "    chmod -R a+rX,go-w /workspace /opt/ade; chmod 0444 /workspace/warehouse.duckdb"
+        )
+    elif task.build_kind() == "recompile":
+        lines.append(
+            "RUN --mount=type=bind,source=build,target=/tmp/task-build \\\n"
+            "    set -eu; before=$(sha256sum /workspace/warehouse.duckdb); \\\n"
+            "    cp -R /tmp/task-build/project/. /workspace/project/; \\\n"
+            "    cd /workspace/project && rm -rf target && \\\n"
+            "    dbt docs generate --target dev --target-path target --no-use-colors --quiet && \\\n"
+            "    dbt compile --full-refresh --target dev --target-path target --no-use-colors --quiet; \\\n"
+            "    rm -rf /workspace/project/logs /workspace/project/target/partial_parse.msgpack; \\\n"
+            "    test \"$before\" = \"$(sha256sum /workspace/warehouse.duckdb)\"; \\\n"
+            "    chmod -R a+rX,go-w /workspace/project"
         )
     elif task.overlay is not None:
         lines.append("COPY build/project/ /workspace/project/")
@@ -564,6 +585,7 @@ class CheckReport:
     task_ids: list[str] = field(default_factory=list)
     harbor_discovered: int | None = None
     images_scanned: int = 0
+    task_layer_bytes: dict[str, int] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
 
     @property
@@ -606,7 +628,7 @@ def scan_bytes(name: str, data: bytes, *, host_markers: list[bytes], sealed_hash
     return problems
 
 
-def scan_path_name(name: str, *, allow_git_under: str | None) -> list[str]:
+def scan_path_name(name: str, *, allow_git_under: str | tuple[str, ...] | None) -> list[str]:
     parts = PurePosixPath(name).parts
     problems = []
     for part in parts:
@@ -787,6 +809,34 @@ def scan_image_layers(
     return problems, len(layers)
 
 
+HISTORY_PREFIXES = ("workspace/history/", "var/lib/catalog-steward/start/files/history/")
+AGENT_PATHS = ("workspace", "opt/ade", "home", "root", "tmp", "logs", "var/lib/catalog-steward", "etc/environment")
+
+
+def scan_container_fs(tag: str, *, host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
+    """Scan what a container of \`tag\` can see under the agent-relevant paths (merged layers)."""
+
+    command = [
+        "docker", "run", "--rm", "--network", "none", "--user", "root", "--entrypoint", "tar", tag,
+        "-C", "/", "--ignore-failed-read", "--exclude=*.duckdb", "-cf", "-", *AGENT_PATHS,
+    ]
+    problems = []
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        assert process.stdout is not None
+        with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
+            for member in archive:
+                name = member.name.lstrip("./")
+                problems += [f"{tag}:{p}" for p in scan_path_name(name, allow_git_under=HISTORY_PREFIXES)]
+                if member.isfile() and member.size <= records._CONTENT_SCAN_LIMIT:
+                    data = archive.extractfile(member).read()
+                    problems += [
+                        f"{tag}:{p}" for p in scan_bytes(name, data, host_markers=host_markers, sealed_hashes=sealed_hashes)
+                    ]
+    if process.returncode not in (0, 2):
+        problems.append(f"{tag}: could not read the container filesystem (tar exit {process.returncode})")
+    return problems
+
+
 def scan_image_metadata(tag: str, *, tokens: list[str], host_markers: list[bytes]) -> list[str]:
     problems = []
     info = _docker_json("image", "inspect", tag)[0]
@@ -833,6 +883,7 @@ def check_root(
     images: bool = False,
     harbor: bool = True,
     platform: str = "linux/arm64",
+    prune: bool = False,
 ) -> CheckReport:
     """Run the release checks on one flat dataset root."""
 
@@ -877,16 +928,44 @@ def check_root(
         if report.harbor_discovered != len(directories):
             report.problems.append(f"harbor discovered {report.harbor_discovered} of {len(directories)} task directories")
     if images and not report.problems:
-        report.problems += scan_images(directories, platform=platform, tokens=tokens, host_markers=host_markers, sealed_hashes=sealed_hashes, report=report)
+        report.problems += scan_images(directories, platform=platform, tokens=tokens, host_markers=host_markers,
+                                       sealed_hashes=sealed_hashes, report=report, prune=prune)
     return report
 
 
+IMAGE_SCAN_CACHE = ARTIFACTS / "harbor_seal" / "image_scans"
+
+
+def scan_project_image(tag: str, *, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
+    """Full layer scan of a project image, cached by image ID.
+
+    The project image is built before any task exists, so a scan with the first root's keys
+    and tokens stands for all roots; content markers still catch any key-shaped file.
+    """
+
+    image_id = _image_id(tag) or ""
+    inputs = records.sha256_of({"host": [m.decode() for m in host_markers], "version": 1})
+    cache = IMAGE_SCAN_CACHE / f"{image_id.removeprefix('sha256:')}.json"
+    if cache.is_file():
+        cached = json.loads(cache.read_text(encoding="utf-8"))
+        if cached.get("inputs") == inputs:
+            return cached["problems"]
+    found, _ = scan_image_layers(tag, skip_layers=0, host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=True)
+    found += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"image": tag, "id": image_id, "inputs": inputs, "problems": found}, indent=2) + "\n", encoding="utf-8")
+    return found
+
+
 def scan_images(
-    directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport
+    directories: list[Path], *, platform: str, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str], report: CheckReport,
+    prune: bool = False,
+    prune_every: int = 4,
 ) -> list[str]:
     problems = []
     base_layers: dict[str, int] = {}
-    for directory in directories:
+    for index, directory in enumerate(directories, start=1):
+        print(f"[{index}/{len(directories)}] {directory.name}", file=sys.stderr, flush=True)
         project = json.loads((directory / "environment" / "public" / "task.json").read_text(encoding="utf-8"))["project"]
         base = project_image(project, platform)
         pinned = (directory / "environment" / "Dockerfile").read_text(encoding="utf-8").splitlines()[0].split()[1]
@@ -894,10 +973,8 @@ def scan_images(
         if pinned_id != _image_id(base) or pinned != pinned_image(project, platform, pinned_id or "x:"):
             problems.append(f"{directory.name}: FROM {pinned} does not resolve to the current {base} ({_image_id(base)})")
         if base not in base_layers:
-            found, count = scan_image_layers(base, skip_layers=0, host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=True)
-            problems += found
-            problems += scan_image_metadata(base, tokens=tokens, host_markers=host_markers)
-            base_layers[base] = count
+            problems += scan_project_image(base, tokens=tokens, host_markers=host_markers, sealed_hashes=sealed_hashes)
+            base_layers[base] = 1
             report.images_scanned += 1
         tag = f"catalog-steward-release-check/{directory.name}:scan"
         result = subprocess.run(
@@ -908,13 +985,78 @@ def scan_images(
             problems.append(f"{directory.name}: docker build exited {result.returncode}")
             continue
         try:
-            found, _ = scan_image_layers(tag, skip_layers=base_layers[base], host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=False)
-            problems += found
+            problems += scan_container_fs(tag, host_markers=host_markers, sealed_hashes=sealed_hashes)
             problems += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
+            report.task_layer_bytes[directory.name] = added_layer_bytes(tag, base)
             report.images_scanned += 1
         finally:
             subprocess.run(["docker", "image", "rm", "-f", tag], check=False, capture_output=True)
+            if prune and (index % prune_every == 0 or index == len(directories)):
+                prune_task_build_cache()
     return problems
+
+
+def _history_sizes(tag: str) -> list[int]:
+    out = subprocess.run(
+        ["docker", "history", "--human=false", "--format", "{{.Size}}", tag], capture_output=True, text=True, check=True
+    ).stdout
+    return [int(size) for size in out.split()]
+
+
+def added_layer_bytes(tag: str, base: str) -> int:
+    """Bytes the task image adds on top of its project image, from \`docker history\`."""
+
+    task, project = _history_sizes(tag), _history_sizes(base)
+    return sum(task[: len(task) - len(project)])
+
+
+TASK_CACHE_MARKERS = ("/tmp/task-build", "COPY public/ /workspace/", "COPY build/project/ /workspace/project/")
+
+
+def _build_cache_records() -> dict[str, dict[str, str]]:
+    out = subprocess.run(["docker", "buildx", "du", "--verbose"], capture_output=True, text=True, check=True).stdout
+    records_by_id = {}
+    for block in out.split("\n\n"):
+        fields = dict(re.findall(r"^(\w[\w ]*):\s*(.*)$", block, re.M))
+        if "ID" in fields:
+            records_by_id[fields["ID"]] = fields
+    return records_by_id
+
+
+def prune_task_build_cache(max_rounds: int = 20) -> int:
+    """Remove reclaimable BuildKit records created by task-image builds of these roots.
+
+    Selects records whose description carries a task-Dockerfile step (or that descend from
+    one) and prunes them leaves-first, since BuildKit keeps a record while a child refers to
+    it. Other build cache on the machine is left alone. Returns the records removed.
+    """
+
+    records_by_id = _build_cache_records()
+    parents = {i: [p.strip() for p in r.get("Parent", "").split(",") if p.strip()] for i, r in records_by_id.items()}
+    memo: dict[str, bool] = {}
+
+    def ours(record_id: str, path: tuple[str, ...] = ()) -> bool:
+        if record_id not in memo:
+            description = records_by_id[record_id].get("Description", "")
+            memo[record_id] = any(m in description for m in TASK_CACHE_MARKERS) or any(
+                p in records_by_id and p not in path and ours(p, path + (record_id,)) for p in parents[record_id]
+            )
+        return memo[record_id]
+
+    selected = {i for i in records_by_id if ours(i)}
+    start = len(selected)
+    for _ in range(max_rounds):
+        referenced = {p for i in selected for p in parents[i]}
+        leaves = [i for i in selected if i not in referenced]
+        if not leaves:
+            break
+        for record_id in leaves:
+            subprocess.run(["docker", "buildx", "prune", "-f", "--filter", f"id={record_id}"], capture_output=True, check=False)
+        remaining = {i for i in selected if i in _build_cache_records()}
+        if remaining == selected:
+            break
+        selected = remaining
+    return start - len(selected)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -937,8 +1079,13 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--images", action="store_true", help="build each task image and scan its layers, env and history")
     check.add_argument("--no-harbor", action="store_true", help="skip Harbor discovery")
     check.add_argument("--platform", default="linux/arm64")
+    check.add_argument("--prune", action="store_true", help="after each scanned task, drop its image and its own build cache")
+    sub.add_parser("prune-cache", help="remove reclaimable build cache created by task-image builds")
     args = parser.parse_args(argv)
 
+    if args.command == "prune-cache":
+        print(json.dumps({"removed_records": prune_task_build_cache()}))
+        return 0
     if args.command == "build":
         projects = args.project or list(res.PROJECTS)
         if args.bank:
@@ -961,9 +1108,11 @@ def main(argv: list[str] | None = None) -> int:
         images=args.images,
         harbor=not args.no_harbor,
         platform=args.platform,
+        prune=args.prune,
     )
     print(json.dumps({"root": report.root, "tasks": len(report.task_ids), "harbor_discovered": report.harbor_discovered,
-                      "images_scanned": report.images_scanned, "problems": report.problems}, indent=2))
+                      "images_scanned": report.images_scanned, "task_layer_bytes": report.task_layer_bytes,
+                      "problems": report.problems}, indent=2))
     return 0 if report.ok else 1
 
 
