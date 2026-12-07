@@ -1,0 +1,1318 @@
+{
+  "assets": {
+    "model.airbnb.daily_agg_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.DATE_SENTIMENT_ID.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 4,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "fdf4b6c01dcdb07a838e7f054d304286b17ef2d54412b2e326de0d7ffced04b4"
+        },
+        "columns.REVIEW_DATE.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 4,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "f0d551b42dad1c0e9180ea9457938edd1bf075f25681b77c5aa716357d7113a0"
+        },
+        "columns.REVIEW_SENTIMENT.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 4,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "ca208e13439ce87a26b0d7892110a1e93f0bf85c31678ddaa597be293424cc79"
+        },
+        "columns.REVIEW_TOTALS.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 4,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "2af7f866607330adb1f33d6578ca85c36fa6a55128e279023ff9e617fca0e01d"
+        },
+        "description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "airbnb_schema_yaml",
+          "line": 4,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "7f7563522d3cb8d6ea7e144ae6ce88099779f6d77e496e942fcf9bd053e27521"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_c79c91f130b9",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "DATE_SENTIMENT_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"daily_agg_reviews\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "DATE_SENTIMENT_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_7faacde8c652",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "82a89ebaa9b5765f2293fb13277e34077e7acd71b02123d9e30cf348132c5047"
+          },
+          "value_sha256": "2cca6ac52e62ef3ef0ac4ee7c0eb244ad514e7c9f1c654129f3b74141ba04b98"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/agg/daily_agg_reviews.sql",
+      "relation": "\"main\".\"daily_agg_reviews\"",
+      "sql_sha256": "82a89ebaa9b5765f2293fb13277e34077e7acd71b02123d9e30cf348132c5047"
+    },
+    "model.airbnb.dim_dates": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_97ef164f5819",
+          "kind": "derived_from_sql",
+          "path": "models/dim/dim_dates.sql",
+          "sql_sha256": "18744bd50d7447bb3470ac41a82205ae4425f971a4aa3ae67966ade27d592907",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "ef268bcd17f567594ffe4104450b997e165c6e861aabcde4acbb4730f0af1b92"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_a50f66da86a5",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "DATE_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"dim_dates\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "DATE_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_97ef164f5819",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "18744bd50d7447bb3470ac41a82205ae4425f971a4aa3ae67966ade27d592907"
+          },
+          "value_sha256": "c88765cac8c4bd44f14e7104bcb3556aade9adfaff3503cea8e5d23573563696"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/dim/dim_dates.sql",
+      "relation": "\"main\".\"dim_dates\"",
+      "sql_sha256": "18744bd50d7447bb3470ac41a82205ae4425f971a4aa3ae67966ade27d592907"
+    },
+    "model.airbnb.dim_hosts": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.HOST_ID.not_null": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/dim/dim.yml",
+          "test_unique_id": "test.airbnb.not_null_dim_hosts_HOST_ID.064a54a113",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.HOST_ID.unique": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/dim/dim.yml",
+          "test_unique_id": "test.airbnb.unique_dim_hosts_HOST_ID.146f4aa441",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_5c7b57c6e731",
+          "kind": "derived_from_sql",
+          "path": "models/dim/dim_hosts.sql",
+          "sql_sha256": "ae26bd8732dfc59ef14a0bea2bb6098d5fcf4626c4b65026cc9c2ccff365a3d0",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "eec803743f8b94b607ec1d8bc1be8d20ee4c3a550e227f4d19188c781eba3849"
+        },
+        "grain": {
+          "declared_tests": [
+            {
+              "status": "pass",
+              "test_unique_id": "test.airbnb.unique_dim_hosts_HOST_ID.146f4aa441"
+            }
+          ],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_1c8aa0385f09",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "HOST_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"dim_hosts\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql+dbt_test",
+          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "HOST_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_5c7b57c6e731",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "ae26bd8732dfc59ef14a0bea2bb6098d5fcf4626c4b65026cc9c2ccff365a3d0"
+          },
+          "value_sha256": "3254a113cced9bc1b6c6a5cc4279685aee1514f66b8c592d847000127535a808"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/dim/dim_hosts.sql",
+      "relation": "\"main\".\"dim_hosts\"",
+      "sql_sha256": "ae26bd8732dfc59ef14a0bea2bb6098d5fcf4626c4b65026cc9c2ccff365a3d0"
+    },
+    "model.airbnb.dim_listings": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.LISTING_ID.not_null": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/dim/dim.yml",
+          "test_unique_id": "test.airbnb.not_null_dim_listings_LISTING_ID.d4fbb106c0",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.LISTING_ID.unique": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/dim/dim.yml",
+          "test_unique_id": "test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_c770e34c8056",
+          "kind": "derived_from_sql",
+          "path": "models/dim/dim_listings.sql",
+          "sql_sha256": "f21aad04e4d1e609e6acd965e9ee68ddc2984b9248a2a107e8a1ae503d868ba7",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "2e73a7ea60419d2610cd9d97c9b8d1577e8a1a59279824209a72dc585984206d"
+        },
+        "grain": {
+          "declared_tests": [
+            {
+              "status": "pass",
+              "test_unique_id": "test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e"
+            }
+          ],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_be0f26479724",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "LISTING_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"dim_listings\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql+dbt_test",
+          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "LISTING_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_c770e34c8056",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "f21aad04e4d1e609e6acd965e9ee68ddc2984b9248a2a107e8a1ae503d868ba7"
+          },
+          "value_sha256": "92180839b935667bbfa71324a52b134bd7b042cadc53da7ccd616a534a7e9795"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/dim/dim_listings.sql",
+      "relation": "\"main\".\"dim_listings\"",
+      "sql_sha256": "f21aad04e4d1e609e6acd965e9ee68ddc2984b9248a2a107e8a1ae503d868ba7"
+    },
+    "model.airbnb.dim_listings_hosts": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.CREATED_AT.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "35f2cbd29370d46a9765235ee6b24db4abce777f710186134430c531a3941d8b"
+        },
+        "columns.HOST_ID.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "8f526a37c8bb7a77e4cfb1865daada84c5c2280f6df039287510f8145c35e1d9"
+        },
+        "columns.HOST_NAME.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "c6c9587d1c2d8fb654bfd2b3ffc628e317b2d4522b7d06d6720b6ee23bde5333"
+        },
+        "columns.IS_SUPERHOST.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "72e775959e7eceea88c4ff1902afc556f2dfbd037f7888405a1fdd82194dd5ca"
+        },
+        "columns.LISTING_HOST_ID.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "da4bbb5553d56836b46b93dc4141ef1da2d1f079ef68382cdc779996995a57ee"
+        },
+        "columns.LISTING_ID.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "c5959ffc25ef93ba212c04736610acee81a87d243a46ec4f7c33896a70d004bd"
+        },
+        "columns.LISTING_NAME.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "8258c365ff2b575abeb0e3334e96a352532d2f8b11f9005f3c19240a06ba51ba"
+        },
+        "columns.PRICE.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "1ce625373ec819bdfc904b51435c894a2eba56081ca5f7326319a00880d65012"
+        },
+        "columns.ROOM_TYPE.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "40074837a071eee6dd08a263ad6e9544c2549b0daeb71736d30ce53bb9cc1e42"
+        },
+        "columns.UPDATED_AT.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "2a73a1fec3df2c5aeded2daf299012e5435f00569cd592effa41ef846001552a"
+        },
+        "columns.minimum_nights.description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "8ca0228870c81243103f21b2e21e3f418e618ad876efb0003b2e3343a76c804e"
+        },
+        "description": {
+          "file_sha256": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+          "kind": "airbnb_schema_yaml",
+          "line": 21,
+          "path": "models/dim/dim.yml",
+          "transform": "rstrip",
+          "value_sha256": "70d45af90b10df435ccc4be039d3c111545b84d12bf8c7f09028feed77d8307b"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_dedfad5aa378",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "LISTING_HOST_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"dim_listings_hosts\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "LISTING_HOST_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_0a04e5c4fa79",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "f2210593572a35efef96a566b83ac4e1d8df97efdc68f0c6c80023c216c3d02d"
+          },
+          "value_sha256": "49b4e684240643c28459e0f127fe73ef6c843c3ccb4fe9e5ce12d600c96108d5"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/dim/dim_listings_hosts.sql",
+      "relation": "\"main\".\"dim_listings_hosts\"",
+      "sql_sha256": "f2210593572a35efef96a566b83ac4e1d8df97efdc68f0c6c80023c216c3d02d"
+    },
+    "model.airbnb.fct_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.LISTING_ID.not_null": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/schema.yml",
+          "test_unique_id": "test.airbnb.not_null_fct_reviews_LISTING_ID.6def23a63d",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.REVIEW_SENTIMENT.accepted_values": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/schema.yml",
+          "test_unique_id": "test.airbnb.accepted_values_fct_reviews_REVIEW_SENTIMENT__positive__negative__neutral.ed56924b6c",
+          "value_sha256": "e9714f753363ac8af8c1250473f7568e52671189d247ce5fee31b07f2277a798"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_811161af9693",
+          "kind": "derived_from_sql",
+          "path": "models/fact/fct_reviews.sql",
+          "sql_sha256": "9d274af7fbfbe0f842576f85d2801cbfc36bf9629dc0a4bc87aaa3fb194480b1",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "c325bca52552ce10ce3c666a6ca3995611f579c60eae834187aa5a19c834698d"
+        },
+        "grain": {
+          "kind": "explicit_unknown",
+          "note": "the SQL does not imply a key",
+          "sql": {
+            "basis": "parent_grain_unknown",
+            "candidate": null,
+            "facts_evidence_id": "ev_parsed_sql_facts_811161af9693",
+            "scopes_followed": [
+              "final",
+              "src_reviews_cte",
+              "model.airbnb.src_reviews"
+            ],
+            "sql_sha256": "9d274af7fbfbe0f842576f85d2801cbfc36bf9629dc0a4bc87aaa3fb194480b1"
+          },
+          "value_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/fact/fct_reviews.sql",
+      "relation": "\"main\".\"fct_reviews\"",
+      "sql_sha256": "9d274af7fbfbe0f842576f85d2801cbfc36bf9629dc0a4bc87aaa3fb194480b1"
+    },
+    "model.airbnb.mom_agg_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.AGGREGATION_DATE.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "c959f6b1800b84273c1a26368e6d8dae04db64c1e9643159b82a4faa4bb58954"
+        },
+        "columns.DATE_SENTIMENT_ID.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "781adc39a7ea0110928e0015ab3c030798217e6cc65b06b9824dc797d21833da"
+        },
+        "columns.MOM.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "1cad41c0ea8d3b90f7d8cba710c1840eacf48f21e49bbb39df9f6c699b14b120"
+        },
+        "columns.REVIEW_SENTIMENT.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "ca208e13439ce87a26b0d7892110a1e93f0bf85c31678ddaa597be293424cc79"
+        },
+        "columns.REVIEW_TOTALS.description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "eab3ac27a66298259cba63ee2abc6a18dadb9614be4a4cf1960cdd378a4c6cf6"
+        },
+        "description": {
+          "file_sha256": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+          "kind": "airbnb_schema_yaml",
+          "line": 22,
+          "path": "models/agg/agg.yml",
+          "transform": "rstrip",
+          "value_sha256": "1e02bbfb15cb00c4e0c25c14760cbc26ba99f2129a3f58265cb9936fa8cc191f"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_da74623ed32b",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "DATE_SENTIMENT_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"mom_agg_reviews\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "DATE_SENTIMENT_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_074d5a23e2e0",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "b681b2875b9aa18810f975d05307bd045c2f43fae7dee4b93a9e238aa405b3aa"
+          },
+          "value_sha256": "2cca6ac52e62ef3ef0ac4ee7c0eb244ad514e7c9f1c654129f3b74141ba04b98"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/agg/mom_agg_reviews.sql",
+      "relation": "\"main\".\"mom_agg_reviews\"",
+      "sql_sha256": "b681b2875b9aa18810f975d05307bd045c2f43fae7dee4b93a9e238aa405b3aa"
+    },
+    "model.airbnb.monthly_agg_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.DATE_SENTIMENT_ID.not_null": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.not_null_monthly_agg_reviews_DATE_SENTIMENT_ID.4277fa8645",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.DATE_SENTIMENT_ID.unique": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.unique_monthly_agg_reviews_DATE_SENTIMENT_ID.1b0a7e4543",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.REVIEW_SENTIMENT.accepted_values": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.accepted_values_monthly_agg_reviews_REVIEW_SENTIMENT__positive__negative__neutral.81619a5f63",
+          "value_sha256": "e9714f753363ac8af8c1250473f7568e52671189d247ce5fee31b07f2277a798"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_1da29c869e7f",
+          "kind": "derived_from_sql",
+          "path": "models/agg/monthly_agg_reviews.sql",
+          "sql_sha256": "766094a6debb045dbacbde38b4c96af9f52996eab3f8e1dd3636be239c5e645e",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "c777e5debc5226f98c026cdcdf739c0ddfb2c7d0a651eb65dfad79b2ef44951e"
+        },
+        "grain": {
+          "declared_tests": [
+            {
+              "status": "pass",
+              "test_unique_id": "test.airbnb.unique_monthly_agg_reviews_DATE_SENTIMENT_ID.1b0a7e4543"
+            }
+          ],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_b1acfcb8431a",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "DATE_SENTIMENT_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"monthly_agg_reviews\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 398,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "DATE_SENTIMENT_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_1da29c869e7f",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "766094a6debb045dbacbde38b4c96af9f52996eab3f8e1dd3636be239c5e645e"
+          },
+          "value_sha256": "2cca6ac52e62ef3ef0ac4ee7c0eb244ad514e7c9f1c654129f3b74141ba04b98"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/agg/monthly_agg_reviews.sql",
+      "relation": "\"main\".\"monthly_agg_reviews\"",
+      "sql_sha256": "766094a6debb045dbacbde38b4c96af9f52996eab3f8e1dd3636be239c5e645e"
+    },
+    "model.airbnb.src_hosts": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_4dd09fe7a0ec",
+          "kind": "derived_from_sql",
+          "path": "models/source/src_hosts.sql",
+          "sql_sha256": "05fa20b51744aea2543b2bb0ed8f7f1a62977650334f0a9dd910acd33f998bdf",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "379f493b17061ac4dd24dcbc57b1ac4bd4ac4803ef9a6814b2bb76d738650376"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_9079e4406abc",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "HOST_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"src_hosts\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "HOST_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_4dd09fe7a0ec",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "05fa20b51744aea2543b2bb0ed8f7f1a62977650334f0a9dd910acd33f998bdf"
+          },
+          "value_sha256": "3254a113cced9bc1b6c6a5cc4279685aee1514f66b8c592d847000127535a808"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/source/src_hosts.sql",
+      "relation": "\"main\".\"src_hosts\"",
+      "sql_sha256": "05fa20b51744aea2543b2bb0ed8f7f1a62977650334f0a9dd910acd33f998bdf"
+    },
+    "model.airbnb.src_listings": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_fdf5075625be",
+          "kind": "derived_from_sql",
+          "path": "models/source/src_listings.sql",
+          "sql_sha256": "f93b1374c109c7699053bb9fbaf84e9ac47c60d403f43e6449ed541923ffcee7",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "4ef69058b787c254169bdb75077c727b206ab143d4930f26a38745f4de22f9f8"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_60a11b934336",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "LISTING_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"src_listings\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql",
+          "note": "probe truncated without a counterexample; uniqueness is supported by SQL but not established by data",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "LISTING_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_fdf5075625be",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "f93b1374c109c7699053bb9fbaf84e9ac47c60d403f43e6449ed541923ffcee7"
+          },
+          "value_sha256": "92180839b935667bbfa71324a52b134bd7b042cadc53da7ccd616a534a7e9795"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/source/src_listings.sql",
+      "relation": "\"main\".\"src_listings\"",
+      "sql_sha256": "f93b1374c109c7699053bb9fbaf84e9ac47c60d403f43e6449ed541923ffcee7"
+    },
+    "model.airbnb.src_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_4b5b87b7a937",
+          "kind": "derived_from_sql",
+          "path": "models/source/src_reviews.sql",
+          "sql_sha256": "6ced87b16983c44de75ff4af396ec4a477cf27939e69a4ba1220b0e20588b367",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "e26b6cd77c1a009a7e3215e38ee664e7bf2d816b2c76adcc12b197db0341feab"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 97,
+            "evidence_id": "ev_bounded_uniqueness_probe_fb07af3a2f96",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "LISTING_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"src_reviews\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "violated"
+          },
+          "kind": "explicit_unknown",
+          "note": "the SQL-implied key is contradicted by the bounded probe",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "LISTING_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_4b5b87b7a937",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "6ced87b16983c44de75ff4af396ec4a477cf27939e69a4ba1220b0e20588b367"
+          },
+          "value_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/source/src_reviews.sql",
+      "relation": "\"main\".\"src_reviews\"",
+      "sql_sha256": "6ced87b16983c44de75ff4af396ec4a477cf27939e69a4ba1220b0e20588b367"
+    },
+    "model.airbnb.wow_agg_reviews": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.DATE_SENTIMENT_ID.not_null": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.not_null_wow_agg_reviews_DATE_SENTIMENT_ID.a93007c401",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.DATE_SENTIMENT_ID.unique": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.unique_wow_agg_reviews_DATE_SENTIMENT_ID.a14d544916",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.REVIEW_SENTIMENT.accepted_values": {
+          "build_status": "pass",
+          "failures": null,
+          "kind": "dbt_schema_test",
+          "path": "models/agg/agg.yml",
+          "test_unique_id": "test.airbnb.accepted_values_wow_agg_reviews_REVIEW_SENTIMENT__positive__negative__neutral.6fce01a3ce",
+          "value_sha256": "e9714f753363ac8af8c1250473f7568e52671189d247ce5fee31b07f2277a798"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_22f1dae690f5",
+          "kind": "derived_from_sql",
+          "path": "models/agg/wow_agg_reviews.sql",
+          "sql_sha256": "d4dc213744f7635a38f4ac06bc046edc2f9d10c464745256d2153230bf89df1a",
+          "text_source": "experiments/ade_suite/catalogs/airbnb/descriptions.yaml",
+          "value_sha256": "59ad3012cfba1e46bfeb9a33010edebf88d3943421c9b14bcfb97ecaf0d75389"
+        },
+        "grain": {
+          "declared_tests": [
+            {
+              "status": "pass",
+              "test_unique_id": "test.airbnb.unique_wow_agg_reviews_DATE_SENTIMENT_ID.a14d544916"
+            }
+          ],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_cab86559fff6",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "DATE_SENTIMENT_ID"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"wow_agg_reviews\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 10000,
+            "truncated": true,
+            "verdict": "inconclusive_truncated"
+          },
+          "kind": "derived_from_sql+dbt_test",
+          "note": "probe truncated; a declared unique test passed on the full relation at build",
+          "sql": {
+            "basis": "dbt_config_unique_key",
+            "candidate": [
+              "DATE_SENTIMENT_ID"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_22f1dae690f5",
+            "scopes_followed": [
+              "config"
+            ],
+            "sql_sha256": "d4dc213744f7635a38f4ac06bc046edc2f9d10c464745256d2153230bf89df1a"
+          },
+          "value_sha256": "2cca6ac52e62ef3ef0ac4ee7c0eb244ad514e7c9f1c654129f3b74141ba04b98"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/agg/wow_agg_reviews.sql",
+      "relation": "\"main\".\"wow_agg_reviews\"",
+      "sql_sha256": "d4dc213744f7635a38f4ac06bc046edc2f9d10c464745256d2153230bf89df1a"
+    }
+  },
+  "catalog_sha256": "c87d0799b58da06ddd51345efd519c56a6141446d73c24090cce0d03223c9b70",
+  "generator": "catalog_steward.ade.catalog",
+  "inputs": {
+    "ade_bench_commit": "c305600ebf17e7e7c4550bd401b6ddb530beb7c8",
+    "dbt_version": "1.12.6",
+    "duckdb_version": "1.5.6",
+    "frozen_now": "2021-10-23 00:00:00",
+    "manifest_nodes_sha256": "87844db19865bec064d3f692b3e1086c836ac3d3a42c88a8e733e34dc8ed0888",
+    "mode": "full_refresh",
+    "raw_database_sha256": "29b83129330bedb5d81a0de76868615f96b90e6373ebc68bfba6d3202ed174ab",
+    "timezone": "UTC",
+    "warehouse_content_digest": "2d2184ce8f95bc12c10201b5c203667df700e032e4abd48960abf0248bfc9c79"
+  },
+  "project": "airbnb",
+  "version": "1.0"
+}
