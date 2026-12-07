@@ -8,6 +8,8 @@ exercised. The backend used is recorded in the harness record.
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -104,7 +106,16 @@ def _save_transcript(run: StewardRun, trusted_dir: Path) -> None:
     )
 
 
+def _tool_path() -> None:
+    """Harbor starts agents with a minimal PATH; the steward's dbt lives beside this interpreter."""
+
+    bin_dir = str(Path(sys.executable).parent)
+    if bin_dir not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = os.pathsep.join([bin_dir, os.environ.get("PATH", "")])
+
+
 def run_steward(*, workspace: Path, task: dict[str, Any], arm: str, model, writer, bridge, trusted_dir: Path, legacy_max_turns: int) -> dict[str, Any]:
+    _tool_path()
     try:
         from catalog_steward.steward import run_steward_arm  # type: ignore[attr-defined]
     except ImportError:

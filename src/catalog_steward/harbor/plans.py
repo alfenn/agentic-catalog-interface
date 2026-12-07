@@ -126,6 +126,16 @@ def _field(action: dict[str, Any]) -> str | None:
     return field if isinstance(field, str) else None
 
 
+LEGACY_DEFAULT_FIELD = {
+    "sql_metadata_drift": "description",
+    "grain_or_join_drift": "grain",
+    "lifecycle_drift": "lifecycle",
+    "missing_required_metadata": "description",
+    "unsupported_reliability_claim": "description",
+}
+"""v1 plans carry no finding field for propose/report; final plan v2 requires one. Legacy fallback only."""
+
+
 def from_steward_v1(plan: dict[str, Any], evidence_facts: dict[str, str], scope: list[str]) -> dict[str, Any]:
     """Convert a legacy steward plan (design/steward_plan.schema.json) to final plan v2."""
 
@@ -136,7 +146,7 @@ def from_steward_v1(plan: dict[str, Any], evidence_facts: dict[str, str], scope:
             {
                 "issue_type": finding["issue_type"],
                 "asset": resolve_asset(finding["asset"], scope),
-                "field": _field(action),
+                "field": _field(action) or LEGACY_DEFAULT_FIELD.get(finding["issue_type"], "description"),
                 "claim": finding["claim"],
                 "impact": finding["impact"],
                 "confidence": finding["confidence"],
@@ -171,7 +181,7 @@ def from_codex_v1(plan: dict[str, Any], scope: list[str]) -> dict[str, Any]:
             {
                 "issue_type": finding["issue_type"],
                 "asset": resolve_asset(finding["asset"], scope),
-                "field": _field(action),
+                "field": _field(action) or LEGACY_DEFAULT_FIELD.get(finding["issue_type"], "description"),
                 "claim": finding["claim"],
                 "impact": finding["impact"],
                 "confidence": finding["confidence"],

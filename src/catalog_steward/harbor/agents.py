@@ -15,7 +15,9 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
+import tarfile
 import tempfile
 import threading
 import time
@@ -99,6 +101,37 @@ class ControlledWriter:
         return {**verdict, "outcome": outcome}
 
 
+_EVIDENCE_TOKEN = re.compile(r"@evidence:([a-z_]+):([A-Za-z0-9_.]*)")
+
+
+def _resolving_reply(entry: str) -> Callable[[list[dict[str, str]]], str]:
+    """Scripted reply whose ``@evidence:<kind>:<asset>`` tokens resolve to evidence IDs from the prompt."""
+
+    def reply(messages: list[dict[str, str]]) -> str:
+        found = set(re.findall(r'"(ev_[a-z_]+_[0-9a-f]{12})"', "\n".join(m["content"] for m in messages)))
+
+        def resolve(match: re.Match[str]) -> str:
+            kind, asset = match.group(1), match.group(2)
+            for message in messages:
+                for item in _evidence_items(message["content"]):
+                    if item.get("kind") == kind and (not asset or item.get("asset") == asset) and item["id"] in found:
+                        return item["id"]
+            return f"ev_unresolved_{kind}"
+
+        return _EVIDENCE_TOKEN.sub(resolve, entry)
+
+    return reply
+
+
+def _evidence_items(content: str) -> list[dict[str, Any]]:
+    start = content.find("{")
+    try:
+        payload = json.loads(content[start:]) if start >= 0 else {}
+    except json.JSONDecodeError:
+        return []
+    return [item for item in payload.get("evidence", []) if isinstance(item, dict) and "id" in item]
+
+
 def _bool(value: Any) -> bool:
     return str(value).lower() in {"1", "true", "yes"}
 
@@ -151,6 +184,25 @@ class HarnessAgent(BaseAgent):
             "replicate": self.replicate,
             "attempt": self.attempt,
         }
+
+    async def _download_workspace(self, environment: BaseEnvironment, scratch: Path) -> Path:
+        """Copy the public workspace to host scratch (read-only for the container; writable host copy)."""
+
+        archive = f"/tmp/b5-workspace-{os.getpid()}-{id(self)}.tar"
+        result = await environment.exec(
+            f"tar -C {paths.WORKSPACE} --mode=u+rwX -cf {archive} . && chmod 0644 {archive}", user="root"
+        )
+        if result.return_code != 0:
+            raise RuntimeError(f"workspace archive failed: {result.stderr or result.stdout}")
+        local = scratch / "workspace.tar"
+        await environment.download_file(archive, local)
+        await environment.exec(f"rm -f {archive}", user="root")
+        workspace = scratch / "workspace"
+        workspace.mkdir()
+        with tarfile.open(local) as handle:
+            handle.extractall(workspace, filter="data")
+        local.unlink()
+        return workspace
 
     async def _deliver_plan(self, environment: BaseEnvironment, plan: dict[str, Any]) -> None:
         local = self.logs_dir / "plan.json"
@@ -278,7 +330,9 @@ class StewardAgent(HarnessAgent):
         if self.script:
             from catalog_steward.llm import ScriptedLM
 
-            return ScriptedLM(json.loads(Path(self.script).read_text(encoding="utf-8")))
+            return ScriptedLM(
+                [_resolving_reply(entry) for entry in json.loads(Path(self.script).read_text(encoding="utf-8"))]
+            )
         from catalog_steward.llm import LM
 
         return LM(
@@ -293,12 +347,7 @@ class StewardAgent(HarnessAgent):
     async def act(self, task, environment, scratch, audit, context):
         from catalog_steward.harbor.steward_bridge import run_steward
 
-        workspace = scratch / "workspace"
-        await environment.download_dir(str(paths.WORKSPACE), workspace)
-        for root, dirs, files in os.walk(workspace):
-            for name in dirs + files:
-                os.chmod(os.path.join(root, name), 0o755 if name in dirs else 0o644)
-        os.chmod(workspace, 0o755)
+        workspace = await self._download_workspace(environment, scratch)
         bridge = Bridge(environment, asyncio.get_running_loop(), self.stop)
         writer = ControlledWriter(mode=task["mode"], scope=list(task["scope"]), audit=audit, stop=self.stop)
         model = self._chat_model()
@@ -328,3 +377,42 @@ class StewardAgent(HarnessAgent):
             self.harness["failure_status"] = outcome.get("status", "invalid_final")
             self.harness["error"] = outcome.get("error")
         return outcome.get("plan")
+
+
+class ComparatorAgent(HarnessAgent):
+    """Deterministic arm (``arm=ci-rules|gx-only``): the E package's CLI on a host copy of the workspace.
+
+    Read-only: it never uploads anything except the final plan. Zero model calls.
+    """
+
+    def __init__(self, logs_dir: Path, model_name: str | None = None, *, arm: str = "ci-rules", **kwargs: Any):
+        if arm not in {"ci-rules", "gx-only"}:
+            raise ValueError(f"unknown deterministic arm {arm!r}")
+        kwargs.setdefault("condition", arm)
+        super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
+        self.arm = arm
+        self.ACTOR = "ci" if arm == "ci-rules" else "gx"
+
+    @staticmethod
+    def name() -> str:
+        return "catalog-comparator"
+
+    async def act(self, task, environment, scratch, audit, context):
+        import sys
+
+        workspace = await self._download_workspace(environment, scratch)
+        out = scratch / "comparator"
+        command = [sys.executable, "-m", "catalog_steward.comparators", self.arm, "--workspace", str(workspace), "--out", str(out)]
+        process = await asyncio.create_subprocess_exec(
+            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, "TZ": "UTC"}
+        )
+        output, _ = await process.communicate()
+        (self.trusted_dir / "comparator.log").write_bytes(output[-200_000:])
+        for name in ("trace.jsonl", "report.json", "checks.json"):
+            if (out / name).is_file():
+                shutil.copyfile(out / name, self.trusted_dir / f"comparator_{name}")
+        self.harness.update(arm=self.arm, model=None, effort=None, usage={"llm_calls": 0}, returncode=process.returncode)
+        context.metadata = {"condition": self.condition, "arm": self.arm, "llm_calls": 0}
+        if process.returncode not in (0, 1) or not (out / "plan.json").is_file():
+            raise RuntimeError(f"{self.arm} runner failed with exit code {process.returncode}")
+        return json.loads((out / "plan.json").read_text(encoding="utf-8"))

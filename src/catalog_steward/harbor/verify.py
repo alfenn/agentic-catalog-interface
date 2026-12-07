@@ -22,6 +22,10 @@ from catalog_steward.harbor.grade import BUNDLE_FILES, BundleError, grade_bundle
 from catalog_steward.harbor.policy import policy_source
 
 
+class HarnessInfraError(RuntimeError):
+    """The trusted host harness failed (not the agent): never scored."""
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -93,6 +97,10 @@ def run(args: argparse.Namespace) -> int:
             plan=Path(args.plan),
             trusted=Path(args.trusted),
         )
+        harness_path = bundle / BUNDLE_FILES["harness"]
+        harness = json.loads(harness_path.read_text(encoding="utf-8")) if harness_path.is_file() else {}
+        if harness.get("status") == "infra_error":
+            raise HarnessInfraError(f"agent harness reported an infrastructure error: {harness.get('error')}")
         key = json.loads(Path(args.key).read_text(encoding="utf-8"))
         grade = grade_bundle(bundle, key)
     except Exception as exc:

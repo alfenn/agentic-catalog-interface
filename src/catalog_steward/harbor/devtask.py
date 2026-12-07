@@ -47,8 +47,8 @@ VERIFIER_DOCKERFILE = """\
 FROM {project_image}
 COPY requirements.txt /opt/catalog-steward/requirements.txt
 RUN pip install --no-cache-dir -r /opt/catalog-steward/requirements.txt
-COPY {wheel} /opt/catalog-steward/
-RUN pip install --no-cache-dir --no-deps /opt/catalog-steward/{wheel}
+COPY repo/ /opt/catalog-steward/repo/
+ENV PYTHONPATH=/opt/catalog-steward/repo/src
 """
 
 ENV_DOCKERFILE = """\
@@ -236,9 +236,9 @@ def build_images(*, project: bool = True, verifier: bool = True) -> None:
         if verifier:
             context = root / "verifier"
             context.mkdir()
-            subprocess.run(
-                ["uv", "build", "--wheel", "--out-dir", str(context)], cwd=REPO_ROOT, check=True, capture_output=True
-            )
+            repo = context / "repo"
+            for name in ("src", "design"):
+                shutil.copytree(REPO_ROOT / name, repo / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             requirements = subprocess.run(
                 ["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-hashes", "--format", "requirements-txt"],
                 cwd=REPO_ROOT,
@@ -247,10 +247,7 @@ def build_images(*, project: bool = True, verifier: bool = True) -> None:
                 text=True,
             ).stdout
             (context / "requirements.txt").write_text(requirements, encoding="utf-8")
-            wheel = next(context.glob("*.whl")).name
-            (context / "Dockerfile").write_text(
-                VERIFIER_DOCKERFILE.format(project_image=PROJECT_IMAGE, wheel=wheel), encoding="utf-8"
-            )
+            (context / "Dockerfile").write_text(VERIFIER_DOCKERFILE.format(project_image=PROJECT_IMAGE), encoding="utf-8")
             _docker_build(VERIFIER_IMAGE, context)
 
 

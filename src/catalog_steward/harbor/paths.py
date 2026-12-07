@@ -40,7 +40,7 @@ COLLECT_COMMAND = (
     "find . \\( -type f -o -type l \\) -print0 | LC_ALL=C sort -z | xargs -0r sha256sum > {post}/{manifest} && "
     "find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {post}/{stat} && "
     "tar -C {ws} --exclude=project/target --exclude=project/logs --exclude=project/dbt_packages -cf - project "
-    "| tar -C {post} -xf -"
+    "| tar -C {post} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX {post}"
 ).format(post=POST, ws=WORKSPACE, manifest=POST_MANIFEST_NAME, stat=POST_STAT_NAME)
 """Collect hook run as root in the agent container after the agent phase: hash every workspace file
 (including the warehouse) and copy the project tree to a root-only directory the agent user cannot write."""
