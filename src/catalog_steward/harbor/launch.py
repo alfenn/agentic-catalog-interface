@@ -133,6 +133,27 @@ def _key_meta(task_dir: Path) -> tuple[str, str]:
     return str(key.get("task_revision", "1")), records.input_hash(task_dir / "environment")
 
 
+def remove_trial_docker(trial_names: list[str], docker: str = "docker") -> dict[str, int]:
+    """Remove any per-trial containers and env/verifier images Harbor left behind (shared images stay)."""
+
+    prefixes = tuple(name.lower() + "__" for name in trial_names)
+    removed = {"containers": 0, "images": 0}
+    if not prefixes:
+        return removed
+
+    def listing(*args: str) -> list[str]:
+        result = subprocess.run([docker, *args], capture_output=True, text=True, check=False)
+        return result.stdout.split() if result.returncode == 0 else []
+
+    containers = [name for name in listing("ps", "-a", "--format", "{{.Names}}") if name.lower().startswith(prefixes)]
+    images = [ref for ref in listing("images", "--format", "{{.Repository}}:{{.Tag}}") if ref.lower().startswith(prefixes)]
+    if containers and subprocess.run([docker, "rm", "-f", *containers], capture_output=True, check=False).returncode == 0:
+        removed["containers"] = len(containers)
+    if images and subprocess.run([docker, "image", "rm", "-f", *images], capture_output=True, check=False).returncode == 0:
+        removed["images"] = len(images)
+    return removed
+
+
 class Launcher:
     def __init__(self, out: Path, *, overlay: Path | None, harbor: str, extra_args: list[str],
                  budget: AttemptBudget | None = None, reservation_usd: float | None = None,
@@ -177,6 +198,7 @@ class Launcher:
         process = subprocess.run(command, capture_output=True, text=True, cwd=self.out, env=env, check=False)
         (self.out / "jobs" / f"{job}.log").write_text(process.stdout[-50_000:] + process.stderr[-50_000:], encoding="utf-8")
         trials = [path for path in job_dir.glob("*__*") if path.is_dir()] if job_dir.is_dir() else []
+        removed = remove_trial_docker([path.name for path in trials])
         record: dict[str, Any]
         if len(trials) != 1:
             run_key = records.run_key(
@@ -206,7 +228,7 @@ class Launcher:
         disk = sum(path.stat().st_size for path in job_dir.rglob("*") if path.is_file()) if job_dir.is_dir() else 0
         row = {"event": "end", "slot": slot.name, "attempt": attempt, "status": record["status"], "reward": record.get("reward"),
                "run_id": record.get("run_id"), "retry_of": retry_of, "wall_sec": round(time.time() - started, 1),
-               "disk_bytes": disk, "harbor_exit": process.returncode, "replay_match": (replay or {}).get("match"),
+               "disk_bytes": disk, "docker_removed": removed, "harbor_exit": process.returncode, "replay_match": (replay or {}).get("match"),
                "usage": record.get("usage"), "error": record.get("error")}
         self.log(row)
         return row

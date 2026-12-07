@@ -441,3 +441,21 @@ def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, mo
     assert account["failed"] == account["infra_exhausted"] == 0
     second = MatrixBudget(database, cap_usd=1)
     assert not second.reserve("another-launch", slot.condition, .1)
+
+
+def test_launcher_removes_only_the_trials_own_docker_leftovers(tmp_path):
+    log = tmp_path / "docker.log"
+    fake = tmp_path / "docker"
+    fake.write_text(f"""#!/bin/sh
+echo "$@" >> {log}
+case "$1" in
+  ps) printf 't_abc__x1y2__env-main-1\\nother-container\\n' ;;
+  images) printf 't_abc__x1y2__env-main:latest\\ncatalog-steward-ade/airbnb:1-arm64\\nt_abc__x1y2__verifier__trial-main:latest\\n' ;;
+esac
+""")
+    fake.chmod(0o755)
+    removed = launch.remove_trial_docker(["t_abc__X1y2"], docker=str(fake))
+    assert removed == {"containers": 1, "images": 2}
+    calls = log.read_text().splitlines()
+    assert "rm -f t_abc__x1y2__env-main-1" in calls
+    assert "image rm -f t_abc__x1y2__env-main:latest t_abc__x1y2__verifier__trial-main:latest" in calls
