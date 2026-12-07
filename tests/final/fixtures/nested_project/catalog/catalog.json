@@ -1,0 +1,61 @@
+{
+  "version": "2.0",
+  "project": "nested_fixture",
+  "assets": [
+    {
+      "unique_id": "model.nested_fixture.fct_daily_orders",
+      "name": "fct_daily_orders",
+      "type": "model",
+      "description": "Completed-order revenue at one row per order date.",
+      "owner": "unknown",
+      "lifecycle": "active",
+      "canonical": true,
+      "replaced_by": null,
+      "replaces": null,
+      "grain": [
+        "order_date"
+      ],
+      "columns": {}
+    },
+    {
+      "unique_id": "model.nested_fixture.stg_order_lines",
+      "name": "stg_order_lines",
+      "type": "model",
+      "description": "One row per order line.",
+      "owner": "unknown",
+      "lifecycle": "active",
+      "canonical": true,
+      "replaced_by": null,
+      "replaces": null,
+      "grain": [
+        "order_id",
+        "line_no"
+      ],
+      "columns": {}
+    },
+    {
+      "unique_id": "model.nested_fixture.stg_orders",
+      "name": "stg_orders",
+      "type": "model",
+      "description": "One row per source order, all statuses.",
+      "owner": "data-platform",
+      "lifecycle": "active",
+      "canonical": true,
+      "replaced_by": null,
+      "replaces": null,
+      "grain": [
+        "order_id"
+      ],
+      "columns": {
+        "order_id": {
+          "description": "Source order identifier.",
+          "claims": {
+            "not_null": true,
+            "unique": true,
+            "accepted_values": null
+          }
+        }
+      }
+    }
+  ]
+}

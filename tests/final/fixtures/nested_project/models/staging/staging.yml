@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: One row per source order, all statuses.
+    columns:
+      - name: order_id
+        description: Source order identifier.
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'refunded', 'cancelled']
+              config:
+                severity: warn
