@@ -187,3 +187,12 @@ def test_harbor_discovers_packed_tasks(packed):
     _, held, dev, _ = packed
     assert hp.harbor_discover(held) == 2
     assert hp.harbor_discover(dev) == 1
+
+
+def test_missing_catalog_defaults_to_audited_base_catalog(tmp_path: Path):
+    task = hp.BankTask(**{**vars(_task(tmp_path, 4, "remediation", family="clean")), "catalog": None})
+    held = tmp_path / "harbor"
+    hp.pack([task], held_out_root=held, dev_root=tmp_path / "dev", seal_path=tmp_path / "s.json", image_ids={PROJECT: FAKE_IMAGE_ID})
+    written = held / PROJECT / task.task_id / "environment" / "build" / "project" / "catalog" / "catalog.json"
+    assert json.loads(written.read_text()) == hp.base_catalog(PROJECT)
+    assert hp.check_root(held / PROJECT, expected=1, harbor=False).problems == []

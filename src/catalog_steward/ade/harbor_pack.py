@@ -151,6 +151,13 @@ def load_taskbank(project: str) -> list[BankTask]:
     return [t if isinstance(t, BankTask) else BankTask(**vars(t)) for t in taskbank.bank_tasks(project)]
 
 
+def base_catalog(project: str) -> dict[str, Any]:
+    """The audited base catalog (B2) used when a task does not supply its own."""
+
+    path = REPO_ROOT / "experiments" / "ade_suite" / "catalogs" / project / "catalog.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def project_image(project: str, platform: str) -> str:
     return f"{IMAGE_REPOSITORY}/{project}:{IMAGE_VERSION}-{platform.split('/')[1]}"
 
@@ -363,6 +370,8 @@ def pack(
         root.mkdir(parents=True, exist_ok=True)
         image = f"{project_image(task.project, platform)}@{image_ids[task.project]}"
         frozen_now = str(resources["projects"][task.project]["frozen_now"])
+        if task.catalog is None:
+            task = BankTask(**{**vars(task), "catalog": base_catalog(task.project)})
         directory = write_task(task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir)
         entries.append({**seal_entry(task, directory), "root": str(root.relative_to(root.parents[1]))})
     seal = {
