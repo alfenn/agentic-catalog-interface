@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -22,12 +23,12 @@ from typing import Any
 
 from catalog_steward.config import REPO_ROOT
 from catalog_steward.episodes import load_manifest, reset_episode, workspace_token
-from catalog_steward.harbor import paths
+from catalog_steward.harbor import paths, taskfiles
 from catalog_steward.harbor.plans import empty_plan
 from catalog_steward.harbor.snapshot import build_manifest
 
 PROJECT_IMAGE = "catalog-steward-b5/dev-project:1"
-VERIFIER_IMAGE = "catalog-steward-b5/dev-verifier:dev"
+VERIFIER_IMAGE = os.environ.get("CATALOG_STEWARD_B5_VERIFIER_IMAGE", "catalog-steward-b5/dev-verifier:dev")
 PACKAGE = "catalog_steward_fixture"
 DEFAULT_OUT = REPO_ROOT / ".artifacts/harbor_dev/fixture"
 AGENT_TIMEOUT_SEC = 1800
@@ -51,44 +52,15 @@ COPY repo/ /opt/catalog-steward/repo/
 ENV PYTHONPATH=/opt/catalog-steward/repo/src
 """
 
-# /workspace itself is sticky and group-writable for the agent so Codex's bubblewrap sandbox can create the
-# mount points it uses to protect .git/.codex/.agents; the agent cannot delete or replace root's files, and any
-# new file shows up in the after-run snapshot as a write outside overrides.json.
-ENV_DOCKERFILE = """\
-FROM {project_image}
-COPY workspace/ /workspace/
-RUN chown -R root:root /workspace \\
- && find /workspace -type d -exec chmod 0555 {{}} + \\
- && find /workspace -type f -exec chmod 0444 {{}} + \
- && chown root:agent /workspace && chmod 1775 /workspace{writable}
-WORKDIR /workspace
-"""
 
-WRITABLE_CATALOG = """ \\
- && chown agent:agent /workspace/project/catalog && chmod 0755 /workspace/project/catalog \\
- && if [ -f /workspace/project/catalog/overrides.json ]; then chown agent:agent /workspace/project/catalog/overrides.json && chmod 0644 /workspace/project/catalog/overrides.json; fi"""
 
-TESTS_DOCKERFILE = """\
-FROM {verifier_image}
-COPY key.json prestate.sha256 /private/
-COPY prepared/ /private/prepared/
-COPY test.sh /tests/test.sh
-RUN chmod 0700 /private && chmod 0755 /tests/test.sh
-"""
 
-NO_NETWORK_COMPOSE = """\
-# Docker Desktop's kernel lacks CONFIG_NFT_FIB_INET, so Harbor's egress control (no-network/allowlist)
-# is unavailable; the container is isolated directly. Codex arms replace this with the egress-proxy overlay.
-services:
-  main:
-    network_mode: none
-"""
 
-TEST_SH = """\
-#!/bin/sh
-mkdir -p /logs/verifier
-exec python -m catalog_steward.harbor.verify
-"""
+
+
+
+
+
 
 
 @dataclass(frozen=True)
@@ -275,44 +247,20 @@ def instruction_text(mode: str, scope: list[str]) -> str:
     )
 
 
+ENV_DOCKERFILE = "FROM {project_image}\nCOPY workspace/ /workspace/\n{seal}WORKDIR /workspace\n"
+
+
 def toml_string(value: str) -> str:
     return json.dumps(value)
 
 
 def task_toml(case: DevCase, tid: str) -> str:
-    artifacts = ", ".join(toml_string(item) for item in paths.ARTIFACTS)
-    return f"""schema_version = "1.4"
-artifacts = [{artifacts}]
-
-[task]
-name = "catalog-steward-dev/{tid}"
-description = "B5 hand-built dev task (never held out)"
-
-[metadata]
-study = "b5-dev"
-project = "fixture"
-mode = "{case.mode}"
-dev = true
-
-[agent]
-timeout_sec = {AGENT_TIMEOUT_SEC}
-user = "agent"
-
-[verifier]
-timeout_sec = 600
-environment_mode = "separate"
-user = "root"
-
-[[verifier.collect]]
-command = {toml_string(paths.COLLECT_COMMAND)}
-user = "root"
-timeout_sec = 300
-
-[environment]
-build_timeout_sec = 1200
-cpus = 1
-memory_mb = 2048
-"""
+    return taskfiles.task_toml(
+        name=f"catalog-steward-dev/{tid}",
+        metadata={"study": "b5-dev", "project": "fixture", "mode": case.mode, "dev": True},
+        agent_timeout_sec=AGENT_TIMEOUT_SEC,
+        build_timeout_sec=1200,
+    )
 
 
 def solve_sh(case: DevCase) -> str:
@@ -372,12 +320,9 @@ def generate(out: Path, *, cases: list[DevCase] = CASES) -> list[Path]:
         (workspace / "task.json").write_text(json.dumps(public, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         (workspace / "instruction.md").write_text(public["instruction"], encoding="utf-8")
         (task_dir / "environment/Dockerfile").write_text(
-            ENV_DOCKERFILE.format(
-                project_image=PROJECT_IMAGE, writable=WRITABLE_CATALOG if case.mode == "remediation" else ""
-            ),
-            encoding="utf-8",
+            ENV_DOCKERFILE.format(project_image=PROJECT_IMAGE, seal=taskfiles.seal_start_run(case.mode)), encoding="utf-8"
         )
-        (task_dir / "environment/docker-compose.yaml").write_text(NO_NETWORK_COMPOSE, encoding="utf-8")
+        taskfiles.write_environment_compose(task_dir)
         (task_dir / "instruction.md").write_text(public["instruction"], encoding="utf-8")
         (task_dir / "task.toml").write_text(task_toml(case, tid), encoding="utf-8")
         solution = task_dir / "solution"
@@ -388,8 +333,8 @@ def generate(out: Path, *, cases: list[DevCase] = CASES) -> list[Path]:
         prestate = build_manifest(workspace)
         protected = {
             name: digest
-            for name, digest in (line.split("  ./", 1)[::-1] for line in prestate.splitlines())
-            if name != paths.WAREHOUSE_REL
+            for digest, name in (line.split("  ./", 1) for line in prestate.splitlines())
+            if name.endswith(".sql")
         }
         key = {
             "schema": "task-key/1",
@@ -413,16 +358,7 @@ def generate(out: Path, *, cases: list[DevCase] = CASES) -> list[Path]:
             "postconditions": [{"check": "sql_unchanged"}, {"check": "no_asset_deleted"}, {"check": "warehouse_unchanged"}],
             "clean_audit": {"reviewed": case.family == "clean", "benign_diff": case.family == "clean", "notes": "midway fixture"},
         }
-        tests = task_dir / "tests"
-        (tests / "prepared").mkdir(parents=True)
-        (tests / "key.json").write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        (tests / "prestate.sha256").write_text(prestate, encoding="utf-8")
-        shutil.rmtree(tests / "prepared")
-        shutil.copytree(workspace, tests / "prepared", ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL, "target", "logs"))
-        (tests / "Dockerfile").write_text(TESTS_DOCKERFILE.format(verifier_image=VERIFIER_IMAGE), encoding="utf-8")
-        (tests / "docker-compose.yaml").write_text(NO_NETWORK_COMPOSE, encoding="utf-8")
-        (tests / "test.sh").write_text(TEST_SH, encoding="utf-8")
-        (tests / "test.sh").chmod(0o755)
+        taskfiles.write_tests(task_dir, key=key, verifier_image=VERIFIER_IMAGE)
         created.append(task_dir)
     return created
 

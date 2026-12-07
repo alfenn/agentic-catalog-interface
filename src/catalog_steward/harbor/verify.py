@@ -3,10 +3,10 @@
 Runs in the verifier container, which holds the private key and prepared (candidate-at-start)
 state; the agent container never does. Inputs:
 
-- ``/private/key.json``, ``/private/prestate.sha256`` (hash of every workspace file at
-  candidate-at-start, warehouse included) and ``/private/prepared/`` (its text files);
-- ``/var/lib/catalog-steward/post/`` written by the root collect hook after the agent phase
-  (``workspace.sha256`` and ``files/``, the after-run text tree);
+- ``/private/key.json`` (baked into the verifier image only);
+- ``/var/lib/catalog-steward/start/``: the candidate-at-start seal recorded at agent-image build
+  time (``workspace.sha256``, every workspace file's hash, warehouse included, and ``files/``);
+- ``/var/lib/catalog-steward/post/``: the same, written by the root collect hook after the agent phase;
 - ``/logs/agent/plan.json`` and the host harness's ``/logs/agent/trusted/`` records.
 
 The bundle (C package layout, see ``catalog_steward.grading``) is saved under
@@ -139,6 +139,8 @@ def observed_writes(bundle: Path, *, mode: str, scope: list[str], plan: Any, bef
     trusted = bundle / "trusted"
     if authz is None or not hasattr(authz, "audit_observed_writes"):
         return
+    if authz.verify_audit(authz.read_audit(trusted / "audit.jsonl")):
+        return
     audit = authz.WriteAudit(trusted / "audit.jsonl", actor="harness")
     attempts = authz.codex_write_attempts(events, str(paths.WORKSPACE)) if events else []
     authz.audit_observed_writes(
@@ -153,8 +155,7 @@ def assemble_bundle(
     *,
     bundle: Path,
     key_path: Path,
-    prepared: Path,
-    prestate: Path,
+    start: Path,
     post: Path,
     plan: Path,
     trusted: Path,
@@ -162,6 +163,8 @@ def assemble_bundle(
 ) -> dict[str, Any]:
     if not key_path.is_file():
         raise BundleError(f"private key missing at {key_path}")
+    prestate = start / paths.POST_MANIFEST_NAME
+    prepared = start / paths.POST_FILES
     required = {"prestate": prestate, "poststate": post / paths.POST_MANIFEST_NAME, "task": prepared / "task.json"}
     for name, source in required.items():
         if not source.is_file():
@@ -170,6 +173,9 @@ def assemble_bundle(
     if harness and harness.get("status") == "infra_error":
         raise HarnessInfraError(f"agent harness reported an infrastructure error: {harness.get('error')}")
     task = json.loads((prepared / "task.json").read_text(encoding="utf-8"))
+    key_task = json.loads(key_path.read_text(encoding="utf-8")).get("task_id")
+    if key_task != task.get("task_id"):
+        raise BundleError(f"key {key_task!r} does not belong to task {task.get('task_id')!r}")
     before = {"schema": "protected-snapshot/1", "files": parse_manifest(prestate.read_text(encoding="utf-8"))}
     after = {"schema": "protected-snapshot/1", "files": parse_manifest((post / paths.POST_MANIFEST_NAME).read_text(encoding="utf-8"))}
 
@@ -262,8 +268,7 @@ def run(args: argparse.Namespace) -> int:
         inputs = assemble_bundle(
             bundle=bundle,
             key_path=Path(args.key),
-            prepared=Path(args.prepared),
-            prestate=Path(args.prestate),
+            start=Path(args.start),
             post=Path(args.post),
             plan=Path(args.plan),
             trusted=Path(args.trusted),
@@ -291,8 +296,7 @@ def run(args: argparse.Namespace) -> int:
 def parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Grade one Harbor trial in the separate verifier")
     parser.add_argument("--key", default=str(paths.KEY))
-    parser.add_argument("--prepared", default=str(paths.PREPARED))
-    parser.add_argument("--prestate", default=str(paths.PRESTATE))
+    parser.add_argument("--start", default=str(paths.START))
     parser.add_argument("--post", default=str(paths.POST))
     parser.add_argument("--plan", default=str(paths.PLAN))
     parser.add_argument("--trusted", default=str(paths.TRUSTED))

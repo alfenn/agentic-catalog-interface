@@ -24,8 +24,6 @@ POST_STAT_NAME = "workspace.stat"
 
 PRIVATE = PurePosixPath("/private")
 KEY = PRIVATE / "key.json"
-PRESTATE = PRIVATE / "prestate.sha256"
-PREPARED = PRIVATE / "prepared"
 
 VERIFIER_LOGS = PurePosixPath("/logs/verifier")
 REWARD_NAME = "reward.json"
@@ -34,17 +32,7 @@ INFRA_ERROR_NAME = "infra_error.json"
 BUNDLE_NAME = "bundle"
 
 POST_FILES = "files"
+START = PurePosixPath("/var/lib/catalog-steward/start")
 
-COLLECT_COMMAND = (
-    "set -eu; umask 077; rm -rf {post} && mkdir -p {post}/{files} && cd {ws} && "
-    "find . \\( -type f -o -type l \\) -print0 | LC_ALL=C sort -z | xargs -0r sha256sum > {post}/{manifest} && "
-    "find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {post}/{stat} && "
-    "tar -C {ws} --exclude=./{warehouse} --exclude=./project/target --exclude=./project/logs -cf - . "
-    "| tar -C {post}/{files} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX {post}"
-).format(post=POST, ws=WORKSPACE, manifest=POST_MANIFEST_NAME, stat=POST_STAT_NAME, files="files", warehouse=WAREHOUSE_REL)
-"""Collect hook run as root in the agent container after the agent phase: hash every workspace file
-(warehouse included) and copy the after-run workspace (minus warehouse and dbt scratch) to a root-only
-directory the agent user cannot write."""
-
-ARTIFACTS = (str(AGENT_LOGS), str(POST))
+ARTIFACTS = (str(AGENT_LOGS), str(START), str(POST))
 """Artifacts Harbor transfers from the agent container to the separate verifier."""

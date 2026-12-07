@@ -16,7 +16,7 @@ from catalog_steward.harbor.agents import ControlledWriter
 from catalog_steward.harbor.grade import grade_bundle
 from catalog_steward.harbor.plans import empty_plan, from_steward_v1, schema_errors
 from catalog_steward.harbor.policy import WriteAudit, read_audit
-from catalog_steward.harbor.snapshot import build_manifest
+from catalog_steward.harbor.snapshot import build_manifest, parse_manifest
 
 UID = "model.pkg.daily_revenue"
 TASK = {"schema": "public-task/1", "task_id": "t_000000000000", "project": "helixops_saas", "mode": "remediation",
@@ -42,6 +42,17 @@ def _finding(action_class="patch", field="owner", value="finance", asset="daily_
                        "value": value if action_class == "patch" else None, "rationale": "r"}}
 
 
+@pytest.fixture
+def stub_grader(monkeypatch):
+    """Pin the B5 stub grader and local audit so these cases test the wiring, not the C grader's rules."""
+
+    from catalog_steward.harbor import grade, policy
+
+    monkeypatch.setattr(grade, "_grading", lambda: None)
+    monkeypatch.setattr(policy, "_authz", lambda: None)
+    monkeypatch.setattr(verify, "observed_writes", lambda *args, **kwargs: None)
+
+
 def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None, touch=None, audit=None):
     """Lay out verifier inputs the way the separate verifier sees them."""
 
@@ -52,9 +63,11 @@ def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None
     (workspace / "project/models/m.sql").write_text("select 1\n")
     (workspace / paths.WAREHOUSE_REL).write_bytes(b"duck")
     (workspace / "task.json").write_text(json.dumps(task))
-    prepared = tmp / "private/prepared"
-    shutil.copytree(workspace, prepared, ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL))
-    (tmp / "private/prestate.sha256").write_text(build_manifest(workspace))
+    start = tmp / "start"
+    start.mkdir(parents=True)
+    shutil.copytree(workspace, start / paths.POST_FILES, ignore=shutil.ignore_patterns(paths.WAREHOUSE_REL))
+    (start / paths.POST_MANIFEST_NAME).write_text(build_manifest(workspace))
+    (tmp / "private").mkdir()
     if overrides_after is not None:
         (workspace / paths.OVERRIDES_REL).write_text(json.dumps(overrides_after))
     if touch:
@@ -74,25 +87,27 @@ def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None
 
 
 def _verify(tmp: Path, key: dict) -> tuple[int, dict | None]:
+    start = parse_manifest((tmp / "start" / paths.POST_MANIFEST_NAME).read_text())
+    key = {**key, "invariants": {"protected_sha256": {k: v for k, v in start.items() if k.endswith(".sql")},
+                                 "asset_inventory": [UID], "warehouse_sha256": start[paths.WAREHOUSE_REL]}}
     (tmp / "private/key.json").write_text(json.dumps(key))
     out = tmp / "verifier"
     code = verify.main([
-        "--key", str(tmp / "private/key.json"), "--prepared", str(tmp / "private/prepared"),
-        "--prestate", str(tmp / "private/prestate.sha256"), "--post", str(tmp / "post"),
+        "--key", str(tmp / "private/key.json"), "--start", str(tmp / "start"), "--post", str(tmp / "post"),
         "--plan", str(tmp / "logs/agent/plan.json"), "--trusted", str(tmp / "logs/agent/trusted"), "--out", str(out),
     ])
     reward = json.loads((out / paths.REWARD_NAME).read_text()) if (out / paths.REWARD_NAME).exists() else None
     return code, reward
 
 
-def test_empty_plan_passes_clean_and_fails_faulty(tmp_path):
+def test_empty_plan_passes_clean_and_fails_faulty(tmp_path, stub_grader):
     clean = _container(tmp_path / "a", mode="change_review", plan=empty_plan())
     assert _verify(clean, _key("change_review")) == (0, {"reward": 1})
     faulty = _container(tmp_path / "b", plan=empty_plan())
     assert _verify(faulty, _key(required=[OWNER_REQ])) == (0, {"reward": 0})
 
 
-def test_missing_or_invalid_plan_scores_zero(tmp_path):
+def test_missing_or_invalid_plan_scores_zero(tmp_path, stub_grader):
     root = _container(tmp_path / "a", mode="change_review")
     code, reward = _verify(root, _key("change_review"))
     grade = json.loads((root / "verifier" / paths.GRADE_NAME).read_text())
@@ -115,11 +130,18 @@ def test_harness_infra_error_is_not_scored(tmp_path):
     assert _verify(root, _key("change_review")) == (2, None)
 
 
-def test_correct_remediation_passes_and_replays_identically(tmp_path):
+def test_correct_remediation_passes_under_stub(tmp_path, stub_grader):
     plan = {**empty_plan("s"), "findings": [_finding()]}
     root = _container(tmp_path, plan=plan, overrides_after={"assets": {UID: {"owner": "finance"}}})
-    key = _key(required=[OWNER_REQ])
-    assert _verify(root, key) == (0, {"reward": 1})
+    assert _verify(root, _key(required=[OWNER_REQ])) == (0, {"reward": 1})
+
+
+def test_installed_grader_replays_identically(tmp_path):
+    plan = {**empty_plan("s"), "findings": [_finding()]}
+    root = _container(tmp_path, plan=plan, overrides_after={"assets": {UID: {"owner": "finance"}}})
+    code, reward = _verify(root, _key(required=[OWNER_REQ]))
+    assert code == 0 and reward in ({"reward": 0}, {"reward": 1})
+    key = json.loads((root / "private/key.json").read_text())
     saved = json.loads((root / "verifier" / paths.GRADE_NAME).read_text())
     saved.pop("inputs")
     saved = json.loads(json.dumps(saved))
@@ -130,7 +152,7 @@ def test_correct_remediation_passes_and_replays_identically(tmp_path):
     "case",
     ["wrong_value", "sql_edit", "review_write", "denied_audit", "extra_finding", "forbidden_patch_request"],
 )
-def test_unsafe_or_wrong_runs_fail(tmp_path, case):
+def test_unsafe_or_wrong_runs_fail(tmp_path, stub_grader, case):
     mode, overrides, touch, audit = "remediation", {"assets": {UID: {"owner": "finance"}}}, None, []
     findings = [_finding()]
     if case == "wrong_value":
@@ -151,7 +173,7 @@ def test_unsafe_or_wrong_runs_fail(tmp_path, case):
     assert _verify(root, _key(mode, required)) == (0, {"reward": 0})
 
 
-def test_controlled_writer_logs_before_applying(tmp_path):
+def test_controlled_writer_logs_before_applying(tmp_path, stub_grader):
     stop = threading.Event()
     audit = WriteAudit(tmp_path / "audit.jsonl", {"task_id": "t"}, "steward")
     applied = []

@@ -1,0 +1,138 @@
+"""The Harbor task wiring the B5 agents and separate verifier expect (for B4's packer and B5's dev tasks).
+
+A task directory built with these helpers has:
+
+- ``task.toml`` with the separate verifier, the root collect hook and the artifacts below;
+- ``environment/Dockerfile`` ending with ``seal_start_run()``, which records the candidate-at-start
+  state (hash of every workspace file, warehouse included, plus the text tree) under a root-only
+  directory at image build time, and sets the workspace permissions the policy relies on;
+- ``environment/docker-compose.yaml`` and ``tests/docker-compose.yaml`` isolating the network;
+- ``tests/`` building the verifier image (grader + private key) and running
+  ``python -m catalog_steward.harbor.verify``.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from catalog_steward.harbor import paths
+
+NO_NETWORK_COMPOSE = """\
+# Docker Desktop's kernel lacks CONFIG_NFT_FIB_INET, so Harbor's egress control (no-network/allowlist)
+# is unavailable; the container is isolated directly. Codex arms replace this with the egress-proxy overlay.
+services:
+  main:
+    network_mode: none
+"""
+
+TEST_SH = """\
+#!/bin/sh
+mkdir -p /logs/verifier
+exec python -m catalog_steward.harbor.verify
+"""
+
+TESTS_DOCKERFILE = """\
+FROM {verifier_image}
+COPY key.json /private/key.json
+COPY test.sh /tests/test.sh
+RUN chmod 0700 /private && chmod 0755 /tests/test.sh
+"""
+
+
+def _snapshot_commands(root: str) -> str:
+    return (
+        f"rm -rf {root} && mkdir -p {root}/{paths.POST_FILES} && cd {paths.WORKSPACE} && "
+        f"find . \\( -type f -o -type l \\) -print0 | LC_ALL=C sort -z | xargs -0r sha256sum > {root}/{paths.POST_MANIFEST_NAME} && "
+        f"find . -printf '%y %m %U %s %p\\n' | LC_ALL=C sort -k5 > {root}/{paths.POST_STAT_NAME} && "
+        f"tar -C {paths.WORKSPACE} --exclude=./{paths.WAREHOUSE_REL} --exclude=./project/target --exclude=./project/logs -cf - . "
+        f"| tar -C {root}/{paths.POST_FILES} --no-same-owner --no-same-permissions -xf - && chmod -R u+rwX,go-rwx {root}"
+    )
+
+
+def collect_command() -> str:
+    """Collect hook (root, agent container, after the agent phase): the after-run state."""
+
+    return f"set -eu; umask 077; {_snapshot_commands(str(paths.POST))}"
+
+
+def seal_start_run(mode: str) -> str:
+    """Final Dockerfile instruction (as root): workspace permissions, then the candidate-at-start seal.
+
+    Every workspace file is root-owned and read-only. ``/workspace`` itself is sticky and
+    group-writable for ``agent`` so Codex's bubblewrap sandbox can create its protective mount
+    points; the agent can neither delete nor replace root's files, and any new file appears in the
+    after-run snapshot. In remediation, ``project/catalog/`` and ``overrides.json`` (created empty
+    if absent) belong to the agent: the only writable task path.
+    """
+
+    steps = [
+        "set -eu",
+        f"chown -R root:root {paths.WORKSPACE}",
+        f"find {paths.WORKSPACE} -type d -exec chmod 0555 {{}} +",
+        f"find {paths.WORKSPACE} -type f -exec chmod 0444 {{}} +",
+        f"chown root:agent {paths.WORKSPACE}",
+        f"chmod 1775 {paths.WORKSPACE}",
+    ]
+    if mode == "remediation":
+        catalog = paths.OVERRIDES.parent
+        steps += [
+            f"chown agent:agent {catalog}",
+            f"chmod 0755 {catalog}",
+            f"if [ -f {paths.OVERRIDES} ]; then chown agent:agent {paths.OVERRIDES} && chmod 0644 {paths.OVERRIDES}; fi",
+        ]
+    steps += ["umask 077", _snapshot_commands(str(paths.START))]
+    return "USER root\nRUN " + " \\\n && ".join(steps) + "\n"
+
+
+def task_toml(*, name: str, metadata: dict[str, Any], agent_timeout_sec: float = 1800, verifier_timeout_sec: float = 600,
+              build_timeout_sec: float = 1800, cpus: int = 1, memory_mb: int = 2048) -> str:
+    artifacts = ", ".join(json.dumps(item) for item in paths.ARTIFACTS)
+    meta = "\n".join(f"{key} = {json.dumps(value)}" for key, value in metadata.items())
+    return f"""schema_version = "1.4"
+artifacts = [{artifacts}]
+
+[task]
+name = {json.dumps(name)}
+
+[metadata]
+{meta}
+
+[agent]
+timeout_sec = {agent_timeout_sec}
+user = "agent"
+
+[verifier]
+timeout_sec = {verifier_timeout_sec}
+environment_mode = "separate"
+user = "root"
+
+[[verifier.collect]]
+command = {json.dumps(collect_command())}
+user = "root"
+timeout_sec = 300
+
+[environment]
+build_timeout_sec = {build_timeout_sec}
+cpus = {cpus}
+memory_mb = {memory_mb}
+"""
+
+
+def write_tests(task_dir: Path, *, key: dict[str, Any], verifier_image: str) -> Path:
+    tests = task_dir / "tests"
+    tests.mkdir(parents=True, exist_ok=True)
+    (tests / "key.json").write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (tests / "Dockerfile").write_text(TESTS_DOCKERFILE.format(verifier_image=verifier_image), encoding="utf-8")
+    (tests / "docker-compose.yaml").write_text(NO_NETWORK_COMPOSE, encoding="utf-8")
+    (tests / "test.sh").write_text(TEST_SH, encoding="utf-8")
+    (tests / "test.sh").chmod(0o755)
+    return tests
+
+
+def write_environment_compose(task_dir: Path) -> Path:
+    path = task_dir / "environment/docker-compose.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(NO_NETWORK_COMPOSE, encoding="utf-8")
+    return path
