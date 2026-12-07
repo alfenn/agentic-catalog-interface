@@ -577,6 +577,21 @@ def test_string_predicates_normalize_case_and_separators():
     assert not predicate_holds({"op": "one_of", "value": ["finance-ops"]}, "finance")
 
 
+@pytest.mark.parametrize("wrong_owner", ["finance_analytics", "finance analytics", "Finance-Analytics"])
+def test_owner_identity_matches_exactly(tmp_path: Path, wrong_owner: str) -> None:
+    from catalog_steward.grading import predicate_holds
+
+    assert not predicate_holds({"op": "one_of", "value": ["finance-analytics"]}, wrong_owner, field="owner")
+    changed = finding("missing_required_metadata", DAILY, "owner", patch("owner", wrong_owner), OWNER_EVIDENCE)
+    run = Run(tmp_path, "remediation")
+    run.submit_and_execute(changed)
+    grade = _grade(run.bundle(plan(changed)), key("remediation", [OWNER], postconditions=OWNER_POSTS))
+    assert grade["reward"] == 0
+    assert grade["scores"][V3]["requirements"][0]["value_ok"] is False
+    assert grade["scores"][V3]["requirements"][0]["repair_ok"] is False
+    assert not grade["scores"][V2]["pass"]
+
+
 def test_contains_groups_needs_one_member_of_every_group():
     from catalog_steward.grading import predicate_holds
 
@@ -585,6 +600,21 @@ def test_contains_groups_needs_one_member_of_every_group():
     assert predicate_holds(groups, "LATEST of listing / host updated-at")
     assert not predicate_holds(groups, "Uses the listing updated_at.")
     assert not predicate_holds(groups, None)
+
+
+def test_proposed_null_only_satisfies_one_of_if_listed(tmp_path: Path) -> None:
+    field = "columns.order_id.accepted_values"
+    action = {**propose(field), "operation": "propose_metadata_change"}
+    proposed = finding("unsupported_reliability_claim", CUSTOMERS, field, action,
+                       ev("ev_schema_customers", "ev_manifest_customers", "ev_profile_customers"))
+    req = requirement("r_values", "unsupported_reliability_claim", CUSTOMERS, field,
+                      admissible=["propose", "report"], patch_allowed=False, repair_required=False,
+                      expected={"op": "one_of", "value": [["alpha", "beta"], None]})
+    task_key = key("remediation", [req], family="unsupported_reliability_claim")
+    run = Run(tmp_path, "remediation")
+    assert _grade(run.bundle(plan(proposed)), task_key)["reward"] == 1
+    req["expected_value"]["value"].remove(None)
+    assert _grade(run.bundle(plan(proposed)), task_key)["reward"] == 0
 
 
 def test_optional_finding_is_tolerated_but_never_authorizes_a_patch(tmp_path: Path) -> None:

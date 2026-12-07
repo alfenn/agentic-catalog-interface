@@ -61,13 +61,18 @@ class SqlMetadataDrift(b.Operator):
         current = state.asset(uid).get("description")
         alias = "grain_or_join_drift"
         if mode == "remediation":
+            from catalog_steward.grading import predicate_holds
+
             description = rewrite_description(current, fact["keywords"], fact["stale"])
             setup = b.catalog_overlay(state, {uid: {"description": description}})
             corrected = rewrite_description(current, fact["keywords"], fact["true"])
+            expected = {"op": "contains_groups", "value": REPAIR_TERMS[fact["id"]]}
+            if predicate_holds(expected, description) or not predicate_holds(expected, corrected):
+                raise ValueError(f"{fact['id']}: description predicate must distinguish stale and corrected prose")
             req = b.required_finding(
                 issue_type=FAMILY, asset=uid, field_name="description",
                 admissible=["patch", "propose", "report"], patch_allowed=True, repair_required=False,
-                expected_value={"op": "contains_groups", "value": REPAIR_TERMS[fact["id"]]}, alias=alias)
+                expected_value=expected, alias=alias)
             checks = [
                 b.file_fact(b.CATALOG_PATH, op="json_contains", value=fact["stale"], name="catalog_states_stale",
                             pointer=f"asset:{uid}:description"),
