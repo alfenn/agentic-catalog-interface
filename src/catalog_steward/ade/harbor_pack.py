@@ -383,7 +383,10 @@ def write_task(
             **key,
             "invariants": {
                 **key["invariants"],
-                "protected_sha256": {f"project/{p}": sha for p, sha in key["invariants"]["protected_sha256"].items()},
+                "protected_sha256": {
+                    p if p.startswith("project/") else f"project/{p}": sha
+                    for p, sha in key["invariants"]["protected_sha256"].items()
+                },
             },
         }
     if verifier_image:

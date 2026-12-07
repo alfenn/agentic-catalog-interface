@@ -224,7 +224,11 @@ def test_b3_index_and_candidate_overlay(tmp_path, monkeypatch):
     (public / "task.json").write_text(json.dumps(task.public_task))
     private.mkdir()
     key = task.key
-    key["invariants"]["protected_sha256"] = {"new.sql": records.file_sha256(project / "new.sql")}
+    protected = {
+        "new.sql": records.file_sha256(project / "new.sql"),
+        "project/unchanged.sql": records.file_sha256(project / "unchanged.sql"),
+    }
+    key["invariants"]["protected_sha256"] = protected
     (private / "key.json").write_text(json.dumps(key))
     (private / "oracle_plan.json").write_text(json.dumps(task.oracle_plan))
     (private / "oracle_overrides.json").write_text(json.dumps({"assets": {TARGET: {"owner": "analytics"}}}))
@@ -244,6 +248,9 @@ def test_b3_index_and_candidate_overlay(tmp_path, monkeypatch):
     assert (build / "project" / "new.sql").is_file()
     assert not (build / "project" / "unchanged.sql").exists()
     assert "overrides.json <<'CATALOG_STEWARD_ORACLE_OVERRIDES'" in (root / "solution" / "solve.sh").read_text()
-    assert "project/new.sql" in json.loads((root / "tests" / "key.json").read_text())["invariants"]["protected_sha256"]
+    packaged = json.loads((root / "tests" / "key.json").read_text())["invariants"]["protected_sha256"]
+    assert packaged == {
+        "project/new.sql": protected["new.sql"],
+        "project/unchanged.sql": protected["project/unchanged.sql"],
+    }
     assert hp.check_root(held / PROJECT, expected=1, harbor=False).ok
-
