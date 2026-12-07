@@ -902,7 +902,7 @@ def public_text(files: Mapping[str, str], diff: str) -> str:
     return "\n".join(text for _, text in sorted(files.items())) + "\n" + diff
 
 
-def _value_ok(expected: Mapping[str, Any], value: Any) -> bool:
+def _value_ok(expected: Mapping[str, Any], value: Any, *, field: str) -> bool:
     op = expected["op"]
     if op == "any":
         return True
@@ -914,7 +914,8 @@ def _value_ok(expected: Mapping[str, Any], value: Any) -> bool:
         target = norm(target)
     elif op == "one_of":
         target = [norm(t) for t in target]
-    return predicate_holds({"op": op, "value": target}, norm(value) if op in ("equals", "one_of") else value)
+    return predicate_holds({"op": op, "value": target}, norm(value) if op in ("equals", "one_of") else value,
+                           field=field)
 
 
 def self_check(key: Mapping[str, Any], plan: Mapping[str, Any], overrides: Mapping[str, Any]) -> list[str]:
@@ -939,7 +940,8 @@ def self_check(key: Mapping[str, Any], plan: Mapping[str, Any], overrides: Mappi
             problems.append(f"{req['req_id']}: patch not allowed")
         if req["repair_required"]:
             applied = (overrides.get("assets", {}).get(req["asset"]) or {}).get(req["field"], _MISSING)
-            if action["class"] != "patch" or applied is _MISSING or not _value_ok(req["expected_value"], applied):
+            if (action["class"] != "patch" or applied is _MISSING
+                    or not _value_ok(req["expected_value"], applied, field=req["field"])):
                 problems.append(f"{req['req_id']}: required repair not applied with an admissible value")
     extras = [i for i in range(len(findings)) if i not in used]
     if extras:
