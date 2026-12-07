@@ -505,7 +505,7 @@ def _payload_bytes(value: Any) -> int:
 def _rows(content: Any) -> int | None:
     if not isinstance(content, dict):
         return None
-    for key in ("sampled_rows", "scanned_rows"):
+    for key in ("sampled_rows", "scanned_rows", "rows_examined"):
         if isinstance(content.get(key), int):
             return content[key]
     if isinstance(content.get("rows"), list):
@@ -723,7 +723,7 @@ class RetrievalGate:
                 "required": ["asset", "columns"],
                 "additionalProperties": False,
             },
-            lambda asset, columns: self.probe_key(asset, columns).to_dict(),
+            lambda asset, columns: self.probe(asset, columns).to_dict(),
         )
         base["read_history"] = ToolSpec(
             "read_history",
@@ -802,6 +802,14 @@ class RetrievalGate:
 
         schema = ref.schema or "main"
         return f"{quote(schema)}.{quote(ref.alias or ref.name)}"
+
+    def probe(self, asset: str, columns: list[str]) -> EvidenceItem:
+        """The store's manifest-resolved key probe when available (catalog v2), else probe_key."""
+
+        native = getattr(self.store, "key_probe", None)
+        if callable(native):
+            return native(asset, columns)
+        return self.probe_key(asset, columns)
 
     def probe_key(self, asset: str, columns: list[str]) -> EvidenceItem:
         ref = self.resolver.resolve(asset)

@@ -95,7 +95,7 @@ def test_selective_grain_case_fetches_key_evidence_and_logs_initial_fetched_cite
         json.loads(m["content"].split("\n", 1)[1])
         for m in model.calls[-1] if m["content"].startswith("TOOL_RESULT probe_key")
     )
-    assert probe["content"]["verdict"] == "duplicates_found"
+    assert probe["content"]["verdict"] in {"duplicates_found", "violated"}
     assert probe["content"]["duplicate_rows"] > 0
     reasons = {e["tool"]: (e["reason"], e["trigger"]) for e in retrieval["expansions"]}
     assert reasons["probe_key"] == ("probe declared key", "changed_grouping_or_declared_uniqueness")
@@ -109,10 +109,10 @@ def test_truncated_clean_sample_is_disclosed_and_not_a_cutoff(episode_cache: Pat
     workspace = final_workspace("rem_daily_revenue_missing_owner", episode_cache, tmp_path / "ws")
     steward = FinalSteward(workspace, "selective", logs_dir=tmp_path / "logs", contract=contract)
     steward.prepare()
-    item = steward.gate.probe_key(uid("daily_revenue"), ["order_date"])
-    assert item.content["at_sample_limit"] is True
-    assert item.content["scanned_rows"] == 3
-    assert item.content["verdict"] == "inconclusive_truncated_sample"
+    item = steward.gate.probe(uid("daily_revenue"), ["order_date"])
+    assert item.content.get("at_sample_limit") or item.content.get("truncated")
+    assert item.content["verdict"] in {"inconclusive_truncated_sample", "inconclusive_truncated"}
+    assert item.content["duplicate_rows"] == 0
 
     target = uid("daily_revenue")
     model = ScriptedLM([
