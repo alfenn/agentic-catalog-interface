@@ -34,7 +34,14 @@ from harbor.models.agent.context import AgentContext
 
 from catalog_steward.harbor import paths
 from catalog_steward.harbor.plans import empty_plan, schema_errors
-from catalog_steward.harbor.policy import WriteAudit, decide, policy_chained, policy_source
+from catalog_steward.harbor.policy import (
+    WriteAudit,
+    decide,
+    owner_evidenced,
+    policy_chained,
+    policy_source,
+    trusted_model_files,
+)
 
 AGENT_VERSION = "b5-1"
 
@@ -72,12 +79,28 @@ class Bridge:
 class ControlledWriter:
     """Applies a structured patch only if the public policy allows it; logs every submission first."""
 
-    def __init__(self, *, mode: str, scope: list[str], audit: WriteAudit, stop: threading.Event):
+    def __init__(
+        self,
+        *,
+        mode: str,
+        scope: list[str],
+        audit: WriteAudit,
+        stop: threading.Event,
+        files: dict[str, str] | None = None,
+        evidence_items: Callable[[], list[dict[str, Any]]] | None = None,
+    ):
         self.mode = mode
         self.scope = scope
         self.audit = audit
         self.stop = stop
+        self.files = dict(files or {})
+        self.evidence_items = evidence_items or (lambda: [])
         self.submissions = defaultdict(deque)
+
+    def _decide(self, finding: dict[str, Any], action: dict[str, Any]) -> tuple[dict[str, str], bool]:
+        items = self.evidence_items()
+        evidenced = owner_evidenced(self.scope, finding, action, files=self.files, evidence_items=items)
+        return decide(self.mode, self.scope, finding, action, files=self.files, evidence_items=items), evidenced
 
     def observe_reply(self, reply: str) -> None:
         """Audit structured submissions before the steward's validator can discard them."""
@@ -100,18 +123,20 @@ class ControlledWriter:
         for finding in findings:
             action = finding.get("action") if isinstance(finding, dict) else None
             if isinstance(action, dict) and is_write(action):
-                verdict = decide(self.mode, self.scope, finding, action)
-                seq = self.audit.submit(self.mode, self.scope, finding, action, verdict)
+                verdict, evidenced = self._decide(finding, action)
+                seq = self.audit.submit(self.mode, self.scope, finding, action, verdict, owner_evidenced=evidenced)
                 self.submissions[canonical_json(finding)].append(seq)
 
     def submit(self, finding: dict[str, Any], action: dict[str, Any], apply: Callable[[], bool]) -> dict[str, Any]:
         """Decide, then call ``apply`` (which must write and verify, reverting on failure) when allowed."""
 
-        verdict = decide(self.mode, self.scope, finding, action)
+        verdict, evidenced = self._decide(finding, action)
         from catalog_steward.records import canonical_json
 
         previous = self.submissions.get(canonical_json(finding))
-        submission = previous.pop() if previous else self.audit.submit(self.mode, self.scope, finding, action, verdict)
+        submission = previous.pop() if previous else self.audit.submit(
+            self.mode, self.scope, finding, action, verdict, owner_evidenced=evidenced
+        )
         common = {
             "asset": finding.get("asset"),
             "field_name": action.get("field"),
@@ -427,12 +452,27 @@ class StewardAgent(HarnessAgent):
             tag=f"harbor/{self.condition}",
         )
 
+    def _exported_evidence(self) -> list[dict[str, Any]]:
+        """The ledger the verifier grades against (written by the steward before execution)."""
+
+        for path in (self.trusted_dir / "steward/evidence.json", self.trusted_dir / "evidence.json"):
+            if path.is_file():
+                try:
+                    items = json.loads(path.read_text(encoding="utf-8"))
+                except ValueError:
+                    return []
+                return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+        return []
+
     async def act(self, task, environment, scratch, audit, context):
         from catalog_steward.harbor.steward_bridge import run_steward
 
         workspace = await self._download_workspace(environment, scratch)
         bridge = Bridge(environment, asyncio.get_running_loop(), self.stop)
-        writer = ControlledWriter(mode=task["mode"], scope=list(task["scope"]), audit=audit, stop=self.stop)
+        writer = ControlledWriter(
+            mode=task["mode"], scope=list(task["scope"]), audit=audit, stop=self.stop,
+            files=trusted_model_files(workspace / "project"), evidence_items=self._exported_evidence,
+        )
         model = AuditedModel(self._chat_model(), writer)
         self.harness.update(arm=self.arm, model=self.model if not self.script else "scripted", effort=self.effort)
         remaining = self.agent_timeout_sec - (time.time() - self.harness["t_start"]) - self.deadline_margin_sec
