@@ -201,7 +201,7 @@ def cmd_open(args: argparse.Namespace) -> None:
         branch = scenario_branch(name)
         if not remote_sha(branch):
             commit_change(branch, base_sha, f"policy-sandbox: {spec['title']}", spec["change"])
-        if not pr_for(branch):
+        if not pr_for(branch) and not args.branches_only:
             run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", f"[policy-sandbox] {spec['title']}",
                 "--body", f"Disposable catalog-policy enforcement scenario '{name}'. Never merge outside the sandbox.")
         print(name, pr_for(branch))
@@ -353,7 +353,9 @@ def main(argv: list[str] | None = None) -> int:
     setup.add_argument("--from", dest="from_ref", required=True)
     ruleset = sub.add_parser("ruleset")
     ruleset.add_argument("--apply", action="store_true", help="create it (admin credentials required)")
-    sub.add_parser("open")
+    opener = sub.add_parser("open")
+    opener.add_argument("--branches-only", action="store_true",
+                        help="push scenario branches but leave opening the PRs to a second identity")
     sub.add_parser("approve")
     sub.add_parser("stale")
     record = sub.add_parser("record")

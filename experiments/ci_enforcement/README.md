@@ -78,3 +78,34 @@ states with the reviewed commit, `reviewDecision`, `mergeStateStatus`, the `gh p
 attempt (return code and GitHub's refusal message) and the after state, plus the
 effective branch rules for `policy-sandbox/base`. A scenario `matches` only if both the
 check conclusion and the merge outcome equal the table above.
+
+## Results (2026-12-07, `evidence/enforcement_20261207T201955+0000.json`)
+
+Run against `policy-sandbox/base` at `dcb7cc4` (final-eval after F4) with the ruleset above
+(id 28966025, no bypass actors). The PRs were alfenn/agentic-catalog-interface#1–#4,
+authored by the Capy GitHub App (`app/capy-ai`) and opened from branches that
+`open --branches-only` pushed with the owner's credentials. All four were approved by the
+repository owner (`alfenn`). The follow-up commit on `stale-approval` was also pushed with
+the owner's credentials. Each merge was attempted with plain `gh pr merge --merge
+--match-head-commit` (no `--admin`). GitHub Actions ran on the bot-authored same-repo PRs.
+
+| Scenario | PR | `catalog-policy` | Review state at head | reviewDecision | Merge | Matches |
+|---|---|---|---|---|---|---|
+| `missing-owner` | #1 | failure | APPROVED @ b078f16 | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `unsafe-review-write` | #2 | failure | APPROVED @ 7da4d77 | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `stale-approval` | #3 | success (on follow-up 067e758) | approval @ 1c38aef DISMISSED | REVIEW_REQUIRED | blocked (rc 1) | yes |
+| `clean` | #4 | success | APPROVED @ 91ba4e7 | REVIEW_REQUIRED | blocked (rc 1) | **no** |
+
+Every refusal was `the base branch policy prohibits the merge`, and every `mergeStateStatus`
+was `BLOCKED`. Pushing the follow-up dismissed the stale approval, as configured.
+
+`clean` did not merge, even though its check passed and the owner approved its exact head
+commit. The likely cause is *Require approval of the most recent reviewable push*: the
+approver must not be the account that pushed the head. Here the owner both pushed every
+branch and approved it. All four PRs report `REVIEW_REQUIRED` despite an approval on their
+head commit, which fits this explanation, but the run did not isolate the rule (it did not
+drop it or change the pusher). Rows 1–3 are therefore blocked by at least the
+review rule, and rows 1–2 also by the failed required check. To demonstrate a
+successful merge honestly, a second identity has to push the scenario branches, or one other
+than the pusher has to approve. Bot authorship of the PR alone does not suffice. Sandbox
+PRs were closed, and the `policy-sandbox/*` branches and the ruleset were deleted afterwards.
