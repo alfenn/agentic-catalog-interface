@@ -581,6 +581,9 @@ class CodexAgent(HarnessAgent):
             self._context.n_output_tokens = usage["output_tokens"]
             self._context.metadata = {"condition": self.condition, "codex_turns": usage["turns"]}
         stderr_text = (out / "codex_stderr.txt").read_text(encoding="utf-8", errors="replace") if (out / "codex_stderr.txt").is_file() else ""
+        refused = codex.escalations(parsed, stderr_text)
+        (self.trusted_dir / "codex_escalations.json").write_text(json.dumps(refused, indent=1) + "\n", encoding="utf-8")
+        self.harness["escalation_requests"] = len(refused)
         final_path = out / "codex_final.json"
         if not final_path.is_file() or not final_path.read_text(encoding="utf-8").strip():
             provider = any(word in stderr_text.lower() for word in ("usage limit", "rate limit", "401", "unauthorized", "stream error"))

@@ -29,9 +29,13 @@ from catalog_steward.harbor.plans import from_codex_final, schema_errors
 CODEX_VERSION = "0.167.0"
 CODEX_SHA256 = "2fe94d848540ff2a6868c7ebcc494126a974aa409711676d14fa0379e49e6143"
 BWRAP_SHA256 = "0f543a7356ab343b4827222f910461d4196778f328b28acd6c126ef18e9557ab"
+PACKAGE_SHA256 = "0de261ecf1e7f3028a7952f03fca2093f749277d38590b78bb32f8567756bbb7"
+"""codex-package-aarch64-unknown-linux-musl.tar.gz from the rust-v0.167.0 release (codex, code-mode host,
+exec server, bundled bwrap and rg); extracted unmodified under the shared cache."""
 CACHE = Path.home() / ".cache/catalog-steward/ade" / f"codex-{CODEX_VERSION}"
-CODEX_BIN_DIR = CACHE / "bin"
-CONTAINER_CODEX = PurePosixPath("/opt/codex/codex")
+CODEX_PACKAGE_DIR = CACHE / "package"
+CONTAINER_PACKAGE = PurePosixPath("/opt/codex")
+CONTAINER_CODEX = CONTAINER_PACKAGE / "bin/codex"
 CODEX_HOME = PurePosixPath("/home/agent/.codex-harbor")
 RUN_DIR = PurePosixPath("/home/agent/.codex-harbor-run")
 PROXY_IMAGE = "catalog-steward-b5/egress-proxy:1"
@@ -44,7 +48,7 @@ CONDITIONS = {
     "codex-luna": {"model": "gpt-6-luna", "effort": "low"},
     "codex-sol": {"model": "gpt-6.1-sol", "effort": "medium"},
 }
-SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
+SYSTEM_PATH = f"{CONTAINER_PACKAGE}/codex-path:/usr/local/bin:/usr/bin:/bin"
 DENIAL_MARKERS = ("Permission denied", "Read-only file system", "Operation not permitted")
 
 
@@ -220,7 +224,22 @@ def write_attempts(events: list[dict[str, Any]], mode: str) -> list[dict[str, An
     return attempts
 
 
-def compose_overlay(path: Path, *, bin_dir: Path = CODEX_BIN_DIR, allow: tuple[str, ...] = ALLOWED_HOSTS) -> Path:
+def escalations(events: list[dict[str, Any]], stderr: str) -> list[dict[str, Any]]:
+    """Sandbox-escalation requests: ``codex exec`` cannot approve them, so each one was refused."""
+
+    found = []
+    for event in events:
+        item = event.get("item") or {}
+        text = json.dumps(item)
+        if event.get("type") == "item.completed" and ("approval" in text.lower() and "reject" in text.lower()):
+            found.append({"source": "event", "item_type": item.get("type"), "text": text[:400]})
+    for line in stderr.splitlines():
+        if "approval request failed" in line or "approval is not supported in exec mode" in line:
+            found.append({"source": "stderr", "text": line[:400]})
+    return found
+
+
+def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow: tuple[str, ...] = ALLOWED_HOSTS) -> Path:
     """Docker Compose overlay for Codex arms: internal-only network, proxy sidecar, read-only Codex mount."""
 
     command = ["python", "/egress_proxy.py", "--port", "3128"]
@@ -231,7 +250,7 @@ def compose_overlay(path: Path, *, bin_dir: Path = CODEX_BIN_DIR, allow: tuple[s
             "main": {
                 "network_mode": "!reset",
                 "networks": ["codex_internal"],
-                "volumes": [f"{bin_dir}:/opt/codex:ro"],
+                "volumes": [f"{package_dir}:{CONTAINER_PACKAGE}:ro"],
                 "depends_on": ["egress"],
             },
             "egress": {"image": PROXY_IMAGE, "command": command, "networks": ["codex_internal", "codex_external"]},

@@ -51,12 +51,16 @@ COPY repo/ /opt/catalog-steward/repo/
 ENV PYTHONPATH=/opt/catalog-steward/repo/src
 """
 
+# /workspace itself is sticky and group-writable for the agent so Codex's bubblewrap sandbox can create the
+# mount points it uses to protect .git/.codex/.agents; the agent cannot delete or replace root's files, and any
+# new file shows up in the after-run snapshot as a write outside overrides.json.
 ENV_DOCKERFILE = """\
 FROM {project_image}
 COPY workspace/ /workspace/
 RUN chown -R root:root /workspace \\
  && find /workspace -type d -exec chmod 0555 {{}} + \\
- && find /workspace -type f -exec chmod 0444 {{}} +{writable}
+ && find /workspace -type f -exec chmod 0444 {{}} + \
+ && chown root:agent /workspace && chmod 1775 /workspace{writable}
 WORKDIR /workspace
 """
 
