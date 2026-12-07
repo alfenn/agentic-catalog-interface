@@ -1624,6 +1624,96 @@ def prepare_midway(episode_id: str, destination: Path) -> Path:
     return destination
 
 
+# --------------------------------------------------------------------------- pull requests
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", *args], cwd=repo, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            check=False)
+    if result.returncode != 0:
+        raise ComparatorError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+POLICY_MARKER = ".catalog-policy"
+
+
+def _is_policy_project(path: Path) -> bool:
+    """Opt-in: a dbt project with a catalog v2 and a `.catalog-policy` marker file."""
+
+    catalog = path / "catalog/catalog.json"
+    if not (path / POLICY_MARKER).is_file() or not (path / "dbt_project.yml").is_file() or not catalog.is_file():
+        return False
+    try:
+        return str(json.loads(catalog.read_text(encoding="utf-8")).get("version", "")).startswith("2")
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def changed_policy_projects(repo: Path, base: str, head: str) -> list[str]:
+    """Repository-relative opted-in dbt projects that the base...head change touches."""
+
+    projects = set()
+    for line in _git(repo, "diff", "--name-only", f"{base}...{head}").splitlines():
+        parent = Path(line).parent
+        while True:
+            if _is_policy_project(repo / parent):
+                projects.add(str(parent))
+                break
+            if parent == Path("."):
+                break
+            parent = parent.parent
+    return sorted(projects)
+
+
+def prepare_pr(repo: Path, project: str, base: str, head: str, destination: Path) -> Path:
+    """Build a change_review public workspace for one project from a checked-out pull request."""
+
+    repo = repo.resolve()
+    source = repo / project
+    if not _is_policy_project(source):
+        raise ComparatorError(f"{project} is not a dbt project with a catalog v2")
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True)
+    project_dir = destination / "project"
+    shutil.copytree(source, project_dir, ignore=shutil.ignore_patterns("target", "logs", "dbt_packages", "*.duckdb"))
+    env = os.environ.copy()
+    env.setdefault("CATALOG_STEWARD_WAREHOUSE_PATH", str(destination / "parse-only.duckdb"))
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
+    commands = []
+    if (project_dir / "packages.yml").exists() or (project_dir / "dependencies.yml").exists():
+        commands.append(["dbt", "deps"])
+    commands.append(["dbt", "parse", "--no-partial-parse"])
+    for command in commands:
+        result = subprocess.run([*command, "--project-dir", str(project_dir), "--profiles-dir", str(project_dir)],
+                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+        if result.returncode != 0:
+            raise ComparatorError(f"{' '.join(command)} failed:\n{result.stdout[-2000:]}")
+    for leftover in ("logs", "parse-only.duckdb"):
+        target = project_dir / leftover if leftover == "logs" else destination / leftover
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
+    diff = _git(repo, "diff", "--no-color", "--no-ext-diff", f"--relative={project}", f"{base}...{head}", "--", project)
+    (destination / "change.diff").write_text(diff, encoding="utf-8")
+    manifest = json.loads((project_dir / "target/manifest.json").read_text(encoding="utf-8"))
+    root = manifest["metadata"].get("project_name")
+    catalog = json.loads((project_dir / "catalog/catalog.json").read_text(encoding="utf-8"))
+    scope = sorted({uid for uid, node in manifest["nodes"].items()
+                    if node.get("resource_type") == "model" and node.get("package_name") == root}
+                   | set(_assets_by_id(catalog)))
+    task = {"schema": "public-task/1",
+            "task_id": "t_" + _sha256(f"pull-request\0{project}\0{base}\0{head}".encode("utf-8"))[:12],
+            "project": root, "mode": "change_review", "scope": scope,
+            "contract_version": load_contract()["version"],
+            "instruction": "Review the proposed change to the catalogued dbt project."}
+    _write_json(destination / "task.json", task)
+    (destination / "instruction.md").write_text(task["instruction"] + "\n", encoding="utf-8")
+    return destination
+
+
 # --------------------------------------------------------------------------- CLI
 
 
@@ -1646,8 +1736,23 @@ def main(argv: list[str] | None = None) -> int:
     midway = subparsers.add_parser("prepare-midway", help="materialize a midway episode as a §2 workspace (dev only)")
     midway.add_argument("episode_id")
     midway.add_argument("--out", type=Path, required=True)
+    pr = subparsers.add_parser("prepare-pr", help="build change_review workspaces for projects a PR changes")
+    pr.add_argument("--repo", type=Path, default=Path("."))
+    pr.add_argument("--base", required=True, help="base commit (merge base side)")
+    pr.add_argument("--head", required=True, help="head commit (checked out)")
+    pr.add_argument("--out", type=Path, required=True, help="one workspace per project is created below this")
     args = parser.parse_args(argv)
 
+    if args.command == "prepare-pr":
+        projects = changed_policy_projects(args.repo, args.base, args.head)
+        listing = []
+        for index, project in enumerate(projects):
+            workspace = prepare_pr(args.repo, project, args.base, args.head, args.out.resolve() / f"p{index}")
+            listing.append({"project": project, "workspace": str(workspace)})
+        args.out.mkdir(parents=True, exist_ok=True)
+        _write_json(args.out / "projects.json", listing)
+        print(json.dumps(listing))
+        return 0
     if args.command == "prepare-midway":
         print(prepare_midway(args.episode_id, args.out.resolve()))
         return 0
