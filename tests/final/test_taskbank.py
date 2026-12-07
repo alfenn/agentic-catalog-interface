@@ -142,5 +142,5 @@ def test_public_helixops_dev_task_end_to_end(tmp_path):
     assert tb.self_check(key, {"findings": []}, {"assets": {}})
     assert entry["input_hash"]
     public = tmp_path / "bank/t_000000000000/public"
-    assert not (public / "change.diff").exists() and (public / "history/.git").is_dir()
+    assert not (public / "change.diff").exists() and not (public / "history").exists()
     assert "fct_monthly_revenue" in json.loads((public / "task.json").read_text())["instruction"]

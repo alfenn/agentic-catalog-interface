@@ -137,6 +137,30 @@ SQL_FACTS = {
 }
 
 
+REPAIR_TERMS = {
+    "accounts_deleted_filter": ["deleted", "exclud"],
+    "plans_deprecated_filter": ["deprecated", "exclud"],
+    "workspaces_soft_delete_filter": ["soft-deleted", "exclud"],
+    "invoice_paid_amount": ["sum", "paid"],
+    "billing_open_invoice_count": ["open", "past due"],
+    "revenue_prep_open_invoice_count": ["only", "open"],
+    "daily_usage_active_users_sum": ["sum", "workspaces"],
+    "sla_medium_target": ["medium", "240"],
+    "invoice_settled_status": ["settled", "paid"],
+    "workspaces_active_count": ["active", "exclud"],
+    "reviews_text_filter": ["review_text", "not null"],
+    "hosts_name_default": ["anonymous", "name"],
+    "listings_minimum_nights_recode": ["0", "1"],
+    "wow_window": ["7-day", "window"],
+    "mom_window": ["30-day", "window"],
+    "daily_review_count": ["review", "date", "sentiment"],
+    "listing_host_updated_at": ["later", "listing", "host"],
+    "listings_price_numeric": ["price", "numeric"],
+    "listing_hosts_left_join": ["left join", "host_id"],
+    "dates_weekend_flag": ["saturday", "sunday"],
+}
+
+
 def anchor_pattern(anchor: str) -> re.Pattern[str]:
     tokens = re.split(r"(\s+)", anchor.strip())
     parts = [r"\s*" if t.isspace() else re.escape(t) for t in tokens if t]

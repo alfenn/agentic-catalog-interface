@@ -276,6 +276,7 @@ class ProjectState:
     def query(self, sql: str) -> list[dict[str, Any]]:
         if self._con is None:
             self._con = duckdb.connect(str(self.warehouse), read_only=True)
+            self._con.execute("SET TimeZone = 'UTC'")
         cursor = self._con.execute(sql)
         names = [d[0] for d in cursor.description]
         return [dict(zip(names, row)) for row in cursor.fetchall()]

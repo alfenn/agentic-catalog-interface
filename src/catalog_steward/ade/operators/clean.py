@@ -37,6 +37,14 @@ class CleanControl(b.Operator):
             asset = self.state.asset(uid)
             checks.append(b.file_fact(b.CATALOG_PATH, op="nonempty", pointer=f"asset:{uid}:description",
                                       state=state_label, name=f"description:{self.state.name(uid)}"))
+            checks.append(b.file_fact(b.CATALOG_PATH, op="nonempty", pointer=f"asset:{uid}:owner",
+                                      state=state_label, name=f"owner_or_explicit_unknown:{self.state.name(uid)}"))
+            for column, metadata in (asset.get("columns") or {}).items():
+                for claim, value in (metadata.get("claims") or {}).items():
+                    if claim in {"unique", "not_null", "accepted_values"} and value:
+                        checks.append(b.probe(violation_query(self.state.relation(uid), column, claim, value),
+                                              [["violations", "=", 0]], state=state_label,
+                                              name=f"claim:{self.state.name(uid)}.{column}.{claim}"))
             grain = list(asset.get("grain") or [])
             if grain:
                 checks.append(b.probe(tuple_counts_query(self.state.relation(uid), grain, grain),
@@ -102,7 +110,7 @@ class CleanControl(b.Operator):
                                       b.CATALOG_PATH: b.catalog_text(b.edit_catalog(state.catalog, {uid: {"description": description}}))})
             checks = [b.diff_fact(b.CATALOG_PATH, added=fact["stale"][:40], name="catalog_updated"),
                       b.file_fact(b.CATALOG_PATH, op="json_contains", value=fact["stale"], pointer=f"asset:{uid}:description",
-                                  name="description_matches_change")]
+                                  name="description_matches_change")] + self._audit_checks(scope)
             return self.spec(candidate, mode, setup=b.Overlay(), change=change, witness=b.witness(*checks),
                              required_findings=[], postconditions=post, oracle_findings=[],
                              clean_audit=_audit(f"SQL behaviour change ({fact['id']}) with the catalog description "

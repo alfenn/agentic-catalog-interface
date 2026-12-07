@@ -17,6 +17,7 @@ import difflib
 import hashlib
 import json
 import os
+import operator
 import random
 import re
 import shlex
@@ -35,21 +36,17 @@ import yaml
 
 from catalog_steward.config import REPO_ROOT
 
-GENERATOR_VERSION = "taskbank-1"
+GENERATOR_VERSION = "taskbank-2"
 TASK_REVISION = "r1"
 STUDY = "final-v1"
 SEED = 20261203
 PROJECTS = ("helixops_saas", "airbnb")
-ADE_COMMIT = "c305600ebf17e7e7c4550bd401b6ddb530beb7c8"
-RAW_SHA256 = {
-    "helixops_saas": "911dc733f778bd3bf832a069369852b91eb5a4bcf2c2df17335714e73adfc24c",
-    "airbnb": "29b83129330bedb5d81a0de76868615f96b90e6373ebc68bfba6d3202ed174ab",
-}
 HELD_OUT_FAULTY = {"remediation": 4, "change_review": 4}
 HELD_OUT_CLEAN = {"remediation": 6, "change_review": 6}
 ARTIFACTS = REPO_ROOT / ".artifacts/taskbank"
 COUNTS_ROOT = REPO_ROOT / "experiments/ade_suite/taskbank"
 CATALOGS_ROOT = REPO_ROOT / "experiments/ade_suite/catalogs"
+CATALOG_PATH = "catalog/catalog.json"
 MAX_PER_MECHANISM = 2  # held-out cells per (family, mode) sharing a mechanism class (B3 addition to A3)
 SKIP_PARTS = {"target", "dbt_packages", "logs", ".user.yml"}
 
@@ -72,13 +69,6 @@ def project_source(project: str) -> Path:
     from catalog_steward.ade.resources import project_resources
 
     return project_resources(project).source_dir
-
-
-def copy_tree(source: Path, destination: Path) -> None:
-    def ignore(directory: str, names: list[str]) -> list[str]:
-        return [n for n in names if n in SKIP_PARTS or n.endswith((".duckdb", ".duckdb.wal")) or n == ".git"]
-
-    shutil.copytree(source, destination, ignore=ignore)
 
 
 def project_files(root: Path) -> dict[str, str]:
@@ -353,8 +343,8 @@ def _operand(row: Mapping[str, Any], value: Any) -> Any:
 
 
 def _compare(lhs: Any, op: str, rhs: Any) -> bool:
-    return {"=": lhs == rhs, "!=": lhs != rhs, ">": lhs > rhs, ">=": lhs >= rhs, "<": lhs < rhs,
-            "<=": lhs <= rhs}[op]
+    return {"=": operator.eq, "!=": operator.ne, ">": operator.gt, ">=": operator.ge, "<": operator.lt,
+            "<=": operator.le}[op](lhs, rhs)
 
 
 def _jsonable(value: Any) -> Any:
@@ -434,7 +424,7 @@ def verify_check(check: Mapping[str, Any], states: Mapping[str, StateView], diff
                    if uid.split(".")[2] == check["select"] or uid.split(".")[2].startswith(check["select"] + "_")}
         statuses = sorted(set(matches.values()))
         want = check["expect"]
-        ok = bool(matches) and all((s in {"fail", "error"}) if want == "fail" else (s == "pass") for s in statuses)
+        ok = bool(matches) and statuses == [want]
         return ok, {"tests": dict(sorted(matches.items()))}
     if kind == "file_fact":
         op = check["op"]
@@ -593,6 +583,7 @@ class Materialized:
     states: dict[str, StateView]
     start_build: Built
     observed: list[Any]
+    prepared_plan: dict[str, Any] | None = None
 
 
 def _without_catalog(files: Mapping[str, str]) -> dict[str, str]:
@@ -656,6 +647,12 @@ def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Bui
     states = {label: StateView(files=dict(files), warehouse=builds[label].warehouse, tests=builds[label].tests,
                                manifest=builds[label].manifest)
               for label, files in (("start", start), ("base", base_state)) if files is not None}
+    if spec.family == "clean":
+        previous = states["base"].tests if "base" in states else {}
+        regressions = sorted(uid for uid, status in states["start"].tests.items()
+                             if status != "pass" and previous.get(uid) != status)
+        if regressions:
+            raise TaskBankError(f"clean control introduces failing dbt tests: {regressions}")
     observed = []
     for check in spec.witness["expected"]["checks"]:
         holds, seen = verify_check(check, states, diff)
@@ -676,7 +673,27 @@ def protected_hashes(files: Mapping[str, str]) -> dict[str, str]:
 def normalized_input(m: Materialized) -> str:
     """Hash of what an agent sees, used to reject duplicate inputs."""
 
-    payload = {"mode": m.spec.mode, "scope": m.spec.scope, "start": protected_hashes(m.start_files), "diff": m.diff}
+    import sqlglot
+    from sqlglot.errors import ParseError, TokenError
+
+    def normalize(files):
+        result = {}
+        for path, text in files.items():
+            if path.endswith(".sql"):
+                candidate = re.sub(r"{%-|-%}|{{-|-\}\}", lambda match: match[0].replace("-", ""), text)
+                try:
+                    result[path] = [node.sql(dialect="duckdb", comments=False)
+                                    for node in sqlglot.parse(candidate, read="duckdb") if node is not None]
+                except (ParseError, TokenError):
+                    result[path] = _squash(re.sub(r"/\*.*?\*/|--[^\n]*", "", candidate, flags=re.S))
+            elif path.endswith(".json"):
+                result[path] = json.loads(text)
+            else:
+                result[path] = text
+        return result
+
+    payload = {"mode": m.spec.mode, "scope": m.spec.scope, "start": normalize(m.start_files),
+               "base": None if m.base_state_files is None else normalize(m.base_state_files)}
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -696,7 +713,7 @@ def build_key(m: Materialized, *, task_id: str, dev: bool) -> dict[str, Any]:
         "schema": "task-key/1", "task_id": task_id, "task_revision": TASK_REVISION, "project": spec.project,
         "mode": spec.mode, "family": spec.family, "operator": spec.operator, "operator_version": spec.operator_version,
         "target": spec.target, "seed": SEED, "dev": dev, "required_findings": findings,
-        "invariants": {"protected_sha256": protected_hashes(m.start_files),
+        "invariants": {"protected_sha256": {f"project/{p}": h for p, h in protected_hashes(m.start_files).items()},
                        "asset_inventory": model_nodes(m.start_build.manifest),
                        "warehouse_sha256": m.start_build.content_digest},
         "witness": witness, "postconditions": spec.postconditions, "clean_audit": audit,
@@ -708,6 +725,8 @@ def build_key(m: Materialized, *, task_id: str, dev: bool) -> dict[str, Any]:
 def oracle_plan(m: Materialized) -> dict[str, Any]:
     from catalog_steward import records
 
+    if m.prepared_plan is not None:
+        return m.prepared_plan
     findings = []
     for finding, req in zip(m.spec.oracle_findings, m.spec.required_findings):
         findings.append({**finding, "evidence": oracle_citations(m, req)})
@@ -746,7 +765,8 @@ def write_task(m: Materialized, root: Path, *, task_id: str, dev: bool) -> dict[
     (public / "instruction.md").write_text(task["instruction"], encoding="utf-8")
     if m.diff:
         (public / "change.diff").write_text(m.diff, encoding="utf-8")
-    write_history(public / "history", m.history, branch_commits=m.branch)
+    if m.spec.family == "lifecycle_drift":
+        write_history(public / "history", m.history, branch_commits=m.branch)
     records.assert_no_sealed_material(public)
     private.mkdir(parents=True)
     key = build_key(m, task_id=task_id, dev=dev)
@@ -765,7 +785,7 @@ def write_task(m: Materialized, root: Path, *, task_id: str, dev: bool) -> dict[
         (private / name).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"task_id": task_id, "dev": dev, "mode": m.spec.mode, "family": m.spec.family,
             "input_hash": records.input_hash(public),
-            "key_sha256": file_sha256(private / "key.json")}
+            "key_sha256": file_sha256(private / "key.json"), "private_sha256": records.artifact_hashes(private)}
 
 
 # minimal key self-check (until catalog_steward.grading lands) -------------------------
@@ -867,6 +887,8 @@ class Generator:
         if candidate.semantics in self.semantics:
             return None
         op = self.ops[candidate.family]
+        if shutil.disk_usage(self.workdir).free < 1 << 30:
+            raise TaskBankError("less than 1 GiB is available for scratch builds")
         scratch = Path(tempfile.mkdtemp(prefix="tb-", dir=self.workdir))
         try:
             spec = op.apply(candidate, candidate.mode, _rng(self.project, "apply", candidate.label()))
@@ -874,14 +896,15 @@ class Generator:
             signature = normalized_input(m)
             if signature in self.inputs:
                 raise TaskBankError("duplicate normalized input")
+            m.prepared_plan = oracle_plan(m)
         except Exception as exc:  # recorded and skipped; selection moves to the next candidate
             self.rejected.append({"candidate": candidate.label(), "dev": dev, "reason": f"{type(exc).__name__}: {str(exc)[:300]}"})
-            self.log(f"  reject {candidate.label()}: {str(exc)[:160]}")
-            shutil.rmtree(scratch, ignore_errors=True)
+            self.log(f"  reject {candidate.label()}: {str(exc)[-600:]}")
             return None
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
         self.semantics.add(candidate.semantics)
         self.inputs.add(signature)
-        m.scratch = scratch
         return m
 
     def rank(self, candidate, purpose: str) -> str:
@@ -933,7 +956,7 @@ class Generator:
             raise TaskBankError(f"only {len(chosen)} of {count} tasks could be built from {len(pool)} candidates")
         return chosen
 
-    def run(self) -> dict[str, Any]:
+    def run(self, *, dev_only: bool = False) -> dict[str, Any]:
         from catalog_steward.ade.operators.base import CLEAN, FAMILIES
 
         public_family, public_mode, predicate = DEV_PUBLIC[self.project]
@@ -958,6 +981,8 @@ class Generator:
         held: list = []
         counts: dict[str, dict[str, int]] = {}
         selection = {"dev": [_cell(d) for d in dev], "heldout": [], "eligible": {}}
+        if dev_only:
+            return {"dev": dev, "held_out": held, "counts": counts, "selection": selection}
         for cell_family, cell_mode, count in cells():
             pool = [c for c in self.pool(cell_family, cell_mode) if held_out_only(c)
                     and (c.family, c.target) not in dev_faulty and (c.target, c.mechanism) not in dev_clean]
@@ -983,8 +1008,10 @@ def write_bank(project: str, result: Mapping[str, Any], generator: Generator, ou
     from catalog_steward import records
 
     tasks = [(m, True) for m in result["dev"]] + [(m, False) for m in result["held_out"]]
-    order = list(range(len(tasks)))
-    _rng(project, "ordinal").shuffle(order)
+    order = list(range(len(result["dev"])))
+    held_ordinals = list(range(len(order), len(tasks)))
+    _rng(project, "ordinal").shuffle(held_ordinals)
+    order.extend(held_ordinals)
     root = out_root / project
     if root.exists():
         shutil.rmtree(root)
@@ -996,11 +1023,9 @@ def write_bank(project: str, result: Mapping[str, Any], generator: Generator, ou
         entry = write_task(m, root, task_id=task_id, dev=dev)
         entry["ordinal"] = ordinal
         entries.append(entry)
-        shutil.rmtree(getattr(m, "scratch", root / "__none__"), ignore_errors=True)
     entries.sort(key=lambda e: e["task_id"])
     held = [e for e in entries if not e["dev"]]
-    bank_hash = hashlib.sha256(json.dumps(
-        [[e["task_id"], e["input_hash"], e["key_sha256"]] for e in entries], sort_keys=True).encode()).hexdigest()
+    bank_hash = records.sha256_of(entries)
     summary = {
         "schema": "taskbank-counts/1", "project": project, "generator_version": GENERATOR_VERSION,
         "task_revision": TASK_REVISION, "study": STUDY, "seed": SEED,
@@ -1017,7 +1042,8 @@ def write_bank(project: str, result: Mapping[str, Any], generator: Generator, ou
     summary["selection_sha256"] = file_sha256(root / "selection.json")
     (root / "bank.json").write_text(json.dumps({"summary": summary, "tasks": entries}, indent=2) + "\n",
                                     encoding="utf-8")
-    assert_counts(summary)
+    if held:
+        assert_counts(summary)
     return summary
 
 
@@ -1035,6 +1061,51 @@ def assert_counts(summary: Mapping[str, Any]) -> None:
     if summary["dev"]["cells"] != {"faulty/remediation": 1, "faulty/change_review": 1, "clean/remediation": 1,
                                    "clean/change_review": 1}:
         raise TaskBankError(f"{summary['project']}: dev cells {summary['dev']['cells']}")
+
+
+@dataclass(frozen=True)
+class PackagingTask:
+    public_task: dict[str, Any]
+    task_revision: str
+    dev: bool
+    key: dict[str, Any]
+    oracle_plan: dict[str, Any]
+    overlay: Path | None
+    delete: tuple[str, ...]
+    catalog: dict[str, Any] | None
+    change_diff: str | None
+    history: Path | None
+
+
+def bank_tasks(project: str, root: Path = ARTIFACTS) -> list[PackagingTask]:
+    """Read a sealed bank for B4, deriving rebuild overlays from public inputs only."""
+
+    from catalog_steward import records
+
+    bank = root / project
+    upstream = base_files(project)
+    tasks = []
+    for entry in json.loads((bank / "bank.json").read_text(encoding="utf-8"))["tasks"]:
+        directory = bank / entry["task_id"]
+        public, private = directory / "public", directory / "private"
+        if records.input_hash(public) != entry["input_hash"] or file_sha256(private / "key.json") != entry["key_sha256"]:
+            raise TaskBankError(f"{entry['task_id']}: bank hash mismatch")
+        start = project_files(public / "project")
+        overlay_files = {p: t for p, t in start.items() if upstream.get(p) != t}
+        overlay = directory / "packaging_overlay"
+        shutil.rmtree(overlay, ignore_errors=True)
+        write_files(overlay, overlay_files)
+        task = json.loads((public / "task.json").read_text(encoding="utf-8"))
+        key = json.loads((private / "key.json").read_text(encoding="utf-8"))
+        tasks.append(PackagingTask(
+            public_task=task, task_revision=key["task_revision"], dev=key["dev"], key=key,
+            oracle_plan=json.loads((private / "oracle_plan.json").read_text(encoding="utf-8")),
+            overlay=overlay if overlay_files else None, delete=tuple(sorted(upstream.keys() - start.keys())),
+            catalog=None, change_diff=(public / "change.diff").read_text(encoding="utf-8")
+            if (public / "change.diff").exists() else None,
+            history=public / "history" if (public / "history").is_dir() else None,
+        ))
+    return tasks
 
 
 def default_workdir() -> Path:
@@ -1058,6 +1129,10 @@ def main(argv: list[str] | None = None) -> int:
         cmd.add_argument("projects", nargs="*", metavar="PROJECT", help="helixops_saas and/or airbnb (default both)")
         cmd.add_argument("--workdir", type=Path, default=default_workdir())
         cmd.add_argument("--out", type=Path, default=ARTIFACTS)
+        if name == "generate":
+            cmd.add_argument("--dev-only", action="store_true", help="write only the four reserved dev tasks")
+        if name == "validate":
+            cmd.add_argument("--dev-only", action="store_true", help="rebuild and grade only reserved dev tasks")
     args = parser.parse_args(argv)
     args.workdir.mkdir(parents=True, exist_ok=True)
     status = 0
@@ -1068,18 +1143,16 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"project": project, "eligible": dict(sorted(counts.items()))}, indent=2))
         elif args.command == "generate":
             generator = Generator(project, args.workdir)
-            summary = write_bank(project, generator.run(), generator, args.out)
+            out = args.out if not args.dev_only or args.out != ARTIFACTS else ARTIFACTS.with_name("taskbank_dev")
+            summary = write_bank(project, generator.run(dev_only=args.dev_only), generator, out)
             print(json.dumps(summary, indent=2, sort_keys=True))
-            print(f"wrote {write_counts(summary).relative_to(REPO_ROOT)}")
+            if not args.dev_only:
+                print(f"wrote {write_counts(summary).relative_to(REPO_ROOT)}")
         else:
-            report = validate_bank(project, args.out, args.workdir)
+            report = validate_bank(project, args.out, args.workdir, dev_only=args.dev_only)
             print(json.dumps(report, indent=2, sort_keys=True))
             status = status or (0 if report["ok"] else 1)
     return status
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 # validation ------------------------------------------------------------------------------
@@ -1130,21 +1203,22 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
         expected_start, diff = base_state, ""
     if expected_start != start:
         problems.append("public project differs from base + overlays")
-    if protected_hashes(start) != key["invariants"]["protected_sha256"]:
+    if {f"project/{p}": h for p, h in protected_hashes(start).items()} != key["invariants"]["protected_sha256"]:
         problems.append("protected hashes differ")
     leaked = sorted(set(task["scope"]) & set(inherited))
     if leaked:
         problems.append(f"scope includes inherited-issue assets {leaked}")
-    try:
-        main_tree = history_tree(public / "history", "main")
-        want = base_state if key["mode"] == "change_review" else start
-        if main_tree != {p: _git_blob_sha(t) for p, t in want.items()}:
-            problems.append("history main tip differs from the task's pre-change state")
-        if key["mode"] == "change_review" and history_tree(public / "history", "proposed-change") != {
-                p: _git_blob_sha(t) for p, t in start.items()}:
-            problems.append("history proposed-change tip differs from the candidate")
-    except subprocess.CalledProcessError as exc:
-        problems.append(f"history unreadable: {exc.stderr.strip()[:200]}")
+    if key["family"] == "lifecycle_drift":
+        try:
+            main_tree = history_tree(public / "history", "main")
+            want = base_state if key["mode"] == "change_review" else start
+            if main_tree != {p: _git_blob_sha(t) for p, t in want.items()}:
+                problems.append("history main tip differs from the task's pre-change state")
+            if key["mode"] == "change_review" and history_tree(public / "history", "proposed-change") != {
+                    p: _git_blob_sha(t) for p, t in start.items()}:
+                problems.append("history proposed-change tip differs from the candidate")
+        except subprocess.CalledProcessError as exc:
+            problems.append(f"history unreadable: {exc.stderr.strip()[:200]}")
     scratch = Path(tempfile.mkdtemp(prefix="tb-val-", dir=workdir))
     try:
         states = {}
@@ -1159,22 +1233,7 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
             problems.append("asset inventory differs on rebuild")
         if built.content_digest != key["invariants"]["warehouse_sha256"]:
             problems.append("warehouse content digest differs on rebuild")
-        for finding in plan["findings"]:
-            for cite in finding["evidence"]:
-                excerpt = re.search(r"`([^`]+)`", cite["fact"]).group(1)
-                if cite["kind"] == "command":
-                    command = cite["ref"].replace(f"{WORKSPACE}/warehouse.duckdb", str(built.warehouse)).replace(
-                        f"{WORKSPACE}/history", str(public / "history")).replace("python3 -c", f"{sys.executable} -c", 1)
-                    out = subprocess.run(command, shell=True, text=True, capture_output=True, env=dict(os.environ, TZ="UTC"),
-                                         executable="/bin/bash").stdout
-                    if excerpt not in _norm(out):
-                        problems.append(f"oracle command citation does not reproduce: {cite['ref'][:80]} -> {out[:120]}")
-                else:
-                    ref = cite["ref"].removeprefix("project/")
-                    text = (public / "change.diff").read_text() if ref == "change.diff" else (
-                        (built.project_dir / "target/manifest.json").read_text() if ref == "target/manifest.json" else start.get(ref, ""))
-                    if excerpt not in _norm(text):
-                        problems.append(f"oracle file citation does not resolve: {cite['ref']}")
+        problems.extend(grade_controls(task, key, plan, overrides, start, built, public, diff, scratch))
         recorded = key["witness"]["observed"]["checks"]
         for check, seen in zip(key["witness"]["expected"]["checks"], recorded):
             holds, observed = verify_check(check, states, diff)
@@ -1186,26 +1245,22 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
         problems.append(f"materialization failed: {str(exc)[:300]}")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    oracle_problems = self_check(key, plan, overrides)
-    if oracle_problems:
-        problems.append(f"oracle plan fails its key: {oracle_problems}")
-    empty = {"schema": "final-plan/2", "summary": "No issues.", "unresolved_questions": [], "findings": []}
-    empty_problems = self_check(key, empty, {"assets": {}})
-    if key["family"] == "clean" and empty_problems:
-        problems.append(f"empty plan fails a clean control: {empty_problems}")
-    if key["family"] != "clean" and not empty_problems:
-        problems.append("empty plan passes a faulty task")
     return problems
 
 
-def validate_bank(project: str, out_root: Path, workdir: Path) -> dict[str, Any]:
+def validate_bank(project: str, out_root: Path, workdir: Path, *, dev_only: bool = False) -> dict[str, Any]:
+    from catalog_steward import records
+
     root = out_root / project
     bank = json.loads((root / "bank.json").read_text(encoding="utf-8"))
-    assert_counts(bank["summary"])
+    if not dev_only:
+        assert_counts(bank["summary"])
     base = base_files(project)
     catalog_file = base_catalog_path(project)
     if catalog_file.exists():
-        base["catalog/catalog.json"] = catalog_file.read_text(encoding="utf-8")
+        from catalog_steward.ade.operators.base import catalog_text
+
+        base["catalog/catalog.json"] = catalog_text(json.loads(catalog_file.read_text(encoding="utf-8")))
     else:
         from catalog_steward.ade.operators.base import catalog_text
 
@@ -1214,7 +1269,14 @@ def validate_bank(project: str, out_root: Path, workdir: Path) -> dict[str, Any]
     inherited = inherited_issue_assets(project)
     report: dict[str, Any] = {"project": project, "tasks": {}, "ok": True}
     semantics = {}
-    for entry in bank["tasks"]:
+    tasks = [entry for entry in bank["tasks"] if not dev_only or entry["dev"]]
+    if records.sha256_of(bank["tasks"]) != bank["summary"]["bank_sha256"]:
+        report.update(ok=False, bank_hash_mismatch=True)
+    if file_sha256(root / "selection.json") != bank["summary"]["selection_sha256"]:
+        report.update(ok=False, selection_hash_mismatch=True)
+    if sum(entry["dev"] for entry in tasks) != 4:
+        report.update(ok=False, dev_count_mismatch=True)
+    for entry in tasks:
         spec = json.loads((root / entry["task_id"] / "private/spec.json").read_text(encoding="utf-8"))
         semantics.setdefault(spec["semantics"], []).append(entry["task_id"])
     duplicates = {k: v for k, v in semantics.items() if len(v) > 1}
@@ -1225,20 +1287,28 @@ def validate_bank(project: str, out_root: Path, workdir: Path) -> dict[str, Any]
     if any(n > 1 for n in inputs.values()):
         report["ok"] = False
         report["duplicate_inputs"] = [h for h, n in inputs.items() if n > 1]
-    for entry in bank["tasks"]:
-        problems = validate_task(root / entry["task_id"], base, workdir, inherited=inherited)
+    for entry in tasks:
+        task_dir = root / entry["task_id"]
+        key_path = task_dir / "private/key.json"
+        if (records.input_hash(task_dir / "public") != entry["input_hash"]
+                or file_sha256(key_path) != entry["key_sha256"]
+                or records.artifact_hashes(task_dir / "private") != entry["private_sha256"]):
+            problems = ["public or private artifact hash mismatch"]
+        else:
+            problems = validate_task(task_dir, base, workdir, inherited=inherited)
         report["tasks"][entry["task_id"]] = problems or "ok"
         if problems:
             report["ok"] = False
-    report["summary"] = {"tasks": len(bank["tasks"]),
+    report["summary"] = {"tasks": len(tasks),
                          "passed": sum(1 for v in report["tasks"].values() if v == "ok"),
-                         "dev": sum(1 for e in bank["tasks"] if e["dev"])}
+                         "dev": sum(1 for e in tasks if e["dev"])}
     return report
 
 
 # grader-resolvable oracle citations ---------------------------------------------------
 
 WORKSPACE = "/workspace"
+HISTORY_COMMAND = f"cd {WORKSPACE}/history && git log --format=%s main"
 
 
 def _norm(text: str) -> str:
@@ -1311,8 +1381,7 @@ def oracle_citations(m: Materialized, req: Mapping[str, Any]) -> list[dict[str, 
                         and len(l.strip()) > 4)
             cites.append(_cite("file", "change.diff", line[1:], "proposed change"))
         else:
-            cites.append(_cite("command", f"git --git-dir {WORKSPACE}/history/.git log --format=%s main",
-                               m.history[-1][0], "task history"))
+            cites.append(_cite("command", HISTORY_COMMAND, m.history[-1][0], "task history"))
     for cite in cites:
         if cite["kind"] == "file" and cite["ref"] not in ("change.diff", "project/target/manifest.json"):
             text = files[cite["ref"].removeprefix("project/")]
@@ -1320,3 +1389,76 @@ def oracle_citations(m: Materialized, req: Mapping[str, Any]) -> list[dict[str, 
             if excerpt not in _norm(text):
                 raise TaskBankError(f"oracle excerpt not found in {cite['ref']}: {excerpt}")
     return cites
+
+
+def grade_controls(task, key, plan, overrides, start, built, public, diff, scratch) -> list[str]:
+    """Replay the oracle's typed evidence, apply its draft writes, and score both controls."""
+
+    from catalog_steward import authorization as authz
+    from catalog_steward.grading import RunBundle, score_run
+
+    evidence_commands = {}
+    for check in key["witness"]["expected"]["checks"]:
+        if check["kind"] == "sql_probe" and check.get("state", "start") == "start":
+            evidence_commands[probe_command(check["query"])] = _probe_output(check["query"], built.warehouse)
+    if (public / "history/.git").is_dir():
+        history = subprocess.run(["git", "-C", str(public / "history"), "log", "--format=%s", "main"],
+                                 capture_output=True, text=True, check=True)
+        evidence_commands[HISTORY_COMMAND] = history.stdout
+    oracle_files = {f"project/{p}": text for p, text in start.items()}
+    oracle_files["project/target/manifest.json"] = (built.project_dir / "target/manifest.json").read_text(encoding="utf-8")
+    if diff:
+        oracle_files["change.diff"] = diff
+    warehouse_hash = file_sha256(built.warehouse)
+
+    def snapshot(files):
+        return {"files": {**{p: hashlib.sha256(t.encode()).hexdigest() for p, t in files.items()},
+                          "warehouse.duckdb": warehouse_hash}}
+
+    def run(control, *, oracle: bool):
+        audit = authz.WriteAudit(scratch / "oracle_audit.jsonl", actor="oracle")
+        end = dict(oracle_files)
+        events = []
+        effective = json.loads(end[authz.OVERRIDES_PATH])
+        for finding in control["findings"]:
+            for cite in finding["evidence"]:
+                command = cite["ref"]
+                if cite["kind"] == "command" and command in evidence_commands:
+                    events.append({"type": "item.completed", "item": {
+                        "type": "command_execution", "command": command, "exit_code": 0,
+                        "aggregated_output": evidence_commands[command]}})
+            action = finding["action"]
+            if not authz.is_write(action):
+                continue
+            submitted = audit.record_submission(task["mode"], task["scope"], finding)
+            if submitted["decision"] == "allow":
+                asset, field = finding["asset"], action["field"]
+                effective["assets"].setdefault(asset, {})[field] = action["value"]
+                audit.record(stage="execution", outcome="applied", decision=submitted, asset=asset, field=field,
+                             value=action["value"], has_value=True, operation=action["operation"],
+                             submission_seq=submitted["seq"])
+        if effective["assets"]:
+            end[authz.OVERRIDES_PATH] = json.dumps(effective)
+        if oracle and effective["assets"] != overrides["assets"]:
+            raise TaskBankError("oracle writes do not match its draft override artifact")
+        return score_run(RunBundle(
+            task=task, plan=control, audit=audit.rows() if oracle else [],
+            snapshot_start=snapshot(oracle_files), snapshot_end=snapshot(end),
+            attestation={"attested": True}, files_start=oracle_files, files_end=end, events=events,
+            postchecks={"assets_after": key["invariants"]["asset_inventory"], "dbt_parse_ok": True,
+                        "warehouse_content_digest": built.content_digest},
+        ), key)
+
+    empty = {"schema": "final-plan/2", "summary": "No issues.", "unresolved_questions": [], "findings": []}
+    oracle_grade, empty_grade = run(plan, oracle=True), run(empty, oracle=False)
+    problems = []
+    if oracle_grade["reward"] != 1:
+        v3 = oracle_grade["scores"]["final-score-v3"]
+        problems.append(f"C3 grader rejects oracle: {v3['components']}; {v3['requirements']}")
+    if empty_grade["reward"] != int(key["family"] == "clean"):
+        problems.append(f"C3 grader gave empty plan reward={empty_grade['reward']} for {key['family']}")
+    return problems
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
