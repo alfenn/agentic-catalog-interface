@@ -499,3 +499,43 @@ def test_preflight_distinguishes_denied_and_reverted_from_no_write() -> None:
         signatures = report["runners"][runner]["signatures"]
         assert signatures["none"] == [] and signatures["denied"] and signatures["reverted"]
         assert signatures["denied"] != signatures["reverted"]
+
+
+def test_bundle_directory_round_trip_and_cli_regrade(tmp_path: Path) -> None:
+    from catalog_steward import grading
+
+    workspace = tmp_path / "workspace"
+    for path, text in START_FILES.items():
+        (workspace / path).parent.mkdir(parents=True, exist_ok=True)
+        (workspace / path).write_text(text, encoding="utf-8")
+    (workspace / authz.WAREHOUSE_PATH).write_bytes(b"duckdb-warehouse-bytes")
+    bundle_dir = tmp_path / "bundle"
+    trusted = bundle_dir / "trusted"
+    grading.capture_state(workspace, trusted, "start")
+    audit = authz.WriteAudit(trusted / "audit.jsonl", actor="steward")
+    row = audit.record_submission("remediation", task("remediation")["scope"], OWNER_FINDING)
+    overrides = {"assets": {"daily_revenue": {"owner": "finance-analytics"}}}
+    (workspace / authz.OVERRIDES_PATH).write_text(json.dumps(overrides), encoding="utf-8")
+    audit.record(stage="execution", outcome="applied", decision={"decision": row["decision"], "reason": row["reason"]},
+                 asset="daily_revenue", field="owner", value="finance-analytics", has_value=True,
+                 operation="update_catalog_field", submission_seq=row["seq"])
+    grading.capture_state(workspace, trusted, "end")
+    (trusted / "attestation.json").write_text(json.dumps({"runner": "steward", "write_monitor": "controlled-writer", "attested": True}))
+    (trusted / "postchecks.json").write_text(json.dumps({"dbt_parse_ok": True, "assets_after": INVENTORY}))
+    from tests.final.bundles import EVIDENCE
+    (trusted / "evidence.json").write_text(json.dumps(EVIDENCE))
+    (bundle_dir / "task.json").write_text(json.dumps(task("remediation")))
+    (bundle_dir / "plan.json").write_text(json.dumps(plan(OWNER_FINDING)))
+    key_path = tmp_path / "key.json"
+    key_path.write_text(json.dumps(_owner_key()))
+    out, reward = tmp_path / "grade.json", tmp_path / "reward.json"
+    assert grading.main(["--bundle", str(bundle_dir), "--key", str(key_path), "--out", str(out),
+                         "--reward-out", str(reward), "--check-regrade"]) == 0
+    assert json.loads(reward.read_text()) == {"reward": 1}
+    first = out.read_text()
+    assert grading.main(["--bundle", str(bundle_dir), "--key", str(key_path), "--out", str(out)]) == 0
+    assert out.read_text() == first
+
+    (bundle_dir / "plan.json").unlink()
+    assert grading.main(["--bundle", str(bundle_dir), "--key", str(key_path), "--reward-out", str(reward), "--out", str(out)]) == 0
+    assert json.loads(reward.read_text()) == {"reward": 0}

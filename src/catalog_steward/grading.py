@@ -129,6 +129,37 @@ def load_bundle(root: Path) -> RunBundle:
     )
 
 
+TEXT_SUFFIXES = (".sql", ".yml", ".yaml", ".json", ".md", ".diff", ".csv", ".txt")
+MAX_TEXT_BYTES = 2_000_000
+
+
+def capture_state(workspace: Path, trusted: Path, label: str, *, warehouse: Path | None = None) -> dict[str, Any]:
+    """Trusted harness step: write ``snapshot_<label>.json`` and ``files_<label>/`` for a bundle.
+
+    Hashes every workspace file (plus the warehouse) and copies text files the grader reads
+    (catalog, overrides, SQL, YAML, diffs), skipping ``project/target`` and ``project/logs``.
+    Call with ``start`` at candidate-at-start and ``end`` after the agent phase.
+    """
+
+    workspace, trusted = Path(workspace), Path(trusted)
+    snapshot = authz.protected_snapshot(workspace, warehouse=warehouse)
+    files_root = trusted / f"files_{label}"
+    for relative in snapshot["files"]:
+        source = workspace / relative
+        if (
+            relative.endswith(TEXT_SUFFIXES)
+            and not relative.startswith(authz.SCRATCH_PREFIXES)
+            and source.is_file() and not source.is_symlink()
+            and source.stat().st_size <= MAX_TEXT_BYTES
+        ):
+            target = files_root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+    trusted.mkdir(parents=True, exist_ok=True)
+    (trusted / f"snapshot_{label}.json").write_text(canonical_json(snapshot), encoding="utf-8")
+    return snapshot
+
+
 def load_key(path: Path) -> dict[str, Any]:
     key = json.loads(Path(path).read_text(encoding="utf-8"))
     validate_key(key)
