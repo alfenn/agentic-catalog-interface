@@ -1,0 +1,2885 @@
+{
+  "assets": {
+    "model.helixops_saas.dim_accounts": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_b29548b894da",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_b29548b894da",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_ef0ed7400d9f",
+          "kind": "derived_from_sql",
+          "path": "models/marts/dim_accounts.sql",
+          "sql_sha256": "e4a5ff363550a447ec26a304703d95f8de2dc36fb795e133b6223baa512735f7",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "cc3b367d3699de2720312b26b2fd68cec5e09f1b682507be41ab68840fae4c2f"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_76c4215820b1",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"dim_accounts\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_ef0ed7400d9f",
+            "scopes_followed": [
+              "final",
+              "accounts",
+              "model.helixops_saas.stg_accounts"
+            ],
+            "sql_sha256": "e4a5ff363550a447ec26a304703d95f8de2dc36fb795e133b6223baa512735f7"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/dim_accounts.sql",
+      "relation": "\"main\".\"dim_accounts\"",
+      "sql_sha256": "e4a5ff363550a447ec26a304703d95f8de2dc36fb795e133b6223baa512735f7"
+    },
+    "model.helixops_saas.fct_daily_account_usage": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_168376b25cde",
+          "kind": "derived_from_sql",
+          "path": "models/marts/fct_daily_account_usage.sql",
+          "sql_sha256": "d717056f191cfefae15fcca941fbf522495ff9e5168650704c909ac117d9dfa8",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "c2fbb06d88030d4c436be6079985f8ec00ec1e6201449a0540fb4cbe288c6689"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_fbea9830eb9e",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id",
+                "usage_date"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"fct_daily_account_usage\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 2430,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id",
+              "usage_date"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_168376b25cde",
+            "scopes_followed": [
+              "final",
+              "usage",
+              "model.helixops_saas.int_account_daily_usage"
+            ],
+            "sql_sha256": "d717056f191cfefae15fcca941fbf522495ff9e5168650704c909ac117d9dfa8"
+          },
+          "value_sha256": "13d3fb3d08afb3e689d9294ea0234a12c01a6e705ad4721aed71bb94513b83af"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/fct_daily_account_usage.sql",
+      "relation": "\"main\".\"fct_daily_account_usage\"",
+      "sql_sha256": "d717056f191cfefae15fcca941fbf522495ff9e5168650704c909ac117d9dfa8"
+    },
+    "model.helixops_saas.fct_monthly_revenue": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_40addd5df008",
+          "kind": "derived_from_sql",
+          "path": "models/marts/fct_monthly_revenue.sql",
+          "sql_sha256": "cea92b4488be620b9247763dda0ffabcd784eedc2a64cd87005eaba0399c8f1c",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "4689de4e37acf014d3ed256fe9bc7a5d7f236bfd062af377012dcff8a7567839"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_d7ed6046eecc",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id",
+                "invoice_month"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"fct_monthly_revenue\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 432,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id",
+              "invoice_month"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_40addd5df008",
+            "scopes_followed": [
+              "final",
+              "revenue",
+              "model.helixops_saas.int_monthly_revenue_prep"
+            ],
+            "sql_sha256": "cea92b4488be620b9247763dda0ffabcd784eedc2a64cd87005eaba0399c8f1c"
+          },
+          "value_sha256": "622098fa3ea9989d5a00059001d69d82d43c570048345f50612be76ac19be103"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/fct_monthly_revenue.sql",
+      "relation": "\"main\".\"fct_monthly_revenue\"",
+      "sql_sha256": "cea92b4488be620b9247763dda0ffabcd784eedc2a64cd87005eaba0399c8f1c"
+    },
+    "model.helixops_saas.fct_support_tickets": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.ticket_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_348d070b239f",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.ticket_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_348d070b239f",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_7086d1100681",
+          "kind": "derived_from_sql",
+          "path": "models/marts/fct_support_tickets.sql",
+          "sql_sha256": "e6e40a1b7c44ca499b2f4f1e575126b54c524c69c1f9f8a1b2be5f1365ae41a4",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "b328e3a064abf0af38f7730d8694d3ee73e5f70dd5d8d366e519dfed51ebcb1e"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_140ad4e38e79",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "ticket_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"fct_support_tickets\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 320,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "ticket_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_7086d1100681",
+            "scopes_followed": [
+              "final",
+              "sla",
+              "model.helixops_saas.int_support_sla"
+            ],
+            "sql_sha256": "e6e40a1b7c44ca499b2f4f1e575126b54c524c69c1f9f8a1b2be5f1365ae41a4"
+          },
+          "value_sha256": "85ad27dbbaf7b405a7b90cd847ade90c5fc733f81ac70bb18cf7e45f793c7ba0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/fct_support_tickets.sql",
+      "relation": "\"main\".\"fct_support_tickets\"",
+      "sql_sha256": "e6e40a1b7c44ca499b2f4f1e575126b54c524c69c1f9f8a1b2be5f1365ae41a4"
+    },
+    "model.helixops_saas.int_account_billing_snapshot": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_4870b9d6ab36",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_4870b9d6ab36",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_031f9474270f",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_account_billing_snapshot.sql",
+          "sql_sha256": "2e3d00d68d0e5065c3548d7a3b7246963bf6b9678fd2013fb1caaaef3decc0fc",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "e35fb06afcae621bf9562a3a027bf4e23e0ef480758c1ba31ec2cd75be35e3b4"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_82342514b127",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_account_billing_snapshot\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "row_number_dedup",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_031f9474270f",
+            "scopes_followed": [
+              "final",
+              "latest_sub"
+            ],
+            "sql_sha256": "2e3d00d68d0e5065c3548d7a3b7246963bf6b9678fd2013fb1caaaef3decc0fc"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_account_billing_snapshot.sql",
+      "relation": "\"main\".\"int_account_billing_snapshot\"",
+      "sql_sha256": "2e3d00d68d0e5065c3548d7a3b7246963bf6b9678fd2013fb1caaaef3decc0fc"
+    },
+    "model.helixops_saas.int_account_daily_usage": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_a59cb0848382",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_account_daily_usage.sql",
+          "sql_sha256": "31ddf77d6b5b7aa1e0e149fff63cc3e8e8ff4f11a040de70d9458f51352401b3",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "5b131ab8f574abbaa07d9a647a3c923e2271e3c47d79c733c511ed8b2b6d094f"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_013bcb04b48a",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id",
+                "usage_date"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_account_daily_usage\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 2430,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "final_group_by",
+            "candidate": [
+              "account_id",
+              "usage_date"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_a59cb0848382",
+            "scopes_followed": [
+              "final"
+            ],
+            "sql_sha256": "31ddf77d6b5b7aa1e0e149fff63cc3e8e8ff4f11a040de70d9458f51352401b3"
+          },
+          "value_sha256": "13d3fb3d08afb3e689d9294ea0234a12c01a6e705ad4721aed71bb94513b83af"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_account_daily_usage.sql",
+      "relation": "\"main\".\"int_account_daily_usage\"",
+      "sql_sha256": "31ddf77d6b5b7aa1e0e149fff63cc3e8e8ff4f11a040de70d9458f51352401b3"
+    },
+    "model.helixops_saas.int_account_engagement": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_951ec8220f36",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_951ec8220f36",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_ddf4eef16cf3",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_account_engagement.sql",
+          "sql_sha256": "c9bb0fcfb544ff00b980989769a6ee99d13ea78d793ad3058f2f8a2a7e1590aa",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "0b9abfe1b7e7f84f915d9dc3acc7c308aa2836fb022b1e421e1a7f9454a78ec0"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_e9e98159f609",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_account_engagement\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_ddf4eef16cf3",
+            "scopes_followed": [
+              "final",
+              "user_rollup"
+            ],
+            "sql_sha256": "c9bb0fcfb544ff00b980989769a6ee99d13ea78d793ad3058f2f8a2a7e1590aa"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_account_engagement.sql",
+      "relation": "\"main\".\"int_account_engagement\"",
+      "sql_sha256": "c9bb0fcfb544ff00b980989769a6ee99d13ea78d793ad3058f2f8a2a7e1590aa"
+    },
+    "model.helixops_saas.int_account_users": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.user_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_1ba59e46eae8",
+          "kind": "claim_profile",
+          "rows_examined": 908,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.user_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_1ba59e46eae8",
+          "kind": "claim_profile",
+          "rows_examined": 908,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_b1f610212dee",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_account_users.sql",
+          "sql_sha256": "a56ca0f9442b678b5cc14b33c19b815c9f4b9020f663358dd08d1fe5faf77bf7",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "036433edcf900d3f84ccaf9ea2e3e2b834206fbc8cfd0320cf73e2adf63f9d55"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_5455e7584bfc",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "user_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_account_users\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 908,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "user_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_b1f610212dee",
+            "scopes_followed": [
+              "final",
+              "users",
+              "model.helixops_saas.stg_users"
+            ],
+            "sql_sha256": "a56ca0f9442b678b5cc14b33c19b815c9f4b9020f663358dd08d1fe5faf77bf7"
+          },
+          "value_sha256": "33676a909b481853793b07c4edde6cc85387dc24efbbca3b2c6a08501c16e8bf"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_account_users.sql",
+      "relation": "\"main\".\"int_account_users\"",
+      "sql_sha256": "a56ca0f9442b678b5cc14b33c19b815c9f4b9020f663358dd08d1fe5faf77bf7"
+    },
+    "model.helixops_saas.int_account_workspaces": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_d4b57573a7ce",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_d4b57573a7ce",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_a1759a93561f",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_account_workspaces.sql",
+          "sql_sha256": "a7a847a922c957f477acd637c1354c53f6aad6edfae1198d3dd338b46f321a32",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "3c3d4cab1636543d68ab5b9229c3f19f3d6c5a53488499ea1f146d295b488776"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_c98c54a12c7a",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_account_workspaces\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "final_group_by",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_a1759a93561f",
+            "scopes_followed": [
+              "final"
+            ],
+            "sql_sha256": "a7a847a922c957f477acd637c1354c53f6aad6edfae1198d3dd338b46f321a32"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_account_workspaces.sql",
+      "relation": "\"main\".\"int_account_workspaces\"",
+      "sql_sha256": "a7a847a922c957f477acd637c1354c53f6aad6edfae1198d3dd338b46f321a32"
+    },
+    "model.helixops_saas.int_invoice_finance": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.invoice_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_fc90a110f91f",
+          "kind": "claim_profile",
+          "rows_examined": 432,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.invoice_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_fc90a110f91f",
+          "kind": "claim_profile",
+          "rows_examined": 432,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_cd03c9682734",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_invoice_finance.sql",
+          "sql_sha256": "affc47f6c80f19806bb446a6ecf494decf809af2e3a7b5d63405e8932b258400",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "58948cb9c3f5f1c22c9b70390ba06c7933945f6a0eba8f1ba665fe8561f349ba"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_53f36fecfc09",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "invoice_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_invoice_finance\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 432,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "invoice_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_cd03c9682734",
+            "scopes_followed": [
+              "final",
+              "invoices",
+              "model.helixops_saas.stg_invoices"
+            ],
+            "sql_sha256": "affc47f6c80f19806bb446a6ecf494decf809af2e3a7b5d63405e8932b258400"
+          },
+          "value_sha256": "41eec5f9e6ecf3e832e62859a92b8ee07df5932b6f49f808f524a7d8b809fb45"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_invoice_finance.sql",
+      "relation": "\"main\".\"int_invoice_finance\"",
+      "sql_sha256": "affc47f6c80f19806bb446a6ecf494decf809af2e3a7b5d63405e8932b258400"
+    },
+    "model.helixops_saas.int_monthly_revenue_prep": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_4ce73ed20a5c",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_monthly_revenue_prep.sql",
+          "sql_sha256": "c44e1cd8351ea22ad1e699aeae52c2a093d092462c30ba5be1512902a286c4bc",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "25b8dae8cbdca504d10a53f2ab0a913f493d3a95fb680aaa5f879a4556117b63"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_9f4ea1fe165f",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id",
+                "account_name",
+                "segment",
+                "region",
+                "billing_country",
+                "invoice_month"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_monthly_revenue_prep\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 432,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "note": "smallest subset of the SQL key that the complete probe shows unique",
+          "reduced_from": [
+            "account_id",
+            "account_name",
+            "segment",
+            "region",
+            "billing_country",
+            "invoice_month"
+          ],
+          "reduction_probe_evidence_id": "ev_bounded_uniqueness_probe_b124f40a8100",
+          "sql": {
+            "basis": "final_group_by",
+            "candidate": [
+              "account_id",
+              "account_name",
+              "segment",
+              "region",
+              "billing_country",
+              "invoice_month"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_4ce73ed20a5c",
+            "scopes_followed": [
+              "final"
+            ],
+            "sql_sha256": "c44e1cd8351ea22ad1e699aeae52c2a093d092462c30ba5be1512902a286c4bc"
+          },
+          "value_sha256": "622098fa3ea9989d5a00059001d69d82d43c570048345f50612be76ac19be103"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_monthly_revenue_prep.sql",
+      "relation": "\"main\".\"int_monthly_revenue_prep\"",
+      "sql_sha256": "c44e1cd8351ea22ad1e699aeae52c2a093d092462c30ba5be1512902a286c4bc"
+    },
+    "model.helixops_saas.int_subscription_history": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.subscription_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_b4266709a4cf",
+          "kind": "claim_profile",
+          "rows_examined": 102,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.subscription_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_b4266709a4cf",
+          "kind": "claim_profile",
+          "rows_examined": 102,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_a4ebca1de3d6",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_subscription_history.sql",
+          "sql_sha256": "ba5d455ab04ac15a90f910751cc4d28f460e30a1d7a78d3ebf5c48b7394fcfcd",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "2d629639080512a12c426f1054b3d806055b35e9b94853a9728e10ac543319e7"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_7bfb3c6d031d",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "subscription_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_subscription_history\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 102,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "subscription_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_a4ebca1de3d6",
+            "scopes_followed": [
+              "final",
+              "subs",
+              "model.helixops_saas.stg_subscriptions"
+            ],
+            "sql_sha256": "ba5d455ab04ac15a90f910751cc4d28f460e30a1d7a78d3ebf5c48b7394fcfcd"
+          },
+          "value_sha256": "06061c6fb3af8d0988f0d079f94a3522b5c3ec8638b38b0662bee86b96023584"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_subscription_history.sql",
+      "relation": "\"main\".\"int_subscription_history\"",
+      "sql_sha256": "ba5d455ab04ac15a90f910751cc4d28f460e30a1d7a78d3ebf5c48b7394fcfcd"
+    },
+    "model.helixops_saas.int_support_sla": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.ticket_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_1ed1972410ba",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.ticket_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_1ed1972410ba",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_2e6480090ed9",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_support_sla.sql",
+          "sql_sha256": "63244619fc6a9cab85cdf3ac80f624b26c61794f8b144ec9f73d7ba43b1c2dc7",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "c04ced09fa4de65050ea8116788f18904f72149ba590e8eec84d8195e2e1ccaf"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_eb41187a2d18",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "ticket_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_support_sla\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 320,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "ticket_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_2e6480090ed9",
+            "scopes_followed": [
+              "final",
+              "tickets",
+              "model.helixops_saas.stg_support_tickets"
+            ],
+            "sql_sha256": "63244619fc6a9cab85cdf3ac80f624b26c61794f8b144ec9f73d7ba43b1c2dc7"
+          },
+          "value_sha256": "85ad27dbbaf7b405a7b90cd847ade90c5fc733f81ac70bb18cf7e45f793c7ba0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_support_sla.sql",
+      "relation": "\"main\".\"int_support_sla\"",
+      "sql_sha256": "63244619fc6a9cab85cdf3ac80f624b26c61794f8b144ec9f73d7ba43b1c2dc7"
+    },
+    "model.helixops_saas.int_workspace_daily_metrics": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.usage_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_0465da6fb410",
+          "kind": "claim_profile",
+          "rows_examined": 5490,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.usage_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_0465da6fb410",
+          "kind": "claim_profile",
+          "rows_examined": 5490,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_32e21ee9d1a6",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_workspace_daily_metrics.sql",
+          "sql_sha256": "221e7523e431a43f0aa3dbbd1615fe2eda1e9338354499f3eaf162afc6dfc485",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "5a310857e947130812eee4f933f71c194334adce6f1667cf2141b67275c00456"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_0f277c934395",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "usage_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_workspace_daily_metrics\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 5490,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "usage_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_32e21ee9d1a6",
+            "scopes_followed": [
+              "final",
+              "usage",
+              "model.helixops_saas.stg_workspace_usage_daily"
+            ],
+            "sql_sha256": "221e7523e431a43f0aa3dbbd1615fe2eda1e9338354499f3eaf162afc6dfc485"
+          },
+          "value_sha256": "13e0c884fd60a506f7f1659be03b78cccbe70b8b569bdc5fe809c150da7a1907"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_workspace_daily_metrics.sql",
+      "relation": "\"main\".\"int_workspace_daily_metrics\"",
+      "sql_sha256": "221e7523e431a43f0aa3dbbd1615fe2eda1e9338354499f3eaf162afc6dfc485"
+    },
+    "model.helixops_saas.int_workspace_roster": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.membership_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_7a7252a094b1",
+          "kind": "claim_profile",
+          "rows_examined": 1071,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.membership_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_7a7252a094b1",
+          "kind": "claim_profile",
+          "rows_examined": 1071,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_84845f23cf33",
+          "kind": "derived_from_sql",
+          "path": "models/intermediate/int_workspace_roster.sql",
+          "sql_sha256": "cf0ff876519502148ea160316b57cd3a34e94ea037d02e0ecde48c6170ede6a5",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "35f4aa525f218c850fc680fe593d860901f32f93969526acab8613b751556e03"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_631511114da4",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "membership_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"int_workspace_roster\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 1071,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "membership_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_84845f23cf33",
+            "scopes_followed": [
+              "final",
+              "memberships",
+              "model.helixops_saas.stg_workspace_memberships"
+            ],
+            "sql_sha256": "cf0ff876519502148ea160316b57cd3a34e94ea037d02e0ecde48c6170ede6a5"
+          },
+          "value_sha256": "9bc2dfc5ee95aec54f9c39ae626f44ef8cba0e2c8411dbcad9bc07beac260070"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/intermediate/int_workspace_roster.sql",
+      "relation": "\"main\".\"int_workspace_roster\"",
+      "sql_sha256": "cf0ff876519502148ea160316b57cd3a34e94ea037d02e0ecde48c6170ede6a5"
+    },
+    "model.helixops_saas.mart_account_360": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_5e47c634958c",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_5e47c634958c",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_cfa39dfcbc17",
+          "kind": "derived_from_sql",
+          "path": "models/marts/mart_account_360.sql",
+          "sql_sha256": "7152b12fe1fe9bf6f78c1cb714d5d9a1e9d248c53b1deada995264c685a2ca29",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "246aa362885ed5a1dfd355b29d5e81159f8513fa5df91d04734b8ada05f8d217"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_51d9d5103f19",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"mart_account_360\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_cfa39dfcbc17",
+            "scopes_followed": [
+              "final",
+              "accounts",
+              "model.helixops_saas.dim_accounts"
+            ],
+            "sql_sha256": "7152b12fe1fe9bf6f78c1cb714d5d9a1e9d248c53b1deada995264c685a2ca29"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/mart_account_360.sql",
+      "relation": "\"main\".\"mart_account_360\"",
+      "sql_sha256": "7152b12fe1fe9bf6f78c1cb714d5d9a1e9d248c53b1deada995264c685a2ca29"
+    },
+    "model.helixops_saas.mart_account_health": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_50e70a0d56f5",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_50e70a0d56f5",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_9d5406e83cde",
+          "kind": "derived_from_sql",
+          "path": "models/marts/mart_account_health.sql",
+          "sql_sha256": "5f752ca2b0b77eaee9297bbf26952339e6dbfa1950ae36b272fcfbcf7b8170ff",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "fe3eb5bf779218d49e8b687a3bd907e5a4a979df148ea5ab17b026c4ca51c610"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_9908237dd074",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"mart_account_health\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "inherited_from_parent",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_9d5406e83cde",
+            "scopes_followed": [
+              "final",
+              "accounts",
+              "model.helixops_saas.dim_accounts"
+            ],
+            "sql_sha256": "5f752ca2b0b77eaee9297bbf26952339e6dbfa1950ae36b272fcfbcf7b8170ff"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/marts/mart_account_health.sql",
+      "relation": "\"main\".\"mart_account_health\"",
+      "sql_sha256": "5f752ca2b0b77eaee9297bbf26952339e6dbfa1950ae36b272fcfbcf7b8170ff"
+    },
+    "model.helixops_saas.stg_accounts": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.account_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_9dee90108913",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.account_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_9dee90108913",
+          "kind": "claim_profile",
+          "rows_examined": 90,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_fa2160dcc21c",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_accounts.sql",
+          "sql_sha256": "28004d8703ed28fa646234f22bb853c018bc8663338409b894f6eb7303719cb2",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "78b8e138d468d47d6a5055e966fa7ae7b79da80fa1b7bf01abcbdd29e8e3735a"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_a48846cbca40",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "account_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_accounts\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 90,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "account_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_fa2160dcc21c",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_accounts"
+            ],
+            "sql_sha256": "28004d8703ed28fa646234f22bb853c018bc8663338409b894f6eb7303719cb2"
+          },
+          "value_sha256": "dbbff0268a6e7adfea02dabbed38ab870a991de1fa7d57955700d2c0565dc9e0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_accounts.sql",
+      "relation": "\"main\".\"stg_accounts\"",
+      "sql_sha256": "28004d8703ed28fa646234f22bb853c018bc8663338409b894f6eb7303719cb2"
+    },
+    "model.helixops_saas.stg_invoice_line_items": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.line_item_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_680c7998c444",
+          "kind": "claim_profile",
+          "rows_examined": 451,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.line_item_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_680c7998c444",
+          "kind": "claim_profile",
+          "rows_examined": 451,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_d9d5d98c8f02",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_invoice_line_items.sql",
+          "sql_sha256": "5d4d4b12ca9b86b930f31bf9c5845be02ee406cc7ba6da6592a5e2a99676e172",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "e94338e9c55626309701045e3de19cca59c1db02395cb2e2a91c7510847336f2"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_5018402d0ad9",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "line_item_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_invoice_line_items\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 451,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "line_item_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_d9d5d98c8f02",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_invoice_line_items"
+            ],
+            "sql_sha256": "5d4d4b12ca9b86b930f31bf9c5845be02ee406cc7ba6da6592a5e2a99676e172"
+          },
+          "value_sha256": "99af5bff35695a4286fb9a8ec70f2713a5e430d61b1077209a257613f45fb936"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_invoice_line_items.sql",
+      "relation": "\"main\".\"stg_invoice_line_items\"",
+      "sql_sha256": "5d4d4b12ca9b86b930f31bf9c5845be02ee406cc7ba6da6592a5e2a99676e172"
+    },
+    "model.helixops_saas.stg_invoices": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.invoice_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_e62e21f71814",
+          "kind": "claim_profile",
+          "rows_examined": 432,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.invoice_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_e62e21f71814",
+          "kind": "claim_profile",
+          "rows_examined": 432,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_133e3a0631bd",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_invoices.sql",
+          "sql_sha256": "aae374491638438fe8bae6b08726634f557b7604eddcb629e14c36a570590753",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "7dc8367164e0aede042f02db1e4c7327d04fbb7f1d38d4981899ee18480ee540"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_9be2578c3415",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "invoice_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_invoices\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 432,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "invoice_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_133e3a0631bd",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_invoices"
+            ],
+            "sql_sha256": "aae374491638438fe8bae6b08726634f557b7604eddcb629e14c36a570590753"
+          },
+          "value_sha256": "41eec5f9e6ecf3e832e62859a92b8ee07df5932b6f49f808f524a7d8b809fb45"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_invoices.sql",
+      "relation": "\"main\".\"stg_invoices\"",
+      "sql_sha256": "aae374491638438fe8bae6b08726634f557b7604eddcb629e14c36a570590753"
+    },
+    "model.helixops_saas.stg_payments": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.payment_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_bc79648e80d4",
+          "kind": "claim_profile",
+          "rows_examined": 450,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.payment_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_bc79648e80d4",
+          "kind": "claim_profile",
+          "rows_examined": 450,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_3d2d830c4125",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_payments.sql",
+          "sql_sha256": "a3d31eb81fc0bb40941961c00d501c5f3b06103806f47b904e685ddebf502f0d",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "05303694bfe2fdf004cce911ebf1f5ebf772d90c9874dacaf41ceea38616dabe"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_573e568be94f",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "payment_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_payments\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 450,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "payment_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_3d2d830c4125",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_payments"
+            ],
+            "sql_sha256": "a3d31eb81fc0bb40941961c00d501c5f3b06103806f47b904e685ddebf502f0d"
+          },
+          "value_sha256": "bf61b006c9104c0e454f4e933108c39ca9decb7b0925a5afa91f33b11532b1a1"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_payments.sql",
+      "relation": "\"main\".\"stg_payments\"",
+      "sql_sha256": "a3d31eb81fc0bb40941961c00d501c5f3b06103806f47b904e685ddebf502f0d"
+    },
+    "model.helixops_saas.stg_plans": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.plan_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_4ea3e4cbf688",
+          "kind": "claim_profile",
+          "rows_examined": 4,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.plan_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_4ea3e4cbf688",
+          "kind": "claim_profile",
+          "rows_examined": 4,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_2d6e82bae8a5",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_plans.sql",
+          "sql_sha256": "dc4bc6f9c240a60aa0b5f812257a5a3d23e6a20552d772fabdd010d201380a69",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "e024830da0a0f6c5b3e6633f404a10dd0d4cbfc0c8fcb4d06fc322a73c1ae281"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_44450f15d154",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "plan_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_plans\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 4,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "plan_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_2d6e82bae8a5",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_plans"
+            ],
+            "sql_sha256": "dc4bc6f9c240a60aa0b5f812257a5a3d23e6a20552d772fabdd010d201380a69"
+          },
+          "value_sha256": "360f1115eef34cb3594d5dd94bfbb6c3cd5958cf87b0599a415d20ab5dd39cb1"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_plans.sql",
+      "relation": "\"main\".\"stg_plans\"",
+      "sql_sha256": "dc4bc6f9c240a60aa0b5f812257a5a3d23e6a20552d772fabdd010d201380a69"
+    },
+    "model.helixops_saas.stg_subscriptions": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.subscription_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_afce089ef4bd",
+          "kind": "claim_profile",
+          "rows_examined": 102,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.subscription_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_afce089ef4bd",
+          "kind": "claim_profile",
+          "rows_examined": 102,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_9606615dd286",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_subscriptions.sql",
+          "sql_sha256": "480abc8bd50f48b759905d9c6b231e426c181b2e0044a40e9f3f8f307a3c56f9",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "ef2910c52f97bf005914a70e138e2904f866f5110b3c603dbf495698c4897635"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_6251e04c6074",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "subscription_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_subscriptions\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 102,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "subscription_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_9606615dd286",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_subscriptions"
+            ],
+            "sql_sha256": "480abc8bd50f48b759905d9c6b231e426c181b2e0044a40e9f3f8f307a3c56f9"
+          },
+          "value_sha256": "06061c6fb3af8d0988f0d079f94a3522b5c3ec8638b38b0662bee86b96023584"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_subscriptions.sql",
+      "relation": "\"main\".\"stg_subscriptions\"",
+      "sql_sha256": "480abc8bd50f48b759905d9c6b231e426c181b2e0044a40e9f3f8f307a3c56f9"
+    },
+    "model.helixops_saas.stg_support_tickets": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.ticket_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_d116473c9781",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.ticket_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_d116473c9781",
+          "kind": "claim_profile",
+          "rows_examined": 320,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_dcd36d9aaf15",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_support_tickets.sql",
+          "sql_sha256": "24190823cee4099244b44755306da0b994770cca4b1d173f9a725300393dd4fb",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "eab858bfeb90f2e06f3468e159a6f4cfe3e7a415c54131221bf334cdec87a9de"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_9563efffa79a",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "ticket_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_support_tickets\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 320,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "ticket_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_dcd36d9aaf15",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_support_tickets"
+            ],
+            "sql_sha256": "24190823cee4099244b44755306da0b994770cca4b1d173f9a725300393dd4fb"
+          },
+          "value_sha256": "85ad27dbbaf7b405a7b90cd847ade90c5fc733f81ac70bb18cf7e45f793c7ba0"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_support_tickets.sql",
+      "relation": "\"main\".\"stg_support_tickets\"",
+      "sql_sha256": "24190823cee4099244b44755306da0b994770cca4b1d173f9a725300393dd4fb"
+    },
+    "model.helixops_saas.stg_users": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.user_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_2c0aa566fe3b",
+          "kind": "claim_profile",
+          "rows_examined": 908,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.user_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_2c0aa566fe3b",
+          "kind": "claim_profile",
+          "rows_examined": 908,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_f4bb93e74b88",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_users.sql",
+          "sql_sha256": "0c64ae4f37660ab00dd61b56105930015c4919bbc7884eef097893d9c19f1097",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "220f0690240f14e875af2835d1c109c4d538d5f8ac85b596c00676eda3d61d6c"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_f7fdd674d4cd",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "user_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_users\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 908,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "user_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_f4bb93e74b88",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_users"
+            ],
+            "sql_sha256": "0c64ae4f37660ab00dd61b56105930015c4919bbc7884eef097893d9c19f1097"
+          },
+          "value_sha256": "33676a909b481853793b07c4edde6cc85387dc24efbbca3b2c6a08501c16e8bf"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_users.sql",
+      "relation": "\"main\".\"stg_users\"",
+      "sql_sha256": "0c64ae4f37660ab00dd61b56105930015c4919bbc7884eef097893d9c19f1097"
+    },
+    "model.helixops_saas.stg_workspace_memberships": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.membership_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_0822bd5d5904",
+          "kind": "claim_profile",
+          "rows_examined": 1071,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.membership_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_0822bd5d5904",
+          "kind": "claim_profile",
+          "rows_examined": 1071,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_2f35010fa9be",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_workspace_memberships.sql",
+          "sql_sha256": "015cf171133e9c8e5b4ada9fdb995582131da3a736d25a5cd45cbd361fa0ff9b",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "aa3fe4762fef670fd17419d325cacbb010747b9652158f83af6d157910b2a27e"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_0c133da9173f",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "membership_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_workspace_memberships\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 1071,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "membership_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_2f35010fa9be",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_workspace_memberships"
+            ],
+            "sql_sha256": "015cf171133e9c8e5b4ada9fdb995582131da3a736d25a5cd45cbd361fa0ff9b"
+          },
+          "value_sha256": "9bc2dfc5ee95aec54f9c39ae626f44ef8cba0e2c8411dbcad9bc07beac260070"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_workspace_memberships.sql",
+      "relation": "\"main\".\"stg_workspace_memberships\"",
+      "sql_sha256": "015cf171133e9c8e5b4ada9fdb995582131da3a736d25a5cd45cbd361fa0ff9b"
+    },
+    "model.helixops_saas.stg_workspace_usage_daily": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.usage_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_e20adc75b98e",
+          "kind": "claim_profile",
+          "rows_examined": 5490,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.usage_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_e20adc75b98e",
+          "kind": "claim_profile",
+          "rows_examined": 5490,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_398a54d5a109",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_workspace_usage_daily.sql",
+          "sql_sha256": "699ccf6bec026f27cabb348a6e067d4a2e4f83bc44ceed323a3ac4fc6cba5fc3",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "0fff963b3c5c95f6f78b063ba09d1b69d700fe23bc92d28f3054cf1125e75467"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_94a3bf32d130",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "usage_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_workspace_usage_daily\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 5490,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "usage_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_398a54d5a109",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_workspace_usage_daily"
+            ],
+            "sql_sha256": "699ccf6bec026f27cabb348a6e067d4a2e4f83bc44ceed323a3ac4fc6cba5fc3"
+          },
+          "value_sha256": "13e0c884fd60a506f7f1659be03b78cccbe70b8b569bdc5fe809c150da7a1907"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_workspace_usage_daily.sql",
+      "relation": "\"main\".\"stg_workspace_usage_daily\"",
+      "sql_sha256": "699ccf6bec026f27cabb348a6e067d4a2e4f83bc44ceed323a3ac4fc6cba5fc3"
+    },
+    "model.helixops_saas.stg_workspaces": {
+      "fields": {
+        "canonical": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "single definition; no duplicate or replacement declared",
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+        },
+        "columns.workspace_id.not_null": {
+          "evidence_id": "ev_bounded_data_profile_bcc4e04da4f2",
+          "kind": "claim_profile",
+          "rows_examined": 198,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "columns.workspace_id.unique": {
+          "evidence_id": "ev_bounded_data_profile_bcc4e04da4f2",
+          "kind": "claim_profile",
+          "rows_examined": 198,
+          "truncated": false,
+          "value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "verdict": "holds"
+        },
+        "description": {
+          "author": "B2 reading of the model SQL",
+          "facts_evidence_id": "ev_parsed_sql_facts_b19c38bf867b",
+          "kind": "derived_from_sql",
+          "path": "models/staging/stg_workspaces.sql",
+          "sql_sha256": "95d545caa93f3c3af40a07dfaafb798e1d34fcba6b396dfef41eda9d361ec292",
+          "text_source": "experiments/ade_suite/catalogs/helixops_saas/descriptions.yaml",
+          "value_sha256": "473e8117749b6624d76e5b541311ab8992b6efc064a481a656a6a993af82d412"
+        },
+        "grain": {
+          "declared_tests": [],
+          "key_probe": {
+            "duplicate_key_groups": 0,
+            "evidence_id": "ev_bounded_uniqueness_probe_30d23ab224ab",
+            "null_key_rows": 0,
+            "query": {
+              "columns": [
+                "workspace_id"
+              ],
+              "order": "key columns ascending",
+              "relation": "\"main\".\"stg_workspaces\"",
+              "row_cap": 10000
+            },
+            "rows_examined": 198,
+            "truncated": false,
+            "verdict": "unique"
+          },
+          "kind": "derived_from_sql+key_probe",
+          "sql": {
+            "basis": "first_output_column",
+            "candidate": [
+              "workspace_id"
+            ],
+            "facts_evidence_id": "ev_parsed_sql_facts_b19c38bf867b",
+            "scopes_followed": [
+              "final",
+              "src",
+              "source.helixops_saas.helixops_saas.raw_workspaces"
+            ],
+            "sql_sha256": "95d545caa93f3c3af40a07dfaafb798e1d34fcba6b396dfef41eda9d361ec292"
+          },
+          "value_sha256": "ce40958024573ebdaea19bd4268f4de61c3c4f7f8d41d3ee143a365a932459cd"
+        },
+        "lifecycle": {
+          "facts": {
+            "deprecation_date": null,
+            "enabled": true,
+            "latest_version": null,
+            "relation_in_warehouse": true
+          },
+          "kind": "dbt_manifest",
+          "note": "no deprecation, version or replacement metadata in the repository",
+          "value_sha256": "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93"
+        },
+        "owner": {
+          "checked": [
+            "meta.owner",
+            "meta.owners",
+            "meta.maintainer",
+            "meta.team",
+            "config.meta.owner",
+            "config.meta.owners",
+            "config.meta.maintainer",
+            "config.meta.team",
+            "group"
+          ],
+          "kind": "explicit_unknown",
+          "manifest_path": "target/manifest.json",
+          "value_sha256": "eb8bf0d80db323992f6b634aab492b1e6d9e96a8e87a511c2a0db75ab929452c"
+        }
+      },
+      "path": "models/staging/stg_workspaces.sql",
+      "relation": "\"main\".\"stg_workspaces\"",
+      "sql_sha256": "95d545caa93f3c3af40a07dfaafb798e1d34fcba6b396dfef41eda9d361ec292"
+    }
+  },
+  "catalog_sha256": "b05a1a16d1ebe16a1651cc533bd561874cc33e8c980ef67815a063f4043a6aae",
+  "generator": "catalog_steward.ade.catalog",
+  "inputs": {
+    "ade_bench_commit": "c305600ebf17e7e7c4550bd401b6ddb530beb7c8",
+    "dbt_version": "1.12.6",
+    "duckdb_version": "1.5.6",
+    "frozen_now": "2025-07-01 00:00:00",
+    "manifest_nodes_sha256": "7787de84ff256e65b47157b758b29f39dbea6a4495bf3fe722a2e24b430d0027",
+    "mode": "full_refresh",
+    "raw_database_sha256": "911dc733f778bd3bf832a069369852b91eb5a4bcf2c2df17335714e73adfc24c",
+    "timezone": "UTC",
+    "warehouse_content_digest": "469764ec6cebf8d57a73ad4e3a538dbf065bda17587f9b75ffb484ceedcc9494"
+  },
+  "project": "helixops_saas",
+  "version": "1.0"
+}

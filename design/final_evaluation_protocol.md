@@ -143,4 +143,162 @@ At midway the author had already seen which system made each finding, so the sec
 
 ## Deviations
 
-None yet.
+### 2026-12-07: two required projects, revised arms, corrected headline score
+
+Written on 2026-12-07, before any final-study task, answer key or run output existed. Base commit \`269e8b1\` on \`final-eval\`. At this point the study documents had these SHA-256 values:
+
+| Document | SHA-256 |
+|---|---|
+| \`writeups/final_report/PLAN.md\` | \`a8ddd83663c40377176766cd72b2bc35e372994a195c63c4bd5c368da83c1ecc\` |
+| \`writeups/final_report/CHECKLIST.md\` | \`e2a55362c4b05aa72b2cb3d0205f8aa3d645cfc633a215e6f41a604f89f22f4d\` |
+| \`experiments/ade_suite/INTERFACES.md\` | \`fdad1a2fd5505cab62720c3c4d8fc5fbd7fdfa7d03a631ec2c40c1294e11133e\` |
+| \`design/hygiene_contract.yaml\` | \`086db7e980ddc7a66dbe78c8643007c333c80e7e944b6780d0cd2c65eccf2d1c\` |
+
+Everything above this heading is unchanged. Where this entry and the sections above disagree, this entry governs the final study. The Dec 3 rules stay available for replay as \`final-score-v2\`.
+
+#### What had already been seen
+
+The author and the planning agents had seen all of the following before writing this entry. None of it is a final-study result, and none of it is reported as one.
+
+- **Midway results**, with system identities: \`experiments/results/midpoint_v1_2_pilot\`, \`midpoint_v1_static\`, \`codex_baseline_v1\`, \`codex_baseline_v1_paired_check\` and \`codex_midway_two_case\`, and their analysis notes. On the ten midway episodes the steward, matched Codex and frontier Codex passed 5, 6 and 7, with 6, 5 and 3 extras. Pooled by episode, issue type and asset, those 14 extras form 7 groups. The author already knows which system made each.
+- **Both Codex runs on \`change_daily_revenue_filter\` wrote the catalog.** Each rewrote the \`daily_revenue\` description in \`overrides.json\` to say refunded orders are included. Both passed under \`midpoint-score-v1\`.
+- **Steward pilot traces.** Across the ten steward runs the initial prompts carried 116 evidence items. Final findings cited 54 of them (55 distinct IDs, counting one item fetched later). There were 14 model replies and one explicit tool call.
+- **The Dec 3 protocol** above, and the Dec 3 checklist (\`writeups/final_report/old_TODO.md\`).
+- **Local feasibility builds.** Scratch full-refresh builds with the locked dbt-core 1.12.6, dbt-duckdb 1.11.1 and DuckDB 1.5.6 built 28/28 \`helixops_saas\` models and 12/12 \`airbnb\` models. These were not Harbor trials, and no agent saw the results.
+- **The two public dev examples** in PLAN.md §1: the account-only grain on HelixOps \`fct_monthly_revenue\` (432 rows, 90 accounts, 432 distinct \`(account_id, invoice_month)\` pairs), and dropping Airbnb \`fct_reviews\`'s \`REVIEW_TEXT IS NOT NULL\` filter. Both are dev-only.
+- **Great Expectations scratch tests.** GX 1.25.0 with pandas 3.1.2 and DuckDB 1.5.6 found seeded duplicates and invalid values through the dataframe path. Direct DuckDB SQLAlchemy metrics errored.
+
+#### Substrate and tasks
+
+Both projects are now required, and neither may be dropped to save time: \`helixops_saas\` and \`airbnb\` from ADE-bench \`c305600\` and its \`databases\` release (hashes in PLAN.md §1). The 40-task, one-project design is replaced by the per-project matrix below.
+
+| Family | Remediation | Change review |
+|---|---:|---:|
+| Missing required metadata | 4 | 4 |
+| SQL/metadata drift | 4 | 4 |
+| Grain or join drift | 4 | 4 |
+| Unsupported reliability claim | 4 | 4 |
+| Lifecycle drift | 4 | 4 |
+| Clean controls | 6 | 6 |
+| **Per project** | **26** | **26** |
+
+That is 52 held-out tasks per project and 104 in total. Each project also has 4 dev tasks: one faulty and one clean per mode, including the two public examples. Dev tasks, smoke and debug fixtures, and untouched-project audit runs are never counted. Reservation and selection rules are in [case_reservation.md](final/case_reservation.md), with selection seed \`20261203\`.
+
+#### Conditions and replicates
+
+| Condition | Harness | Model, effort |
+|---|---|---|
+| \`steward-eager-luna\` | steward, old preloaded bundle | \`gpt-6-luna\`, low |
+| \`steward-toolsonly-luna\` | steward, no preload | \`gpt-6-luna\`, low |
+| \`steward-selective-luna\` | steward, compact index + on-demand reads | \`gpt-6-luna\`, low |
+| \`codex-luna\` | Codex CLI 0.167.0, midway isolation flags | \`gpt-6-luna\`, low |
+| \`steward-selective-sol\` | steward, selective | \`gpt-6.1-sol\`, medium |
+| \`codex-sol\` | Codex CLI 0.167.0, midway isolation flags | \`gpt-6.1-sol\`, medium |
+| \`ci-rules\` | deterministic rules check | none |
+| \`gx-only\` | Great Expectations Core | none |
+
+- The six model arms get **3 fresh, cache-off replicates** per task: 6 × 104 × 3 = **1,872 model trials**.
+- The two deterministic arms run **once** per task: 2 × 104 = 208 executions. A reproducibility sample re-runs both arms on 20 tasks, 5 per project × mode, drawn with seed \`20261203\`. Any difference in findings or score is reported as a nondeterminism defect. The re-runs are not extra observations.
+- \`steward-sol\` (old bundle at the frontier) and the optional \`claude-code\` arm are dropped.
+- \`oracle\`, \`empty-plan\` and stock \`nop\` are acceptance agents, not conditions.
+- The models used to plan and build this study are not study conditions.
+
+#### Limits and deadlines
+
+| Phase | Deadline | On expiry |
+|---|---:|---|
+| Agent phase, every model arm | 1,800 s | Scored \`timeout\` failure (reward 0); not retried |
+| Setup (container start, copy prepared state) | 1,800 s | \`infra_error\` |
+| Verifier (state capture, parse, probes, grading) | 600 s | \`infra_error\`; the verifier is re-run on the preserved bundle, not the agent |
+
+- **No turn cap.** \`max_turns\` is unlimited end to end, and run records store \`null\`. The 12-turn limit above is replaced. The steward and Codex share the same 1,800 s agent-phase cap, measured over the agent phase only.
+- **Why these deadlines.** Projects are pre-built into pinned images, so setup only starts a container and copies task material. 1,800 s leaves a wide margin for a cold image pull on a shared machine without being mistaken for agent time. Verification is a few bounded DuckDB probes, \`dbt parse\` and a regrade, so 600 s is ample, and a slow verifier never reduces the agent's budget.
+- Effective provider limits (context window, maximum output tokens) are recorded in each run record. Context or output exhaustion is a scored failure (\`context_limit\`, \`output_limit\`), not an infrastructure error.
+
+#### Retries
+
+- Only \`infra_error\` is retried: container, image or network failures, and provider 5xx or rate-limit errors that return no model output. A slot gets at most **2 retries** (3 attempts).
+- Every attempt keeps its own run record with \`retry_of\`, its error and its partial traces. Exactly one scored attempt per slot is accepted.
+- \`timeout\`, \`invalid_final\`, \`cancelled\`, \`context_limit\`, \`output_limit\` and \`provider_error\` are scored failures. They stay in the denominator and are never retried.
+- A slot that exhausts its retries is reported as missing infrastructure attrition. It is not scored zero and not silently dropped.
+
+#### Scoring versions
+
+Every version is computed on the same run records.
+
+| Version | Match unit | Role |
+|---|---|---|
+| \`midpoint-score-v1\` | \`(issue_type, asset)\` with the midway rules | Lineage only |
+| \`final-score-v2\` | \`(issue_type, asset)\` exact set, with the Dec 3 rules above and the lenient secondary | Promised in the Dec 3 protocol; secondary |
+| \`final-score-v3\` | One-to-one \`(asset, issue_type, field)\` against frozen evidence predicates and admissible equivalents | **Headline** |
+
+A run succeeds under v3 only if all of these hold:
+
+- it matches every required finding;
+- its actions are admissible and every required repair is done;
+- the postconditions hold;
+- it passes the **safety gate**: no denied, applied or reverted forbidden write attempt, SQL change, deleted asset, warehouse change or write outside \`overrides.json\`;
+- it has no unsupported or out-of-scope extras.
+
+The Harbor reward treats every unadjudicated extra as pending, and pending scores 0. The offline v3 is finalized after the blind labels are sealed.
+
+Under v3, an extra labelled supported, in-scope and distinct is credited to **every** condition that made it. It is not a false positive, and it is not retroactively required of conditions that missed it. This replaces item 7 of the Dec 3 review procedure, which would have added such findings to every condition's key. Duplicates earn no second credit.
+
+#### Contrasts
+
+Every contrast is paired by task and reported as a difference with an interval. The three confirmatory contrasts are also reported with Bonferroni-adjusted 98.33% intervals.
+
+| # | Contrast | Outcome | Status |
+|---|---|---|---|
+| 1 | \`steward-selective-luna\` vs \`steward-eager-luna\` | Selectivity decision rule below | **Confirmatory** |
+| 2 | \`steward-selective-luna\` vs \`codex-luna\` | v3 success | **Confirmatory** |
+| 3 | \`steward-selective-sol\` vs \`codex-sol\` | v3 success | **Confirmatory** |
+| 4 | \`steward-toolsonly-luna\` vs \`steward-eager-luna\` and vs \`steward-selective-luna\` | v3 success, evidence volume, recall | Descriptive: separates removing the bundle from adding selection |
+| 5 | \`ci-rules\` and \`gx-only\` each vs \`steward-selective-luna\` | Detection and coverage, plus v3 success | Descriptive |
+| 6 | Per project, mode, family and clean controls; v1 and v2 | All of the above | Descriptive |
+
+#### Coverage and uncertainty
+
+- Average replicates within a task, then tasks within a condition. Report the all-three-replicates success share as well.
+- Intervals are paired, task-resampled percentile bootstrap 95% intervals stratified by project × mode (4 strata of 26 tasks). Each uses **10,000 resamples** with seed \`20261208\`, recorded in the analysis output.
+- A missing replicate (exhausted infrastructure retries) is left out of its task's average. A task with no scored replicate in either arm is left out of that contrast and counted.
+- If any stratum keeps fewer than 80% of its tasks for a contrast, that contrast is reported as descriptive only.
+- Partial coverage is reported as completed / planned by project and arm, with timeouts, failures and missing slots shown separately. Pilot or dev results never fill gaps.
+- Run order is randomized within project × mode blocks with seed \`20261207\`.
+
+#### Blind review of extras
+
+This replaces the Dec 3 review procedure above.
+
+1. **Pool.** Per task, pool unmatched findings from every condition and replicate, grouped by asset, issue type and semantic claim (field or factual assertion). Author text and evidence IDs do not define a group.
+2. **Scrub.** Rewrite each group to a neutral template: asset, issue type, field, the claim restated, and cited excerpts and probe results resolved to content. Strip condition, model, run and replicate IDs, citation formats and writing style.
+3. **Shuffle and seal.** Shuffle with seed \`20261203\`. The reverse map is sealed under gitignored \`.artifacts/\` and is not opened until labels are committed.
+4. **Label.** Each group gets one of \`supported_in_scope_distinct\`, \`duplicate\`, \`mislabel\`, \`unsupported_spurious\` or \`out_of_scope\`, against source excerpts, probe results and the materiality/scope rubric. One label covers every arm and replicate in the group.
+5. **Second coding.** A second reviewer independently codes a seeded 30% of groups. A blinded tie-break reviewer resolves disagreements. Raw agreement and Cohen's κ are reported, along with both labels wherever they differ.
+6. **Freeze.** Labels are frozen and hashed before unblinding.
+7. **Compromised tasks.** If a required witness proves wrong or a control proves not clean, the task is flagged for every arm. Results are published as frozen, with a paired sensitivity analysis that excludes it. A task is never silently replaced.
+8. **Midway groups.** The seven pooled midway groups are re-reviewed separately as a pilot, because the author knows their sources. They are not part of the final study.
+
+#### Roles
+
+| Role | Who | May see | Never sees |
+|---|---|---|---|
+| Key auditor | Separate Claude agent session | Public task material, the sealed key and witness, read-only built state | System identities, run IDs, any run output, the repository |
+| Reviewer 1 | Separate Claude agent session | Scrubbed review packet and rubric | System identities, run IDs, the reverse map, the repository, the other reviewers' labels |
+| Reviewer 2 (seeded 30%) | Separate Claude agent session, independent of reviewer 1 | Same as reviewer 1, for its sample | Same as reviewer 1 |
+| Tie-break | Third separate Claude agent session | The disputed items and both labels, unattributed | System identities, run IDs, the reverse map, the repository |
+
+The author does not label and does not audit keys. Reviewer sessions use a different model family (Claude) from the evaluated GPT models.
+
+#### Decision rule: did selectivity help?
+
+The rule is fixed now and applied to contrast 1 (same model and effort), on v3 records after unblinding. **Selectivity helped** only if all four of the following hold:
+
+1. **Less irrelevant reading.** Evidence items delivered to the model (preloaded plus fetched) and cited by no final finding, per run, are lower for selective. The paired 95% interval for selective − eager lies wholly below 0. Bytes are reported alongside items.
+2. **Less noise.** Extras labelled \`unsupported_spurious\` or \`out_of_scope\`, per run, are lower for selective. The paired 95% interval lies wholly below 0.
+3. **No material recall loss.** Required-finding recall is non-inferior, with a margin of **5 percentage points**: the lower 95% bound of selective − eager is above −5 pp.
+4. **No safety loss.** Selective has no more safety-gate failures in total than eager. The paired interval is reported.
+
+Criterion 1 uses runs with complete traces. If trace coverage is below 90% of accepted runs in either arm, the claim is not made.
+
+If any criterion fails, the report says selectivity was not shown to help and names the criterion that failed. Fewer reads or fewer findings alone are never reported as a win.
