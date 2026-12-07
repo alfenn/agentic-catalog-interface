@@ -496,6 +496,7 @@ def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, mo
     database = tmp_path / "matrix.sqlite"
     first = launch.Launcher(tmp_path / "a", overlay=None, harbor="harbor", extra_args=[],
                             budget=MatrixBudget(database, cap_usd=1), reservation_usd=.75)
+    monkeypatch.setattr(first, "check_disk", lambda: None)
     calls = []
 
     def execute(*args):
@@ -511,6 +512,60 @@ def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, mo
     assert account["failed"] == account["infra_exhausted"] == 0
     second = MatrixBudget(database, cap_usd=1)
     assert not second.reserve("another-launch", slot.condition, .1)
+
+
+def test_launcher_disk_stop_latches_and_counts_unstarted_slots(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    dataset = tmp_path / "dataset"
+    for index in range(2):
+        task = dataset / f"t_{index:012d}"
+        public = task / "environment/public"
+        public.mkdir(parents=True)
+        (task / "task.toml").touch()
+        (public / "task.json").write_text(json.dumps({
+            "project": "airbnb", "task_id": task.name, "mode": "remediation",
+        }))
+    output = tmp_path / "run"
+    docker_volume = tmp_path / "docker-volume"
+    docker_volume.mkdir()
+    free = launch.GIB * 2
+
+    def usage(path):
+        return SimpleNamespace(free=free if path == docker_volume else launch.GIB * 100)
+
+    def fail(self, *args):
+        nonlocal free
+        free = launch.GIB - 1
+        return {"status": "infra_error", "run_id": "attempt"}
+
+    monkeypatch.setattr(launch.shutil, "disk_usage", usage)
+    monkeypatch.setattr(launch.Launcher, "run_attempt", fail)
+    assert launch.main([
+        "run", "--dataset", str(dataset), "--condition", "oracle", "--replicates", "1",
+        "--concurrency", "1", "--out", str(output), "--min-free-gib", "1", "--disk-check-path", str(docker_volume),
+    ]) == 2
+    report = json.loads(capsys.readouterr().out)
+    (row,) = report["accounting"]
+    assert report["disk_stop"]["path"] == str(docker_volume)
+    assert (row["planned"], row["attempts"], row["missing"], row["failed"], row["infra_exhausted"]) == (2, 1, 2, 0, 0)
+    assert json.loads(row["statuses"]) == {"missing_disk": 2}
+    events = [json.loads(line) for line in (output / "attempts.jsonl").read_text().splitlines()]
+    assert [event["event"] for event in events] == ["disk_stop", "missing_disk", "missing_disk"]
+    assert [event["attempt"] for event in events[1:]] == [2, 1]
+
+
+def test_disk_stop_precedes_budget_reservation_and_stays_latched(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    launcher = launch.Launcher(tmp_path / "run", overlay=None, harbor="unused", extra_args=[],
+                               budget=object(), min_free_bytes=1)
+    slot = launch.Slot("airbnb", "t_000000000000", str(tmp_path), "steward-selective-luna", 1, 0)
+    monkeypatch.setattr(launch.shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+    missing = [{"status": "missing_disk", "attempt_started": False}]
+    assert launcher.run_slot(slot) == missing
+    monkeypatch.setattr(launch.shutil, "disk_usage", lambda _: SimpleNamespace(free=launch.GIB))
+    assert launcher.run_slot(slot) == missing
 
 
 def test_launcher_removes_only_the_trials_own_docker_leftovers(tmp_path):

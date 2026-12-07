@@ -53,6 +53,17 @@ starts; missing spend pauses new launches and refusals are reported as
 missing, not failed. Held-out model jobs require `--allow-held-out` and must
 not run before the release gates.
 
+The launcher checks free space before every attempt, including retries. It
+checks the output, home and temporary filesystems, plus any paths supplied by
+`--disk-check-path` (use this for a separate Docker data volume). The default
+floor is 12 GiB; set `--min-free-gib` higher if running more concurrent builds.
+Below the floor, already-running attempts can finish, but no more are started
+or charged. The launcher exits 2, logs each `missing_disk` slot and counts it
+as missing in `accounting.csv`. Check the reported volume and reclaim space
+before scheduling those slots again; do not re-run scored slots. The launcher
+removes leftovers named for its completed trials but does not prune shared
+images or BuildKit cache.
+
 ## Codex credential gate
 
 The custom adapter pins Codex 0.167.0 and preserves the frozen flags and
