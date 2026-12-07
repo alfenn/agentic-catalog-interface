@@ -109,14 +109,14 @@ def test_truncated_clean_sample_is_disclosed_and_not_a_cutoff(episode_cache: Pat
     workspace = final_workspace("rem_daily_revenue_missing_owner", episode_cache, tmp_path / "ws")
     steward = FinalSteward(workspace, "selective", logs_dir=tmp_path / "logs", contract=contract)
     steward.prepare()
-    item = steward.gate.probe(uid("daily_revenue"), ["order_date"])
+    item = steward.gate.probe(uid("daily_revenue"), ["order_date"], mode="sample")
     assert item.content.get("at_sample_limit") or item.content.get("truncated")
     assert item.content["verdict"] in {"inconclusive_truncated_sample", "inconclusive_truncated"}
     assert item.content["duplicate_rows"] == 0
 
     target = uid("daily_revenue")
     model = ScriptedLM([
-        call("profile_model", asset=target, columns=["order_date"], reason="short sample"),
+        call("probe_key", asset=target, columns=["order_date"], mode="sample", reason="short sample"),
         call("get_catalog_metadata", asset=target),
         format_final(json.dumps(plan([]))),
     ])
@@ -306,5 +306,8 @@ def test_contract_probe_cap_is_10000_rows(episode_cache: Path, tmp_path: Path) -
     assert steward.index["limits"] == {
         "max_assets": 20, "max_lineage_hops": 2, "max_probe_rows": 10000, "max_findings": 5,
     }
-    item = steward.gate.probe(uid("customer_orders"), ["customer_id"])
+    full = steward.gate.probe(uid("customer_orders"), ["customer_id"])
+    assert full.content["mode"] == "full"
+    assert full.content["max_counterexamples"] <= 10000
+    item = steward.gate.probe(uid("customer_orders"), ["customer_id"], mode="sample")
     assert item.content.get("sample_limit", item.content.get("row_cap")) == 10000

@@ -730,8 +730,8 @@ class RetrievalGate:
         base = {tool.name: tool for tool in ade_evidence_tools(self.store)}
         base["probe_key"] = ToolSpec(
             "probe_key",
-            "Bounded uniqueness probe of a named key tuple on one model's resolved relation: rows "
-            "scanned, distinct and duplicate tuples, null keys and up to five duplicate examples.",
+            "Uniqueness probe of a named key tuple on one model's resolved relation. "
+            "Defaults to a full aggregate with bounded counterexamples; use sample for a bounded scan.",
             {
                 "type": "object",
                 "properties": {
@@ -742,11 +742,12 @@ class RetrievalGate:
                         "minItems": 1,
                         "maxItems": 8,
                     },
+                    "mode": {"type": "string", "enum": ["full", "sample"]},
                 },
                 "required": ["asset", "columns"],
                 "additionalProperties": False,
             },
-            lambda asset, columns: self.probe(asset, columns).to_dict(),
+            lambda asset, columns, mode="full": self.probe(asset, columns, mode=mode).to_dict(),
         )
         base["read_history"] = ToolSpec(
             "read_history",
@@ -826,7 +827,7 @@ class RetrievalGate:
         schema = ref.schema or "main"
         return f"{quote(schema)}.{quote(ref.alias or ref.name)}"
 
-    def probe(self, asset: str, columns: list[str]) -> EvidenceItem:
+    def probe(self, asset: str, columns: list[str], *, mode: str = "full") -> EvidenceItem:
         """The store's manifest-resolved key probe when available (catalog v2), else probe_key."""
 
         native = getattr(self.store, "key_probe", None)
@@ -834,7 +835,7 @@ class RetrievalGate:
             ref = self.resolver.resolve(asset)
             if ref is not None:
                 asset = ref.unique_id if getattr(self.store, "v2", False) else ref.name
-            return native(asset, columns)
+            return native(asset, columns, mode=mode)
         return self.probe_key(asset, columns)
 
     def probe_key(self, asset: str, columns: list[str]) -> EvidenceItem:
