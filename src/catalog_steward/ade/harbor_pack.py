@@ -338,7 +338,7 @@ def pack(
     platform: str = "linux/arm64",
     tests_dir: Path | None = None,
     seal_path: Path | None = None,
-    resolve_images: bool = True,
+    image_ids: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Write every task into its held-out or dev root and return the seal manifest."""
 
@@ -348,6 +348,11 @@ def pack(
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate task IDs in the bank")
     projects = sorted({t.project for t in tasks})
+    if image_ids is None:
+        image_ids = {p: _image_id(project_image(p, platform)) for p in projects}
+    missing = [p for p in projects if not image_ids.get(p)]
+    if missing:
+        raise RuntimeError(f"project images not built for {missing}; run make ade-images")
     for project in projects:
         for root in (held_out_root, dev_root):
             if (root / project).exists():
@@ -356,7 +361,7 @@ def pack(
     for task in sorted(tasks, key=lambda t: (t.project, t.dev, t.task_id)):
         root = (dev_root if task.dev else held_out_root) / task.project
         root.mkdir(parents=True, exist_ok=True)
-        image = project_image(task.project, platform)
+        image = f"{project_image(task.project, platform)}@{image_ids[task.project]}"
         frozen_now = str(resources["projects"][task.project]["frozen_now"])
         directory = write_task(task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir)
         entries.append({**seal_entry(task, directory), "root": str(root.relative_to(root.parents[1]))})
@@ -366,7 +371,7 @@ def pack(
         "seed": records.SELECTION_SEED,
         "git_sha": _git_sha(),
         "platform": platform,
-        "images": {p: {"tag": project_image(p, platform), "id": _image_id(project_image(p, platform)) if resolve_images else None} for p in projects},
+        "images": {p: {"tag": project_image(p, platform), "id": image_ids[p]} for p in projects},
         "counts": {
             p: {"held_out": sum(1 for t in tasks if t.project == p and not t.dev), "dev": sum(1 for t in tasks if t.project == p and t.dev)}
             for p in projects
@@ -506,8 +511,8 @@ def check_task_dir(
         problems.append(f"{tid}: task ID or task.toml metadata mentions 'clean'")
     dockerfile_text = (env / "Dockerfile").read_text(encoding="utf-8") if (env / "Dockerfile").exists() else ""
     first = dockerfile_text.splitlines()[0] if dockerfile_text else ""
-    if not first.startswith(f"FROM {IMAGE_REPOSITORY}/"):
-        problems.append(f"{tid}: Dockerfile does not start FROM the pinned project image")
+    if not re.match(rf"^FROM {re.escape(IMAGE_REPOSITORY)}/[a-z_]+:[\w.-]+@sha256:[0-9a-f]{{64}}$", first):
+        problems.append(f"{tid}: Dockerfile does not start FROM the project image pinned by digest")
     for line in dockerfile_text.splitlines():
         if re.match(r"^\s*(ARG|ENV|VOLUME|ADD)\b", line):
             problems.append(f"{tid}: Dockerfile uses {line.split()[0]}")
@@ -665,6 +670,9 @@ def scan_images(
     for directory in directories:
         project = json.loads((directory / "environment" / "public" / "task.json").read_text(encoding="utf-8"))["project"]
         base = project_image(project, platform)
+        pinned = (directory / "environment" / "Dockerfile").read_text(encoding="utf-8").splitlines()[0].rpartition("@")[2]
+        if pinned != _image_id(base):
+            problems.append(f"{directory.name}: FROM digest {pinned} is not the local {base} ({_image_id(base)})")
         if base not in base_layers:
             found, count = scan_image_layers(base, skip_layers=0, host_markers=host_markers, sealed_hashes=sealed_hashes, full_scan=True)
             problems += found

@@ -10,6 +10,7 @@ from catalog_steward.ade import harbor_pack as hp
 
 PROJECT = "helixops_saas"
 TARGET = f"model.{PROJECT}.fct_monthly_revenue"
+FAKE_IMAGE_ID = "sha256:" + "ab" * 32
 
 
 def _key(task_id: str, mode: str, *, dev: bool = False, family: str = "grain_or_join_drift") -> dict:
@@ -87,7 +88,7 @@ def packed(tmp_path: Path):
     ]
     held, dev = tmp_path / "harbor", tmp_path / "harbor_dev"
     seal = hp.pack(
-        tasks, held_out_root=held, dev_root=dev, seal_path=tmp_path / "seal.json", resolve_images=False
+        tasks, held_out_root=held, dev_root=dev, seal_path=tmp_path / "seal.json", image_ids={PROJECT: FAKE_IMAGE_ID}
     )
     return tasks, held / PROJECT, dev / PROJECT, seal
 
@@ -103,7 +104,7 @@ def test_pack_writes_harbor_layout(packed):
     assert config["environment"]["build_timeout_sec"] == 1800.0
     assert config["task"]["name"] == f"catalog-steward/{tasks[0].task_id}"
     docker = (remediation / "environment" / "Dockerfile").read_text()
-    assert docker.startswith(f"FROM catalog-steward-ade/{PROJECT}:1-arm64\n")
+    assert docker.startswith(f"FROM catalog-steward-ade/{PROJECT}:1-arm64@{FAKE_IMAGE_ID}\n")
     assert "rebuild" not in docker and "overrides.json" in docker and docker.rstrip().endswith("USER agent")
     review = (held / tasks[1].task_id / "environment" / "Dockerfile").read_text()
     assert "project.py rebuild" in review and "--mount=type=bind,source=build" in review
