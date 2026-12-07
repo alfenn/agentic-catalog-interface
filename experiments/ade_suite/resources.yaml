@@ -1,0 +1,81 @@
+# Pinned external resources for the final evaluation's two ADE-derived projects.
+# Loaded and verified by `python -m catalog_steward.ade.resources verify`.
+# Every hash below was checked against a fresh download on 2026-12-07.
+version: 1
+cache_dir: ~/.cache/catalog-steward/ade
+
+ade_bench:
+  repository: https://github.com/dbt-labs/ade-bench.git
+  commit: c305600ebf17e7e7c4550bd401b6ddb530beb7c8
+  license: Apache-2.0
+  license_path: LICENSE
+
+harbor:
+  repository: https://github.com/harbor-framework/harbor.git
+  commit: 88861296dea0a2271f063ccf2fb219b94c2fe284
+  reference_paths: [adapters/adebench]
+  pypi_version: 0.28.0
+  note: >-
+    Layout reference only (project -> overlay -> fresh trial). Its DuckDB
+    download map uses Google Drive IDs and lacks helixops_saas; the release
+    assets below replace it.
+
+projects:
+  helixops_saas:
+    path: shared/projects/dbt/helixops_saas
+    git_tree: b6bfd812fb963e4b5dd8ee301849eee4dfd27186
+    dbt_project_name: helixops_saas
+    profile: helixops_saas-duckdb
+    expected_model_nodes: 28
+    database:
+      name: helixops_saas.duckdb
+      url: https://github.com/dbt-labs/ade-bench/releases/download/databases/helixops_saas.duckdb
+      bytes: 3420160
+      sha256: 911dc733f778bd3bf832a069369852b91eb5a4bcf2c2df17335714e73adfc24c
+    packages: []
+    frozen_now: "2025-07-01 00:00:00"
+  airbnb:
+    path: shared/projects/dbt/airbnb
+    git_tree: 33e4f057b62204439122355d531e47efa0a2df37
+    dbt_project_name: airbnb
+    profile: airbnb-duckdb
+    expected_model_nodes: 12
+    database:
+      name: airbnb.duckdb
+      url: https://github.com/dbt-labs/ade-bench/releases/download/databases/airbnb.duckdb
+      bytes: 110374912
+      sha256: 29b83129330bedb5d81a0de76868615f96b90e6373ebc68bfba6d3202ed174ab
+    packages: [dbt_utils]
+    frozen_now: "2021-10-23 00:00:00"
+
+packages:
+  dbt_utils:
+    hub_package: dbt-labs/dbt_utils
+    version: 1.3.2
+    lock_sha1_hash: 0f4de24c53379b20795e3fc20ee5d190b39e54d5
+    repository: https://github.com/dbt-labs/dbt-utils
+    commit: 09382f23693f2e8bc1dca275cc39638129e4c683
+    url: https://codeload.github.com/dbt-labs/dbt-utils/tar.gz/09382f23693f2e8bc1dca275cc39638129e4c683
+    bytes: 81951
+    sha256: df0b8962354e9ffcbef9d234e576260ef6e16894a554f4c2910bbf4e2e904f5e
+    license: Apache-2.0
+
+build:
+  mode: full_refresh
+  timezone: UTC
+  threads: 1
+  note: >-
+    HelixOps views call now() and Airbnb's incremental branches use
+    CURRENT_DATE. The builder persists DuckDB macros now(), today(),
+    current_date, current_timestamp and get_current_timestamp() in the
+    warehouse's main schema returning frozen_now, so builds and later
+    read-only agent queries see the same date. TZ=UTC pins the session time
+    zone used by to_timestamp()::timestamp casts.
+
+tools:
+  python: "3.11"
+  dbt-core: 1.12.6
+  dbt-duckdb: 1.11.1
+  duckdb: 1.5.6
+  codex: 0.167.0
+  harbor: 0.28.0
