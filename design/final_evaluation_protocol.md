@@ -311,3 +311,11 @@ Written after both banks were generated and validated, and before any model cond
 - **Stable start states.** Each candidate's start state is built twice and rejected if the warehouse content digest differs. On HelixOps one grain candidate was rejected because a `row_number()` tie made `mart_account_360` nondeterministic, and the next-ranked candidate filled its cell.
 
 Only lifecycle tasks ship a task-local `history/`. Counts, seeds and bank hashes are in `experiments/ade_suite/taskbank/<project>/counts.json`; keys stay sealed under `.artifacts/` until after F3.
+
+### 2026-12-07 (later): pre-seal corrections after independent key review
+
+The first independent review of the 104 held-out keys found 100 valid and four ambiguous, with no invalid keys or leaked instructions. No held-out model output had been seen. Earlier pilot and model-free checks remain separate from the release evaluation.
+
+- **Public conventions.** Every task states the same write policy. An explicit `owner: unknown` means ownership is unrecorded, and a column description is optional. These conventions apply to every arm and both modes.
+- **Scope and value predicates.** V3 recognizes predeclared optional findings for independently reproduced collateral and applicable inherited issues. Optional findings do not change required recall or grant patch permission. Description predicates accept grounded alternative wording while rejecting stale prose; owner IDs still match exactly. A supported proposal can drop a contradicted accepted-values claim.
+- **Revalidation.** Both `taskbank-4` banks preserve the task IDs and selection hashes. The local validator rebuilds and checks all 56 tasks per project; all oracle plans pass, and empty plans pass the 14 clean controls per project only. The 55 substantively changed held-out keys go back to independent audit. These checks are not Harbor release acceptance.
