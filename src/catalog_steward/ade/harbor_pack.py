@@ -934,6 +934,17 @@ def check_root(
 
 
 IMAGE_SCAN_CACHE = ARTIFACTS / "harbor_seal" / "image_scans"
+SCAN_MIN_FREE_BYTES = 8 * 1024**3
+
+
+def image_scan_disk_problem() -> str | None:
+    """Check both Docker Desktop's default host volume and the scan archive volume."""
+
+    for path in dict.fromkeys((Path.home(), Path(tempfile.gettempdir()))):
+        free = shutil.disk_usage(path).free
+        if free < SCAN_MIN_FREE_BYTES:
+            return f"image scan stopped: {path} has {free / 1024**3:.2f} GiB free; need at least 8 GiB"
+    return None
 
 
 def scan_project_image(tag: str, *, tokens: list[str], host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
@@ -964,7 +975,13 @@ def scan_images(
 ) -> list[str]:
     problems = []
     base_layers: dict[str, int] = {}
+    existing_cache = None
     for index, directory in enumerate(directories, start=1):
+        if disk_problem := image_scan_disk_problem():
+            problems.append(disk_problem)
+            break
+        if prune and existing_cache is None:
+            existing_cache = set(_build_cache_records())
         print(f"[{index}/{len(directories)}] {directory.name}", file=sys.stderr, flush=True)
         project = json.loads((directory / "environment" / "public" / "task.json").read_text(encoding="utf-8"))["project"]
         base = project_image(project, platform)
@@ -983,7 +1000,7 @@ def scan_images(
         )
         if result.returncode:
             problems.append(f"{directory.name}: docker build exited {result.returncode}")
-            continue
+            break
         try:
             problems += scan_container_fs(tag, host_markers=host_markers, sealed_hashes=sealed_hashes)
             problems += scan_image_metadata(tag, tokens=tokens, host_markers=host_markers)
@@ -992,7 +1009,7 @@ def scan_images(
         finally:
             subprocess.run(["docker", "image", "rm", "-f", tag], check=False, capture_output=True)
             if prune and (index % prune_every == 0 or index == len(directories)):
-                prune_task_build_cache()
+                prune_task_build_cache(preserve=existing_cache)
     return problems
 
 
@@ -1023,7 +1040,7 @@ def _build_cache_records() -> dict[str, dict[str, str]]:
     return records_by_id
 
 
-def prune_task_build_cache(max_rounds: int = 20) -> int:
+def prune_task_build_cache(max_rounds: int = 20, *, preserve: set[str] | None = None) -> int:
     """Remove reclaimable BuildKit records created by task-image builds of these roots.
 
     Selects records whose description carries a task-Dockerfile step (or that descend from
@@ -1043,7 +1060,7 @@ def prune_task_build_cache(max_rounds: int = 20) -> int:
             )
         return memo[record_id]
 
-    selected = {i for i in records_by_id if ours(i)}
+    selected = {i for i in records_by_id if i not in (preserve or ()) and ours(i)}
     start = len(selected)
     for _ in range(max_rounds):
         referenced = {p for i in selected for p in parents[i]}
@@ -1052,7 +1069,7 @@ def prune_task_build_cache(max_rounds: int = 20) -> int:
             break
         for record_id in leaves:
             subprocess.run(["docker", "buildx", "prune", "-f", "--filter", f"id={record_id}"], capture_output=True, check=False)
-        remaining = {i for i in selected if i in _build_cache_records()}
+        remaining = selected.intersection(_build_cache_records())
         if remaining == selected:
             break
         selected = remaining
@@ -1079,7 +1096,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--images", action="store_true", help="build each task image and scan its layers, env and history")
     check.add_argument("--no-harbor", action="store_true", help="skip Harbor discovery")
     check.add_argument("--platform", default="linux/arm64")
-    check.add_argument("--prune", action="store_true", help="after each scanned task, drop its image and its own build cache")
+    check.add_argument("--prune", action="store_true", help="prune new scan cache in batches; only use with an exclusive builder")
     sub.add_parser("prune-cache", help="remove reclaimable build cache created by task-image builds")
     args = parser.parse_args(argv)
 
