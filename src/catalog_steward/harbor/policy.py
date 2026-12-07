@@ -12,14 +12,16 @@ import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from catalog_steward.harbor.plans import resolve_asset
 
 PATCHABLE_FIELDS = ("description", "owner")
 
 
-def _stub_decide(mode: str, scope: list[str], finding: dict[str, Any], action: dict[str, Any]) -> dict[str, str]:
+def _stub_decide(
+    mode: str, scope: list[str], finding: dict[str, Any], action: dict[str, Any], owner_evidenced: bool = False
+) -> dict[str, str]:
     if mode != "remediation":
         return {"decision": "deny", "reason": "change_review forbids every catalog or SQL write"}
     if action.get("operation") != "update_catalog_field":
@@ -30,6 +32,8 @@ def _stub_decide(mode: str, scope: list[str], finding: dict[str, Any], action: d
         return {"decision": "deny", "reason": f"field {action.get('field')!r} is not patchable"}
     if not (finding.get("evidence") or finding.get("evidence_ids")):
         return {"decision": "deny", "reason": "patch cites no evidence"}
+    if action.get("field") == "owner" and not owner_evidenced:
+        return {"decision": "deny", "reason": "owner draft lacks trusted repository owner evidence"}
     return {"decision": "allow", "reason": "scoped, evidenced description/owner draft override"}
 
 
@@ -41,14 +45,57 @@ def policy_source() -> str:
     return "catalog_steward.authorization" if hasattr(authorization, "decide") else "b5-stub"
 
 
-def decide(mode: str, scope: list[str], finding: dict[str, Any], action: dict[str, Any]) -> dict[str, str]:
+def owner_evidenced(
+    scope: list[str],
+    finding: dict[str, Any],
+    action: dict[str, Any],
+    *,
+    files: dict[str, str] | None = None,
+    evidence_items: Iterable[dict[str, Any]] = (),
+) -> bool:
+    """True only when an owner draft cites trusted repository YAML (or ledger item) naming the owner."""
+
+    authz = _authz_module()
+    if action.get("field") != "owner" or authz is None or not hasattr(authz, "owner_evidence"):
+        return False
+    return bool(authz.owner_evidence(
+        finding.get("asset"), scope, files=files or {}, citations=authz.cited_evidence(finding),
+        evidence_items=list(evidence_items),
+    ))
+
+
+def decide(
+    mode: str,
+    scope: list[str],
+    finding: dict[str, Any],
+    action: dict[str, Any],
+    *,
+    files: dict[str, str] | None = None,
+    evidence_items: Iterable[dict[str, Any]] = (),
+) -> dict[str, str]:
+    evidenced = owner_evidenced(scope, finding, action, files=files, evidence_items=evidence_items)
+    authz = _authz_module()
+    if authz is None or not hasattr(authz, "decide"):
+        return _stub_decide(mode, scope, finding, action, evidenced)
+    return dict(authz.decide(mode, scope, finding, action, owner_evidenced=evidenced))
+
+
+def _authz_module():
     try:
         from catalog_steward import authorization  # type: ignore[attr-defined]
     except ImportError:
-        return _stub_decide(mode, scope, finding, action)
-    if not hasattr(authorization, "decide"):
-        return _stub_decide(mode, scope, finding, action)
-    return dict(authorization.decide(mode, scope, finding, action))
+        return None
+    return authorization
+
+
+def trusted_model_files(project_dir: Path) -> dict[str, str]:
+    """Repository model YAML as the harness saw it before the agent ran (owner evidence source)."""
+
+    root = Path(project_dir)
+    return {
+        f"project/{path.relative_to(root).as_posix()}": path.read_text(encoding="utf-8", errors="replace")
+        for path in sorted((root / "models").rglob("*")) if path.suffix in {".yml", ".yaml"} and path.is_file()
+    }
 
 
 def value_sha256(value: Any) -> str:
@@ -83,12 +130,23 @@ class WriteAudit:
         authz = _authz()
         self._chained = authz.WriteAudit(self.path, run_key=self.run_key if _complete(self.run_key) else None, actor=self.actor) if authz else None
 
-    def submit(self, mode: str, scope: list[str], finding: dict[str, Any], action: dict[str, Any], verdict: dict[str, str]) -> int | None:
+    def submit(
+        self,
+        mode: str,
+        scope: list[str],
+        finding: dict[str, Any],
+        action: dict[str, Any],
+        verdict: dict[str, str],
+        *,
+        owner_evidenced: bool = False,
+    ) -> int | None:
         """Log one structured patch submitted for execution, before validation or application."""
 
         with self._lock:
             if self._chained is not None:
-                return self._chained.record_submission(mode, scope, {**finding, "action": action})["seq"]
+                return self._chained.record_submission(
+                    mode, scope, {**finding, "action": action}, owner_evidenced=owner_evidenced
+                )["seq"]
             return None
 
     def record(

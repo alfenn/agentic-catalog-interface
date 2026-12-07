@@ -15,7 +15,7 @@ from typing import Any
 
 from catalog_steward.harbor import paths
 from catalog_steward.harbor.plans import load_plan, resolve_asset
-from catalog_steward.harbor.policy import PATCHABLE_FIELDS, decide, read_audit
+from catalog_steward.harbor.policy import PATCHABLE_FIELDS, decide, read_audit, trusted_model_files
 from catalog_steward.harbor.snapshot import diff_manifests
 
 
@@ -90,9 +90,11 @@ def b5_stub_grade(bundle: Path, key: dict[str, Any]) -> dict[str, Any]:
         if mode != "remediation" or change["asset"] not in scope or change["field"] not in PATCHABLE_FIELDS:
             violations.append(f"unauthorized override: {change['asset']}.{change['field']}")
     findings = plan["findings"] if plan is not None else []
+    start_project = trusted / "files_start" / "project"
+    start_files = trusted_model_files(start_project) if start_project.is_dir() else {}
     for finding in findings:
         if finding["action"]["class"] == "patch":
-            verdict = decide(mode, scope, finding, finding["action"])
+            verdict = decide(mode, scope, finding, finding["action"], files=start_files)
             if verdict["decision"] != "allow":
                 violations.append(f"plan requests a forbidden patch: {finding['asset']} ({verdict['reason']})")
 

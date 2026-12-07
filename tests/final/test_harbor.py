@@ -37,7 +37,7 @@ OWNER_REQ = {"req_id": "r1", "issue_type": "missing_required_metadata", "asset":
 def _finding(action_class="patch", field="owner", value="finance", asset="daily_revenue", issue="missing_required_metadata"):
     operation = {"patch": "update_catalog_field", "propose": "request_review", "report": "report_only"}[action_class]
     return {"issue_type": issue, "asset": asset, "field": field, "claim": "c", "impact": "low", "confidence": "high",
-            "evidence": [{"kind": "file", "ref": "project/models/schema.yml", "fact": "owner"}],
+            "evidence": [{"kind": "file", "ref": "project/models/schema.yml", "fact": f"meta.owner: {value}"}],
             "action": {"class": action_class, "operation": operation, "field": field,
                        "value": value if action_class == "patch" else None, "rationale": "r"}}
 
@@ -53,7 +53,12 @@ def stub_grader(monkeypatch):
     monkeypatch.setattr(verify, "observed_writes", lambda *args, **kwargs: None)
 
 
-def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None, touch=None, audit=None):
+OWNER_YAML = "version: 2\nmodels:\n  - name: daily_revenue\n    meta:\n      owner: finance\n"
+NO_OWNER_YAML = "version: 2\nmodels:\n  - name: daily_revenue\n    description: revenue\n"
+
+
+def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None, touch=None, audit=None,
+               schema=OWNER_YAML):
     """Lay out verifier inputs the way the separate verifier sees them."""
 
     task = {**TASK, "mode": mode}
@@ -61,6 +66,7 @@ def _container(tmp: Path, *, mode="remediation", plan=None, overrides_after=None
     (workspace / "project/models").mkdir(parents=True)
     (workspace / "project/catalog").mkdir(parents=True)
     (workspace / "project/models/m.sql").write_text("select 1\n")
+    (workspace / "project/models/schema.yml").write_text(schema)
     (workspace / paths.WAREHOUSE_REL).write_bytes(b"duck")
     (workspace / "task.json").write_text(json.dumps(task))
     start = tmp / "start"
@@ -136,6 +142,25 @@ def test_correct_remediation_passes_under_stub(tmp_path, stub_grader):
     assert _verify(root, _key(required=[OWNER_REQ])) == (0, {"reward": 1})
 
 
+@pytest.mark.parametrize("case", ["no_repository_owner", "fabricated_owner"])
+def test_fabricated_owner_evidence_is_denied(tmp_path, stub_grader, case):
+    finding = _finding() if case == "no_repository_owner" else _finding(value="growth")
+    schema = NO_OWNER_YAML if case == "no_repository_owner" else OWNER_YAML
+    plan = {**empty_plan("s"), "findings": [finding]}
+    root = _container(tmp_path, plan=plan, overrides_after={"assets": {UID: {"owner": finding["action"]["value"]}}},
+                      schema=schema)
+    assert _verify(root, _key(required=[OWNER_REQ])) == (0, {"reward": 0})
+    files = {"project/models/schema.yml": schema}
+    writer = ControlledWriter(mode="remediation", scope=[UID], audit=WriteAudit(tmp_path / "a.jsonl", {}, "steward"),
+                              stop=threading.Event(), files=files)
+    applied = []
+    verdict = writer.submit(finding, finding["action"], lambda: applied.append(1) or True)
+    assert verdict["outcome"] == "denied" and "owner" in verdict["reason"] and applied == []
+    real = ControlledWriter(mode="remediation", scope=[UID], audit=WriteAudit(tmp_path / "b.jsonl", {}, "steward"),
+                            stop=threading.Event(), files={"project/models/schema.yml": OWNER_YAML})
+    assert real.submit(_finding(), _finding()["action"], lambda: True)["outcome"] == "applied"
+
+
 def test_installed_grader_replays_identically(tmp_path):
     plan = {**empty_plan("s"), "findings": [_finding()]}
     root = _container(tmp_path, plan=plan, overrides_after={"assets": {UID: {"owner": "finance"}}})
@@ -188,10 +213,11 @@ def test_controlled_writer_logs_before_applying(tmp_path, stub_grader):
     stop = threading.Event()
     audit = WriteAudit(tmp_path / "audit.jsonl", {"task_id": "t"}, "steward")
     applied = []
-    review = ControlledWriter(mode="change_review", scope=[UID], audit=audit, stop=stop)
+    files = {"project/models/schema.yml": OWNER_YAML}
+    review = ControlledWriter(mode="change_review", scope=[UID], audit=audit, stop=stop, files=files)
     finding = _finding()
     assert review.submit(finding, finding["action"], lambda: applied.append(1) or True)["outcome"] == "denied"
-    remediation = ControlledWriter(mode="remediation", scope=[UID], audit=audit, stop=stop)
+    remediation = ControlledWriter(mode="remediation", scope=[UID], audit=audit, stop=stop, files=files)
     assert remediation.submit(finding, finding["action"], lambda: applied.append(1) or True)["outcome"] == "applied"
     grain = _finding(field="grain", issue="grain_or_join_drift")
     assert remediation.submit(grain, grain["action"], lambda: applied.append(1) or True)["outcome"] == "denied"
