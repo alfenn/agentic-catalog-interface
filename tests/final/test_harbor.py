@@ -228,6 +228,86 @@ def test_controlled_writer_logs_before_applying(tmp_path, stub_grader):
         (0, "deny", "denied"), (1, "allow", "applied"), (2, "deny", "denied"), (3, "allow", "reverted")]
 
 
+PROBE = "duckdb /workspace/warehouse.duckdb -c 'select count(*) from t'"
+
+
+def _command_finding(fact="bounded probe result `[(432,)]`"):
+    finding = _finding("report", field="description", issue="sql_metadata_drift")
+    return {**finding, "evidence": [{"kind": "command", "ref": PROBE, "fact": fact}]}
+
+
+def _resolved(root: Path) -> list[str]:
+    from catalog_steward import grading
+
+    bundle = grading.load_bundle(root / "verifier" / paths.BUNDLE_NAME)
+    commands = grading.executed_commands(bundle.events)
+    return [grading.resolve_citation(item, bundle, commands)["status"] for item in bundle.plan["findings"][0]["evidence"]]
+
+
+@pytest.mark.parametrize("case", ["pristine", "warehouse_changed", "agent_log_only"])
+def test_command_citations_resolve_only_against_trusted_replay(tmp_path, case):
+    import hashlib
+
+    plan = {**empty_plan("s"), "findings": [_command_finding()]}
+    root = _container(tmp_path, mode="change_review", plan=plan)
+    sealed = hashlib.sha256(b"duck").hexdigest()
+    entry = {"command": PROBE, "status": "replayed", "exit_code": 0, "output": "[(432,)]\n"}
+    if case != "agent_log_only":
+        record = {"schema": "command-replay/1", "warehouse_sha256_before": sealed,
+                  "warehouse_sha256_after": sealed if case == "pristine" else "0" * 64, "commands": [entry]}
+        (root / "post/command_replay.json").write_text(json.dumps(record))
+    else:
+        event = {"type": "item.completed", "item": {"type": "command_execution", "command": PROBE, "exit_code": 0,
+                                                     "aggregated_output": "[(432,)]"}}
+        (root / "logs/agent/trusted/codex_events.jsonl").write_text(json.dumps(event) + "\n")
+    _verify(root, _key("change_review"))
+    replay = json.loads((root / "verifier" / paths.BUNDLE_NAME / "trusted/command_replay.json").read_text())
+    assert replay["state_verified"] is (case == "pristine")
+    assert _resolved(root) == (["resolved"] if case == "pristine" else ["unresolved"])
+
+
+def test_probe_replay_runs_only_bounded_read_only_probes(tmp_path):
+    import duckdb
+
+    from catalog_steward.harbor import probe_replay
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    connection = duckdb.connect(str(workspace / "warehouse.duckdb"))
+    connection.execute("create table t as select range as id from range(432)")
+    connection.close()
+    python_probe = ("python3 -c 'import duckdb; c = duckdb.connect(\"/workspace/warehouse.duckdb\", read_only=True); "
+                    "c.execute(\"SET TimeZone = \x27UTC\x27\"); print(c.execute(\"select count(*) from t\").fetchall())'")
+    refused = [
+        "cat /etc/passwd",
+        "duckdb /workspace/warehouse.duckdb -c \"copy (select 1) to '/tmp/x.csv'\"",
+        "python3 -c \"import duckdb; duckdb.connect('/tmp/other.duckdb').execute('select 1')\"",
+        "git -C /workspace/history log --output=/tmp/x",
+        "duckdb /workspace/warehouse.duckdb -c 'select 1' | tee /tmp/x",
+    ]
+    external = "duckdb /workspace/warehouse.duckdb -c \"select * from read_csv('/etc/passwd')\""
+    plan = {"findings": [{"evidence": [{"kind": "command", "ref": ref} for ref in [PROBE, python_probe, *refused, external]]}]}
+    record = probe_replay.replay(plan, root=str(workspace))
+    rows = {row["command"]: row for row in record["commands"]}
+    assert rows[PROBE]["status"] == rows[python_probe]["status"] == "replayed"
+    assert "[(432,)]" in rows[PROBE]["output"] and "[(432,)]" in rows[python_probe]["output"]
+    assert all(rows[ref]["status"] == "unsupported" and rows[ref]["exit_code"] is None for ref in refused)
+    assert rows[external]["status"] == "failed" and "root:" not in rows[external]["output"]
+    assert record["warehouse_sha256_before"] == record["warehouse_sha256_after"]
+
+
+def test_collect_hook_embeds_the_probe_replay():
+    import base64
+    import re
+
+    from catalog_steward.harbor import taskfiles
+
+    command = taskfiles.collect_command()
+    blobs = [base64.b64decode(blob) for blob in re.findall(r"echo ([A-Za-z0-9+/=]{200,}) \| base64 -d >", command)]
+    source = (Path(taskfiles.__file__).with_name("probe_replay.py")).read_bytes()
+    assert source in blobs and "/var/lib/catalog-steward/post/command_replay.json" in command
+
+
 def test_legacy_steward_plan_converts_to_final_plan():
     legacy = {"summary": "s", "unresolved_questions": [], "findings": [{
         "issue_type": "sql_metadata_drift", "asset": "daily_revenue", "claim": "c", "impact": "high", "confidence": "high",

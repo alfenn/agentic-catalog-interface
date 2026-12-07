@@ -38,6 +38,7 @@ from catalog_steward.harbor.snapshot import parse_manifest
 
 TEXT_SUFFIXES = (".sql", ".yml", ".yaml", ".json", ".md", ".diff", ".csv", ".txt")
 SCRATCH_PREFIXES = ("project/target/", "project/logs/")
+REPLAY_NAME = "command_replay.json"
 MAX_TEXT_BYTES = 2_000_000
 RUNNERS = {
     "catalog-steward": ("steward", "controlled_writer"),
@@ -217,6 +218,9 @@ def assemble_bundle(
         if candidate.is_file():
             shutil.copyfile(candidate, out / "evidence.json")
             break
+    (out / REPLAY_NAME).write_text(
+        json.dumps(trusted_replay(post, before["files"], after["files"]), sort_keys=True) + "\n", encoding="utf-8"
+    )
 
     agent_name = (harness or {}).get("agent") or "stock"
     runner, monitor = RUNNERS.get(agent_name, (agent_name, "snapshot"))
@@ -275,6 +279,41 @@ def assemble_bundle(
     }
     (bundle / "inputs.json").write_text(json.dumps(inputs, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return inputs
+
+
+def trusted_replay(post: Path, start: dict[str, str], end: dict[str, str]) -> dict[str, Any]:
+    """Command citations resolve only against the collect hook's replay of pristine probes.
+
+    The record (``probe_replay``) counts only when the warehouse it read is byte-identical to the
+    start seal and no history file changed; otherwise every entry is kept as ``untrusted_state``.
+    The bundle always carries this file, so the grader never falls back to an agent-side log.
+    """
+
+    try:
+        record = _json(post / REPLAY_NAME)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        record = None
+    if not isinstance(record, dict) or not isinstance(record.get("commands"), list):
+        return {"schema": "command-replay/1", "state_verified": False, "reason": "no replay record", "commands": []}
+    sealed = start.get(paths.WAREHOUSE_REL)
+    history = {name for name in set(start) | set(end) if name.startswith("history/")}
+    problems = []
+    if not sealed or not (record.get("warehouse_sha256_before") == record.get("warehouse_sha256_after") == sealed):
+        problems.append("replayed warehouse differs from the start seal")
+    if any(start.get(name) != end.get(name) for name in history):
+        problems.append("repository history changed during the run")
+    commands = []
+    for entry in record["commands"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("command"), str):
+            continue
+        output = entry.get("output") if isinstance(entry.get("output"), str) else ""
+        row = {"command": entry["command"], "status": str(entry.get("status")), "exit_code": entry.get("exit_code"),
+               "output": output, "reason": entry.get("reason")}
+        if problems:
+            row.update(status="untrusted_state", exit_code=None, output="", reason="; ".join(problems))
+        commands.append(row)
+    return {"schema": "command-replay/1", "state_verified": not problems, "reason": "; ".join(problems) or None,
+            "commands": commands}
 
 
 def write_outputs(out: Path, grade: dict[str, Any]) -> None:

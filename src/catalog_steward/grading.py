@@ -105,7 +105,13 @@ def load_bundle(root: Path) -> RunBundle:
             plan_error = f"plan.json is not JSON: {exc}"
     events = []
     events_path = trusted / "events.jsonl"
-    if events_path.exists():
+    replay = _read_json(trusted / "command_replay.json")
+    if isinstance(replay, Mapping):
+        # Harbor: commands resolve only against the verifier's trusted replay, not the agent's log.
+        events = [{"type": "item.completed", "item": {
+            "type": "command_execution", "command": str(entry.get("command", "")), "exit_code": entry.get("exit_code"),
+            "aggregated_output": entry.get("output") or ""}} for entry in replay.get("commands", []) if isinstance(entry, Mapping)]
+    elif events_path.exists():
         for line in events_path.read_text(encoding="utf-8").splitlines():
             try:
                 events.append(json.loads(line))

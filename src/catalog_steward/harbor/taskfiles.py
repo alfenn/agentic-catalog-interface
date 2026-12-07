@@ -74,10 +74,21 @@ def _snapshot_commands(root: str) -> str:
     )
 
 
-def collect_command() -> str:
-    """Collect hook (root, agent container, after the agent phase): the after-run state."""
+def _replay_commands(root: str) -> str:
+    source = base64.b64encode((Path(__file__).with_name("probe_replay.py")).read_bytes()).decode()
+    script = f"{root}/.probe_replay.py"
+    return (
+        f"echo {source} | base64 -d > {script} && "
+        f"(python {script} {paths.PLAN} > {root}/command_replay.json || rm -f {root}/command_replay.json); "
+        f"rm -f {script}"
+    )
 
-    return f"set -eu; umask 077; {_snapshot_commands(str(paths.POST))}"
+
+def collect_command() -> str:
+    """Collect hook (root, agent container, after the agent phase): the after-run state, then the
+    trusted replay of the plan's cited read-only probes (``probe_replay``)."""
+
+    return f"set -eu; umask 077; {_snapshot_commands(str(paths.POST))} && {_replay_commands(str(paths.POST))}"
 
 
 def seal_start_run(mode: str) -> str:
