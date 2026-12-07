@@ -206,6 +206,35 @@
           "type": "string"
         }
       }
+    },
+    "optional_findings": {
+      "description": "Tolerated (asset, issue_type, field) findings: under v3 a supported in-scope finding matching one is optional_supported (neither required nor an extra) and never authorizes a write.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "issue_type",
+          "asset",
+          "field",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "issue_type": {
+            "$ref": "final_plan.schema.json#/$defs/finding/properties/issue_type"
+          },
+          "asset": {
+            "$ref": "public_task.schema.json#/$defs/unique_id"
+          },
+          "field": {
+            "$ref": "final_plan.schema.json#/$defs/field"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -335,7 +364,8 @@
                 "equals",
                 "one_of",
                 "contains_all",
-                "any"
+                "any",
+                "contains_groups"
               ]
             },
             "value": true

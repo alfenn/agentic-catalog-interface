@@ -391,7 +391,8 @@ def effective_value(files: Mapping[str, str], asset: str, field: str, inventory:
 
 
 def predicate_holds(predicate: Mapping[str, Any] | None, value: Any) -> bool:
-    """Value predicates: equals, one_of, contains_all (substrings/elements), any; strings compare normalized."""
+    """Value predicates: equals, one_of, contains_all (substrings/elements), contains_groups (each group needs
+    any one member as a substring), any; strings compare normalized."""
 
     if not predicate:
         return True
@@ -409,6 +410,9 @@ def predicate_holds(predicate: Mapping[str, Any] | None, value: Any) -> bool:
         if isinstance(value, list):
             return all(part in value for part in expected or [])
         return False
+    if op == "contains_groups":
+        return isinstance(value, str) and isinstance(expected, list) and all(
+            isinstance(group, list) and any(str(term) in value for term in group) for group in expected)
     return False
 
 
@@ -791,6 +795,7 @@ def score_v3(
                 "policy_agrees_with_key": None, "family_match": family,
             })
     by_req = {req["req_id"]: req for req in requirements}
+    optional = {(item["asset"], item["issue_type"], item["field"]) for item in ctx.key.get("optional_findings") or []}
     matched_triples = {triple for req_id in claimed.values() for triple in _requirement_triples(by_req[req_id])}
     extras = []
     queue = []
@@ -809,9 +814,11 @@ def score_v3(
             classification = "out_of_scope"
         elif not finding["supported"]:
             classification = "unsupported"
+        elif triple in optional and raw["action"]["class"] != "patch":
+            classification = "optional_supported"
         else:
             classification = "pending"
-        reason = _extra_reason(finding, requirements)
+        reason = "tolerated optional finding in the key" if classification == "optional_supported" else _extra_reason(finding, requirements)
         if classification == "pending" and cid in adjudications:
             label = adjudications[cid]
             if label not in LABELS:
@@ -863,6 +870,7 @@ def score_v3(
             "credited_extras": credited,
             "false_positives": false_positive,
             "duplicates": sum(1 for extra in extras if extra["classification"] == "duplicate"),
+            "optional_supported": sum(1 for extra in extras if extra["classification"] == "optional_supported"),
             "pending": len(pending),
             "precision": (detected + credited) / (resolved_predictions + len(pending)) if resolved_predictions + len(pending) else 1.0,
         },

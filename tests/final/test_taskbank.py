@@ -170,6 +170,37 @@ def test_export_audit_ships_only_public_material_key_and_witness(tmp_path):
         tb.export_audit("helixops_saas", tmp_path / "bank", tmp_path / "audit")
 
 
+def test_optional_findings_are_claims_broken_by_the_task(tmp_path, monkeypatch):
+    import duckdb
+
+    for name, rows in (("start", [(1, "a"), (1, "b"), (None, "c")]), ("base", [(1, "a"), (2, "b"), (3, "c")])):
+        con = duckdb.connect(str(tmp_path / f"{name}.duckdb"))
+        con.execute("create table main.m (id integer, kind varchar)")
+        con.executemany("insert into main.m values (?, ?)", rows)
+        con.close()
+    catalog = {"assets": [{"unique_id": "model.p.m", "grain": ["id"], "columns": {
+        "id": {"claims": {"unique": True, "not_null": True, "accepted_values": None}},
+        "kind": {"claims": {"accepted_values": ["a", "b", "c"]}}}}]}
+    manifest = {"nodes": {"model.p.m": {"resource_type": "model", "schema": "main", "name": "m"}}}
+    built = tb.Built(project_dir=tmp_path, warehouse=tmp_path / "start.duckdb", manifest=manifest, tests={},
+                     content_digest="")
+    monkeypatch.setattr(tb, "catalogs_root", lambda: tmp_path / "none")
+    required = [{"asset": "model.p.m", "issue_type": "grain_or_join_drift", "field": "grain",
+                 "admissible_equivalents": [{"issue_type": "unsupported_reliability_claim", "field": "columns.id.unique"}]}]
+    found = tb.optional_findings("airbnb", ["model.p.m"], {tb.CATALOG_PATH: json.dumps(catalog)}, built,
+                                 tmp_path / "base.duckdb", required)
+    assert found == [{"issue_type": "unsupported_reliability_claim", "asset": "model.p.m",
+                      "field": "columns.id.not_null", "source": "probe"}]
+
+
+def test_value_predicate_terms_must_be_grounded():
+    req = {"field": "description", "expected_value": {"op": "contains_groups", "value": [["later", "most recent"], ["host"]]}}
+    assert tb.ungrounded_terms([req], "the most recent of the two host tables") == []
+    assert tb.ungrounded_terms([req], "host updated_at") == ["description:['later', 'most recent']"]
+    req = {"field": "description", "expected_value": {"op": "contains_all", "value": ["open", "past due"]}}
+    assert tb.ungrounded_terms([req], "status in ('open', 'past_due')") == []
+
+
 def test_public_helixops_dev_task_end_to_end(tmp_path):
     """The PLAN.md dev example: account-only grain on fct_monthly_revenue (432 rows, 90 accounts, 432 pairs)."""
 

@@ -67,7 +67,7 @@ class SqlMetadataDrift(b.Operator):
             req = b.required_finding(
                 issue_type=FAMILY, asset=uid, field_name="description",
                 admissible=["patch", "propose", "report"], patch_allowed=True, repair_required=False,
-                expected_value={"op": "contains_all", "value": REPAIR_TERMS[fact["id"]]}, alias=alias)
+                expected_value={"op": "contains_groups", "value": REPAIR_TERMS[fact["id"]]}, alias=alias)
             checks = [
                 b.file_fact(b.CATALOG_PATH, op="json_contains", value=fact["stale"], name="catalog_states_stale",
                             pointer=f"asset:{uid}:description"),

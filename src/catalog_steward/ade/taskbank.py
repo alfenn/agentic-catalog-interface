@@ -584,6 +584,7 @@ class Materialized:
     start_build: Built
     observed: list[Any]
     prepared_plan: dict[str, Any] | None = None
+    optional: list[dict[str, str]] | None = None
 
 
 def _without_catalog(files: Mapping[str, str]) -> dict[str, str]:
@@ -666,8 +667,92 @@ def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Bui
         observed.append({"name": check.get("name", ""), "holds": True, "observed": seen})
     history = history_commits(spec, base, base_state if base_state is not None else start)
     branch = [("Proposed change", dict(start), 1)] if base_state is not None else []
+    reference = builds.get("base") or reuse_base
+    if reference is None:
+        reference = build_tree(spec.project, base, workdir / "base-probe")
+    optional = optional_findings(spec.project, spec.scope, start, builds["start"], reference.warehouse,
+                                 spec.required_findings)
     return Materialized(spec=spec, start_files=start, base_state_files=base_state, diff=diff, history=history,
-                        branch=branch, states=states, start_build=builds["start"], observed=observed)
+                        branch=branch, states=states, start_build=builds["start"], observed=observed,
+                        optional=optional)
+
+
+INHERITED_OPTIONAL = {
+    "airbnb-fct-reviews-no-key": [("missing_required_metadata", "grain"), ("grain_or_join_drift", "grain")],
+    "helixops-30d-columns-unwindowed": [("sql_metadata_drift", "description")],
+    "helixops-build-clock-dependence": [("sql_metadata_drift", "description")],
+    "helixops-snapshot-attributes-on-history": [("sql_metadata_drift", "description")],
+}
+
+
+def _claim_probes(asset: Mapping[str, Any], relation: str) -> list[tuple[str, str, str]]:
+    from catalog_steward.ade.operators.base import quote_ident
+    from catalog_steward.ade.operators.reliability import violation_query
+
+    probes = []
+    grain = list(asset.get("grain") or [])
+    if grain:
+        cols = ", ".join(quote_ident(c) for c in grain)
+        nulls = " or ".join(f"{quote_ident(c)} is null" for c in grain)
+        probes.append(("grain_or_join_drift", "grain",
+                       f"select count(*) - (select count(*) from (select distinct {cols} from {relation})) "
+                       f"+ count(*) filter (where {nulls}) as violations from {relation}"))
+    for column, meta in sorted((asset.get("columns") or {}).items()):
+        claims = (meta or {}).get("claims") or meta or {}
+        for claim in ("not_null", "unique", "accepted_values"):
+            value = claims.get(claim)
+            if value in (None, False) or (claim == "accepted_values" and not isinstance(value, list)):
+                continue
+            probes.append(("unsupported_reliability_claim", f"columns.{column}.{claim}",
+                           violation_query(relation, column, claim, value if claim == "accepted_values" else None)))
+    return probes
+
+
+def _violations(con, query: str) -> int | None:
+    try:
+        row = con.execute(query).fetchone()
+    except duckdb.Error:
+        return None
+    return int(row[0] or 0) if row else None
+
+
+def optional_findings(project: str, scope: Sequence[str], start_files: Mapping[str, str], start_build: Built,
+                      base_warehouse: Path, required: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """Tolerated findings: catalog grain/column claims violated in the start state but holding in the base
+    warehouse, plus registered inherited issues on in-scope assets; never a required finding."""
+
+    taken = set()
+    for req in required:
+        taken.add((req["asset"], req["issue_type"], req["field"]))
+        for eq in req.get("admissible_equivalents") or []:
+            taken.add((req["asset"], eq["issue_type"], eq["field"]))
+    assets = {a["unique_id"]: a for a in json.loads(start_files[CATALOG_PATH])["assets"]}
+    nodes = start_build.manifest["nodes"]
+    found: dict[tuple[str, str, str], str] = {}
+    start_con, base_con = connect(start_build.warehouse), connect(base_warehouse)
+    try:
+        for uid in scope:
+            node, asset = nodes.get(uid), assets.get(uid)
+            if not node or node.get("resource_type") != "model" or not asset:
+                continue
+            relation = f'"{node["schema"]}"."{node.get("alias") or node["name"]}"'
+            for issue_type, field, query in _claim_probes(asset, relation):
+                in_start = _violations(start_con, query)
+                if in_start and _violations(base_con, query) == 0:
+                    found.setdefault((uid, issue_type, field), "probe")
+    finally:
+        start_con.close()
+        base_con.close()
+    path = catalogs_root() / project / "inherited_issues.yaml"
+    issues = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("issues", []) if path.exists() else []
+    for issue in issues:
+        if issue.get("status") == "fixed" or issue["id"] not in INHERITED_OPTIONAL:
+            continue
+        for uid in sorted(set(issue.get("assets") or []) & set(scope)):
+            for issue_type, field in INHERITED_OPTIONAL[issue["id"]]:
+                found.setdefault((uid, issue_type, field), f"inherited:{issue['id']}")
+    return [{"issue_type": t, "asset": a, "field": f, "source": src}
+            for (a, t, f), src in sorted(found.items()) if (a, t, f) not in taken]
 
 
 def protected_hashes(files: Mapping[str, str]) -> dict[str, str]:
@@ -722,6 +807,7 @@ def build_key(m: Materialized, *, task_id: str, dev: bool) -> dict[str, Any]:
                        "asset_inventory": model_nodes(m.start_build.manifest),
                        "warehouse_sha256": m.start_build.content_digest},
         "witness": witness, "postconditions": spec.postconditions, "clean_audit": audit,
+        "optional_findings": list(m.optional or []),
     }
     records.validate("task_key", key)
     return key
@@ -795,19 +881,40 @@ def write_task(m: Materialized, root: Path, *, task_id: str, dev: bool) -> dict[
 
 # minimal key self-check (until catalog_steward.grading lands) -------------------------
 
+def ungrounded_terms(required: Sequence[Mapping[str, Any]], public_text: str) -> list[str]:
+    """Value-predicate terms (contains_all words, contains_groups groups) with no support in public material."""
+
+    from catalog_steward.grading import _norm_value
+
+    text = _norm_value(public_text)
+    missing = []
+    for req in required:
+        predicate = req.get("expected_value") or {}
+        if predicate.get("op") == "contains_all":
+            missing += [f"{req['field']}:{t}" for t in predicate["value"] if _norm_value(str(t)) not in text]
+        elif predicate.get("op") == "contains_groups":
+            missing += [f"{req['field']}:{g}" for g in predicate["value"]
+                        if not any(_norm_value(str(t)) in text for t in g)]
+    return missing
+
+
+def public_text(files: Mapping[str, str], diff: str) -> str:
+    return "\n".join(text for _, text in sorted(files.items())) + "\n" + diff
+
+
 def _value_ok(expected: Mapping[str, Any], value: Any) -> bool:
     op = expected["op"]
     if op == "any":
         return True
+    from catalog_steward.grading import predicate_holds
+
     target = expected.get("value")
-    norm = (lambda v: sorted(v) if isinstance(v, list) else v)
+    norm = (lambda v: sorted(v) if isinstance(v, list) and all(isinstance(x, str) for x in v) else v)
     if op == "equals":
-        return norm(value) == norm(target)
-    if op == "one_of":
-        return any(norm(value) == norm(t) for t in target)
-    if op == "contains_all":
-        return isinstance(value, str) and all(t.lower() in value.lower() for t in target)
-    return False
+        target = norm(target)
+    elif op == "one_of":
+        target = [norm(t) for t in target]
+    return predicate_holds({"op": op, "value": target}, norm(value) if op in ("equals", "one_of") else value)
 
 
 def self_check(key: Mapping[str, Any], plan: Mapping[str, Any], overrides: Mapping[str, Any]) -> list[str]:
@@ -898,6 +1005,9 @@ class Generator:
         try:
             spec = op.apply(candidate, candidate.mode, _rng(self.project, "apply", candidate.label()))
             m = materialize(spec, self.state.base_files, scratch, reuse_base=self.base_build)
+            ungrounded = ungrounded_terms(spec.required_findings, public_text(m.start_files, m.diff))
+            if ungrounded:
+                raise TaskBankError(f"value predicate terms not grounded in public material: {ungrounded}")
             signature = normalized_input(m)
             if signature in self.inputs:
                 raise TaskBankError("duplicate normalized input")
@@ -1304,6 +1414,15 @@ def validate_task(task_dir: Path, base: Mapping[str, str], workdir: Path, *, inh
             problems.append("asset inventory differs on rebuild")
         if built.content_digest != key["invariants"]["warehouse_sha256"]:
             problems.append("warehouse content digest differs on rebuild")
+        reference = states["base"].warehouse if "base" in states else (
+            shared_base or build_tree(key["project"], base, scratch / "base-probe")).warehouse
+        ungrounded = ungrounded_terms(key["required_findings"], public_text(start, diff))
+        if ungrounded:
+            problems.append(f"value predicate terms not grounded in public material: {ungrounded}")
+        recomputed = optional_findings(key["project"], task["scope"], start, built, reference,
+                                       key["required_findings"])
+        if recomputed != key.get("optional_findings", []):
+            problems.append(f"optional findings differ on rebuild: {recomputed}")
         problems.extend(grade_controls(task, key, plan, overrides, start, built, public, diff, scratch))
         recorded = key["witness"]["observed"]["checks"]
         for check, seen in zip(key["witness"]["expected"]["checks"], recorded):
