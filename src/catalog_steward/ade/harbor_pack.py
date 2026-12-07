@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -209,8 +210,8 @@ def dockerfile(task: BankTask, image: str, frozen_now: str) -> str:
             "    chmod -R a+rX,go-w /workspace /opt/ade; chmod 0444 /workspace/warehouse.duckdb"
         )
     elif task.overlay is not None:
-        lines.append("COPY --chmod=a+rX,go-w build/project/ /workspace/project/")
-    lines.append("COPY --chmod=a+rX,go-w public/ /workspace/")
+        lines.append("COPY build/project/ /workspace/project/")
+    lines.append("COPY public/ /workspace/")
     if task.mode == "remediation":
         overrides = json.dumps({"version": "2.0", "project": project, "assets": {}})
         lines.append(
@@ -273,6 +274,7 @@ def write_task(task: BankTask, root: Path, *, image: str, frozen_now: str, tests
     if task.catalog is not None and task.overlay is None:
         task = BankTask(**{**vars(task), "overlay": env / "build" / "project"})
     (env / "Dockerfile").write_text(dockerfile(task, image, frozen_now), encoding="utf-8")
+    _normalize_modes(env)
     solution = directory / "solution"
     solution.mkdir()
     (solution / "solve.sh").write_text(solve_sh(task), encoding="utf-8")
@@ -286,6 +288,15 @@ def write_task(task: BankTask, root: Path, *, image: str, frozen_now: str, tests
     for script in (solution / "solve.sh", tests / "test.sh"):
         script.chmod(0o755)
     return directory
+
+
+def _normalize_modes(root: Path) -> None:
+    """Make build-context files root-copyable as world-readable, non-writable-by-others."""
+
+    for path in [root, *root.rglob("*")]:
+        if path.is_symlink():
+            continue
+        path.chmod(0o755 if path.is_dir() else 0o644)
 
 
 def seal_entry(task: BankTask, directory: Path) -> dict[str, Any]:
@@ -393,7 +404,9 @@ def _host_markers() -> list[bytes]:
 
 
 def _revealing_tokens(keys: list[dict[str, Any]], dev_ids: set[str]) -> list[str]:
-    tokens = set(FAMILIES) | dev_ids
+    """Family (except the generic word "clean"), operator and dev-ID strings that must not appear."""
+
+    tokens = (set(FAMILIES) - {"clean"}) | dev_ids
     for key in keys:
         tokens.add(str(key.get("operator", "")))
     return sorted(t for t in tokens if len(t) >= 4)
@@ -401,8 +414,6 @@ def _revealing_tokens(keys: list[dict[str, Any]], dev_ids: set[str]) -> list[str
 
 def scan_bytes(name: str, data: bytes, *, host_markers: list[bytes], sealed_hashes: set[str]) -> list[str]:
     problems = []
-    import hashlib
-
     if hashlib.sha256(data).hexdigest() in sealed_hashes:
         problems.append(f"{name}: identical to a sealed key or oracle plan")
     if b"\0" in data[:8192]:
@@ -491,6 +502,8 @@ def check_task_dir(
          (env / "Dockerfile").read_text(encoding="utf-8") if (env / "Dockerfile").exists() else ""]
     ).lower()
     problems += [f"{tid}: task.toml/Dockerfile/ID mentions {t!r}" for t in tokens if t.lower() in public_text]
+    if "clean" in tid.lower() or "clean" in public_text.split("[environment]")[0]:
+        problems.append(f"{tid}: task ID or task.toml metadata mentions 'clean'")
     dockerfile_text = (env / "Dockerfile").read_text(encoding="utf-8") if (env / "Dockerfile").exists() else ""
     first = dockerfile_text.splitlines()[0] if dockerfile_text else ""
     if not first.startswith(f"FROM {IMAGE_REPOSITORY}/"):
@@ -611,8 +624,6 @@ def check_root(
     if not held_out:
         dev_ids = set()
     keys, sealed_hashes = [], set()
-    import hashlib
-
     for directory in directories:
         key_path = directory / "tests" / "key.json"
         if key_path.exists():
