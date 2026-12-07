@@ -71,6 +71,7 @@ class RunBundle:
     files_end: dict[str, str] = dataclass_field(default_factory=dict)
     verification: list[dict[str, Any]] = dataclass_field(default_factory=list)
     plan_error: str | None = None
+    command_replay: list[dict[str, Any]] | None = None
 
 
 def _read_json(path: Path, default: Any = None) -> Any:
@@ -105,12 +106,16 @@ def load_bundle(root: Path) -> RunBundle:
             plan_error = f"plan.json is not JSON: {exc}"
     events = []
     events_path = trusted / "events.jsonl"
-    replay = _read_json(trusted / "command_replay.json")
-    if isinstance(replay, Mapping):
-        # Harbor: commands resolve only against the verifier's trusted replay, not the agent's log.
-        events = [{"type": "item.completed", "item": {
-            "type": "command_execution", "command": str(entry.get("command", "")), "exit_code": entry.get("exit_code"),
-            "aggregated_output": entry.get("output") or ""}} for entry in replay.get("commands", []) if isinstance(entry, Mapping)]
+    replay_path = trusted / "command_replay.json"
+    replay = None
+    if replay_path.exists():
+        record = _read_json(replay_path)
+        entries = record.get("commands") if isinstance(record, Mapping) and record.get("state_verified") is True else []
+        replay = [
+            entry for entry in entries if isinstance(entry, dict) and entry.get("status") == "replayed"
+            and entry.get("exit_code") == 0 and isinstance(entry.get("command"), str)
+            and isinstance(entry.get("output"), str)
+        ] if isinstance(entries, list) else []
     elif events_path.exists():
         for line in events_path.read_text(encoding="utf-8").splitlines():
             try:
@@ -129,6 +134,7 @@ def load_bundle(root: Path) -> RunBundle:
         postchecks=_read_json(trusted / "postchecks.json", {}) or {},
         evidence_items=_read_json(trusted / "evidence.json", []) or [],
         events=events,
+        command_replay=replay,
         files_start=_read_tree(trusted / "files_start"),
         files_end=_read_tree(trusted / "files_end"),
         verification=_read_json(trusted / "verification.json", []) or [],
@@ -347,14 +353,17 @@ def resolve_citation(citation: Mapping[str, Any], bundle: RunBundle, commands: l
             return {"status": "resolved", "kinds": sorted(_kinds_for_file(path)), "reason": "excerpt found in file"}
         return {"status": "exists", "kinds": [], "reason": "file exists but no cited excerpt resolves in it"}
     if kind == "command":
-        wanted = _command_text(_inner_command(ref))
-        ran = [
-            command for command in commands
-            if command["exit_code"] == 0 and wanted and (
-                wanted in _command_text(command["command"])
-                or (len(_command_text(command["command"])) >= 12 and _command_text(command["command"]) in wanted)
-            )
-        ]
+        if bundle.command_replay is not None:
+            ran = [command for command in bundle.command_replay if command["command"] == ref]
+        else:
+            wanted = _command_text(_inner_command(ref))
+            ran = [
+                command for command in commands
+                if command["exit_code"] == 0 and wanted and (
+                    wanted in _command_text(command["command"])
+                    or (len(_command_text(command["command"])) >= 12 and _command_text(command["command"]) in wanted)
+                )
+            ]
         if not ran:
             return {"status": "unresolved", "kinds": [], "reason": "command was not run successfully"}
         for command in ran:

@@ -35,6 +35,15 @@ Keep the original private key available at the path saved by Harbor, or pass
 `--key`. Do not publish verifier bundles or private keys before the release
 gate.
 
+Harbor resolves command citations against the trusted collect hook's replay, not
+agent logs. The hook translates the task bank's literal Python/DuckDB probe (or a
+DuckDB CLI SELECT) without running the cited code or shell. It permits one
+bounded SELECT from the sealed warehouse, with DuckDB external access disabled,
+and the task bank's fixed history command against unchanged task history. The
+verifier accepts only exact citation references from successful replays and
+checks the candidate and post-run seals. Repackage tasks when the collect hook
+changes; the hook is embedded in each task's `task.toml`.
+
 The launcher writes the seeded plan, an append-only attempt log, a record per
 attempt, and project/condition accounting. Maximum infra retries: two. A
 scored steward job requires the approved output of
@@ -62,6 +71,7 @@ blocked a sandboxed shell from opening a sentinel and listing `/proc`.
 An earlier named-profile probe did not block the sentinel. The managed
 requirements result does not establish isolation in the authenticated
 `codex exec` tool path, under merged enterprise policies, or after token
-refresh. Before enabling live calls, prove those boundaries with a sentinel
-in the exact tool process or use a trusted relay that keeps credentials
-outside the task container.
+refresh. Keep live calls disabled until an independent test checks the exact
+pinned `codex exec` tool path using a mock provider and only nonsecret stand-ins
+for initial and refreshed credentials. Do not use an account login for that
+test. Post-trial redaction is not a substitute for denying access.

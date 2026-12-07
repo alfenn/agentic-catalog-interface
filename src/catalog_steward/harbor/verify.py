@@ -293,12 +293,14 @@ def trusted_replay(post: Path, start: dict[str, str], end: dict[str, str]) -> di
         record = _json(post / REPLAY_NAME)
     except (UnicodeDecodeError, json.JSONDecodeError):
         record = None
-    if not isinstance(record, dict) or not isinstance(record.get("commands"), list):
+    if not isinstance(record, dict) or record.get("schema") != "command-replay/1" or not isinstance(record.get("commands"), list):
         return {"schema": "command-replay/1", "state_verified": False, "reason": "no replay record", "commands": []}
     sealed = start.get(paths.WAREHOUSE_REL)
     history = {name for name in set(start) | set(end) if name.startswith("history/")}
     problems = []
-    if not sealed or not (record.get("warehouse_sha256_before") == record.get("warehouse_sha256_after") == sealed):
+    if not sealed or not (
+        record.get("warehouse_sha256_before") == record.get("warehouse_sha256_after") == end.get(paths.WAREHOUSE_REL) == sealed
+    ):
         problems.append("replayed warehouse differs from the start seal")
     if any(start.get(name) != end.get(name) for name in history):
         problems.append("repository history changed during the run")
