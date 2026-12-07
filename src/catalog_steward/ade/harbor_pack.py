@@ -45,6 +45,7 @@ SEAL_NAME = "seal_manifest.json"
 EXPECTED_HELD_OUT = 52
 IMAGE_REPOSITORY = "catalog-steward-ade"
 IMAGE_VERSION = "1"
+VERIFIER_REPOSITORY = "catalog-steward-b4/verifier"
 TASK_ID_PATTERN = re.compile(r"^t_[0-9a-f]{12}$")
 WORKSPACE = PurePosixPath("/workspace")
 TASK_RESOURCES = {"cpus": 1, "memory_mb": 2048, "storage_mb": 4096}
@@ -476,6 +477,20 @@ def _image_id(tag: str) -> str | None:
     return result.stdout.strip() or None
 
 
+def pin_verifier_image(reference: str) -> dict[str, str]:
+    """Give the matching local verifier a content-addressed alias retained by B4."""
+
+    image_id = _image_id(reference)
+    if not image_id or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+        raise ValueError(f"verifier image is not available locally: {reference}")
+    pinned = f"{VERIFIER_REPOSITORY}:sha256-{image_id.removeprefix('sha256:')}"
+    if _image_id(pinned) != image_id:
+        subprocess.run(["docker", "image", "tag", image_id, pinned], check=True)
+    if _image_id(pinned) != image_id:
+        raise RuntimeError(f"verifier image pin did not resolve to {image_id}")
+    return {"tag": pinned, "id": image_id}
+
+
 def pack(
     tasks: Iterable[BankTask],
     *,
@@ -491,6 +506,8 @@ def pack(
 
     resources = res.load_resources()
     tasks = list(tasks)
+    if verifier_image and tests_dir:
+        raise ValueError("verifier_image and tests_dir are mutually exclusive")
     ids = [t.task_id for t in tasks]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate task IDs in the bank")
@@ -500,6 +517,7 @@ def pack(
     missing = [p for p in projects if not image_ids.get(p)]
     if missing:
         raise RuntimeError(f"project images not built for {missing}; run make ade-images")
+    verifier = pin_verifier_image(verifier_image) if verifier_image else None
     for project in projects:
         for root in (held_out_root, dev_root):
             if (root / project).exists():
@@ -513,7 +531,8 @@ def pack(
         if task.catalog is None and task.full_project is None:
             task = BankTask(**{**vars(task), "catalog": base_catalog(task.project)})
         directory = write_task(
-            task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir, verifier_image=verifier_image,
+            task, root, image=image, frozen_now=frozen_now, tests_dir=tests_dir,
+            verifier_image=verifier["tag"] if verifier else None,
         )
         entries.append({**seal_entry(task, directory), "root": str(root.relative_to(root.parents[1]))})
     seal = {
@@ -522,7 +541,7 @@ def pack(
         "seed": records.SELECTION_SEED,
         "git_sha": _git_sha(),
         "platform": platform,
-        "verifier_image": verifier_image,
+        "verifier_image": verifier,
         "images": {p: {"tag": project_image(p, platform), "id": image_ids[p]} for p in projects},
         "counts": {
             p: {"held_out": sum(1 for t in tasks if t.project == p and not t.dev), "dev": sum(1 for t in tasks if t.project == p and t.dev)}
@@ -930,7 +949,9 @@ def main(argv: list[str] | None = None) -> int:
             build.error("--tests-dir and --verifier-image are mutually exclusive")
         seal = pack(tasks, held_out_root=args.out, dev_root=args.dev_out, platform=args.platform, tests_dir=args.tests_dir,
                     seal_path=args.seal, verifier_image=args.verifier_image)
-        print(json.dumps({"counts": seal["counts"], "images": seal["images"]}, indent=2))
+        print(json.dumps({
+            "counts": seal["counts"], "images": seal["images"], "verifier_image": seal["verifier_image"],
+        }, indent=2))
         return 0
     report = check_root(
         args.root,

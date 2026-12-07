@@ -53,6 +53,9 @@ trusted start and end states to the separate verifier; the key and grader are
 not in the agent context or image. The stub verifier's zero is not a graded
 task result. The seal manifest is staged under `.artifacts/harbor_seal/`; F2
 copies the final hash-only manifest into `experiments/ade_suite/seal/`.
+The packer records the verifier image ID and creates a separate
+`catalog-steward-b4/verifier:sha256-…` tag. Keep that tag through the last trial;
+rebuilding or removing the original B5 tag does not change the packaged verifier.
 
 `digests.json` records, per platform built on this host, the image IDs and sizes and the
 in-container verification: model node count, resolved relations, baseline test outcomes,

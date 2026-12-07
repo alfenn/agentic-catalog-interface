@@ -254,3 +254,23 @@ def test_b3_index_and_candidate_overlay(tmp_path, monkeypatch):
         "project/unchanged.sql": protected["project/unchanged.sql"],
     }
     assert hp.check_root(held / PROJECT, expected=1, harbor=False).ok
+
+
+def test_verifier_pin_survives_removal_of_original_tag(monkeypatch):
+    original = "catalog-steward-b5/dev-verifier:dev"
+    local = {original: FAKE_IMAGE_ID}
+    calls = []
+
+    def tag(args, *, check):
+        assert check is True
+        assert args[:4] == ["docker", "image", "tag", FAKE_IMAGE_ID]
+        calls.append(args)
+        local[args[-1]] = FAKE_IMAGE_ID
+
+    monkeypatch.setattr(hp, "_image_id", local.get)
+    monkeypatch.setattr(hp.subprocess, "run", tag)
+    pinned = hp.pin_verifier_image(original)
+    del local[original]
+    assert pinned == {"tag": f"{hp.VERIFIER_REPOSITORY}:sha256-{'ab' * 32}", "id": FAKE_IMAGE_ID}
+    assert hp.pin_verifier_image(pinned["tag"]) == pinned
+    assert len(calls) == 1
