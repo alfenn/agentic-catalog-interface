@@ -9,3 +9,19 @@
 Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap namespaces). See the protocol Deviations.
 
 All stage-0 rewards come from the verifier before the owner-evidence fix. They must be regraded with `python -m catalog_steward.fingerprints regrade` once the fixed verifier lands, and they stay provisional until then.
+
+## Dev pilot (F2, 8 dev tasks; not held-out)
+
+`dev_pilot/<arm>/{accounting.csv,results.json,receipt.json}` holds the laptop F2 receipts: the steward and deterministic arms from `~/.capy/work/b5/f2-taskbank5-deterministic`, and the Codex arms from `~/.capy/work/b5/relay-live/f2-codex-dev`, plus `codex_summary.json`. Reward = 1 of 8:
+
+| Arm | Passed |
+|---|---:|
+| oracle | 8 |
+| steward-selective-sol | 7 |
+| steward-selective-luna | 6 |
+| steward-toolsonly-luna | 5 (2 invalid finals) |
+| codex-sol | 5 |
+| codex-luna | 4 |
+| ci-rules, gx-only, empty-plan | 4 each (clean tasks only) |
+| steward-eager-luna | 2 (1 invalid final) |
+| nop | 0 (8 invalid finals) |
