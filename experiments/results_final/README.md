@@ -12,6 +12,8 @@ Each completed run below has its own folder with the run summaries, matrix plan,
 | [Wave 53–78](wave_53_78_gha_48009385301/) | 48009385301 | 26 new tasks, all eight arms, corrected verifier. |
 | [Wave 79–104](wave_79_104_gha_48013867618/) | 48013867618 | Final 26 tasks, all eight arms, corrected verifier. 208 trials replayed offline with 0 mismatches. Ledger $4.2863. |
 
+The aggregate over all 104 tasks and 8 arms (provisional, pending adjudication) is in the [104-task summary](full104/README.md).
+
 Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap namespaces). See the protocol Deviations.
 
 The original grades for the first 24 tasks are preserved in their run folders. See the [fingerprint-linked regrade summary](c4-verifier-fix/fingerprint-regrade-summary.json) for the corrected scores.
