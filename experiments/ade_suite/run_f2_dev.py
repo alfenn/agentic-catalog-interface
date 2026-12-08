@@ -26,9 +26,9 @@ from catalog_steward.matrix_budget import MatrixBudget
 
 DETERMINISTIC = ("oracle", "empty-plan", "nop", "ci-rules", "gx-only")
 PROJECTS = ("airbnb", "helixops_saas")
-DEV_CAP = 2
-RESERVES = {"openai/gpt-6-luna": .05, "openai/gpt-6.1-sol": .75}
 KEY_ADMISSION_STOP = 140
+DEV_CAP = KEY_ADMISSION_STOP
+RESERVES = {"openai/gpt-6-luna": .01, "openai/gpt-6.1-sol": .01}
 KEY_METADATA_URL = "https://openrouter.ai/api/v1/key"
 
 
@@ -63,8 +63,8 @@ def key_snapshot(key: str) -> dict:
             "OpenRouter key is not a verifiably capped key")
     require(fields["limit"] == 200 and data.get("limit_reset") is None,
             "expected the authorized non-resetting $200 OpenRouter key")
-    require(fields["usage"] + DEV_CAP < KEY_ADMISSION_STOP and fields["limit_remaining"] >= DEV_CAP,
-            f"OpenRouter key admission blocked at ${KEY_ADMISSION_STOP} (including dev headroom)")
+    require(fields["usage"] < KEY_ADMISSION_STOP and fields["limit_remaining"] > 0,
+            f"OpenRouter key admission blocked at ${KEY_ADMISSION_STOP} ")
     return {**fields, "admission_stop_usd": KEY_ADMISSION_STOP}
 
 

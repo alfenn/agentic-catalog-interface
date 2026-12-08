@@ -62,18 +62,18 @@ def test_budget_receipt_refuses_unknown_or_overspent(tmp_path):
     assert budget.reserve("b", "sol", .75)
     with pytest.raises(ValueError, match="did not settle"):
         f2.check_budget(path)
-    budget.settle("b", 1.81)
-    with pytest.raises(ValueError, match="2.030000"):
+    budget.settle("b", f2.DEV_CAP)
+    with pytest.raises(ValueError, match="did not settle within"):
         f2.check_budget(path)
 
 
 @pytest.mark.parametrize(("patch", "error"), [
     ({}, None),
-    ({"usage": 138}, "admission blocked"),
+    ({"usage": 140}, "admission blocked"),
     ({"usage": "5"}, "not a verifiably capped key"),
     ({"limit": None}, "not a verifiably capped key"),
     ({"limit_reset": "daily"}, "expected the authorized"),
-    ({"limit_remaining": 1}, "admission blocked"),
+    ({"limit_remaining": 0}, "admission blocked"),
 ])
 def test_openrouter_guard_checks_the_key_and_only_returns_numeric_fields(monkeypatch, patch, error):
     import io

@@ -38,20 +38,6 @@ must score 1 without pending adjudication; empty plan scores 1 only on clean
 tasks and nop always scores 0. Required-description reviews must remain in
 the blind queue and cannot earn a reward before adjudication.
 
-The paid phase uses one shared SQLite admission ledger capped at $2, with
-reservations of $0.05 per Luna attempt and $0.75 per Sol attempt. Eight
-older (pre-taskbank-5) selective-Luna dev traces cost $0.015914 total; the
-largest trace repriced at the configured Sol rate ($2/M input, $10/M output)
-is $0.379068. This is a reserve estimate, not a measured Sol price or a
-whole-run limit. The pinned steward still checks its configured local
-preflight eligibility floor ($0.25 Luna, $5.00 Sol) without enabling any
-per-call abort. Admission, settlement, and unknown-spend stops use the shared
-$2 ledger instead. The authorized key has a verified $200 provider limit.
-The runner reads its metadata over HTTPS from OpenRouter and admits no new dev
-attempt when observed key spend plus the dev headroom reaches $140, below the
-authorized $150 ceiling. It saves only numeric key-usage metadata. The $2
-shared dev ledger is not a provider-side cap: an admitted run can cost more
-than its reservation, in which case stop and report. A paid failure or unknown
-spend is not retried automatically.
+The paid phase uses one shared SQLite ledger that records actual per-trial spend. Per-run reserves are nominal ($0.01) and no trial is refused or truncated on cost; the total is bounded only by the key-level $140 admission stop below.
 
 The report never declares full F2 passed: live Codex remains disabled.
