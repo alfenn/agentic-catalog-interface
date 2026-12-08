@@ -135,6 +135,14 @@ def merge_main(args: argparse.Namespace) -> int:
         problems.append(f"executed plan digest {shard_digest} != planned {plan['digest']}")
     if seen != expected:
         problems.append(f"{len(expected - seen)} planned slots never launched, {len(seen - expected)} unplanned")
+    stale = None
+    if getattr(args, "dataset", None):
+        from catalog_steward import fingerprints
+
+        stale = fingerprints.check([root], [Path(path) for path in args.dataset])
+        problems += [f"fingerprints: {problem}" for problem in stale["problems"]]
+        problems += [f"fingerprints: {row['condition']}/{row['project']}/{row['task_id']} r{row['replicate']} needs {row['action']} "
+                     f"({'; '.join(row['reasons'])})" for row in stale["slots"] if row["action"] != "reuse"]
     table = launch.accounting(slots, results)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -150,7 +158,7 @@ def merge_main(args: argparse.Namespace) -> int:
     summary = {"plan_digest": plan["digest"], "planned_slots": plan["total_slots"], "trials_replayed": trials,
                "replay_mismatches": mismatches, "ledger": [
                    {"shard": shard, "cap_usd": cap, "used_usd": used, "unknown_turns": unknown} for shard, cap, used, unknown in ledgers],
-               "ledger_total_usd": total_used, "ceiling_usd": ceiling, "accounting": table, "problems": problems}
+               "ledger_total_usd": total_used, "ceiling_usd": ceiling, "accounting": table, "fingerprints": stale and stale["counts"], "problems": problems}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out_dir / "results.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out_dir / "summary.md").write_text(render(summary), encoding="utf-8")
@@ -187,6 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     merge.add_argument("--shards-dir", required=True)
     merge.add_argument("--plan", required=True)
     merge.add_argument("--out", required=True)
+    merge.add_argument("--dataset", action="append", default=[],
+                       help="current Harbor dataset root; when given, every shard result must carry matching fingerprints")
     merge.add_argument("--cap-usd", type=float, required=True)
     merge.add_argument("--key-spend-usd", type=float, required=True)
     args = parser.parse_args(argv)
