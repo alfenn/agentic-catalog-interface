@@ -212,7 +212,9 @@ def test_optional_incremental_description_requires_a_verified_view_shim(tmp_path
     found = tb.optional_findings("airbnb", [old], files, built, warehouse, [])
     assert [(entry["issue_type"], entry["field"]) for entry in found] == [
         ("missing_required_metadata", "grain"), ("sql_metadata_drift", "description")]
-    assert set(found[1]["evidence_requirements"]) == {"catalog_metadata", "dbt_model_sql", "dbt_manifest"}
+    assert set(found[1]["evidence_requirements"]) == {
+        "catalog_metadata", "dbt_model_sql", "parsed_sql_facts", "dbt_manifest",
+    }
     manifest["nodes"][new]["config"]["materialized"] = "view"
     assert tb.optional_findings("airbnb", [old], files, built, warehouse, []) == found[:1]
 
