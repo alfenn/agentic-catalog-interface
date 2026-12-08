@@ -1,0 +1,292 @@
+<title>Steward Input Trace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a numbered stage rail (the real execution order) with code beside each step, then a flow strip and a log-to-code table. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --fg: #1b2420;
+  --muted: #5b6b63;
+  --line: #d9dfdb;
+  --accent: #1f7a5a;
+  --accent-soft: #e2f1ea;
+  --input: #8a5a00;
+  --input-soft: #fbf0d9;
+  --code-bg: #eef1ef;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121715; --surface: #1a211e; --fg: #e3ebe6; --muted: #93a39b; --line: #2c3632;
+    --accent: #5cc79c; --accent-soft: #1d3a2e; --input: #f0b850; --input-soft: #3a2e14; --code-bg: #0f1412;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121715; --surface: #1a211e; --fg: #e3ebe6; --muted: #93a39b; --line: #2c3632;
+  --accent: #5cc79c; --accent-soft: #1d3a2e; --input: #f0b850; --input-soft: #3a2e14; --code-bg: #0f1412;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.55;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 40px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 600; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13px; }
+p code, li code, td code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+header { display: grid; gap: 12px; }
+header p { color: var(--muted); font-size: 16px; }
+.cmd { display: inline-block; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; overflow-x: auto; max-width: 100%; }
+
+section { display: grid; gap: 16px; min-width: 0; }
+
+/* side note */
+.aside { border: 1px dashed var(--line); border-radius: 8px; padding: 16px 18px; display: grid; gap: 10px; background: var(--surface); }
+.aside h3 { font-size: 14px; }
+.aside p { color: var(--muted); font-size: 14px; }
+
+/* flow strip */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.node { flex: 1 1 150px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 6px; align-content: start; }
+.node .k { font-size: 12px; color: var(--muted); }
+.node pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.node.input { border-color: var(--input); background: var(--input-soft); }
+.node.inject { border-color: var(--accent); background: var(--accent-soft); }
+.arrow { align-self: center; color: var(--muted); font-family: var(--font-mono); flex: 0 0 auto; }
+.effects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.effect { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.effect .field { font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
+.effect p { font-size: 14px; }
+
+/* stage rail */
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: stage; }
+.stage { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 16px; position: relative; padding-bottom: 28px; }
+.stage::before {
+  counter-increment: stage; content: counter(stage);
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+  background: var(--surface); border: 1px solid var(--line); color: var(--muted);
+  position: relative; z-index: 1;
+}
+.stage::after { content: ""; position: absolute; left: 14px; top: 28px; bottom: 0; width: 1px; background: var(--line); }
+.stage:last-child::after { display: none; }
+.stage.is-input::before { border-color: var(--input); color: var(--input); background: var(--input-soft); }
+.stage.is-inject::before { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.body { display: grid; gap: 8px; min-width: 0; padding-top: 2px; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.loc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; }
+.tag.input { color: var(--input); background: var(--input-soft); }
+.tag.inject { color: var(--accent); background: var(--accent-soft); }
+.body p { color: var(--fg); }
+.body ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 68ch; }
+pre.code { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+.hl { color: var(--accent); font-weight: 600; }
+.hi { color: var(--input); font-weight: 600; }
+.cm { color: var(--muted); }
+
+/* table */
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.log { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+
+.takeaways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.take { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.take p { font-size: 14px; color: var(--muted); }
+
+@media (max-width: 640px) {
+  h1 { font-size: 25px; }
+  .effects, .takeaways { grid-template-columns: minmax(0, 1fr); }
+  .arrow { flex-basis: 100%; text-align: center; transform: rotate(90deg); height: 14px; line-height: 14px; }
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">catalog_steward · demo.py → steward.py → agent.py</span>
+  <h1>How the pasted task reaches the steward</h1>
+  <p>Traces one live run, <code>change_daily_revenue_filter</code>, from the two lines you paste at <code>steward&gt;</code> to the JSON message the model receives. Only two values get through: the trigger and the asset scope.</p>
+  <div class="cmd mono">demo_commands.sh steward → uv run python -m catalog_steward.demo steward --example change_daily_revenue_filter</div>
+</header>
+
+<aside class="aside">
+  <h3>Where <code>make doctor-live</code> fits</h3>
+  <p>It's a separate preflight check and makes no model call. <code>config.main()</code> parses <code>--require-live</code>, loads <code>.env</code> without overriding real env vars, builds <code>Settings</code> from the <code>CATALOG_STEWARD_*</code> variables, fails if <code>OPENROUTER_API_KEY</code> is missing, and prints a JSON report that only says whether the key is set. The steward run below doesn't use its output.</p>
+</aside>
+
+<section>
+  <h2>Data flow in one line</h2>
+  <div class="flow">
+    <div class="node input"><span class="k">You paste</span><pre>Trigger: change_review
+Asset scope: ["daily_revenue"]</pre></div>
+    <span class="arrow">→</span>
+    <div class="node"><span class="k">parse_task()</span><pre>StewardTask(
+  trigger="change_review",
+  asset_scope=["daily_revenue"])</pre></div>
+    <span class="arrow">→</span>
+    <div class="node inject"><span class="k">LiveStewardRun.__init__</span><pre>episode["mode"] = trigger
+episode["asset_scope"] = scope</pre></div>
+  </div>
+  <p>From here the stock <code>StewardRun</code> reads <code>self.episode</code> and has no idea a demo is running. The two fields have three effects:</p>
+  <div class="effects">
+    <div class="effect"><span class="field">asset_scope</span><h3>Which assets get evidence</h3><p><code>collect_evidence()</code> loops over it, capped at the contract's <code>max_assets</code>. The plan validator also rejects any finding on an asset outside it.</p></div>
+    <div class="effect"><span class="field">mode (trigger)</span><h3>Whether the diff is fetched</h3><p><code>get_change_diff()</code> runs only when <code>mode == "change_review"</code>. Without it there's no diff evidence to cite.</p></div>
+    <div class="effect"><span class="field">both</span><h3>What the model is told</h3><p><code>_prompt()</code> writes both into the JSON user message next to the evidence items and any collection errors.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Call stack, in execution order</h2>
+  <ol class="stages">
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Launch the demo shell</h3><span class="loc">demo.py · main() → run_steward_shell()</span></div>
+        <p>argparse takes the subcommand (<code>steward</code>) and <code>--example</code>. <code>run_steward_shell</code> then loads the frozen eval config (model, temperature, max_turns, reasoning effort), looks up the episode in the manifest, and finds the OpenRouter key: the environment first, then this checkout's <code>.env</code>, then the primary checkout's <code>.env</code>.</p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Build a fresh copy of the example</h3><span class="loc">episodes.reset_episode(…, build=True)</span></div>
+        <p>Copies the fixture into <code>.runs/demo/workspaces/…</code> and runs dbt seed, run and parse, so <code>target/manifest.json</code> exists before any evidence is collected.</p>
+      </div>
+    </li>
+
+    <li class="stage is-input">
+      <div class="body">
+        <div class="head"><h3>Read your paste</h3><span class="loc">demo.py:209 · read_task()</span><span class="tag input">your input</span></div>
+        <p>Prints <code>steward&gt;</code> for the first line and <code>     ... </code> after that. After every line it re-parses everything typed so far and returns as soon as both fields parse. If parsing fails and you enter a blank line, it shows the error and clears the input so you can paste again. <code>quit</code> or <code>exit</code> stops the shell.</p>
+      </div>
+    </li>
+
+    <li class="stage is-input">
+      <div class="body">
+        <div class="head"><h3>Parse the two fields</h3><span class="loc">demo.py:179 · parse_task()</span><span class="tag input">your input</span></div>
+        <p>Accepts one JSON object, or any lines matching these two patterns. Everything else is ignored, so the whole Codex prompt can be pasted as is.</p>
+<pre class="code"><span class="cm"># text starting with "{" → json.loads, reading "trigger" and "asset_scope"</span>
+_TRIGGER_LINE = r"^\W*trigger\s*[:=]\s*`?([a-z_]+)`?"
+_SCOPE_LINE   = r"^\W*asset[ _]scope\s*[:=]\s*(.+)$"
+<span class="cm"># scope value: json.loads, with a comma split as fallback</span>
+
+<span class="cm"># checks</span>
+trigger in TRIGGERS                          <span class="cm"># else ValueError</span>
+scope is a non-empty list of non-empty str   <span class="cm"># else ValueError</span>
+return <span class="hi">StewardTask(trigger, asset_scope)</span></pre>
+        <p>The shell then prints <code>passed to the steward: …</code>. It adds "nothing else you pasted was passed on" if you pasted more than two lines, and a yellow note if your task differs from the example's own.</p>
+      </div>
+    </li>
+
+    <li class="stage is-inject">
+      <div class="body">
+        <div class="head"><h3>Overwrite the episode's task</h3><span class="loc">demo.py · LiveStewardRun.__init__</span><span class="tag inject">injection point</span></div>
+        <p>This is the only place your values enter. <code>StewardRun.__init__</code> loads the manifest entry, and the subclass replaces its two task fields:</p>
+<pre class="code">super().__init__(workspace)
+<span class="hl">self.episode = {**self.episode,
+                "mode": task.trigger,
+                "asset_scope": list(task.asset_scope)}</span>
+for method, tool in STORE_TOOLS.items():
+    self._instrument(method, tool)   <span class="cm"># each EvidenceStore call prints a "harness" line</span></pre>
+        <p>The model is wrapped in <code>LiveModel(LM(…, cache=False))</code>, which prints the <code>model turn N</code> lines and the time each turn takes.</p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Collect evidence</h3><span class="loc">steward.py:86 · collect_evidence()</span></div>
+<pre class="code">for asset in episode["<span class="hl">asset_scope</span>"][:max_assets]:
+    catalog_metadata, dbt_schema           <span class="cm"># always</span>
+    model_sql, sql_facts                   <span class="cm"># if models/&lt;asset&gt;.sql exists</span>
+    manifest_node, lineage(max_hops=1),
+    profile_model                          <span class="cm"># if target/manifest.json exists</span>
+if episode["<span class="hl">mode</span>"] == "change_review":
+    change_diff()</pre>
+        <p>Missing files and bad keys are recorded in <code>bundle_errors</code> instead of stopping the run. Each item gets a stable ID.</p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Build the model's messages</h3><span class="loc">steward.py:149, 169 · _system_prompt(), _prompt()</span></div>
+        <p>The system prompt holds the issue contract (required evidence, allowed and forbidden actions) and the plan JSON schema. The user message is plain JSON:</p>
+<pre class="code">"Inspect, prioritize, and plan hygiene actions for this bounded task:\n" + json.dumps({
+  "trigger":           episode["<span class="hl">mode</span>"],
+  "asset_scope":       episode["<span class="hl">asset_scope</span>"],
+  "evidence":          [ …8 items with IDs… ],
+  "collection_errors": [ … ],
+})
+<span class="cm"># the episode ID and evaluation labels are deliberately left out</span></pre>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Run the agent loop</h3><span class="loc">agent.py:92 · AgentSession.send()</span></div>
+        <p>Up to <code>max_turns</code> times, call the model and parse its reply with <code>protocol.parse_response</code>:</p>
+        <ul>
+          <li><strong>Malformed reply:</strong> sends <code>{"type": "protocol_error", …}</code> back and counts the error. Three in a row ends the run. Turn 1 in the trace ("no 'type' key") took this path.</li>
+          <li><strong>Tool call:</strong> runs a read-only evidence tool and returns the result. The model can fetch more evidence this way but can't widen the scope.</li>
+          <li><strong>Final answer:</strong> runs the final validator (<code>_validate_plan</code>). If it fails, the model gets one repair attempt.</li>
+        </ul>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="body">
+        <div class="head"><h3>Validate and execute the plan</h3><span class="loc">steward.py:182, 214 · _validate_plan(), _execute_finding()</span></div>
+        <p>The validator checks the schema, that every asset is inside <code>asset_scope</code>, that every cited evidence ID exists, and that the action class is allowed for the issue type. The plan is written to <code>artifacts/plan.json</code>. Then each finding runs: PROPOSE becomes <code>proposed</code>, and PATCH applies the catalog change and re-runs <code>dbt parse</code>.</p>
+      </div>
+    </li>
+
+  </ol>
+</section>
+
+<section>
+  <h2>Which code printed each trace line</h2>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>Trace line</th><th>Printed by</th></tr></thead>
+      <tbody>
+        <tr><td class="log">steward&gt; / ...</td><td><code>read_task()</code></td></tr>
+        <tr><td class="log">passed to the steward: …</td><td><code>run_steward_shell()</code>, after <code>parse_task()</code> returns</td></tr>
+        <tr><td class="log">harness collecting evidence …</td><td><code>LiveStewardRun.collect_evidence()</code></td></tr>
+        <tr><td class="log">harness get_catalog_metadata(…) → …</td><td>wrappers from <code>_instrument()</code> around each <code>EvidenceStore</code> method; the summary text comes from <code>_brief()</code></td></tr>
+        <tr><td class="log">harness evidence bundle ready</td><td><code>LiveStewardRun.collect_evidence()</code></td></tr>
+        <tr><td class="log">model turn N: … is thinking…</td><td><code>LiveModel.__call__</code></td></tr>
+        <tr><td class="log">malformed, sent back to the model</td><td><code>LiveModel</code> reports it; <code>AgentSession.send()</code> sends the protocol error back</td></tr>
+        <tr><td class="log">plan validator accepts the plan</td><td><code>LiveStewardRun._validate_plan()</code></td></tr>
+        <tr><td class="log">verify propose …: proposed</td><td><code>LiveStewardRun._execute_finding()</code></td></tr>
+        <tr><td class="log">done in … / result: / plan:</td><td>end of <code>run_steward_shell()</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>What to remember</h2>
+  <div class="takeaways">
+    <div class="take"><h3>Two values, nothing else</h3><p><code>parse_task</code> keeps the trigger and the asset scope and drops the rest of the paste.</p></div>
+    <div class="take"><h3>One injection point</h3><p>The demo overwrites <code>episode["mode"]</code> and <code>episode["asset_scope"]</code>. The rest is the unchanged <code>StewardRun</code>.</p></div>
+    <div class="take"><h3>The trigger decides the evidence</h3><p>Only <code>change_review</code> fetches the repository diff, so the trigger changes what the model can cite.</p></div>
+    <div class="take"><h3>The model never sees your text</h3><p>It gets a JSON task built by <code>_prompt</code>. Tools let it read more, but the scope is enforced by the validator.</p></div>
+  </div>
+</section>
+
+</div>
