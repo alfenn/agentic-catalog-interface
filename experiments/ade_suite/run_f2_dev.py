@@ -43,6 +43,16 @@ def prepare(args) -> dict:
                                     cwd=REPO_ROOT, text=True)
     require(runtime_sha == args.runtime_sha and not dirty, "run from a clean checkout of the exact runtime SHA")
     require(GENERATOR_VERSION == "taskbank-5", "runtime is not taskbank-5")
+    mapping = read(args.verifier_mapping)
+    verifier_files = read(args.verifier_files)
+    require(mapping["git_sha"] == runtime_sha and mapping["image"]["id"] == args.verifier_id
+            and mapping["files"] == len(verifier_files)
+            and records.file_sha256(args.verifier_files) == mapping["files_sha256"],
+            "verifier source mapping does not attest the requested runtime and image")
+    for name, digest in verifier_files.items():
+        path = REPO_ROOT / name
+        require(path.resolve().is_relative_to(REPO_ROOT) and records.file_sha256(path) == digest,
+                f"{name}: runtime bytes differ from verifier source mapping")
     bank_dev = {}
     for bank_path in args.bank:
         bank = read(bank_path)
@@ -59,12 +69,12 @@ def prepare(args) -> dict:
             bank_dev[project][task["task_id"]] = records.sha256_of(read(path))
     require(set(bank_dev) == set(PROJECTS) and all(len(tasks) == 4 for tasks in bank_dev.values()),
             "require a verified taskbank-5 dev inventory for both projects")
-    images = set()
+    images, packer_shas = set(), set()
     entries = {}
     for seal_path in args.seal:
         seal = read(seal_path)
-        require(seal["git_sha"] == runtime_sha and seal["verifier_image"]["id"] == args.verifier_id,
-                f"{seal_path}: runtime/verifier pin mismatch")
+        require(seal["verifier_image"] == mapping["image"], f"{seal_path}: verifier pin mismatch")
+        packer_shas.add(seal["git_sha"])
         images.add(seal["verifier_image"]["tag"])
         for task in seal["tasks"]:
             if task.get("dev") is True:
@@ -118,6 +128,7 @@ def prepare(args) -> dict:
         require(grid == {("remediation", True), ("remediation", False), ("change_review", True), ("change_review", False)},
                 f"{project}: dev coverage is not balanced by mode and clean/faulty")
     return {"runtime_sha": runtime_sha, "verifier_id": args.verifier_id, "verifier_image": verifier,
+            "packer_shas": sorted(packer_shas), "verifier_files_sha256": mapping["files_sha256"],
             "seed": launch.SEED, "inventory": inventory, "roots": list(map(str, roots)),
             "steward_arms": config["arms"], "dev_admission_cap_usd": DEV_CAP, "dev_reserves_usd": RESERVES,
             "steward_config_sha256": records.file_sha256(REPO_ROOT / "experiments/configs/final_steward.yaml")}
@@ -229,6 +240,8 @@ def main(argv=None):
     parser.add_argument("--bank", type=Path, action="append", required=True, help="taskbank-5 bank.json (one per project)")
     parser.add_argument("--runtime-sha", required=True)
     parser.add_argument("--verifier-id", required=True)
+    parser.add_argument("--verifier-mapping", type=Path, required=True)
+    parser.add_argument("--verifier-files", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--min-free-gib", type=int, default=launch.DEFAULT_MIN_FREE_GIB)
     parser.add_argument("--provider-cap-confirmed", action="store_true",
