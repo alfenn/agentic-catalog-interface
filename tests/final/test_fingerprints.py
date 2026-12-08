@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -275,3 +276,113 @@ def test_regrade_reports_failure_when_the_bundle_is_gone_or_tampered(tmp_path, c
     (task / "tests/key.json").write_text('{"reward": 0}')
     code, out = run_regrade(tmp_path, capsys)
     assert code == 1 and "FAILED" in out and "changed since grading" in out
+
+
+def ci_record(task, trial, ci_path, **kw):
+    rec = stored(None, task, trial, **kw)
+    rec["diagnostics"]["trial_dir"] = ci_path
+    return rec
+
+
+def test_regrade_remaps_ci_trial_paths_by_jobs_suffix(tmp_path, capsys, regrader):
+    task = make_task(tmp_path / "ds")
+    trial = make_trial(tmp_path / "download/shard-3/arm", task)
+    write(tmp_path / "old", ci_record(task, trial, "/home/runner/work/_temp/shard/arm/jobs/j/trial__x"))
+    (task / "tests/key.json").write_text('{"reward": 0}')
+    code = fingerprints.main(["regrade", "--results", str(tmp_path / "old"), "--dataset", str(tmp_path / "ds"),
+                              "--out", str(tmp_path / "new"), "--trial-root", str(tmp_path / "download")])
+    assert code == 0 and "regraded=1" in capsys.readouterr().out
+    (path,) = (tmp_path / "new/records").glob("*.json")
+    assert json.loads(path.read_text())["diagnostics"]["trial_dir"] == str(trial.resolve())
+
+
+def test_trial_remap_fails_on_ambiguity_and_on_no_match(tmp_path):
+    task = make_task(tmp_path / "ds")
+    rec = ci_record(task, make_trial(tmp_path / "a", task), "/home/runner/x/jobs/j/trial__x")
+    make_trial(tmp_path / "b", task)
+    with pytest.raises(fingerprints.AmbiguousTrialError, match="2 directories"):
+        fingerprints.resolve_trial(rec, [tmp_path / "a", tmp_path / "b"], prefer_roots=True)
+    assert fingerprints.resolve_trial(rec, [tmp_path / "a"], prefer_roots=True).is_relative_to(tmp_path / "a")
+    with pytest.raises(fingerprints.FingerprintError, match="no trial matching"):
+        fingerprints.resolve_trial(rec, [tmp_path / "ds"], prefer_roots=True)
+
+
+def git_repo_commit() -> str:
+    import subprocess
+
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=records.REPO_ROOT, text=True).strip()
+
+
+def old_record(task, trial, sha, **kw):
+    rec = stored(None, task, trial, **kw)
+    rec["versions"] = {"git_sha": sha}
+    rec["run_key"]["input_hash"] = records.input_hash(task / "environment")
+    (trial / "verifier/bundle/inputs.json").write_text(json.dumps(
+        {"key_sha256": records.file_sha256(task / "tests/key.json"), "files": {}, "grader": "grader-v1"}))
+    return rec
+
+
+def run_stamp(tmp_path, capsys, *extra):
+    code = fingerprints.main(["stamp", "--results", str(tmp_path / "old"), "--dataset", str(tmp_path / "ds"),
+                              "--out", str(tmp_path / "stamped"), *extra])
+    return code, capsys.readouterr().out
+
+
+def test_stamp_attests_unchanged_records_so_check_says_reuse(tmp_path, capsys):
+    task = make_task(tmp_path / "ds")
+    sha = git_repo_commit()
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), sha))
+    assert fingerprints.main(["check", "--results", str(tmp_path / "old"), "--dataset", str(tmp_path / "ds")]) == 1
+    capsys.readouterr()
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 0 and "stamped=1 refused=0" in out
+    (path,) = (tmp_path / "stamped/records").glob("*.json")
+    new = json.loads(path.read_text())
+    assert new["diagnostics"]["stamped_from_commit"] == sha
+    stamped = fingerprints.of_record(new)
+    assert {k: stamped[k] for k in fingerprints.VALIDITY_FIELDS} == {k: current(task)[k] for k in fingerprints.VALIDITY_FIELDS}
+    assert fingerprints.main(["check", "--results", str(tmp_path / "stamped"), "--dataset", str(tmp_path / "ds")]) == 0
+
+
+def test_stamp_refuses_when_the_task_environment_changed(tmp_path, capsys):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), git_repo_commit()))
+    (task / "environment/workspace/extra.txt").write_text("new")
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 1 and "REFUSED" in out and "run_key.input_hash" in out
+    assert not list((tmp_path / "stamped/records").glob("*.json"))
+
+
+def test_stamp_refuses_unknown_commit_and_changed_agent(tmp_path, capsys):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), "1" * 40))
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 1 and "is not in this repository" in out
+    shutil.rmtree(tmp_path / "old")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), subprocess_first_commit()))
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 1 and "REFUSED" in out
+
+
+def subprocess_first_commit() -> str:
+    import subprocess
+
+    return subprocess.check_output(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=records.REPO_ROOT, text=True).split()[0]
+
+
+def test_stamp_gives_a_legacy_grade_fp_when_the_key_changed_so_check_says_regrade(tmp_path, capsys):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), git_repo_commit()))
+    (task / "tests/key.json").write_text('{"fixed": true}')
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 0
+    capsys.readouterr()
+    assert fingerprints.main(["check", "--results", str(tmp_path / "stamped"), "--dataset", str(tmp_path / "ds")]) == 1
+    assert capsys.readouterr().out.startswith("regrade")
+
+
+def test_stamp_leaves_fingerprinted_records_alone(tmp_path, capsys):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", record(task, current(task)))
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 0 and "already=1" in out

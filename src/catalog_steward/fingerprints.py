@@ -18,15 +18,20 @@ current verifier; any other mismatch, or a record without fingerprints, means a 
 
     python -m catalog_steward.fingerprints check --results <dir...> --dataset <harbor root...>
     python -m catalog_steward.fingerprints regrade --results <dir...> --dataset <root...> --out <dir>
+    python -m catalog_steward.fingerprints stamp --results <dir...> --dataset <root...> --out <dir>
     python -m catalog_steward.fingerprints show --task-dir <task> --condition <arm>
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import tomllib
 from collections import defaultdict
 from pathlib import Path
@@ -292,7 +297,46 @@ def check(results: Iterable[Path], datasets: Iterable[Path], root: Path = REPO_R
     return {"slots": slots, "problems": problems, "counts": counts}
 
 
-def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[str, str]) -> dict[str, Any]:
+@functools.lru_cache(maxsize=None)
+def _trial_index(root: Path) -> dict[str, tuple[Path, ...]]:
+    found: dict[str, list[Path]] = defaultdict(list)
+    for trial in Path(root).glob("**/jobs/*/*"):
+        if trial.is_dir():
+            found[trial.relative_to(trial.parents[2]).as_posix()].append(trial.resolve())
+    return {suffix: tuple(sorted(set(paths))) for suffix, paths in found.items()}
+
+
+class AmbiguousTrialError(FingerprintError):
+    pass
+
+
+def resolve_trial(record: Mapping[str, Any], roots: Iterable[Path] = (), *, prefer_roots: bool = False) -> Path:
+    """The local trial directory of a record, remapping CI paths by their ``jobs/<slot>/<trial>`` suffix.
+
+    Without ``roots`` (or when the recorded path exists and ``prefer_roots`` is off) the recorded path is used.
+    A suffix that matches several directories under the roots is an error, never a guess.
+    """
+    recorded = Path((record.get("diagnostics") or {}).get("trial_dir") or "")
+    roots = [Path(root) for root in roots]
+    if recorded.is_dir() and not (prefer_roots and roots):
+        return recorded
+    parts = recorded.parts
+    if "jobs" not in parts:
+        raise FingerprintError(f"{record['run_id']}: trial path {recorded} has no jobs/<slot>/<trial> suffix to remap")
+    suffix = Path(*parts[len(parts) - 1 - parts[::-1].index("jobs"):])
+    found = {match for root in roots for match in _trial_index(root).get(suffix.as_posix(), ())}
+    if len(found) > 1:
+        raise AmbiguousTrialError(f"{record['run_id']}: {suffix} matches {len(found)} directories: "
+                                  + ", ".join(sorted(map(str, found))))
+    if not found:
+        if recorded.is_dir():
+            return recorded
+        raise FingerprintError(f"{record['run_id']}: no trial matching {suffix} under {[str(r) for r in roots]}")
+    return found.pop()
+
+
+def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[str, str],
+                   trial: Path | None = None) -> dict[str, Any]:
     """Grade a stored trial again with the current verifier, entirely offline, and return the new run record.
 
     The bundle's own file hashes must still hold, but the key is the task's current one (its change is
@@ -302,7 +346,7 @@ def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[s
     from catalog_steward.harbor.grade import grade_bundle
     from catalog_steward.harbor.replay import ReplayError, build_run_record
 
-    trial = Path((record.get("diagnostics") or {}).get("trial_dir") or "")
+    trial = trial or Path((record.get("diagnostics") or {}).get("trial_dir") or "")
     bundle = trial / "verifier" / paths.BUNDLE_NAME
     if not bundle.is_dir():
         raise ReplayError(f"{record['run_id']}: stored trial {trial} has no verifier bundle to regrade")
@@ -315,7 +359,7 @@ def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[s
     grade = grade_bundle(bundle, key)
     old = of_record(record) or {}
     new = build_run_record(trial, condition=record["run_key"]["condition"], replicate=record["run_key"]["replicate"],
-                           attempt=1, accepted=True, retry_of=record.get("retry_of"), regrade=grade,
+                           attempt=1, accepted=True, retry_of=record.get("retry_of"), regrade=grade, task_dir=task_dir,
                            extra_versions={**old, "grade_fp": current["grade_fp"]})
     new["versions"]["git_sha"] = record["versions"]["git_sha"]
     new["run_id"] = records.sha256_of({"run_key": new["run_key"], "regraded_from": record["run_id"],
@@ -329,9 +373,11 @@ def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[s
     return new
 
 
-def regrade(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Path = REPO_ROOT) -> dict[str, Any]:
+def regrade(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Path = REPO_ROOT,
+            trial_roots: Iterable[Path] = ()) -> dict[str, Any]:
     """Regrade every slot whose only staleness is the verifier; write new records and a diff report."""
     index = task_index(datasets)
+    results, trial_roots = list(results), list(trial_roots)
     report = check(results, datasets, root)
     out = Path(out)
     (out / "records").mkdir(parents=True, exist_ok=True)
@@ -345,7 +391,7 @@ def regrade(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: 
         label = {k: slot[k] for k in ("condition", "replicate", "project", "task_id")}
         try:
             current = {"grade_fp": grade_fp(task_dir, root)}
-            new = regrade_record(record, task_dir, current)
+            new = regrade_record(record, task_dir, current, resolve_trial(record, trial_roots or results, prefer_roots=bool(trial_roots)))
         except Exception as exc:
             changes.append({**label, "run_id": record["run_id"], "error": f"{type(exc).__name__}: {exc}"})
             continue
@@ -360,6 +406,109 @@ def regrade(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: 
     return summary
 
 
+def materialize(commit: str, names: Iterable[str], dest: Path, repo: Path = REPO_ROOT) -> None:
+    """Write the named files as they were at ``commit`` (those absent then are simply not written)."""
+    for name in sorted(set(names)):
+        shown = subprocess.run(["git", "show", f"{commit}:{name}"], cwd=repo, capture_output=True)
+        if shown.returncode == 0:
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            (dest / name).write_bytes(shown.stdout)
+
+
+ALL_FILES = tuple(sorted(set(GRADER_FILES + STEWARD_FILES + CODEX_FILES + COMPARATOR_FILES + ACCEPTANCE_FILES + HARNESS_FILES)))
+
+
+def _stamp_one(record: Mapping[str, Any], task_dir: Path | None, trial: Path | None, current_root: Path,
+               repo: Path, old_roots: dict[str, Path | None]) -> tuple[dict[str, Any] | None, list[str]]:
+    condition = record["run_key"]["condition"]
+    sha = record["versions"]["git_sha"]
+    if task_dir is None:
+        return None, ["task is not in the current dataset"]
+    if trial is None:
+        return None, ["stored trial is not available to attest the task and verifier inputs"]
+    reasons: list[str] = []
+    key = (task_dir / "tests/key.json")
+    inputs_path = trial / "verifier" / "bundle" / "inputs.json"
+    inputs = json.loads(inputs_path.read_text(encoding="utf-8")) if inputs_path.is_file() else {}
+    key_matches = bool(inputs.get("key_sha256")) and records.file_sha256(key) == inputs["key_sha256"]
+    if records.input_hash(task_dir / "environment") != record["run_key"].get("input_hash"):
+        reasons.append("task environment differs from the one the run saw (run_key.input_hash): rerun")
+    if sha not in old_roots:
+        known = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0
+        old_roots[sha] = None
+        if known:
+            old_roots[sha] = Path(tempfile.mkdtemp(prefix="stamp-"))
+            materialize(sha, ALL_FILES, old_roots[sha], repo)
+    old_root = old_roots[sha]
+    if old_root is None:
+        return None, [f"commit {sha} is not in this repository"]
+    if True:
+        try:
+            old_agent = agent_fp(condition, old_root)
+        except (FingerprintError, OSError, KeyError) as exc:
+            return None, [f"agent files at {sha[:10]} cannot be fingerprinted: {exc}"]
+        if old_agent != agent_fp(condition, current_root):
+            reasons.append(f"agent_fp at {sha[:10]} differs from the current one: rerun")
+        if reasons:
+            return None, reasons
+        try:
+            old_harness = harness_fp(old_root)
+        except FingerprintError:
+            old_harness = None
+        same_grader = _tree(old_root, GRADER_FILES) == _tree(current_root, GRADER_FILES) if all(
+            (old_root / name).is_file() for name in GRADER_FILES) else False
+        current_grade = grade_fp(task_dir, current_root)
+        if key_matches and same_grader:
+            grade, evidence = current_grade, "key and grader sources identical to the run's commit"
+        else:
+            grade = records.sha256_of({"schema": "grade-fp/legacy/1", "git_sha": sha, "key_sha256": inputs.get("key_sha256"),
+                                       "grader": inputs.get("grader"), "policy": inputs.get("policy")})
+            evidence = "verifier differs from (or cannot be tied to) the current one: legacy grade fingerprint, regrade required"
+    stamped = {**record, "versions": {**record["versions"], "task_fp": task_fp(task_dir), "grade_fp": grade,
+                                      "agent_fp": old_agent, **({"harness_fp": old_harness} if old_harness else {})}}
+    stamped["diagnostics"] = {**(record.get("diagnostics") or {}), "stamped_from_commit": sha,
+                              "stamp_evidence": {"task_fp": "environment input_hash equals the run's; instruction.md and "
+                                                            "task.toml cannot be attested from the record",
+                                                 "agent_fp": f"agent files at {sha} equal the current ones",
+                                                 "grade_fp": evidence}}
+    return stamped, []
+
+
+def stamp(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Path = REPO_ROOT,
+          trial_roots: Iterable[Path] = ()) -> dict[str, Any]:
+    """Attest fingerprints of pre-fingerprint records; refuse (leave for rerun) when the evidence does not hold."""
+    results, trial_roots = list(results), list(trial_roots)
+    index = task_index(datasets)
+    out = Path(out)
+    (out / "records").mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+    already = 0
+    old_roots: dict[str, Path | None] = {}
+    for _, record in load_accepted(results):
+        if of_record(record) is not None:
+            already += 1
+            continue
+        condition, replicate, project, task_id = slot_of(record)
+        try:
+            trial = resolve_trial(record, trial_roots or results, prefer_roots=bool(trial_roots))
+        except AmbiguousTrialError:
+            raise
+        except FingerprintError:
+            trial = None
+        stamped, reasons = _stamp_one(record, index.get((project, task_id)), trial, Path(root), REPO_ROOT, old_roots)
+        if stamped is not None:
+            (out / "records" / f"{record['run_id']}.json").write_text(json.dumps(stamped, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        rows.append({"condition": condition, "replicate": replicate, "project": project, "task_id": task_id,
+                     "run_id": record["run_id"], "stamped": stamped is not None, "reasons": reasons})
+    for old in old_roots.values():
+        if old is not None:
+            shutil.rmtree(old, ignore_errors=True)
+    summary = {"stamped": sum(r["stamped"] for r in rows), "refused": sum(not r["stamped"] for r in rows),
+               "already_fingerprinted": already, "records": rows}
+    (out / "stamp_report.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -371,6 +520,13 @@ def main(argv: list[str] | None = None) -> int:
     regrading.add_argument("--results", type=Path, nargs="+", required=True)
     regrading.add_argument("--dataset", type=Path, nargs="+", required=True)
     regrading.add_argument("--out", type=Path, required=True)
+    regrading.add_argument("--trial-root", type=Path, nargs="+", default=[],
+                           help="where downloaded trials live; CI trial paths are remapped by their jobs/<slot>/<trial> suffix")
+    stamping = sub.add_parser("stamp", help="attest fingerprints for records written before they existed")
+    stamping.add_argument("--results", type=Path, nargs="+", required=True)
+    stamping.add_argument("--dataset", type=Path, nargs="+", required=True)
+    stamping.add_argument("--out", type=Path, required=True)
+    stamping.add_argument("--trial-root", type=Path, nargs="+", default=[])
     showing = sub.add_parser("show", help="print the current fingerprints for one task and arm")
     showing.add_argument("--task-dir", type=Path, required=True)
     showing.add_argument("--condition", required=True)
@@ -378,8 +534,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "show":
         print(json.dumps(compute(args.task_dir, args.condition), indent=2, sort_keys=True))
         return 0
+    if args.command == "stamp":
+        summary = stamp(args.results, args.dataset, args.out, trial_roots=args.trial_root)
+        for row in summary["records"]:
+            where = f"{row['condition']} r{row['replicate']} {row['project']}/{row['task_id']}"
+            print(f"{'STAMPED ' if row['stamped'] else 'REFUSED '} {where}" + (f": {'; '.join(row['reasons'])}" if row["reasons"] else ""))
+        print(f"stamped={summary['stamped']} refused={summary['refused']} already={summary['already_fingerprinted']}")
+        return 1 if summary["refused"] else 0
     if args.command == "regrade":
-        summary = regrade(args.results, args.dataset, args.out)
+        summary = regrade(args.results, args.dataset, args.out, trial_roots=args.trial_root)
         for change in summary["changes"]:
             where = f"{change['condition']} r{change['replicate']} {change['project']}/{change['task_id']}"
             if "error" in change:
