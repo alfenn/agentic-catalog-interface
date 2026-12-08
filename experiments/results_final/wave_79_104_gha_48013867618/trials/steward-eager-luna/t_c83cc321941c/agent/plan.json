@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Lifecycle and downstream dependency changes are not automatic under policy; confirm the intended replacement and migration plan for review."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The catalog marks int_support_sla as active and names int_ticket_sla as its replacement, but the proposed change leaves downstream models referencing int_support_sla. Review whether the replacement is intended to be active and, if so, coordinate any dependency migration and lifecycle update rather than applying either automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata marks int_support_sla active and sets replaced_by to model.helixops_saas.int_ticket_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e0f6929894c0"
+        },
+        {
+          "fact": "The dbt manifest contains int_support_sla as a model node.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "Lineage shows fct_support_tickets and mart_account_health still depend on int_support_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e2b231b9bd47"
+        },
+        {
+          "fact": "The proposed repository diff adds int_ticket_sla and records it as replacing int_support_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_4907e209017c"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority lifecycle inconsistency needs review: int_support_sla is marked active while also designated as replaced, and its downstream models still depend on it. No changes were applied.",
+  "unresolved_questions": [
+    "Is int_ticket_sla intended to replace int_support_sla immediately, and should its downstream consumers be migrated before the older model is marked inactive?"
+  ]
+}

@@ -1,0 +1,277 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "f771ac99407a32a60df4e8f2c329647f98f28471c3ccdced15f9b4f2c26ff4a0",
+    "plan.json": "880087ee36b4a82bf7bbff537fbe887a5f2efb8e0dde3a835481a1f615e23362",
+    "retrieval.jsonl": "577b0436159aa5fc06c1f7c9eb47c85b3bdb1bfc3f2696ef61ff347826a328ca",
+    "steward_ledger.jsonl": "9fe302763c1035da96db5c721bf8e27b549ebd1c2a39b541e041c2af2e1b3d79",
+    "transcript.jsonl": "5d902e570209bb5a49003d7d4bbeead26ed5f1539f2815c0f16ce2d8a875f9c6"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 43.302,
+    "expired": false,
+    "seconds": 1799.544252872467
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_invoices",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.544252872467,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3481,
+      "evidence_ids": [
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_parsed_sql_facts_133e3a0631bd"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_parsed_sql_facts_133e3a0631bd"
+      ],
+      "from_initial": [],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Inspect declared invoice key tests and documentation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Check grouping and joins against declared invoice grain.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Validate catalog uniqueness using full aggregate with bounded examples.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Inspect declared invoice key and column tests.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Check SQL grain and predicates for catalog claim validation.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Validate declared invoice uniqueness and null-key counts.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Validate explicit not-null and uniqueness column claims.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Validate explicit catalog not-null and uniqueness claims.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Resolve truncated description before comparing SQL semantics.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Verify catalog's literal-paid and settled-open statements against expressions.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Resolve truncated description and compare rollup semantics.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Verify description arithmetic, latest-payment selection and status inclusion.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "reason": "Check repository metadata for named ownership overriding accepted unknown.",
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 19991,
+      "calls": 14,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_dbt_schema_1271b08551f6",
+        "ev_parsed_sql_facts_cd03c9682734",
+        "ev_bounded_uniqueness_probe_1b1fe4bcb8d1",
+        "ev_dbt_schema_b6bc7aa49409",
+        "ev_parsed_sql_facts_133e3a0631bd",
+        "ev_bounded_uniqueness_probe_ecbd99905c65",
+        "ev_bounded_data_profile_0f9e9276dad9",
+        "ev_bounded_data_profile_4ea31e56d094",
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_catalog_metadata_d2bc0640bfa7",
+        "ev_dbt_model_sql_86773b3a5452",
+        "ev_dbt_manifest_9f66cc8fb9bb"
+      ],
+      "items": 13,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4793,
+      "evidence_ids": [
+        "ev_scope_index_0577a3ce75d7"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "evidence_id": "ev_dbt_schema_1271b08551f6",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "evidence_id": "ev_dbt_schema_b6bc7aa49409",
+        "seq": 5
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.stg_invoices"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "2d548b966fb27b41a5d5922e3e8c566c3c6d8e2c1b73999ef0a1715eeae685f8",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_36a31a73893d",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 43.302,
+  "status": "completed",
+  "task_id": "t_36a31a73893d",
+  "tool_rounds": 14,
+  "turns": 15,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.047275899999999996,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 128084,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1373,
+    "seconds": 42.880565881729126
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "This description replacement reflects the status mapping and absence of filters directly shown in the model SQL; it is a trial-local draft requiring review.",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses 'paid' and 'settled' are mapped to 'paid'; 'past_due' is mapped to 'past_due'; all other statuses are mapped to 'open'."
+      },
+      "asset": "model.helixops_saas.stg_invoices",
+      "claim": "The catalog description says that settled invoices remain open, but the model SQL maps source statuses 'paid' and 'settled' to 'paid'. The SQL also maps 'past_due' to 'past_due' and all other statuses to 'open'.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that settled invoices remain open.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f2c520f035c9"
+        },
+        {
+          "fact": "SQL maps source statuses 'paid' and 'settled' to 'paid', 'past_due' to 'past_due', and all others to 'open'.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_08bf8850acef"
+        },
+        {
+          "fact": "Parsed output confirms the invoice_status column is produced by the status mapping and no filters are applied.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_133e3a0631bd"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog description mismatch. The int_invoice_finance description agrees with its SQL. No owner change is proposed because repository ownership evidence was not established.",
+  "unresolved_questions": [
+    "Is there repository evidence naming an owner for either in-scope asset? The catalog lists owner as unknown, and no ownership evidence was consulted."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the proposed accepted-values catalog claim and dbt test. Current data does not support restricting the column to \"f\"; do not change the claim or test automatically."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed accepted-values claim and dbt test allow only \"f\", but a full profile found 1,920 rows with value \"t\" and 15 nulls among 14,111 rows. The test's accepted-values assertion is unsupported by current data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog metadata for src_hosts.IS_SUPERHOST has accepted_values [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cc8a47f65442"
+        },
+        {
+          "fact": "The proposed dbt schema declares an accepted_values test for IS_SUPERHOST with values [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d64415fbf658"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and includes IS_SUPERHOST as a model column.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_034d443a5667"
+        },
+        {
+          "fact": "A full profile found 1,920 rows with value \"t\" and 15 nulls in src_hosts.IS_SUPERHOST; accepted_values [\"f\"] was violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d62f14fa3b50"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority reliability issue: the proposed accepted-values claim and test for src_hosts.IS_SUPERHOST reject values present in the model data. Propose review; no changes applied.",
+  "unresolved_questions": [
+    "What accepted-values set, if any, is intended for IS_SUPERHOST? The evidence shows both \"f\" and \"t\" and does not establish the intended domain or null-handling policy."
+  ]
+}

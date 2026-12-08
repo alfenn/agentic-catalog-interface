@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The bounded profile supports uniqueness and non-nullness in the current warehouse snapshot, but dbt does not test these claims for src_hosts. The policy prohibits changing column claims, so report the gap for review.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks HOST_ID as unique and not null, but dbt has no schema tests for src_hosts.HOST_ID. The bounded warehouse profile shows 14,111 rows, 14,111 distinct HOST_ID values, and zero nulls, which describes the current data but does not establish an enforced reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_hosts entry states \"\\\"HOST_ID\\\": {\\n          \\\"claims\\\": {\\n            \\\"accepted_values\\\": null,\\n            \\\"not_null\\\": true,\\n            \\\"unique\\\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema file lists model tests for dim_hosts and dim_listings, and describes dim_listings_hosts; it contains no src_hosts model or HOST_ID tests. Excerpt: \"models:\\n  - name: dim_hosts\\n    columns:\\n      - name: HOST_ID\\n        tests:\\n          - unique\\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest configures src_hosts as a table and shows its dependency on the raw hosts source; it does not configure schema tests for this model. Excerpt: \"\\\"unique_id\\\": \\\"model.airbnb.src_hosts\\\", \\\"config\\\": {\\\"materialized\\\": \\\"table\\\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The profile returned \"[(14111, 14111, 0)]\" for row count, distinct HOST_ID count, and null HOST_ID count.",
+          "kind": "command",
+          "ref": "python bounded read-only DuckDB profile of main.src_hosts"
+        }
+      ],
+      "field": "columns.HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in scope. No override was written because the reliability claim is not supported by dbt tests; remediation policy does not permit patching column claims.",
+  "unresolved_questions": []
+}

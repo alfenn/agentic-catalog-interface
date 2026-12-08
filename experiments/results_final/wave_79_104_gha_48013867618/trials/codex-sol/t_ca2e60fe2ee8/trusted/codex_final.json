@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported issue in the proposed change. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is the intended IS_SUPERHOST domain restricted to 'f', or should it include 't'?"
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_hosts",
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "claim": "The proposed ['f'] domain contradicts the built data: 1,340 of 10,000 sampled rows contain 't'. The new ERROR-severity dbt test would reject those values.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The IS_SUPERHOST claim specifies \"\"accepted_values\": [\n              \"f\"\n            ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml",
+          "fact": "The proposed test declares \"    - accepted_values:\n        arguments:\n          values:\n          - f\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "Test \"test.airbnb.accepted_values_src_hosts_IS_SUPERHOST__f.d902719f5b\" has \"values\": [\"f\"], \"severity\": \"ERROR\", and dependency \"model.airbnb.src_hosts\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb', read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT IS_SUPERHOST, COUNT(*) FROM (SELECT IS_SUPERHOST FROM main.src_hosts LIMIT 10000) s GROUP BY IS_SUPERHOST ORDER BY IS_SUPERHOST LIMIT 100').fetchall()); c.close()\"",
+          "fact": "The bounded read-only profile returned \"[('f', 8646), ('t', 1340), (None, 14)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.IS_SUPERHOST.accepted_values",
+        "value": null,
+        "rationale": "Confirm the intended domain before approving this catalog claim and accompanying test. Observed values establish the contradiction but do not establish business validity; review must resolve that question before selecting replacement metadata."
+      }
+    }
+  ]
+}

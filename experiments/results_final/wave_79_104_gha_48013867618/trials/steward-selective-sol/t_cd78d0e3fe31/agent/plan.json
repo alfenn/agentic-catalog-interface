@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the stale model description with the verified dbt schema description, which agrees with the defining SQL. This is a review proposal, not an applied repair.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n"
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The model description incorrectly says UPDATED_AT uses only the listing timestamp and ignores host updates. The SQL uses GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT), consistent with the dbt schema documentation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description states that UPDATED_AT is the listing's own update time and host updates are ignored.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cbf26e916e56"
+        },
+        {
+          "fact": "The SELECT computes UPDATED_AT with GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "The model left-joins dim_listings to dim_hosts on HOST_ID and outputs UPDATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "The documented model description explicitly captures the most recent UPDATED_AT timestamp between the two tables and documents the surrogate key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description issue found. Full-relation probes confirmed all three declared keys are unique and non-null. Propose a description correction for review; no writes were made.",
+  "unresolved_questions": [
+    "The relevant repository diff could not be retrieved because /workspace/change.diff is missing; when the description became stale is unverified. Repository history is marked unavailable in the scope index."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted uniqueness claim after review. Column-claim writes are outside the permitted remediation fields, so this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog claims CREATED_AT is unique, but a bounded 10,000-row sample contains the timestamp 2021-10-23 11:59:22 twice.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings entry contains \"\"CREATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model declarations contain \"- name: fct_reviews\"; this schema declares no src_listings or CREATED_AT uniqueness test.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "The model.airbnb.src_listings node contains \"\"columns\": {}\"; manifest inspection also returned \"src_listings manifest tests: []\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Read-only bounded profiling returned \"[('2021-10-23 11:59:22', 2)]\", disproving uniqueness.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('WITH s AS (SELECT CREATED_AT FROM main.src_listings LIMIT 10000) SELECT CAST(CREATED_AT AS VARCHAR), count(*) FROM s WHERE CREATED_AT IS NOT NULL GROUP BY CREATED_AT HAVING count(*) > 1 LIMIT 5').fetchall())\nc.close()\nPY"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One contradicted uniqueness claim found. Proposed correction requires review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: git reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one lifecycle ambiguity. No files changed: no supported owner or description repair was needed. Bounded warehouse samples showed no null or duplicate listing IDs; these checks do not establish full-table reliability.",
+  "unresolved_questions": [
+    "Which listings model should be canonical during the incomplete migration, and when should src_listings enter deprecation?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.src_listings",
+      "field": "canonical",
+      "claim": "Both src_listings and its documented replacement stg_listings remain active and canonical, while dim_listings still depends on src_listings. The catalog does not resolve canonical status during this incomplete migration.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_listings entry contains \"\"replaced_by\": \"model.airbnb.stg_listings\"\". Both listings source entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --all --oneline --decorate",
+          "fact": "History explicitly records \"8f30b35 (HEAD -> main) Introduce stg_listings to replace src_listings\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "Both model nodes have \"\"enabled\": true\". The dim_listings dependency references \"model.airbnb.src_listings\", while the stg_listings child-map entry has no children."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The current downstream SQL still reads \"FROM {{ref('src_listings')}}\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Review canonical status and document the migration lifecycle while accounting for the remaining dependency. Canonical, lifecycle, and SQL writes are prohibited by the remediation policy; this proposal was not applied."
+      }
+    }
+  ]
+}

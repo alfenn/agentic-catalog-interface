@@ -1,0 +1,167 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Request review to assign a named owner. No repository evidence identifies one, so the catalog owner cannot be patched with an invented value.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog owner is null, which is a documentation issue; repository files do not identify an owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The scoped entry contains \"owner\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"project/models/sources.yml\" (the only model YAML file listed; it defines sources, not model owners).",
+          "kind": "command",
+          "ref": "find project/models -type f \\( -name '*.yml' -o -name '*.yaml' \\) -print"
+        },
+        {
+          "fact": "\"columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.helixops_saas.fct_daily_account_usage"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether this reliability claim should be backed by a dbt test or removed from the catalog; current warehouse data alone does not establish an ongoing guarantee.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog claims account_id is not null, but no dbt model schema or test enforces this claim; the current warehouse profile is only a snapshot.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The account_id claims contain \"\\\"not_null\\\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.helixops_saas.dim_accounts"
+        },
+        {
+          "fact": "\"dim_accounts [(90, 90, 90, 0)]\"",
+          "kind": "command",
+          "ref": "python duckdb read-only profile: SELECT count(*) AS rows, count(account_id) AS non_null_account_id, count(distinct account_id) AS distinct_account_id, count(*)-count(account_id) AS null_account_id FROM main.dim_accounts"
+        }
+      ],
+      "field": "columns.account_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.unique",
+        "operation": "request_review",
+        "rationale": "Review whether this reliability claim should be backed by a dbt test or removed from the catalog; current warehouse data alone does not establish an ongoing guarantee.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog claims account_id is unique, but no dbt model schema or test enforces this claim; the current warehouse profile is only a snapshot.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The account_id claims contain \"\\\"unique\\\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.helixops_saas.dim_accounts"
+        },
+        {
+          "fact": "\"dim_accounts [(90, 90, 90, 0)]\"",
+          "kind": "command",
+          "ref": "python duckdb read-only profile: SELECT count(*) AS rows, count(account_id) AS non_null_account_id, count(distinct account_id) AS distinct_account_id, count(*)-count(account_id) AS null_account_id FROM main.dim_accounts"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether this reliability claim should be backed by a dbt test or removed from the catalog; current warehouse data alone does not establish an ongoing guarantee.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "The catalog claims account_id is not null, but no dbt model schema or test enforces this claim; the current warehouse profile is only a snapshot.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The account_id claims contain \"\\\"not_null\\\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.helixops_saas.mart_account_360"
+        },
+        {
+          "fact": "\"mart_account_360 [(90, 90, 90, 0)]\"",
+          "kind": "command",
+          "ref": "python duckdb read-only profile: SELECT count(*) AS rows, count(account_id) AS non_null_account_id, count(distinct account_id) AS distinct_account_id, count(*)-count(account_id) AS null_account_id FROM main.mart_account_360"
+        }
+      ],
+      "field": "columns.account_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.unique",
+        "operation": "request_review",
+        "rationale": "Review whether this reliability claim should be backed by a dbt test or removed from the catalog; current warehouse data alone does not establish an ongoing guarantee.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "The catalog claims account_id is unique, but no dbt model schema or test enforces this claim; the current warehouse profile is only a snapshot.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The account_id claims contain \"\\\"unique\\\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.helixops_saas.mart_account_360"
+        },
+        {
+          "fact": "\"mart_account_360 [(90, 90, 90, 0)]\"",
+          "kind": "command",
+          "ref": "python duckdb read-only profile: SELECT count(*) AS rows, count(account_id) AS non_null_account_id, count(distinct account_id) AS distinct_account_id, count(*)-count(account_id) AS null_account_id FROM main.mart_account_360"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the four scoped catalog entries against dbt SQL and manifest metadata. Found one missing owner and unsupported account_id reliability claims on two assets. No catalog override was written because the owner has no repository evidence and reliability claims are outside the permitted patch fields.",
+  "unresolved_questions": []
+}

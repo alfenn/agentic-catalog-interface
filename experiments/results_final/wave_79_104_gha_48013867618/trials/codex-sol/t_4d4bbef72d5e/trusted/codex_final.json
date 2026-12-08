@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one issue and wrote a verified owner repair to project/catalog/overrides.json as a draft requiring review. SQL comparisons and bounded read-only warehouse checks supported no additional findings.",
+  "unresolved_questions": [
+    "Repository history could not be audited because the workspace .git directory is empty."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "field": "owner",
+      "claim": "The catalog owner is null although the repository explicitly names marketplace-analytics.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The monthly aggregate entry contains \"\"name\": \"monthly_agg_reviews\",\n      \"owner\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The schema declares \"- name: monthly_agg_reviews\n    config:\n      meta:\n        owner: marketplace-analytics\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The monthly aggregate node confirms \"\"meta\": {\"owner\": \"marketplace-analytics\"}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The verified draft contains \"\"model.airbnb.monthly_agg_reviews\": {\n      \"owner\": \"marketplace-analytics\"\n    }\"."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "owner",
+        "value": "marketplace-analytics",
+        "rationale": "Wrote only the permitted owner override using matching schema and manifest evidence. The trial-local draft still requires review."
+      }
+    }
+  ]
+}

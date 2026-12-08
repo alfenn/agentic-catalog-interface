@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Deterministic rule violation; ci-rules reports and never writes.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "CI-LIFE-004: model.helixops_saas.int_workspace_members replaces this asset but it is still active",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "CI-LIFE-004 fail: model.helixops_saas.int_workspace_members replaces this asset but it is still active",
+          "kind": "rule",
+          "ref": "ev_ci_rule_8ec490d53ec9"
+        },
+        {
+          "fact": "catalog_metadata consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4283e61614a6"
+        },
+        {
+          "fact": "dbt_manifest consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_896c00e14469"
+        },
+        {
+          "fact": "lineage consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_6955dc83a80a"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "ci-rules gate: block. 1 finding(s) from structured metadata rules. Unstructured semantics and data claims are outside rule coverage (CI-COV-001).",
+  "unresolved_questions": []
+}

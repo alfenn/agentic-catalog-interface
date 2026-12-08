@@ -1,0 +1,252 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "2a96ab2f67cc8f120993ea00d309a25a6670e023f7974d44979de0833eebcff3",
+    "plan.json": "e5fee19af3e3457c733c51f3000fff2de3e752c407e76d248d195586dfa51f8d",
+    "retrieval.jsonl": "c8d9dc1a5a99629bb31c5c0736db131d1aaa4cfd8ab4e9e4a159f4eb2c3b4097",
+    "steward_ledger.jsonl": "4152ef528e905556389eb5ec8bda0e487f51282fe547695cbe4ee53c59ddaa5c",
+    "transcript.jsonl": "e0716fd93fb34bb10184641472d0b432842f400fa42e5a7c493b1ed0d7ae3281"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 35.855,
+    "expired": false,
+    "seconds": 1798.6034910678864
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1798.6034910678864,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Inspect declared key tests and documentation for indexed uniqueness and not-null claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Check aggregation and key derivation supporting declared grain.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Test the catalog-declared unique key on the resolved warehouse relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Validate the indexed not-null claim with a full column profile.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Inspect SQL key and incremental predicate required by the declared-uniqueness trigger.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Read tests and allowed sentiment values before profiling indexed reliability claims.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_dbt_schema",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Check the declared and cataloged LISTING_ID not-null claim.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Validate declared sentiment values over the full relation.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Resolve the index-truncated description and verify catalog claims against the retrieved SQL and profiles.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Resolve truncated model description and compare catalog reliability claims to schema and warehouse.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Verify full catalog description's filter, incremental boundary and unique-key statements.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Verify model configuration and repository owner metadata before accepting owner=unknown.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Check manifest owner metadata and configuration to complete catalog validation.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 20282,
+      "calls": 13,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_d54952d19133",
+        "ev_parsed_sql_facts_1742933c50d1",
+        "ev_bounded_uniqueness_probe_133a1f559ef4",
+        "ev_bounded_data_profile_22eae49fd03d",
+        "ev_dbt_model_sql_e6a8461828f3",
+        "ev_dbt_schema_9dd9d08c056f",
+        "ev_bounded_data_profile_04e31106e0a7",
+        "ev_bounded_data_profile_d07637bd4951",
+        "ev_catalog_metadata_1dba51b4afcb",
+        "ev_catalog_metadata_6ac43951d3ec",
+        "ev_dbt_model_sql_645141c39f54",
+        "ev_dbt_manifest_93c70fcca1ee",
+        "ev_dbt_manifest_eda29a590f70"
+      ],
+      "items": 13,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4280,
+      "evidence_ids": [
+        "ev_scope_index_1164addab721"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.daily_agg_reviews",
+      "model.airbnb.fct_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "bab4f3ce90a25e9f7a3e8b4d9562d7e9d4220a3d4968ef3fb5fb2ca848652b0b",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_0f08084bc632",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 35.855,
+  "status": "completed",
+  "task_id": "t_0f08084bc632",
+  "tool_rounds": 13,
+  "turns": 14,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 14,
+    "cost_usd": 0.042274299999999994,
+    "finish_reasons": {
+      "stop": 14
+    },
+    "input_tokens": 114117,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1039,
+    "seconds": 35.542304039001465
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

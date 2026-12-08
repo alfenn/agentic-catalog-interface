@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "declared grain ['LISTING_NAME'] has 290 row(s) in duplicated key tuples in a bounded projection of 10000 rows of a 17499-row relation (truncated at the row cap).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(LISTING_NAME): 290 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_51d88f4c5c3a"
+        },
+        {
+          "fact": "declared claim model.airbnb.src_listings.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_102bd55fea83"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 6 declared expectation(s) on 2 asset(s); 1 failed, 0 passed, 5 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "5 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

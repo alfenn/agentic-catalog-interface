@@ -1,0 +1,144 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "claim": "declared grain ['account_id', 'invoice_month'] has 842 row(s) in duplicated key tuples in a bounded projection of 853 rows of a 853-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectCompoundColumnsToBeUnique(account_id, invoice_month): 842 unexpected of 853 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_d718c73c5a0e"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.fct_monthly_revenue.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c293122101c4"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "declared grain ['ticket_id'] has 516 row(s) in duplicated key tuples in a bounded projection of 578 rows of a 578-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(ticket_id): 516 unexpected of 578 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_04edf8dd64f2"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.fct_support_tickets.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_47e5f43ddb47"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "declared grain ['account_id'] has 158 row(s) in duplicated key tuples in a bounded projection of 169 rows of a 169-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(account_id): 158 unexpected of 169 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_e09e441a1a74"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.int_account_billing_snapshot.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_63d135b0183d"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "declared grain ['account_id'] has 158 row(s) in duplicated key tuples in a bounded projection of 169 rows of a 169-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(account_id): 158 unexpected of 169 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_0a44d0922466"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.mart_account_360.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c4a047001354"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "declared grain ['account_id'] has 158 row(s) in duplicated key tuples in a bounded projection of 169 rows of a 169-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(account_id): 158 unexpected of 169 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_4a031ad8e532"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.mart_account_health.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3d89561d5db5"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 19 declared expectation(s) on 7 asset(s); 9 failed, 10 passed, 0 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "4 further counterexample findings were omitted by the finding limit"
+  ]
+}

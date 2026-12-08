@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The proposed SQL and catalog description disagree about which payment statuses contribute to amount_paid_usd. Resolve the intended behavior and review any corresponding catalog change; no change is applied.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed change replaces the paid-only amount_paid_usd sum with a sum across all payment statuses, but the catalog description still says amount_paid_usd sums only payments with status 'paid'. Request review of the intended semantics and, if the proposed SQL is retained, update the catalog description to match it.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that amount_paid_usd sums only payments with status 'paid'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_188556c1d24f"
+        },
+        {
+          "fact": "The model's payment_rollup SQL currently sums amount_usd without a payment-status condition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c7531aed6a4c"
+        },
+        {
+          "fact": "The proposed diff changes the previous paid-only conditional sum to sum(amount_usd).",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f82ebc50e4a9"
+        },
+        {
+          "fact": "Parsed SQL facts for the model show SUM(amount_usd) in payment_rollup.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_775d80861dc4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog-hygiene issue: the proposed SQL changes the payment amount aggregation, leaving the catalog description inconsistent with the model. No catalog or SQL writes are applied in change_review.",
+  "unresolved_questions": [
+    "Should amount_paid_usd include amounts from all payment statuses, or only payments with status 'paid'? The evidence establishes the SQL/description mismatch but not the intended business semantics."
+  ]
+}

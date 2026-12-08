@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted name-based grain with the SQL-configured identifier, subject to full-relation validation and review. Grain writes are prohibited, so this proposal was not applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog declares LISTING_NAME as the grain, but multiple distinct listing IDs share a name. The SQL preserves raw listing records and configures LISTING_ID as its key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings entry declares \"\"grain\": [\n        \"LISTING_NAME\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL contains \"unique_key=\"LISTING_ID\"\", \"ID AS LISTING_ID\" and \"NAME AS LISTING_NAME\". Parsing the compiled SQL confirmed a projection without joins, filters, grouping or DISTINCT.",
+          "kind": "file",
+          "ref": "project/models/source/src_listings.sql"
+        },
+        {
+          "fact": "Lineage identifies the raw source as \"source.airbnb.airbnb.listings\" and the downstream model as \"model.airbnb.dim_listings\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Output \"[(10000, 10000, 9826, 0)]\" shows repeated names despite distinct, non-null IDs in the sample. Output \"[('Airbnb Apartment', 28, 28)]\" demonstrates one name shared by 28 distinct IDs.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('WITH s AS (SELECT LISTING_ID, LISTING_NAME FROM main.src_listings ORDER BY LISTING_ID LIMIT 10000) SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_ID) AS distinct_ids, count(DISTINCT LISTING_NAME) AS distinct_names, count(*) FILTER (WHERE LISTING_ID IS NULL) AS null_ids FROM s').fetchall())\nprint(c.execute(\"WITH s AS (SELECT LISTING_ID, LISTING_NAME FROM main.src_listings ORDER BY LISTING_ID LIMIT 10000) SELECT LISTING_NAME, count(*), count(DISTINCT LISTING_ID) FROM s WHERE LISTING_NAME = 'Airbnb Apartment' GROUP BY LISTING_NAME\").fetchall())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one grain mismatch in src_listings. Proposed a correction; no files changed. No supported issues found in dim_listings.",
+  "unresolved_questions": [
+    "Repository history was unavailable: the workspace has no usable Git repository.",
+    "Confirm LISTING_ID uniqueness across the full relation before approving it as the catalog grain."
+  ]
+}

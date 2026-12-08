@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": null,
+        "operation": "request_review",
+        "rationale": "The bounded warehouse profile shows duplicate CREATED_AT values, and the manifest has no columns or tests declared for src_listings. Request review of the catalog uniqueness claim; unsupported reliability claims may only be proposed or reported.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog marks CREATED_AT as unique, but the warehouse contains repeated nonnull timestamps and dbt does not declare a uniqueness test for this model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry contains \"CREATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Observed output: \"model.airbnb.src_listings columns= {} tests= []\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor uid in ['model.airbnb.src_listings','model.airbnb.dim_listings']:\n n=m['nodes'][uid]\n print(uid, 'columns=',json.dumps(n.get('columns')), 'tests=',[x for x in m['nodes'] if x.startswith('test.') and x.endswith(uid.split('.')[-1])])\nPY"
+        },
+        {
+          "fact": "Observed output: \"[(17499, 17499, 17497, 0)]\" and \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2), (datetime.datetime(2021, 11, 8, 20, 44, 8), 2)]\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('''SELECT COUNT(*) AS rows, COUNT(CREATED_AT) AS nonnull_created_at, COUNT(DISTINCT CREATED_AT) AS distinct_created_at, COUNT(*) FILTER (WHERE CREATED_AT IS NULL) AS null_created_at FROM main.src_listings''').fetchall())\nprint(c.execute('''SELECT CREATED_AT, COUNT(*) AS n FROM main.src_listings WHERE CREATED_AT IS NOT NULL GROUP BY CREATED_AT HAVING COUNT(*) > 1 ORDER BY n DESC, CREATED_AT LIMIT 5''').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim on src_listings.CREATED_AT. Proposed it for review; no catalog override was written.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "owner",
+        "operation": "update_catalog_field",
+        "rationale": "Repository schema and manifest both identify the owner; patch the catalog field as a trial-local draft requiring review.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "Catalog owner is null, while dbt schema and manifest metadata name marketplace-analytics as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for model.airbnb.monthly_agg_reviews has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "The dbt schema documents config meta owner as marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The manifest for model.airbnb.monthly_agg_reviews has meta.owner marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported missing-owner issue. The repository identifies the monthly aggregate owner, so a trial-local catalog owner patch is permitted; no other hygiene issue was established from the inspected evidence.",
+  "unresolved_questions": []
+}

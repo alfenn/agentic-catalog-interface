@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Populate the missing owner from explicit repository evidence. This correction is eligible for a remediation draft, but no catalog-write tool is available; the proposal has not been applied and requires review.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null, while the dbt schema and manifest explicitly name marketplace-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog owner is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "The model's schema config.meta.owner is marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The manifest confirms model.airbnb.monthly_agg_reviews has owner marketplace-analytics in its metadata.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: monthly_agg_reviews is missing its repository-documented owner. Proposed correction only; no writes were applied. All scoped catalog column claims and the monthly key passed full-relation checks. LISTING_ID duplicate examples were truncated, but its not-null check covered the full relation; no uniqueness claim exists for that column.",
+  "unresolved_questions": [
+    "The available tools are read-only. Applying the verified owner correction to project/catalog/overrides.json remains pending an authorized draft-write mechanism."
+  ]
+}

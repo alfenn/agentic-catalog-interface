@@ -1,0 +1,161 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Lifecycle changes are proposal-only. Review whether to deprecate src_listings and how to handle its existing downstream dependency; do not remove or redirect it automatically."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "Catalog marks src_listings active although stg_listings replaces it in the catalog and repository history records the introduction of stg_listings to replace src_listings. Since dim_listings still depends on src_listings, review lifecycle rather than changing it automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "src_listings catalog entry says lifecycle active and replaced_by model.airbnb.stg_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b8f40501447"
+        },
+        {
+          "fact": "History records 'Introduce stg_listings to replace src_listings'.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_192da7c1aa13"
+        },
+        {
+          "fact": "src_listings is a present dbt model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "dim_listings remains a downstream consumer of src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aa9ecadf4832"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to add a dbt description consistent with verified SQL behavior. Avoid repeating the unverified one-row-per-key assertion as a guarantee."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The dbt model description is empty, despite the catalog having a description. The catalog text describes transforms supported by SQL, but its one-row-per-LISTING_ID assertion lacks full uniqueness evidence and should be validated before being relied on.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description is present and describes the MINIMUM_NIGHTS and PRICE transformations.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3626832d253b"
+        },
+        {
+          "fact": "The dbt schema documents LISTING_ID and MINIMUM_NIGHTS tests but has no model description in the provided schema evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "dbt model description is empty; model is incremental with unique_key LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_6e1ca7ee4928"
+        },
+        {
+          "fact": "SQL changes zero MINIMUM_NIGHTS to 1, strips '$' from PRICE_STR, and casts it to NUMERIC.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed facts report output columns and LISTING_ID unique key; no aggregation or join is present.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose a reviewed dbt description based on verified projection and source, while resolving the model's replacement status and downstream use."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The dbt model description is empty, while the catalog describes the model as a source-conformed copy. A dbt description should be added or reviewed; the model's replacement status and continuing downstream use should be considered.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog describes src_listings and its output renamings.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b8f40501447"
+        },
+        {
+          "fact": "No dbt schema entry is present for src_listings in the provided schema evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "dbt manifest description is empty and src_listings is present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "SQL selects from the listings source and renames ID, NAME, and PRICE to LISTING_ID, LISTING_NAME, and PRICE_STR.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c35b64cda802"
+        },
+        {
+          "fact": "Repository history says stg_listings was introduced to replace src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_192da7c1aa13"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review of a dbt description based on the model's verified projection; no unsupported business semantics are added."
+      },
+      "asset": "model.airbnb.stg_listings",
+      "claim": "The dbt model description is empty, though the catalog and SQL describe a source-conformed projection of listings. A dbt description is missing and should be reviewed for consistency.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog provides a description for stg_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_98bb482cf5a9"
+        },
+        {
+          "fact": "No dbt schema entry is present for stg_listings in the provided schema evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d46738d1f2a6"
+        },
+        {
+          "fact": "dbt manifest description is empty and the model is present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_349c3dda7985"
+        },
+        {
+          "fact": "SQL selects from the listings source and renames ID, NAME, and PRICE to LISTING_ID, LISTING_NAME, and PRICE_STR.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_89ba2bae7718"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found a supported lifecycle mismatch for src_listings and missing dbt descriptions for the scoped models. Proposed catalog review where changes need review; no owner is invented.",
+  "unresolved_questions": [
+    "Does repository evidence identify an owner for any scoped model? Current catalog entries use owner unknown; do not infer an owner without evidence.",
+    "Should src_listings be deprecated or retained temporarily? Its catalog says it is replaced by stg_listings, but dim_listings still depends on it.",
+    "Is LISTING_ID uniqueness guaranteed over the complete dim_listings relation? The supplied profile is sampled and cannot establish a full-relation guarantee."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog metadata drift in the scoped assets.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "description",
+      "claim": "The catalog says every listing is kept through a left join, but the proposed SQL uses an inner join, which excludes listings without a matching host.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "\"A surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`. Every listing is kept: hosts are attached with a left join on HOST_ID, so listings without a matching host remain.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql",
+          "fact": "\"FROM listings_cte\nINNER JOIN hosts_cte\n\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\""
+        },
+        {
+          "kind": "command",
+          "ref": "rg -n 'FROM listings_cte|INNER JOIN hosts_cte|LEFT JOIN hosts_cte|Every listing is kept|left join on HOST_ID' project/models/dim/dim_listings_hosts.sql project/catalog/catalog.json change.diff",
+          "fact": "\"project/models/dim/dim_listings_hosts.sql:32:FROM listings_cte\nproject/models/dim/dim_listings_hosts.sql:33:INNER JOIN hosts_cte\nproject/catalog/catalog.json:223:      \\\"description\\\": \\\"A surrogate key is generated from each unique combination of `LISTING_ID` and `HOST_ID`. Every listing is kept: hosts are attached with a left join on HOST_ID, so listings without a matching host remain.\\\"\nchange.diff:6: FROM listings_cte\nchange.diff:7:-LEFT JOIN hosts_cte\nchange.diff:8:+INNER JOIN hosts_cte\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "A surrogate key is generated for each unique combination of LISTING_ID and HOST_ID. Listing rows are joined to hosts on HOST_ID with an inner join, so listings without a matching host are excluded.",
+        "rationale": "Update the catalog description to match the proposed join behavior; this proposal requires review."
+      }
+    }
+  ]
+}

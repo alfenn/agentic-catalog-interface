@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The replacement describes the verified SQL projection. Submit it for review and document the model consistently in the catalog and dbt schema; change_review prohibits applying edits.",
+        "value": "Invoice-level projection of int_invoice_finance containing invoice ID, account ID, invoice month, invoice status, payment attempt count, failed payment count, amount paid in USD, outstanding amount in USD, and fully paid status. No additional filtering or aggregation is applied."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The newly proposed model lacks its required description in both the effective catalog and dbt metadata.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog entry contains \"\"description\": null\". No catalog overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The entire model declaration is \"version: 2\nmodels:\n- name: fct_invoice_payments\n  config:\n    meta:\n      owner: data-platform\"; it supplies ownership but no description.",
+          "kind": "file",
+          "ref": "project/models/marts/_fct_invoice_payments.yml"
+        },
+        {
+          "fact": "The fct_invoice_payments node has \"\"description\": \"\"\" and \"\"patch_path\": \"helixops_saas://models/marts/_fct_invoice_payments.yml\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The SQL projects \"invoice_id,\n    account_id,\n    invoice_month,\n    invoice_status,\n    payment_attempt_count,\n    failed_payment_count,\n    amount_paid_usd,\n    outstanding_amount_usd,\n    is_fully_paid\" directly \"from {{ ref('int_invoice_finance') }}\" without filtering.",
+          "kind": "file",
+          "ref": "project/models/marts/fct_invoice_payments.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one required-description issue. Proposed a verified replacement for review; no files were changed.",
+  "unresolved_questions": []
+}

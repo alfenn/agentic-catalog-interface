@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The proposed replacement corrects the timestamp statement while retaining details supported by the model SQL. This is an allowed description-field trial-local draft and still requires review.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables on `HOST_ID`. `UPDATED_AT` is the greater value of the listing and host update timestamps. A surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says UPDATED_AT is the listing's own update time and host updates are ignored, but the model computes GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that UPDATED_AT is the listing's own update time and host updates are ignored.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cbf26e916e56"
+        },
+        {
+          "fact": "Model SQL defines UPDATED_AT as GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed model facts confirm the model's join of listings and hosts on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog description is contradicted by the model SQL: propose correcting it for review. Other scoped entries have no supported hygiene finding from the supplied evidence.",
+  "unresolved_questions": []
+}

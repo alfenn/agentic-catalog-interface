@@ -1,0 +1,214 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "9976e086d796139c6ad47926f0312506eb9996e589febe8f68b6b60bbf2a0451",
+    "plan.json": "0f8ca77bba5d624aed49dddbb8033fae76b0d35aeb0e5393caaf7fb1655a37ec",
+    "retrieval.jsonl": "cb676bd487a9171e44a098f15cf5286c04832c9fee0d844b5ef6c4faa02c85f0",
+    "steward_ledger.jsonl": "63abc0d3115b765e85ee6f70ee7c1942b05ff58994828184906d197b201ed8ba",
+    "transcript.jsonl": "6e51ccc2bb38b1059b414c411263736b3459d8a22fb9b8f227586203b8e40d21"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 33.459,
+    "expired": false,
+    "seconds": 1798.8675346374512
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.src_hosts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.8675346374512,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5362,
+      "evidence_ids": [
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_dbt_manifest_034d443a5667",
+        "ev_dbt_schema_d64415fbf658"
+      ],
+      "from_fetched": [
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_dbt_manifest_034d443a5667",
+        "ev_dbt_schema_d64415fbf658"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Inspect changed accepted-values test and declared key documentation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Resolve full catalog description and changed accepted-values claim.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Validate newly declared accepted-values claim against the resolved relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Verify manifest configuration and changed accepted-values test attachment.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check SQL grain, joins and predicates for declared key and description.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Test declared HOST_ID key rather than infer uniqueness from configuration.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": null,
+        "reason": "Confirm proposed accepted-values change and whether SQL or other scoped metadata changed.",
+        "scope_relation": null,
+        "seq": 8,
+        "tool": "get_change_diff",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 7784,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_d64415fbf658",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_dbt_manifest_034d443a5667",
+        "ev_parsed_sql_facts_4dd09fe7a0ec",
+        "ev_bounded_uniqueness_probe_cb266d9bbea0",
+        "ev_repository_diff_or_history_668f223059df"
+      ],
+      "items": 7,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4738,
+      "evidence_ids": [
+        "ev_scope_index_447d98ceb496"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.src_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "a919da094ced88cc8dd7ca469ce94ccb616ed7da24f2c0d8293d1fa2740afbe1",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ca2e60fe2ee8",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 33.459,
+  "status": "completed",
+  "task_id": "t_ca2e60fe2ee8",
+  "tool_rounds": 7,
+  "turns": 9,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 9,
+    "cost_usd": 0.028832700000000003,
+    "finish_reasons": {
+      "stop": 9
+    },
+    "input_tokens": 63322,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1091,
+    "seconds": 33.296591997146606
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

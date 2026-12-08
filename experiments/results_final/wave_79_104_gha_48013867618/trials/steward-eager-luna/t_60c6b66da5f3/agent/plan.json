@@ -1,0 +1,112 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add a persistent uniqueness test for the catalog claim; do not infer a durable guarantee from the observed profile."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "Catalog claims account_id is unique, but the model has no declared dbt tests for that claim. The bounded profile shows no duplicate account_id values in the observed 90 rows, which is not a continuing guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bede302c079f"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cf702857bbb9"
+        },
+        {
+          "fact": "Manifest node has no declared column metadata or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_54f383e9a66a"
+        },
+        {
+          "fact": "Observed 90 rows have account_id duplicate_count 0 and null_count 0.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_78c269c5609a"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add a persistent uniqueness test for the catalog claim; do not infer a durable guarantee from the observed profile."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "Catalog claims user_id is unique, but the model has no declared dbt tests for that claim. The bounded profile shows no duplicate user_id values in the observed 908 rows, which is not a continuing guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims user_id is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6123d751f382"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_da34e2a2b548"
+        },
+        {
+          "fact": "Manifest node has no declared column metadata or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef83d00484e7"
+        },
+        {
+          "fact": "Observed 908 rows have user_id duplicate_count 0 and null_count 0.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_2393517aa7dd"
+        }
+      ],
+      "field": "columns.user_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add a persistent uniqueness test for the catalog claim; do not infer a durable guarantee from the observed profile."
+      },
+      "asset": "model.helixops_saas.int_account_workspaces",
+      "claim": "Catalog claims account_id is unique, but the model has no declared dbt tests for that claim. The bounded profile shows no duplicate account_id values in the observed 90 rows, which is not a continuing guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8aff7d8d65e1"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_898c4c726fd4"
+        },
+        {
+          "fact": "Manifest node has no declared column metadata or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ca7e35e1aefe"
+        },
+        {
+          "fact": "Observed 90 rows have account_id duplicate_count 0 and null_count 0.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_db049740ab12"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed SQL change only renames a CTE alias and is not, by itself, a catalog hygiene issue. Three catalog key reliability claims are not backed by declared dbt tests; bounded profiles support the claims for the observed data but do not establish ongoing guarantees. Propose review rather than applying changes.",
+  "unresolved_questions": []
+}

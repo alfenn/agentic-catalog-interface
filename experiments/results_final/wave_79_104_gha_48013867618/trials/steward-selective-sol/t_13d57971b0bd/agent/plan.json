@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and correct the contradicted uniqueness assertion. Column-claim writes are prohibited even in remediation mode; do not alter warehouse records or weaken tests.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog asserts CREATED_AT is unique, but the warehouse contains two duplicated timestamp values, each appearing twice, across 17,499 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.CREATED_AT.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a5a55239ba7b"
+        },
+        {
+          "fact": "No schema documentation or declared tests exist for src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "The manifest declares LISTING_ID as the configured unique_key and contains no CREATED_AT column constraint.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "An untruncated full-relation profile found 17,497 distinct CREATED_AT values across 17,499 rows, with two duplicate values and a violated uniqueness verdict.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8150babef9b9"
+        },
+        {
+          "fact": "The full key probe independently confirmed two duplicate CREATED_AT groups, each containing two rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_e2be86eb15e4"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found across the two scoped models. Full-relation checks confirmed LISTING_ID uniqueness and non-nullness in both models. No writes were applied; the column-claim correction requires review.",
+  "unresolved_questions": []
+}

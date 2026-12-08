@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm the authoritative model and review a consistent canonical/lifecycle transition before approval. If the replacement is staged, distinguish it from the current canonical model; if cutover is intended, review consumer migration and this model's lifecycle together. Do not automatically redirect dependencies, retire assets, or change catalog fields."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The proposal names a replacement for this model but leaves it active and canonical, while adding the replacement as active and canonical too. Both existing downstream consumers still reference this model, leaving the authoritative model during the transition ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "This model is active and canonical and names model.helixops_saas.int_ticket_sla as its replacement.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e0f6929894c0"
+        },
+        {
+          "fact": "The proposal changes this model's replaced_by from null to model.helixops_saas.int_ticket_sla and adds that replacement as active and canonical, without changing this model's lifecycle or canonical flag.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_4907e209017c"
+        },
+        {
+          "fact": "Untruncated repository history records this model's import before the catalog snapshot and proposed replacement addition.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f750b755b172"
+        },
+        {
+          "fact": "This model remains an enabled view with no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "model.helixops_saas.fct_support_tickets and model.helixops_saas.mart_account_health still depend directly on this model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e2b231b9bd47"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported lifecycle/canonical ambiguity in the proposed SLA rename. The original remains active and canonical with downstream consumers despite its new replacement pointer. Full-relation checks found no ticket-key uniqueness or nullability violations in either SLA model (320 rows each). No changes were applied.",
+  "unresolved_questions": [
+    "Is model.helixops_saas.int_ticket_sla intended as a staged replacement or an immediate cutover? The available history and diff do not establish the intended canonical choice or migration schedule."
+  ]
+}

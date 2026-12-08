@@ -1,0 +1,260 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "f0cde3aab4b3f447b720c1ff1f88a91b19d95fa05f0c43a3e7ec92941b5501ed",
+    "plan.json": "68988962f3dc0eda76d9209c36b989e57b716f0167f6cd217ab53acbbf00e324",
+    "retrieval.jsonl": "f62cb3acc0206eb4864ecffea9c3e315ad1a79e93bb8febe85c56105e8bd7321",
+    "steward_ledger.jsonl": "17cd9931a657d9df0a32e01a1dc5da9e937f36ec92e6bf09d2240d6e12b5fe00",
+    "transcript.jsonl": "3eb052eb9606e53e708c3b10889e16745cb9120f352d08bdcf2fd0c65a26c689"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 28.918,
+    "expired": false,
+    "seconds": 1798.601075410843
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.src_listings",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.601075410843,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 2,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5705,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_54e11459bc83",
+        "ev_bounded_uniqueness_probe_af5883abbb7e",
+        "ev_catalog_metadata_8460d3112aee",
+        "ev_dbt_model_sql_c35b64cda802",
+        "ev_lineage_aa9ecadf4832",
+        "ev_parsed_sql_facts_fdf5075625be"
+      ],
+      "from_fetched": [
+        "ev_bounded_uniqueness_probe_54e11459bc83",
+        "ev_bounded_uniqueness_probe_af5883abbb7e",
+        "ev_catalog_metadata_8460d3112aee",
+        "ev_dbt_model_sql_c35b64cda802",
+        "ev_lineage_aa9ecadf4832",
+        "ev_parsed_sql_facts_fdf5075625be"
+      ],
+      "from_initial": [],
+      "items": 6
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Check declared column tests and documentation for catalog claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Verify the complete catalog description and metadata for comparison with dbt.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Compare model transformations and key behavior with the catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Check whether source model has schema documentation or tests supporting catalog claims.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Check source model outputs and SQL behavior against catalog grain and key claims.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Verify the catalog grain and declared uniqueness claim with a bounded uniqueness probe.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Test the catalog-declared source grain on LISTING_NAME.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Verify the complete catalog grain and column claims before assessing drift.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Check whether LISTING_ID supports a possible grain correction and the catalog key claim.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Confirm direct dependency context for the declared grain mismatch.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Obtain defining model SQL required to support the proposed grain-drift finding.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_model_sql",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 9455,
+      "calls": 11,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_418728065207",
+        "ev_catalog_metadata_3626832d253b",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_dbt_schema_603cf3bc73a3",
+        "ev_parsed_sql_facts_fdf5075625be",
+        "ev_bounded_uniqueness_probe_5809ac89f025",
+        "ev_bounded_uniqueness_probe_af5883abbb7e",
+        "ev_catalog_metadata_8460d3112aee",
+        "ev_bounded_uniqueness_probe_54e11459bc83",
+        "ev_lineage_aa9ecadf4832",
+        "ev_dbt_model_sql_c35b64cda802"
+      ],
+      "items": 11,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4700,
+      "evidence_ids": [
+        "ev_scope_index_5d5213433f89"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.airbnb.src_listings",
+        "evidence_id": "ev_dbt_schema_603cf3bc73a3",
+        "seq": 5
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_listings",
+      "model.airbnb.src_listings"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "6523b42c46ac40131fb84cc77992e4b985429569aeef63ce2f7dbf6bff6a9bfd",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c295cdd4f528",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 28.917,
+  "status": "completed",
+  "task_id": "t_c295cdd4f528",
+  "tool_rounds": 11,
+  "turns": 15,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.003046995,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 117919,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2293,
+    "seconds": 28.646422624588013
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}
