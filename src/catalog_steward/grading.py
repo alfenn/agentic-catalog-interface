@@ -423,6 +423,9 @@ def predicate_holds(predicate: Mapping[str, Any] | None, value: Any, *, field: s
             return value == expected
         return op == "one_of" and isinstance(expected, list) and value in expected
     value, expected = _norm_value(value), _norm_value(expected)
+    if field is not None and _SET_VALUED_FIELD.match(field):
+        value = _as_set(value)
+        expected = [_as_set(item) for item in expected] if op == "one_of" and isinstance(expected, list) else _as_set(expected)
     if op == "equals":
         return value == expected
     if op == "one_of":
@@ -437,6 +440,17 @@ def predicate_holds(predicate: Mapping[str, Any] | None, value: Any, *, field: s
         return isinstance(value, str) and isinstance(expected, list) and all(
             isinstance(group, list) and any(str(term) in value for term in group) for group in expected)
     return False
+
+
+_SET_VALUED_FIELD = re.compile(r"^(grain|columns\.[^.\s]+\.accepted_values)$")
+
+
+def _as_set(value: Any) -> Any:
+    """Order-insensitive form of a set-valued field (accepted values, grain columns); other values pass through."""
+
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return sorted(set(value))
+    return value
 
 
 def _norm_value(value: Any) -> Any:
