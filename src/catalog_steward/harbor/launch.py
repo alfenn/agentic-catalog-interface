@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from catalog_steward.config import REPO_ROOT
-from catalog_steward import records
+from catalog_steward import fingerprints, records
 from catalog_steward.harbor.replay import build_run_record, public_task_path, replay_trial
 
 AGENTS = "catalog_steward.harbor.agents"
@@ -196,7 +196,8 @@ class Launcher:
                  budget: AttemptBudget | None = None, reservation_usd: float | None = None,
                  matrix_cap_usd: float | None = None, min_free_bytes: int = DEFAULT_MIN_FREE_GIB * GIB,
                  disk_paths: Sequence[Path] = (), codex_relay: bool = False, relay_bind: str = "127.0.0.1",
-                 turn_reservation_usd: float | None = None, max_turns: int | None = None):
+                 turn_reservation_usd: float | None = None, max_turns: int | None = None,
+                 reuse_from: Sequence[Path] = ()):
         self.out = out
         self.overlay = overlay
         self.harbor = harbor
@@ -208,6 +209,7 @@ class Launcher:
         self.relay_bind = relay_bind
         self.turn_reservation_usd = turn_reservation_usd
         self.max_turns = max_turns
+        self.reuse = fingerprints.ReuseIndex(reuse_from) if reuse_from else None
         self.min_free_bytes = min_free_bytes
         self.disk_paths = tuple(dict.fromkeys(
             path.resolve() for path in (out, Path.home(), Path(tempfile.gettempdir()), *disk_paths)
@@ -298,13 +300,14 @@ class Launcher:
             record = records.RunRecord(
                 run_key=run_key, status="infra_error", accepted=False, retry_of=retry_of,
                 error=f"harbor produced {len(trials)} trials (exit {process.returncode})",
-                versions={"git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()},
+                versions={"git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip(),
+                          **fingerprints.compute(task_dir, slot.condition)},
             ).to_dict()
             replay = None
         else:
             trial = trials[0]
             record = build_run_record(trial, condition=slot.condition, replicate=slot.replicate, attempt=attempt,
-                                      retry_of=retry_of)
+                                      retry_of=retry_of, extra_versions=fingerprints.compute(task_dir, slot.condition))
             try:
                 replay = replay_trial(trial)
                 replay.pop("grade", None)
@@ -323,7 +326,32 @@ class Launcher:
         self.log(row)
         return row
 
+    def reusable(self, slot: Slot) -> dict[str, Any] | None:
+        """An earlier accepted record for the slot, only if its fingerprints match the current tree.
+
+        A stale result (changed task or agent) is run again; one that only the verifier outdates must be
+        regraded offline first, so the launcher refuses rather than skipping or rerunning it.
+        """
+        if self.reuse is None:
+            return None
+        task_dir = Path(slot.task_dir)
+        current = {"task_fp": fingerprints.task_fp(task_dir), "grade_fp": fingerprints.grade_fp(task_dir),
+                   "agent_fp": fingerprints.agent_fp(slot.condition)}
+        action, reasons, record = self.reuse.lookup(slot, current)
+        if action == "none":
+            return None
+        self.log({"event": f"fingerprint_{action}", "slot": slot.name, "reasons": reasons})
+        if action == "regrade":
+            raise fingerprints.StaleResultError(
+                f"{slot.name}: stored result was graded under a different verifier; regrade it offline "
+                "from its artifacts before skipping or rerunning it")
+        return record
+
     def run_slot(self, slot: Slot) -> list[dict[str, Any]]:
+        previous = self.reusable(slot)
+        if previous is not None:
+            return [{"status": previous["status"], "reward": previous["reward"], "run_id": previous["run_id"],
+                     "attempt_started": False, "reused": True, "usage": previous.get("usage")}]
         rows, retry_of = [], None
         for attempt in range(1, MAX_RETRIES + 2):
             if self.check_disk() is not None:
@@ -487,7 +515,8 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
                         min_free_bytes=getattr(args, "min_free_gib", DEFAULT_MIN_FREE_GIB) * GIB,
                         disk_paths=getattr(args, "disk_check_path", None) or (), codex_relay=codex_relay,
                         relay_bind=getattr(args, "relay_bind", "127.0.0.1"),
-                        turn_reservation_usd=turn_reservation_usd, max_turns=max_turns)
+                        turn_reservation_usd=turn_reservation_usd, max_turns=max_turns,
+                        reuse_from=getattr(args, "reuse_from", None) or ())
     results: dict[str, list[dict[str, Any]]] = {}
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         for slot, rows in zip(slots, pool.map(launcher.run_slot, slots)):
@@ -547,6 +576,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--budget-projection", type=Path, help="approved output of python -m catalog_steward.matrix_budget")
         command.add_argument("--min-free-gib", type=int, default=DEFAULT_MIN_FREE_GIB,
                              help="stop starting attempts below this disk floor (default: %(default)s GiB)")
+        command.add_argument("--reuse-from", type=Path, action="append", default=[],
+                             help="earlier launcher output to skip slots from; reused only when fingerprints match")
         command.add_argument("--codex-relay", action="store_true",
                              help="run Codex arms through a per-attempt host OpenRouter relay (key from this process env)")
         command.add_argument("--relay-bind", default="127.0.0.1",
