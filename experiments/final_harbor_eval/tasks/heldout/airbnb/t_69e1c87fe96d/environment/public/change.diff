@@ -1,0 +1,33 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -95,6 +95,21 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.airbnb.dim_hosts"
++    },
++    {
++      "unique_id": "model.airbnb.dim_listing_prices",
++      "name": "dim_listing_prices",
++      "type": "model",
++      "description": "Nightly price and minimum stay per listing with its host's superhost flag.",
++      "owner": null,
++      "lifecycle": "active",
++      "canonical": true,
++      "replaced_by": null,
++      "replaces": null,
++      "grain": [
++        "LISTING_ID"
++      ],
++      "columns": {}
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/dim/dim_listing_prices.sql
+@@ -0,0 +1,6 @@
++SELECT
++	LISTING_ID ,
++	PRICE ,
++	MINIMUM_NIGHTS ,
++	IS_SUPERHOST
++FROM {{ref('dim_listings_hosts')}}

@@ -1,0 +1,17 @@
+--- a/models/intermediate/int_account_engagement.sql
++++ b/models/intermediate/int_account_engagement.sql
+@@ -1,4 +1,4 @@
+-with users as (
++with users_base as (
+     select * from {{ ref('int_account_users') }}
+ ),
+ workspaces as (
+@@ -15,7 +15,7 @@
+         sum(case when user_status = 'inactive' then 1 else 0 end) as inactive_user_count,
+         sum(case when user_status = 'provisioned' then 1 else 0 end) as provisioned_user_count,
+         max(last_login_at) as latest_user_login_at
+-    from users
++    from users_base
+     group by 1
+ ),
+ usage_rollup as (

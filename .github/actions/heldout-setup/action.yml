@@ -25,7 +25,7 @@ runs:
       run: |
         sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
         df -h /
-    - name: Fetch and verify the bundle
+    - name: Prepare the final Harbor task and image bundle
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
@@ -33,29 +33,9 @@ runs:
         BUNDLE_TAG: ${{ inputs.bundle-tag }}
       run: |
         set -euo pipefail
-        assets=(taskbank-packages.tar.gz)
-        if [ "$IMAGES" = true ]; then
-          assets+=(egress-proxy-2.tar.gz verifier-image-id.txt ade-image-ids.txt)
-          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "${assets[@]}"
-          read -r verifier_id _ < "$RUNNER_TEMP/bundle/verifier-image-id.txt"
-          [[ "$verifier_id" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Invalid verifier image ID"; exit 1; }
-          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "verifier-${verifier_id:7:8}.tar.gz"
-          while read -r _ _ name; do
-            "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "$name"
-          done < "$RUNNER_TEMP/bundle/ade-image-ids.txt"
-        else
-          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "${assets[@]}"
-        fi
         sudo mkdir -p /opt/heldout && sudo chown "$USER" /opt/heldout
-        tar -xzf "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz" -C /opt/heldout
-        rm -f "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz"
-        if find /opt/heldout -name '._*' | grep -q .; then echo "::error::AppleDouble files in the task bundle"; exit 1; fi
-        ls /opt/heldout
-    - name: Load and check Docker images
-      if: inputs.images == 'true'
-      shell: bash
-      run: |
-        "$GITHUB_WORKSPACE/experiments/ade_suite/gha/load_images.sh" "$RUNNER_TEMP/bundle"
+        bash "$GITHUB_WORKSPACE/experiments/final_harbor_eval/prepare_bundle.sh" \
+          "$RUNNER_TEMP/bundle" /opt/heldout "$IMAGES"
         df -h /
     - name: Fetch and check the pinned Codex package
       if: inputs.codex == 'true'

@@ -1,0 +1,43 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -1,5 +1,20 @@
+ {
+   "assets": [
++    {
++      "unique_id": "model.airbnb.agg_reviewer_activity",
++      "name": "agg_reviewer_activity",
++      "type": "model",
++      "description": "Reviews written and listings reviewed per reviewer name.",
++      "owner": "data-platform",
++      "lifecycle": "active",
++      "canonical": true,
++      "replaced_by": null,
++      "replaces": null,
++      "grain": [
++        "REVIEWER_NAME"
++      ],
++      "columns": {}
++    },
+     {
+       "canonical": true,
+       "columns": {
+--- /dev/null
++++ b/models/agg/_agg_reviewer_activity.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: agg_reviewer_activity
++  description: Reviews written and listings reviewed per reviewer name.
++  config:
++    meta:
++      owner: data-platform
+--- /dev/null
++++ b/models/agg/agg_reviewer_activity.sql
+@@ -0,0 +1,7 @@
++SELECT
++	REVIEWER_NAME ,
++	COUNT(*) AS REVIEW_COUNT ,
++	COUNT(DISTINCT LISTING_ID) AS LISTINGS_REVIEWED
++FROM {{ref('fct_reviews')}}
++GROUP BY
++	REVIEWER_NAME

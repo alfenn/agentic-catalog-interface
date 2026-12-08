@@ -1,0 +1,18 @@
+--- a/models/intermediate/int_support_sla.sql
++++ b/models/intermediate/int_support_sla.sql
+@@ -30,13 +30,13 @@
+     case
+         when t.priority = 'urgent' then 30
+         when t.priority = 'high' then 60
+-        when t.priority = 'medium' then 240
++        when t.priority = 'medium' then 480
+         else 1440
+     end as response_sla_minutes,
+     case
+         when t.priority = 'urgent' then 30
+         when t.priority = 'high' then 60
+-        when t.priority = 'medium' then 240
++        when t.priority = 'medium' then 480
+         else 1440
+     end >= t.first_response_minutes as met_response_sla,
+     t.is_open_ticket,

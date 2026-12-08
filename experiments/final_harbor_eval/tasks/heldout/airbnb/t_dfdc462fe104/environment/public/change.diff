@@ -1,0 +1,9 @@
+--- a/models/dim/dim_listings_hosts.sql
++++ b/models/dim/dim_listings_hosts.sql
+@@ -30,5 +30,5 @@
+ 	hosts_cte.IS_SUPERHOST ,
+ 	{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID
+ FROM listings_cte
+-LEFT JOIN hosts_cte
++INNER JOIN hosts_cte
+ 	ON listings_cte.HOST_ID = hosts_cte.HOST_ID

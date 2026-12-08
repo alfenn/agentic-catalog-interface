@@ -1,0 +1,25 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -530,6 +530,12 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "resolved_at": {
++          "description": null,
++          "claims": {
++            "not_null": true
++          }
+         }
+       },
+       "description": "Staging view of raw_support_tickets with one row per ticket_id. Converts opened, first-response and resolved epochs to timestamps, maps priority to urgent, high, medium or low and status to resolved, in_progress or open, and computes first-response and resolution times in minutes; a ticket without a resolved time is flagged open. No rows are filtered.",
+--- /dev/null
++++ b/models/staging/_stg_support_tickets.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: stg_support_tickets
++  columns:
++  - name: resolved_at
++    data_tests:
++    - not_null

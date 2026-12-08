@@ -1,0 +1,92 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -275,10 +275,34 @@
+       "lifecycle": "active",
+       "name": "int_support_sla",
+       "owner": "unknown",
+-      "replaced_by": null,
++      "replaced_by": "model.helixops_saas.int_ticket_sla",
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.helixops_saas.int_support_sla"
++    },
++    {
++      "unique_id": "model.helixops_saas.int_ticket_sla",
++      "canonical": true,
++      "columns": {
++        "ticket_id": {
++          "claims": {
++            "accepted_values": null,
++            "not_null": true,
++            "unique": true
++          },
++          "description": null
++        }
++      },
++      "description": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the build date for unresolved tickets), and opened and resolved months.",
++      "grain": [
++        "ticket_id"
++      ],
++      "lifecycle": "active",
++      "name": "int_ticket_sla",
++      "owner": "unknown",
++      "replaced_by": null,
++      "replaces": "model.helixops_saas.int_support_sla",
++      "type": "model"
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/intermediate/int_ticket_sla.sql
+@@ -0,0 +1,51 @@
++with tickets as (
++    select * from {{ ref('stg_support_tickets') }}
++),
++accounts as (
++    select * from {{ ref('stg_accounts') }}
++),
++workspaces as (
++    select * from {{ ref('stg_workspaces') }}
++)
++select
++    t.ticket_id,
++    t.account_id,
++    a.account_name,
++    a.segment,
++    a.region,
++    a.billing_country,
++    t.workspace_id,
++    w.workspace_name,
++    w.environment_tier,
++    t.opened_by_user_id,
++    t.opened_at,
++    t.first_response_at,
++    t.resolved_at,
++    t.priority,
++    t.category,
++    t.ticket_status,
++    t.csat_score,
++    t.first_response_minutes,
++    t.resolution_minutes,
++    case
++        when t.priority = 'urgent' then 30
++        when t.priority = 'high' then 60
++        when t.priority = 'medium' then 240
++        else 1440
++    end as response_sla_minutes,
++    case
++        when t.priority = 'urgent' then 30
++        when t.priority = 'high' then 60
++        when t.priority = 'medium' then 240
++        else 1440
++    end >= t.first_response_minutes as met_response_sla,
++    t.is_open_ticket,
++    case
++        when t.resolved_at is not null then date_diff('day', cast(t.opened_at as date), cast(t.resolved_at as date))
++        else date_diff('day', cast(t.opened_at as date), cast(now() as date))
++    end as ticket_age_days,
++    cast(date_trunc('month', cast(t.opened_at as date)) as date) as opened_month,
++    cast(date_trunc('month', cast(t.resolved_at as date)) as date) as resolved_month
++from tickets t
++left join accounts a using (account_id)
++left join workspaces w on t.workspace_id = w.workspace_id

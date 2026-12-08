@@ -1,0 +1,22 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -84,7 +84,7 @@
+           "description": null
+         }
+       },
+-      "description": "Host dimension with one row per HOST_ID from src_hosts; a missing host name is replaced with 'anonymous'. Incremental model keyed on HOST_ID.",
++      "description": "Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name.",
+       "grain": [
+         "HOST_ID"
+       ],
+--- a/models/dim/dim_hosts.sql
++++ b/models/dim/dim_hosts.sql
+@@ -14,7 +14,7 @@
+ 
+ SELECT
+ 	HOST_ID ,
+-	COALESCE(HOST_NAME,'anonymous') AS HOST_NAME ,
++	HOST_NAME ,
+ 	IS_SUPERHOST ,
+ 	CREATED_AT ,
+ 	UPDATED_AT

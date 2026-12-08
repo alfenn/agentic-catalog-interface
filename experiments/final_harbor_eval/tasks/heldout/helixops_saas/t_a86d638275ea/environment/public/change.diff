@@ -1,0 +1,8 @@
+--- a/models/staging/stg_plans.sql
++++ b/models/staging/stg_plans.sql
+@@ -17,4 +17,4 @@
+     end as plan_family,
+     case when lower(trim(bill_cadence_txt)) like 'annual%' then true else false end as is_annual
+ from src
+-where coalesce({{ bool_from_text('deprecated_flag') }}, false) = false
++

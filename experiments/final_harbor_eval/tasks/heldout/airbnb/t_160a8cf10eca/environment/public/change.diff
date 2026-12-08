@@ -1,0 +1,14 @@
+--- a/models/dim/dim_listings.sql
++++ b/models/dim/dim_listings.sql
+@@ -15,10 +15,7 @@
+ SELECT
+ 	LISTING_ID ,
+ 	LISTING_NAME ,
+-	CASE
+-		WHEN MINIMUM_NIGHTS = 0 THEN 1
+-		ELSE MINIMUM_NIGHTS
+-	END AS MINIMUM_NIGHTS ,
++	MINIMUM_NIGHTS ,
+ 	HOST_ID ,
+ 	ROOM_TYPE ,
+ 	REPLACE(PRICE_STR,'$','')::NUMERIC AS PRICE ,

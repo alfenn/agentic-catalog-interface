@@ -1,0 +1,17 @@
+--- a/models/source/src_hosts.sql
++++ b/models/source/src_hosts.sql
+@@ -7,7 +7,7 @@
+ 	)
+ }}
+ 
+-WITH RAW_HOSTS AS (
++WITH RAW_HOSTS_base AS (
+ 	SELECT *
+ 	FROM {{source('airbnb','hosts')}}
+ )
+@@ -19,4 +19,4 @@
+ 	CREATED_AT ,
+ 	UPDATED_AT 
+ FROM 
+-	RAW_HOSTS
++	RAW_HOSTS_base

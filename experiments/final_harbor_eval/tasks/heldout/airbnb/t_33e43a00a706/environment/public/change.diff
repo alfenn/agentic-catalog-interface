@@ -1,0 +1,67 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -377,7 +377,7 @@
+       "lifecycle": "active",
+       "name": "src_hosts",
+       "owner": "unknown",
+-      "replaced_by": null,
++      "replaced_by": "model.airbnb.stg_hosts",
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.airbnb.src_hosts"
+@@ -418,6 +418,30 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.airbnb.src_reviews"
++    },
++    {
++      "unique_id": "model.airbnb.stg_hosts",
++      "canonical": true,
++      "columns": {
++        "HOST_ID": {
++          "claims": {
++            "accepted_values": null,
++            "not_null": true,
++            "unique": true
++          },
++          "description": null
++        }
++      },
++      "description": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.",
++      "grain": [
++        "HOST_ID"
++      ],
++      "lifecycle": "active",
++      "name": "stg_hosts",
++      "owner": "unknown",
++      "replaced_by": null,
++      "replaces": "model.airbnb.src_hosts",
++      "type": "model"
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/source/stg_hosts.sql
+@@ -0,0 +1,22 @@
++{{
++	config(
++		materialized="table" ,
++		alias="stg_hosts" ,
++		schema="main" ,
++		unique_key="HOST_ID"
++	)
++}}
++
++WITH RAW_HOSTS AS (
++	SELECT *
++	FROM {{source('airbnb','hosts')}}
++)
++
++SELECT
++	ID AS HOST_ID ,
++	NAME AS HOST_NAME ,
++	IS_SUPERHOST ,
++	CREATED_AT ,
++	UPDATED_AT 
++FROM 
++	RAW_HOSTS
