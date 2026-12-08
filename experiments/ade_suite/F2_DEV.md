@@ -24,8 +24,8 @@ f2() {
 f2 plan
 # Only once Docker is assigned to the pilot:
 f2 deterministic
-# Only with operator approval and an independent upstream $2 cap:
-f2 steward --provider-cap-confirmed
+# Only with operator approval for the existing $200 OpenRouter key:
+f2 steward --use-verified-existing-key --host-dotenv "$PROJECT_DOTENV"
 f2 check
 ```
 
@@ -46,9 +46,12 @@ is $0.379068. This is a reserve estimate, not a measured Sol price or a
 whole-run limit. The pinned steward still checks its configured local
 preflight eligibility floor ($0.25 Luna, $5.00 Sol) without enabling any
 per-call abort. Admission, settlement, and unknown-spend stops use the shared
-$2 ledger instead. Because a settled run can cost more than its reservation,
-an independent provider-side budget is required; if it cannot be arranged,
-stop after the deterministic phase. `--provider-cap-confirmed` does not
-configure the provider and must not be used as an override.
+$2 ledger instead. The authorized key has a verified $200 provider limit.
+The runner reads its metadata over HTTPS from OpenRouter and admits no new dev
+attempt when observed key spend plus the dev headroom reaches $140, below the
+authorized $150 ceiling. It saves only numeric key-usage metadata. The $2
+shared dev ledger is not a provider-side cap: an admitted run can cost more
+than its reservation, in which case stop and report. A paid failure or unknown
+spend is not retried automatically.
 
 The report never declares full F2 passed: live Codex remains disabled.

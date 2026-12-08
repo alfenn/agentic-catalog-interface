@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 import tomllib
+from urllib.error import URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+from dotenv import dotenv_values
 
 from catalog_steward import grading, records
 from catalog_steward.ade.taskbank import GENERATOR_VERSION
@@ -22,6 +28,8 @@ DETERMINISTIC = ("oracle", "empty-plan", "nop", "ci-rules", "gx-only")
 PROJECTS = ("airbnb", "helixops_saas")
 DEV_CAP = 2
 RESERVES = {"openai/gpt-6-luna": .05, "openai/gpt-6.1-sol": .75}
+KEY_ADMISSION_STOP = 140
+KEY_METADATA_URL = "https://openrouter.ai/api/v1/key"
 
 
 def read(path: Path):
@@ -35,6 +43,30 @@ def write(path: Path, payload) -> None:
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def key_snapshot(key: str) -> dict:
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    try:
+        request = Request(KEY_METADATA_URL, headers={"Authorization": f"Bearer {key}"})
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=15) as response:
+            payload = response.read(64 * 1024 + 1)
+        require(len(payload) <= 64 * 1024, "oversized OpenRouter key metadata")
+        data = json.loads(payload)["data"]
+        fields = {name: data[name] for name in ("limit", "limit_remaining", "usage")}
+    except (URLError, OSError, ValueError, KeyError, TypeError):
+        raise ValueError("OpenRouter key metadata unavailable") from None
+    require(all(type(value) in (int, float) and math.isfinite(value) and value >= 0 for value in fields.values()),
+            "OpenRouter key is not a verifiably capped key")
+    require(fields["limit"] == 200 and data.get("limit_reset") is None,
+            "expected the authorized non-resetting $200 OpenRouter key")
+    require(fields["usage"] + DEV_CAP < KEY_ADMISSION_STOP and fields["limit_remaining"] >= DEV_CAP,
+            f"OpenRouter key admission blocked at ${KEY_ADMISSION_STOP} (including dev headroom)")
+    return {**fields, "admission_stop_usd": KEY_ADMISSION_STOP}
+
 
 
 def prepare(args) -> dict:
@@ -203,7 +235,7 @@ def check_arm(manifest, condition: str, directory: Path) -> list[dict]:
     return [rows[identity] for identity in sorted(rows)]
 
 
-def run_arm(manifest, condition, out, min_free_gib, *, budget=None, preflight_ceiling=None):
+def run_arm(manifest, condition, out, min_free_gib, *, budget=None, preflight_ceiling=None, provider_guard=None):
     paid = condition in manifest["steward_arms"]
     reserve = RESERVES[manifest["steward_arms"][condition]["model"]] if paid else None
     runner = launch.Launcher(
@@ -217,8 +249,15 @@ def run_arm(manifest, condition, out, min_free_gib, *, budget=None, preflight_ce
         inv = next(row for row in manifest["inventory"] if row["task_id"] == slot.task_id)
         require(records.input_hash(Path(slot.task_dir) / "environment") == inv["input_hash"],
                 f"{slot.name}: environment changed during F2")
+        if provider_guard is not None:
+            provider_guard()
         results[slot.name] = runner.run_slot(slot)
         launch.write_accounting(out, launch.accounting(slots, results))
+        write(out / "results.json", results)
+        if budget is not None:
+            require(results[slot.name][-1]["status"] not in {"missing_disk", "missing_budget", "infra_error", "provider_error"},
+                    f"{slot.name}: paid trial stopped or refused; inspect results before resuming")
+            check_budget(budget.path)
     write(out / "results.json", results)
     return check_arm(manifest, condition, out)
 
@@ -244,8 +283,10 @@ def main(argv=None):
     parser.add_argument("--verifier-files", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--min-free-gib", type=int, default=launch.DEFAULT_MIN_FREE_GIB)
-    parser.add_argument("--provider-cap-confirmed", action="store_true",
-                        help="confirm operator authorization and a separate upstream dev spend cap of at most $2")
+    parser.add_argument("--use-verified-existing-key", action="store_true",
+                        help="authorize the existing capped OpenRouter key; the $2 dev ledger is admission control")
+    parser.add_argument("--host-dotenv", type=Path,
+                        help="host-only project .env; only OPENROUTER_API_KEY is read into the launcher environment")
     args = parser.parse_args(argv)
     require(args.min_free_gib >= 1, "min-free-gib must be positive")
     manifest = prepare(args)
@@ -268,17 +309,37 @@ def main(argv=None):
         require(read(out / "manifest.json") == manifest, "sealed manifest changed since deterministic runs")
     result = {condition: check_arm(manifest, condition, out / condition) for condition in DETERMINISTIC}
     if args.phase == "steward":
-        require(args.provider_cap_confirmed, "paid F2 requires approval and an upstream $2 dev spend cap")
+        require(args.use_verified_existing_key and args.host_dotenv, "paid F2 requires authorized host-only key use")
         require(not (out / "dev-budget.sqlite").exists(), "refusing to duplicate a paid pilot")
+        key = dotenv_values(args.host_dotenv.resolve(), interpolate=False).get("OPENROUTER_API_KEY")
+        require(isinstance(key, str) and bool(key), "project .env does not contain an OpenRouter key")
+        snapshots = []
+
+        def provider_guard():
+            snapshot = key_snapshot(key)
+            snapshots.append(snapshot)
+            write(out / "provider-key-metadata.json", snapshots)
+
+        provider_guard()
         ledger = MatrixBudget(out / "dev-budget.sqlite", cap_usd=DEV_CAP)
         config = load_final_config()
-        for condition, spec in manifest["steward_arms"].items():
-            # The pinned child's preflight is an eligibility check, not the shared admission cap.
-            ceiling = config["budget"]["per_run_reserve_usd"][spec["model"]]
-            rows = run_arm(manifest, condition, out / condition, args.min_free_gib,
-                           budget=ledger, preflight_ceiling=ceiling)
-            write(out / condition / "receipt.json", rows)
-            check_budget(ledger.path)
+        original = os.environ.get("OPENROUTER_API_KEY")
+        original_retries = launch.MAX_RETRIES
+        os.environ["OPENROUTER_API_KEY"] = key
+        launch.MAX_RETRIES = 0
+        try:
+            for condition, spec in manifest["steward_arms"].items():
+                ceiling = config["budget"]["per_run_reserve_usd"][spec["model"]]
+                rows = run_arm(manifest, condition, out / condition, args.min_free_gib, budget=ledger,
+                               preflight_ceiling=ceiling, provider_guard=provider_guard)
+                write(out / condition / "receipt.json", rows)
+            provider_guard()
+        finally:
+            launch.MAX_RETRIES = original_retries
+            if original is None:
+                os.environ.pop("OPENROUTER_API_KEY", None)
+            else:
+                os.environ["OPENROUTER_API_KEY"] = original
     if args.phase in {"steward", "check"}:
         result.update({arm: check_arm(manifest, arm, out / arm) for arm in manifest["steward_arms"]})
     report = {"trials_by_arm": {name: len(rows) for name, rows in result.items()}, "codex": "disabled",
