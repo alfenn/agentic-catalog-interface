@@ -47,6 +47,13 @@ RUBRIC = (
     "- out_of_scope: a real observation, but outside the task scope or not a catalog-hygiene issue under the contract.\n"
     "Judge only from the exhibits; do not guess which system wrote a claim."
 )
+DESCRIPTION_RUBRIC = (
+    "\nFor an item with a replacement description exhibit, judge whether that exact text accurately "
+    "describes the asset according to the evidence. Use supported_in_scope_distinct for an accurate "
+    "replacement; use unsupported_spurious for one that is unsupported or contradicted. For a "
+    "description review without a replacement, judge the stated claim. Do not assess how it was submitted."
+)
+GRADING_LABELS = dict(zip(LABELS, ("supported", "duplicate", "mislabel", "unsupported", "out_of_scope"), strict=True))
 
 _CONDITION_WORDS = sorted(
     set(CONDITIONS)
@@ -71,6 +78,10 @@ _STYLE = (
     (re.compile(r"\s+"), " "),
 )
 _SYSTEM_WORDS = re.compile(r"\b(" + "|".join(re.escape(word) for word in _CONDITION_WORDS) + r")\b", re.IGNORECASE)
+_QUEUE_PROVENANCE = re.compile(
+    r"\b(?:update_catalog_field|propose_metadata_change|request_review|report_only|"
+    r"cache[ _-]?(?:hit|miss)|harbor[ _-]harness)\b", re.IGNORECASE,
+)
 
 
 class ReviewError(ValueError):
@@ -104,10 +115,14 @@ class Claim:
     claim: str
     exhibits: tuple[Exhibit, ...] = ()
     task_context: Mapping[str, Any] = field(default_factory=dict)
+    grading_claim_id: str | None = None
+    description_review: bool = False
+    replacement: str | None = None
 
     @property
-    def group_key(self) -> tuple[str, str, str, str]:
-        return (self.task_id, normalize_asset(self.asset), self.issue_type, self.field or "")
+    def group_key(self) -> tuple[str, ...]:
+        key = (self.task_id, normalize_asset(self.asset), self.issue_type, self.field or "")
+        return (*key, self.grading_claim_id) if self.grading_claim_id is not None else key
 
     @property
     def member(self) -> dict[str, Any]:
@@ -117,7 +132,34 @@ class Claim:
             "condition": self.condition,
             "replicate": self.replicate,
             "finding_index": self.finding_index,
+            **({"claim_id": self.grading_claim_id} if self.grading_claim_id is not None else {}),
         }
+
+
+def claim_from_grade(
+    item: Mapping[str, Any], *, run_id: str, condition: str, replicate: int, exhibits: Iterable[Exhibit],
+) -> Claim:
+    """Adapt a v3 queue item and independently resolved, provenance-free exhibits."""
+    description = "req_id" in item
+    value = item["action"].get("value") if description else None
+    if "applied_value" in item and (not isinstance(value, str) or item["applied_value"] != value):
+        raise ReviewError("applied description does not match the queued replacement")
+    refs = {cite["ref"] for cite in item["citations"] if cite["kind"] == "evidence_id" and cite.get("ref")}
+    refs.update((run_id, condition, item["task_id"], item["claim_id"]))
+    identities = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(ref) for ref in sorted(refs, key=lambda ref: (-len(ref), ref)))
+                            + r")(?!\w)", re.IGNORECASE)
+
+    def redact(text: str) -> str:
+        return _QUEUE_PROVENANCE.sub("[redacted]", identities.sub("[id]", text))
+
+    return Claim(
+        task_id=item["task_id"], run_id=run_id, condition=condition, replicate=replicate,
+        finding_index=item["finding_index"], asset=item["asset"], issue_type=item["issue_type"],
+        field=item["field"], claim=redact(item["claim"]),
+        exhibits=tuple(Exhibit(exhibit.kind, redact(exhibit.source), redact(exhibit.content)) for exhibit in exhibits),
+        grading_claim_id=item["claim_id"], description_review=description,
+        replacement=redact(value) if isinstance(value, str) else None,
+    )
 
 
 def normalize_asset(asset: str) -> str:
@@ -156,10 +198,10 @@ def scrub_exhibit(exhibit: Exhibit) -> Exhibit:
     return Exhibit(kind=exhibit.kind, source=_scrub_ids(exhibit.source), content=content)
 
 
-def pool_claims(claims: Iterable[Claim]) -> dict[tuple[str, str, str, str], list[Claim]]:
+def pool_claims(claims: Iterable[Claim]) -> dict[tuple[str, ...], list[Claim]]:
     """Group claims from all conditions and replicates by task and semantic claim."""
 
-    groups: dict[tuple[str, str, str, str], list[Claim]] = defaultdict(list)
+    groups: dict[tuple[str, ...], list[Claim]] = defaultdict(list)
     for claim in claims:
         groups[claim.group_key].append(claim)
     return dict(groups)
@@ -170,7 +212,7 @@ def _task_aliases(task_ids: Iterable[str], seed: int) -> dict[str, str]:
     return {task_id: f"task {index + 1:02d}" for index, task_id in enumerate(ranked)}
 
 
-def _neutral_item(alias: str, key: tuple[str, str, str, str], members: Sequence[Claim]) -> dict[str, Any]:
+def _neutral_item(alias: str, key: tuple[str, ...], members: Sequence[Claim]) -> dict[str, Any]:
     claims = sorted({scrub(member.claim, limit=CLAIM_LIMIT) for member in members}, key=sha256_of)
     exhibits: dict[str, Exhibit] = {}
     for member in members:
@@ -178,7 +220,9 @@ def _neutral_item(alias: str, key: tuple[str, str, str, str], members: Sequence[
             clean = scrub_exhibit(exhibit)
             exhibits.setdefault(sha256_of(clean.to_dict()), clean)
     ordered = sorted(exhibits.values(), key=lambda item: (item.kind != "file", item.source, sha256_of(item.content)))
-    _, asset, issue_type, field_name = key
+    _, asset, issue_type, field_name = key[:4]
+    descriptions = sorted({_scrub_ids(member.replacement) for member in members if member.replacement is not None})
+    ordered.extend(Exhibit("replacement_description", "description", value) for value in descriptions)
     return {
         "task": alias,
         "asset": asset,
@@ -186,6 +230,7 @@ def _neutral_item(alias: str, key: tuple[str, str, str, str], members: Sequence[
         "field": field_name or None,
         "claims": claims,
         "exhibits": [exhibit.to_dict() for exhibit in ordered],
+        **({"description_review": True} if any(member.description_review for member in members) else {}),
     }
 
 
@@ -234,7 +279,7 @@ def build_packet(claims: Iterable[Claim], *, seed: int = SELECTION_SEED, name: s
         "name": name,
         "seed": seed,
         "labels": list(LABELS),
-        "rubric": RUBRIC,
+        "rubric": RUBRIC + (DESCRIPTION_RUBRIC if any(item.get("description_review") for item in items) else ""),
         "task_context": dict(sorted(task_context.items())),
         "items": items,
         "double_coding_sample": double_coding_sample([item["item_id"] for item in items], seed),
@@ -259,7 +304,7 @@ def write_packet(review: ReviewPacket, packet_dir: Path, sealed_dir: Path) -> di
     sealed_dir.mkdir(parents=True, exist_ok=True)
     packet_text = json.dumps(review.packet, indent=2, ensure_ascii=False) + "\n"
     (packet_dir / "packet.json").write_text(packet_text, encoding="utf-8")
-    (packet_dir / "rubric.md").write_text(RUBRIC + "\n", encoding="utf-8")
+    (packet_dir / "rubric.md").write_text(review.packet["rubric"] + "\n", encoding="utf-8")
     (sealed_dir / "reverse_map.json").write_text(json.dumps(review.reverse_map, indent=2) + "\n", encoding="utf-8")
     return {
         "packet_sha256": review.packet_sha256,
@@ -336,6 +381,20 @@ def propagate(reverse_map: Mapping[str, Any], final_labels: Mapping[str, str]) -
                 {"finding_index": member["finding_index"], "item_id": item_id, "label": final_labels[item_id]}
             )
     return {run: sorted(labels, key=lambda label: label["finding_index"]) for run, labels in per_run.items()}
+
+
+def grading_adjudications(reverse_map: Mapping[str, Any], final_labels: Mapping[str, str]) -> dict[str, str]:
+    """Produce the sealed claim_id -> label JSON consumed by grading --adjudications."""
+    items = reverse_map["items"]
+    validate_labels(final_labels, items)
+    result: dict[str, str] = {}
+    for item_id, entry in items.items():
+        label = GRADING_LABELS[final_labels[item_id]]
+        for member in entry["members"]:
+            cid = member.get("claim_id")
+            if cid is not None and result.setdefault(cid, label) != label:
+                raise ReviewError(f"conflicting decisions for grading claim {cid}")
+    return result
 
 
 def adjudicate_run(run: Mapping[str, Any], labels: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -536,7 +595,11 @@ def main(argv: list[str] | None = None) -> int:
                 if line.strip():
                     row = json.loads(line)
                     row["exhibits"] = tuple(Exhibit(**exhibit) for exhibit in row.get("exhibits", []))
-                    claims.append(Claim(**row))
+                    if "queue_item" in row:
+                        item = row.pop("queue_item")
+                        claims.append(claim_from_grade(item, **row))
+                    else:
+                        claims.append(Claim(**row))
         review = build_packet(claims, seed=args.seed, name=name)
         hashes = write_packet(review, args.out, args.sealed)
         summary = {"items": len(review.packet["items"]), "claims": len(claims),
@@ -556,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
         "labels": final,
         "per_run": propagate(reverse_map, final),
     }
+    if decisions := grading_adjudications(reverse_map, final):
+        payload["grading_adjudications"] = decisions
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"labels_sha256": payload["labels_sha256"], "runs": len(payload["per_run"])}))

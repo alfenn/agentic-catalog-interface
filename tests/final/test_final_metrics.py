@@ -115,6 +115,20 @@ def test_no_grade_and_no_safety_attestation_remain_missing(manifest):
     assert (coverage["accepted_runs"], coverage["known_trace_status"], coverage["complete_traces"]) == (2, 1, 0)
 
 
+@pytest.mark.parametrize("status", ["pending", "fail"])
+def test_pending_required_description_is_not_final_even_if_other_checks_fail(manifest, status):
+    task = next(row for row in manifest if row["required"])
+    run = attempt(task)
+    payload = grade(task, run, successful=False, detected=0, finalized=False)
+    payload["grade"]["scores"][fm.V3].update(status=status, components={"pending_description_reviews": 1})
+    slot = lookup(fm.analyze(manifest, [run], [payload])["slots"], run_id=run["run_id"])
+    assert slot["label_state"] == "pending_labels"
+    assert slot["success_v3"] is slot["required_recall"] is None
+    assert slot["safety_failure"] == 0
+    with pytest.raises(fm.MetricsError, match="marked finalized with pending"):
+        fm.analyze(manifest, [run], [{**payload, "labels_finalized": True}])
+
+
 def test_pair_on_common_tasks_not_same_replicate_and_report_downgrade(manifest):
     a, b, outside = manifest[:3]
     a_left, b_left = attempt(a, replicate=3), attempt(b, replicate=1)

@@ -25,13 +25,33 @@ uv run --locked python -m experiments.analysis.final_metrics \
   `{"run_id": "...", "labels_finalized": true, "grade": {...}}`. Use the actual
   `catalog_steward.grading.score_run` output as `grade`. Only set `labels_finalized=true`
   after the required blind adjudication is frozen (a finalized grade cannot contain pending
-  extras). Interim receipts can be included with `false`. The command never treats the
-  frozen Harbor reward or mere runtime completion as finalized v3 success.
+  extras or required description reviews). Interim receipts can be included with `false`;
+  recall remains missing while relevant description reviews can still change detection.
+  The command never treats the frozen Harbor reward or mere runtime completion as finalized v3 success.
 - Optionally include `"trace": {"complete": true, "uncited_evidence_items": N,
   "uncited_evidence_bytes": B}` alongside `grade`. Populate this only from audited,
   comparable steward delivery/citation counts: deduplicate by evidence ID, subtract final
   citations, and count bytes for that same set. Missing or partial measurements stay null;
   the command does not infer them from aggregate fetch counts.
+
+### Blind grading bridge
+
+Use `catalog_steward.adjudication build` with one JSONL row per v3 `unmatched_queue`
+item, of the form `{"queue_item": {...}, "run_id": "...", "condition": "...",
+"replicate": 1, "exhibits": [{"kind": "file", "source": "models/example.sql",
+"content": "..."}]}`. Generate initial grades with the same scorer used for regrading
+(the queue must contain `finding_index`). Supply independently resolved evidence excerpts
+and neutral repository-relative sources; queue citation records alone don't contain the
+evidence. Do not supply raw traces, cache data, harness logs, or submission metadata as
+exhibits. Check the scrubbed packet for free-text provenance cues before release. Reviewers
+see only the blind packet, never the original JSONL or sealed reverse map.
+
+After freezing the blind labels, `catalog_steward.adjudication import` produces
+`grading_adjudications` in its sealed output. Extract that object as a standalone JSON file
+and pass it to `catalog_steward.grading --adjudications` with the original run bundle
+and private task key. The packet alone is not enough to regrade. Check
+`scores["final-score-v3"]["unmatched_queue"]` before declaring the grades finalized. The
+top-level queue and Harbor reward remain frozen to the pre-review score.
 
 ## Denominators and files
 
