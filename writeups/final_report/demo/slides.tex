@@ -215,7 +215,7 @@
   \textbf{CI lint} = change-review mode on a pull request; the required check blocks bad merges (above).
   \column{0.48\textwidth}\raggedright\footnotesize
   \textbf{Background cleanup} = remediation mode.\\
-  Eager-luna: \$0.0028/run, median 66 s.
+  Eager-luna: \$0.0026/run, median 63 s (24 tasks).
   \end{columns}
   \vspace{0.4em}
 
@@ -239,26 +239,33 @@
   \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
 \end{frame}
 
-\begin{frame}{Same model, stronger harness: 7/10 vs.\ 3/10}
+\begin{frame}{Why it wins: findings that verify}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig0_mechanism.png}
+
+  {\footnotesize Both arms \emph{detect} required issues at similar rates; Codex's citations often fail the grader's evidence check (33/55 and 13/26 resolve) while all steward citations resolve. Caveat: the grader's evidence check matches what the steward's validator enforces by construction. Provisional, descriptive.}
+\end{frame}
+
+\begin{frame}{24 tasks: weak model + harness beats Codex}
   \centering\footnotesize
-  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
     \toprule
-    Arm & pass, 5-task draft & pass, 10 tasks & invalid finals & mean cost / run & mean steward calls \\
+    Arm & pass, 24 tasks & (stage 0 + 1) & invalid finals & mean cost / run & median wall (s) \\
     \midrule
-    steward-eager-luna & 3/5 & 7/10 & 0 & \$0.0028 & 1.7 \\
-    steward-selective-luna & 2/5 & 4/10 & 1 & \$0.0020 & 6.9 \\
-    steward-toolsonly-luna & 1/5 & 1/10 & 2 & \$0.0019 & 9.2 \\
-    steward-selective-sol & 3/5 & 6/10 & 0 & \$0.0601 & 17.6 \\
-    codex-luna & 1/5 & 3/10 & 0 & \$0.0038 & -- \\
-    codex-sol & 2/5 & 3/10 & 0 & \$0.0937 & -- \\
-    ci-rules (no model) & 3/5 & 5/10 & -- & \$0 & -- \\
-    gx-only (no model) & 1/5 & 2/10 & -- & \$0 & -- \\
+    steward-selective-sol & 18/24 & 6 + 12 & 0 & \$0.0528 & 76 \\
+    steward-eager-luna & 16/24 & 7 + 9 & 1 & \$0.0026 & 63 \\
+    steward-selective-luna & 10/24 & 4 + 6 & 4 & \$0.0018 & 62 \\
+    steward-toolsonly-luna & 9/24 & 1 + 8 & 4 & \$0.0022 & 72 \\
+    codex-sol & 9/24 & 3 + 6 & 0 & \$0.0956 & 103 \\
+    codex-luna & 6/24 & 3 + 3 & 0 & \$0.0037 & 73 \\
+    ci-rules (no model) & 10/24 & 5 + 5 & -- & \$0 & 38 \\
+    gx-only (no model) & 5/24 & 2 + 3 & -- & \$0 & 43 \\
     \bottomrule
   \end{tabular}}
-  \vspace{0.6em}
+  \vspace{0.5em}
 
   \begin{keybox}\raggedright\footnotesize
-  \textbf{First look, provisional.} Pass = v3 reward 1, extras pending (score 0), pre-adjudication and pre-regrade. n=10, one run each: nothing significant; no per-family claims. Matched model (\texttt{luna}): eager steward 7/10 vs.\ Codex 3/10; Codex on the stronger \texttt{sol} also 3/10, at about 33$\times$ the cost. But \texttt{ci-rules} (rules only, \$0) passes 5/10, so the claim is the margin over rules. Dev pilot (8 tasks, not held-out): eager-luna 2/8 vs selective-luna 6/8, so the ordering reversed. Codex ran unconfined on the runner (protocol deviation). [\todo{52-task matrix}]
+  \textbf{Provisional:} reward 1 with extras pending, pre-adjudication/regrade; 1 run per arm, no significance. Eager-luna 16 vs.\ codex-luna 6 (same model) and codex-sol 9, at about 37$\times$ lower cost. Selective-sol is top. \texttt{ci-rules} (\$0) passes 10: claim the margin over rules. Eager vs.\ selective flipped from the dev pilot (2/8 vs.\ 6/8). [\todo{52-task matrix}]
   \end{keybox}
 \end{frame}
 
@@ -276,15 +283,15 @@
   \end{tabular}
   \end{tbd}
   \vspace{0.6em}
-  {\small\textbf{Not evaluated at 10 tasks}: no selectivity decision yet; the first look (eager 7/10 vs.\ selective 4/10) points the other way.\par}
+  {\small\textbf{Not evaluated at 24 tasks}: no selectivity decision yet; stage 0+1 (eager 16/24 vs.\ selective-luna 10/24) points the other way.\par}
   {\small Also: selective vs.\ Codex at both model strengths (v3 success); per-project, mode and family breakdowns; two matched case walkthroughs \todo{choose cases}.}
 \end{frame}
 
 \setpart{Next}
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
-    \item \textbf{Thesis, provisionally supported:} a weak model (\texttt{gpt-6-luna}) in a strong harness (eager steward) is strong \emph{relative to Codex} at the same and a stronger model, and cheap enough for CI. \textbf{Contingent} on stages 1--2 (24 and 52 tasks) keeping the ordering; n=10, one replicate, pre-adjudication, pre-regrade.
-    \item \textbf{Done:} first look at 10 of 52 tasks (all arms complete, 120 trials replayed offline with 0 mismatches, \$0.667 spent). \textbf{Pending:} verifier regrade, adjudication, the remaining 42 tasks \todo{coverage as completed over planned}.
+    \item \textbf{Thesis, provisionally supported on 24 tasks:} a weak model (\texttt{gpt-6-luna}) in a strong harness beats Codex at the same and a stronger model, because the harness makes findings \emph{verifiable} (evidence IDs plus a validator), not because it detects more. \textbf{Contingent} on stage 2 (52 tasks) keeping the ordering; one replicate, pre-adjudication, pre-regrade.
+    \item \textbf{Done:} 24 of 52 tasks (all arms complete; stage 0 replayed 120 trials and stage 1 112, 0 mismatches; ledger \$0.667 + \$2.16). \textbf{Pending:} verifier regrade, adjudication, the remaining 28 tasks \todo{coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
