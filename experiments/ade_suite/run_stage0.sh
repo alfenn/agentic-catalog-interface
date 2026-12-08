@@ -1,17 +1,19 @@
 #!/bin/bash
-# Stage 0 launch (10 held-out tasks, 8 arms, replicate 1). Run only after C4 is accepted and the coordinator authorizes.
+# Staged held-out launch (8 arms, replicate 1) over TASK_LIST: heldout_smoke1.json first, then heldout_first5.json. Run only after C4 is accepted and the coordinator authorizes.
 # Required env: PKG (corrected package dir), PF (dir holding <arm>/preflight.json for the six paid arms),
 #   KEY_SPEND_USD (current provider-reported cumulative key use), OUT (fresh output dir), OPENROUTER_API_KEY.
+#   TASK_LIST (path to the task-list JSON; slots per arm are counted from it).
 # Optional: CONC (default 2), WITH_CODEX=1 (adds codex arms; needs --codex-relay and coordinator authorization).
 set -euo pipefail
-: "${PKG:?}" "${PF:?}" "${KEY_SPEND_USD:?}" "${OUT:?}"
+: "${TASK_LIST:?}" "${PKG:?}" "${PF:?}" "${KEY_SPEND_USD:?}" "${OUT:?}"
 R=${R:-$HOME/.capy/work/b5/f2-runtime-652a51f}; CONC=${CONC:-2}
-LIST=experiments/ade_suite/taskbank/heldout_first10.json
+LIST=$TASK_LIST
+SLOTS=$(python3 -c "import json,sys;print(sum(map(len,json.load(open(sys.argv[1]))['tasks'].values())))" "$LIST")
 export PYTHONPATH="$R/src"; PY=${PY:-.venv/bin/python}
 [ ! -e "$OUT" ] || { echo "$OUT exists"; exit 1; }; mkdir -p "$OUT"
 PAID=(steward-eager-luna steward-toolsonly-luna steward-selective-luna steward-selective-sol codex-luna codex-sol)
 args=(); for a in "${PAID[@]}"; do args+=(--preflight "$a=$PF/$a/preflight.json"); done
-$PY -m catalog_steward.matrix_budget --slots-per-arm 10 --key-spend-usd "$KEY_SPEND_USD" "${args[@]}" > "$OUT/projection.json"
+$PY -m catalog_steward.matrix_budget --slots-per-arm "$SLOTS" --key-spend-usd "$KEY_SPEND_USD" "${args[@]}" > "$OUT/projection.json"
 $PY - "$OUT/projection.json" <<'PYEOF'
 import json,sys; p=json.load(open(sys.argv[1])); assert p.get("allowed") is True, "projection denied"
 PYEOF
