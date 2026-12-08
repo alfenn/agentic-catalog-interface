@@ -172,7 +172,7 @@
   Codex CLI: task materials + shell, explicit citations.\\
   Luna arms: GPT-6 Luna/low; Sol arms: GPT-6.1 Sol/medium.\\
   CI rules: catalog checks; GX: declared data expectations; neither uses a model.}\\[0.4em]
-  6 model arms $\times$ 104 tasks, one replicate each $=$ \textbf{624} model trials, plus 208 deterministic executions: \textbf{832 accepted slots}. Full-study aggregation pending.
+  6 model arms $\times$ 104 tasks, one replicate each $=$ \textbf{624} model trials, plus 208 deterministic executions: \textbf{832 accepted slots}. Provisional full-study results follow.
   \end{columns}
   \vspace{0.4em}
   \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
@@ -231,6 +231,29 @@
   {\scriptsize \textbf{Historical pre-fix snapshot.} Sol detection 18 vs.\ 17, evidence-kind check 20 vs.\ 7 (20 seeded tasks); checks are not task passes. Codex receives citation rules up front; steward gets stable IDs and a validator. In \texttt{t\_8af6dc1f77b0} both found the issue; Codex's quote and command did not resolve and the diff was uncited. Grader and validator share the contract. \textbf{Citation-only sensitivity, corrected strict $\rightarrow$ alternative:} Codex Luna 6/24 $\rightarrow$ 6/24; Sol 9/24 $\rightarrow$ 10/24. Not official scores; masked review has limitations.}
 \end{frame}
 
+\begin{frame}{Full 104 tasks: passes (provisional)}
+  \centering\footnotesize
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Arm & passes / 104 & invalid finals & 1--24 & 25--52 & 53--78 & 79--104 \\
+    \midrule
+    steward-selective-sol & \textbf{78} & 1 & 19 & 20 & 18 & 21 \\
+    steward-selective-luna & 52 & 9 & 10 & 14 & 12 & 16 \\
+    steward-eager-luna & 51 & 6 & 16 & 13 & 12 & 10 \\
+    codex-sol & 44 & 0 & 9 & 15 & 8 & 12 \\
+    ci-rules (no model) & 39 & 0 & 10 & 10 & 8 & 11 \\
+    steward-toolsonly-luna & 37 & 16 & 10 & 9 & 8 & 10 \\
+    codex-luna & 30 & 0 & 6 & 9 & 6 & 9 \\
+    gx-only (no model) & 29 & 0 & 5 & 9 & 6 & 9 \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{0.4em}
+
+  \begin{keybox}\raggedright\scriptsize
+  \textbf{Provisional, 1 replicate, 832 slots; adjudication pending} (pending extras score 0). Selective-Sol leads; Luna steward arms beat both Codex arms; tools-only's 16 invalid finals show the harness matters. Tasks 1--24: corrected-verifier regrade (2 rewards 0$\to$1, \texttt{t\_b669ba690b34}); fingerprint exceptions apply; telemetry differs by arm. No selectivity decision.
+  \end{keybox}
+\end{frame}
+
 \begin{frame}{Historical 24-task pre-fix snapshot: cost versus passes}
   \centering\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/cost_passes_slide.png}
 
@@ -258,7 +281,7 @@
 \setpart{Next}
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
-    \item \textbf{Full study:} 104 tasks, 832 accepted slots, one replicate per arm and task. Corrected aggregation and blind adjudication are pending: \todo{full-study scores}.
+    \item \textbf{Full study:} 104 tasks, 832 accepted slots, one replicate. Provisional passes: selective-Sol 78, selective-Luna 52, eager-Luna 51, Codex Sol 44, Codex Luna 30. Blind adjudication and the selectivity decision are pending.
     \item \textbf{Verification:} first 24 tasks fingerprint-linked and regraded; subsequent waves of 28, 26 and 26 ran on the corrected verifier and passed offline parity.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
