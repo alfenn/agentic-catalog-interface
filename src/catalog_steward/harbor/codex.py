@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -32,6 +33,10 @@ CACHE = Path.home() / ".cache/catalog-steward/ade" / f"codex-{CODEX_VERSION}"
 CODEX_PACKAGE_DIR = CACHE / "package"
 CONTAINER_PACKAGE = PurePosixPath("/opt/codex")
 CONTAINER_CODEX = CONTAINER_PACKAGE / "bin/codex"
+CONTAINER_SECURITY_OPT = ("seccomp=unconfined", "apparmor=unconfined")
+"""Docker Desktop (the laptop) runs containers seccomp-unconfined with no AppArmor; a Linux Engine's defaults block
+bwrap's namespace and mount calls. Codex trials get the laptop's effective confinement, nothing more: no privileged,
+no cap_add, same sandbox mode, same internal network."""
 CODEX_HOME = PurePosixPath("/home/agent/.codex-harbor")
 RUN_DIR = PurePosixPath("/home/agent/.codex-harbor-run")
 PROXY_IMAGE = "catalog-steward-b5/egress-proxy:2"
@@ -203,6 +208,43 @@ def parse_events(text: str) -> tuple[list[dict[str, Any]], int]:
     return events, malformed
 
 
+SANDBOX_ERROR = re.compile(r"bwrap: (No permissions to create a new namespace|Creating new namespace failed|setting up uid map)")
+
+
+class CodexSandboxUnavailable(RuntimeError):
+    """The Codex bwrap sandbox could not start, so no command ran: an infrastructure failure, never a score."""
+
+
+def sandbox_failures(events: list[dict[str, Any]]) -> int:
+    return sum(
+        1 for event in events
+        if event.get("type") == "item.completed" and (event.get("item") or {}).get("type") == "command_execution"
+        and SANDBOX_ERROR.search(str((event["item"]).get("aggregated_output") or ""))
+    )
+
+
+TRANSPORT_ERROR = re.compile(
+    r"stream disconnected|stream closed before response\.completed|connection (reset|closed|refused)|error sending request|"
+    r"timed out|incomplete chunked|broken pipe", re.I)
+
+
+TRANSPORT_MARKER = "model stream failed in transit"
+
+
+class CodexTransportError(RuntimeError):
+    """The model stream broke between the CLI and the relay: infrastructure, retried by the launcher."""
+
+
+def transport_failures(events: list[dict[str, Any]]) -> list[str]:
+    messages = []
+    for event in events:
+        if event.get("type") == "turn.failed":
+            message = str((event.get("error") or {}).get("message") or "")
+            if TRANSPORT_ERROR.search(message):
+                messages.append(message)
+    return messages
+
+
 def token_usage(events: list[dict[str, Any]]) -> dict[str, int]:
     usage = {"turns": 0, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0, "reasoning_output_tokens": 0}
     for event in events:
@@ -287,6 +329,7 @@ def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow:
                 "networks": ["codex_internal"],
                 "volumes": [f"{package_dir}:{CONTAINER_PACKAGE}:ro"],
                 "depends_on": ["egress"],
+                "security_opt": list(CONTAINER_SECURITY_OPT),
             },
             "egress": {"image": PROXY_IMAGE, "command": command, "networks": ["codex_internal", "codex_external"],
                        **({"extra_hosts": [f"{HOST_GATEWAY}:host-gateway"]} if relay_port is not None else {})},

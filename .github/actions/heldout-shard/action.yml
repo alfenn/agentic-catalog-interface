@@ -1,0 +1,100 @@
+name: heldout-shard
+description: Run one shard of the held-out matrix (setup, Codex preflight, launcher, secret scan, artifact upload)
+inputs:
+  artifact:
+    required: true
+  shard:
+    required: true
+  shards:
+    required: true
+  cap-divisor:
+    required: true
+  work:
+    required: true
+  task-list:
+    required: true
+  canary-list:
+    default: ""
+  package:
+    required: true
+  arms:
+    required: true
+  replicates:
+    required: true
+  concurrency:
+    required: true
+  has-model:
+    required: true
+  budget-projection:
+    default: ""
+  openrouter-api-key:
+    default: ""
+  github-token:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/heldout-setup
+      with:
+        images: "true"
+        codex: ${{ contains(inputs.work, 'codex-') }}
+        github-token: ${{ inputs.github-token }}
+    - name: Allow unprivileged user namespaces (Codex's bwrap sandbox needs them; its sandbox stays on)
+      if: contains(inputs.work, 'codex-')
+      shell: bash
+      run: |
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+        if sysctl -n kernel.unprivileged_userns_clone >/dev/null 2>&1; then sudo sysctl -w kernel.unprivileged_userns_clone=1; fi
+        sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone kernel.max_user_namespaces 2>&1 || true
+    - name: Codex runs, and its bwrap sandbox runs commands, inside the project image
+      if: contains(inputs.work, 'codex-')
+      shell: bash
+      run: experiments/ade_suite/gha/check_codex.sh catalog-steward-ade/airbnb:1-arm64-02b5032b2f07
+    - name: Launch (model-free arms)
+      if: inputs.has-model != 'true'
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+        SHARDS: ${{ inputs.shards }}
+        CAP_DIVISOR: ${{ inputs.cap-divisor }}
+        WORK: ${{ inputs.work }}
+        TASK_LIST: ${{ inputs.task-list }}
+        CANARY_LIST: ${{ inputs.canary-list }}
+        PACKAGE: ${{ inputs.package }}
+        REPLICATES: ${{ inputs.replicates }}
+        CONCURRENCY: ${{ inputs.concurrency }}
+        OUT: ${{ runner.temp }}/shard
+      run: experiments/ade_suite/gha/run_shard.sh
+    - name: Launch (with model arms; the key lives only in this host process)
+      if: inputs.has-model == 'true'
+      shell: bash
+      env:
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
+        SHARD: ${{ inputs.shard }}
+        SHARDS: ${{ inputs.shards }}
+        CAP_DIVISOR: ${{ inputs.cap-divisor }}
+        WORK: ${{ inputs.work }}
+        TASK_LIST: ${{ inputs.task-list }}
+        CANARY_LIST: ${{ inputs.canary-list }}
+        PACKAGE: ${{ inputs.package }}
+        REPLICATES: ${{ inputs.replicates }}
+        CONCURRENCY: ${{ inputs.concurrency }}
+        BUDGET_PROJECTION: ${{ inputs.budget-projection }}
+        OUT: ${{ runner.temp }}/shard
+      run: |
+        echo "::add-mask::$OPENROUTER_API_KEY"
+        experiments/ade_suite/gha/run_shard.sh
+    - name: Secret scan before upload
+      if: always()
+      shell: bash
+      env:
+        SCAN_KEY: ${{ inputs.openrouter-api-key }}
+      run: |
+        experiments/ade_suite/gha/scan_secrets.sh "$RUNNER_TEMP/shard" || { rm -rf "$RUNNER_TEMP/shard"; exit 1; }
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/shard
+        if-no-files-found: error
+        include-hidden-files: true

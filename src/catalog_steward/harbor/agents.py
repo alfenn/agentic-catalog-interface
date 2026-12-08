@@ -729,14 +729,22 @@ class CodexAgent(HarnessAgent):
                     decision=attempt["decision"], outcome=attempt["outcome"], path=attempt["path"], reason=attempt["reason"],
                     stage="observed",
                 )
+        sandbox_failed = codex.sandbox_failures(parsed)
         usage = codex.token_usage(parsed)
-        self.harness.update(exit_code=exit_code, agent_seconds=seconds, usage=usage, malformed_event_lines=malformed,
+        self.harness.update(sandbox_failures=sandbox_failed, exit_code=exit_code, agent_seconds=seconds, usage=usage, malformed_event_lines=malformed,
                             events=len(parsed))
         if self._context is not None:
             self._context.n_input_tokens = usage["input_tokens"]
             self._context.n_cache_tokens = usage["cached_input_tokens"]
             self._context.n_output_tokens = usage["output_tokens"]
             self._context.metadata = {"condition": self.condition, "codex_turns": usage["turns"]}
+        transport = codex.transport_failures(parsed)
+        if transport:
+            raise codex.CodexTransportError(f"{codex.TRANSPORT_MARKER}: {transport[0]}")
+        if sandbox_failed:
+            raise codex.CodexSandboxUnavailable(
+                f"{sandbox_failed} command(s) failed because the Codex bwrap sandbox could not create a namespace"
+            )
         stderr_text = (out / "codex_stderr.txt").read_text(encoding="utf-8", errors="replace") if (out / "codex_stderr.txt").is_file() else ""
         refused = codex.escalations(parsed, stderr_text)
         (self.trusted_dir / "codex_escalations.json").write_text(json.dumps(refused, indent=1) + "\n", encoding="utf-8")

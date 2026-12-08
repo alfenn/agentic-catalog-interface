@@ -459,6 +459,23 @@ class TurnLedger:
                 self.budget.settle(self._held, 0)
             self._held = None
 
+    def reconcile_unknown_at_reserve(self) -> int:
+        """Settle this attempt's unknown-cost turns at their padded per-turn reservation (an upper bound).
+
+        Used only when the attempt is infrastructure-failed and about to be retried: an unknown turn would
+        otherwise block every later reservation. Returns the number of turns settled; never lowers the ledger.
+        """
+        with self._lock:
+            unknown = [r for r in self.receipts if r["cost_usd"] is None and r["settled"]]
+            if not unknown or self.budget is None:
+                return 0
+            known = sum(Decimal(str(r["cost_usd"])) for r in self.receipts if r["cost_usd"] is not None)
+            total = known + Decimal(str(self.amount)) * len(unknown)
+            self.budget.reconcile(self.attempt_id, float(total))
+            for receipt in unknown:
+                receipt["cost_usd"] = float(Decimal(str(self.amount)))
+            return len(unknown)
+
     @property
     def total_usd(self) -> float | None:
         costs = [receipt["cost_usd"] for receipt in self.receipts]

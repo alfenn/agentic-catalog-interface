@@ -21,6 +21,9 @@ from typing import Any
 from catalog_steward import records
 from catalog_steward.harbor import launch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import health  # noqa: E402
+
 MICROS = 1_000_000
 
 
@@ -33,23 +36,25 @@ def plan_digest(slots: list[launch.Slot]) -> str:
     return hashlib.sha256(rows.encode()).hexdigest()
 
 
-def expand(datasets: list[Path], arms: list[str], task_list: Path, replicates: int, seed: int) -> list[launch.Slot]:
-    only = launch.load_task_list(task_list)
-    slots: list[launch.Slot] = []
-    for arm in arms:
-        slots += launch.plan_slots(datasets, arm, replicates, seed, only)
-    return slots
+def arm_slots(datasets: list[Path], arm: str, task_list: Path, exclude: Path | None, replicates: int, seed: int) -> list[launch.Slot]:
+    return launch.plan_slots(datasets, arm, replicates, seed, launch.selected_tasks(task_list, exclude))
 
 
-def build_plan(datasets: list[Path], arms: list[str], task_list: Path, shards: int, replicates: int, seed: int) -> dict[str, Any]:
+def build_plan(datasets: list[Path], arms: list[str], task_list: Path, shards: int, replicates: int, seed: int,
+               canary_list: Path | None = None, canary_shards: int = 5, cap_divisor: int | None = None) -> dict[str, Any]:
     unknown = [arm for arm in arms if arm not in records.CONDITIONS]
     if unknown or len(set(arms)) != len(arms) or not arms:
         raise ValueError(f"bad arms {arms}: unknown {unknown}")
-    if shards < 1:
+    if shards < 1 or canary_shards < 1:
         raise ValueError("shards must be positive")
-    per_arm = {arm: launch.plan_slots(datasets, arm, replicates, seed, launch.load_task_list(task_list)) for arm in arms}
+    canary_arms = [arm for arm in arms if arm.startswith("codex-")] if canary_list else []
+    if canary_arms and not launch.load_task_list(canary_list) <= launch.load_task_list(task_list):
+        raise ValueError("the canary task list must be nested in the task list")
+    divisor = cap_divisor or shards + (canary_shards if canary_arms else 0)
+    exclude = {arm: canary_list for arm in canary_arms}
+    per_arm = {arm: arm_slots(datasets, arm, task_list, exclude.get(arm), replicates, seed) for arm in arms}
     slots = [slot for arm in arms for slot in per_arm[arm]]
-    again = expand(list(reversed(datasets)), arms, task_list, replicates, seed)
+    again = [slot for arm in arms for slot in arm_slots(list(reversed(datasets)), arm, task_list, exclude.get(arm), replicates, seed)]
     if plan_digest(again) != plan_digest(slots):
         raise ValueError("slot plan is not reproducible from the same inputs")
     offsets, running = {}, 0
@@ -62,28 +67,41 @@ def build_plan(datasets: list[Path], arms: list[str], task_list: Path, shards: i
         for arm in arms:
             count = len(launch.shard_slots(per_arm[arm], f"{index}/{shards}", offsets[arm]))
             if count:
-                work.append({"arm": arm, "offset": offsets[arm], "slots": count})
+                work.append({"arm": arm, "offset": offsets[arm], "slots": count, "exclude": arm in exclude})
         if work:
-            include.append({"shard": index, "shards": shards, "work": work, "slots": sum(w["slots"] for w in work)})
+            include.append({"shard": index, "shards": shards, "cap_divisor": divisor, "work": work,
+                            "slots": sum(w["slots"] for w in work)})
+    canary = None
+    if canary_arms:
+        canary = build_plan(datasets, canary_arms, canary_list, canary_shards, replicates, seed, cap_divisor=divisor)
     return {
         "digest": plan_digest(slots),
         "total_slots": len(slots),
         "arms": arms,
         "shards": shards,
+        "cap_divisor": divisor,
         "replicates": replicates,
         "seed": seed,
         "include": include,
         "slots": [dict(zip(("condition", "replicate", "order", "project", "task_id", "mode"), slot_key(slot))) for slot in slots],
+        "canary": canary,
     }
+
+
+def matrix_json(include: list[dict[str, Any]]) -> str:
+    return json.dumps({"include": [{**{k: v for k, v in item.items() if k != "work"}, "work": json.dumps(item["work"])}
+                                   for item in include]}, separators=(",", ":"))
 
 
 def plan_main(args: argparse.Namespace) -> int:
     plan = build_plan([Path(d) for d in args.dataset], args.arms.split(","), Path(args.task_list), args.shards,
-                      args.replicates, args.seed)
+                      args.replicates, args.seed, Path(args.canary_task_list) if args.canary_task_list else None,
+                      args.canary_shards)
     Path(args.out).write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-    matrix = {"include": [{**{k: v for k, v in item.items() if k != "work"}, "work": json.dumps(item["work"])}
-                          for item in plan["include"]]}
-    print(f"digest={plan['digest']}\nslots={plan['total_slots']}\nmatrix={json.dumps(matrix, separators=(',', ':'))}")
+    canary = plan["canary"]
+    print(f"digest={plan['digest']}\nslots={plan['total_slots']}\ncap_divisor={plan['cap_divisor']}\n"
+          f"matrix={matrix_json(plan['include'])}\ncanary={'true' if canary else 'false'}\n"
+          f"canary_slots={canary['total_slots'] if canary else 0}\ncanary_matrix={matrix_json(canary['include']) if canary else '{}'}")
     return 0
 
 
@@ -98,22 +116,18 @@ def ledger_usd(path: Path) -> tuple[float, float, int]:
     return cap / MICROS, used / MICROS, unknown
 
 
-def merge_main(args: argparse.Namespace) -> int:
+def check_part(root: Path, prefix: str, plan: dict[str, Any], label: str) -> dict[str, Any]:
+    """Collect one set of shard outputs (shard-* or canary-shard-*) and check it against its plan."""
+
     from catalog_steward.harbor.replay import replay_trial
 
-    root = Path(args.shards_dir)
-    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
     expected = {tuple(row[k] for k in ("condition", "replicate", "order", "project", "task_id", "mode")) for row in plan["slots"]}
     slots: list[launch.Slot] = []
     results: dict[str, list[dict[str, Any]]] = {}
-    problems: list[str] = []
-    ledgers = []
-    mismatches = []
-    trials = 0
-    for out in sorted(path.parent for path in root.glob("shard-*/*/plan.json")):
-        shard_plan = json.loads((out / "plan.json").read_text(encoding="utf-8"))
-        shard_slots = [launch.Slot(**row) for row in shard_plan["slots"]]
-        slots += shard_slots
+    outs = sorted(path.parent for path in root.glob(f"{prefix}-*/*/plan.json"))
+    mismatches, problems, trials = [], [], 0
+    for out in outs:
+        slots += [launch.Slot(**row) for row in json.loads((out / "plan.json").read_text(encoding="utf-8"))["slots"]]
         results.update(json.loads((out / "results.json").read_text(encoding="utf-8")))
         for trial in sorted(out.glob("jobs/*/*__*")):
             if not (trial / "result.json").is_file():
@@ -125,16 +139,31 @@ def merge_main(args: argparse.Namespace) -> int:
                 replay = {"match": False, "error": f"{type(exc).__name__}: {exc}"}
             if replay.get("match") is False or replay.get("grade_identical") is False:
                 mismatches.append({"trial": str(trial.relative_to(root)), **{k: v for k, v in replay.items() if k != "grade"}})
-    for ledger in sorted(root.glob("shard-*/ledger.sqlite")):
-        ledgers.append((ledger.parent.name, *ledger_usd(ledger)))
     seen = {tuple(slot_key(slot)) for slot in slots}
     if len(seen) != len(slots):
-        problems.append("duplicate slots across shards")
-    shard_digest = plan_digest(sorted(slots, key=lambda s: (plan["arms"].index(s.condition), s.replicate, s.order)))
-    if shard_digest != plan["digest"]:
-        problems.append(f"executed plan digest {shard_digest} != planned {plan['digest']}")
+        problems.append(f"{label}: duplicate slots across shards")
+    digest = plan_digest(sorted(slots, key=lambda s: (plan["arms"].index(s.condition), s.replicate, s.order)))
+    if digest != plan["digest"]:
+        problems.append(f"{label}: executed plan digest {digest} != planned {plan['digest']}")
     if seen != expected:
-        problems.append(f"{len(expected - seen)} planned slots never launched, {len(seen - expected)} unplanned")
+        problems.append(f"{label}: {len(expected - seen)} planned slots never launched, {len(seen - expected)} unplanned")
+    ledgers = [(ledger.parent.name, *ledger_usd(ledger)) for ledger in sorted(root.glob(f"{prefix}-*/ledger.sqlite"))]
+    return {"slots": slots, "results": results, "mismatches": mismatches, "problems": problems, "trials": trials,
+            "ledgers": ledgers, "outs": outs}
+
+
+def merge_main(args: argparse.Namespace) -> int:
+    root = Path(args.shards_dir)
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    parts = [check_part(root, "shard", plan, "main")]
+    if plan.get("canary"):
+        parts.append(check_part(root, "canary-shard", plan["canary"], "canary"))
+    slots = [slot for part in parts for slot in part["slots"]]
+    results = {name: rows for part in parts for name, rows in part["results"].items()}
+    problems = [problem for part in parts for problem in part["problems"]]
+    mismatches = [row for part in parts for row in part["mismatches"]]
+    ledgers = [row for part in parts for row in part["ledgers"]]
+    trials = sum(part["trials"] for part in parts)
     stale = None
     if getattr(args, "dataset", None):
         from catalog_steward import fingerprints
@@ -155,10 +184,18 @@ def merge_main(args: argparse.Namespace) -> int:
         problems.append("a ledger has unknown-cost turns; reconcile with matrix_budget reconcile")
     if mismatches:
         problems.append(f"{len(mismatches)} offline replay mismatches")
-    summary = {"plan_digest": plan["digest"], "planned_slots": plan["total_slots"], "trials_replayed": trials,
+    baseline = Path(__file__).with_name("health_baseline.json")
+    facts = health.collect([out for part in parts for out in part["outs"]])
+    unhealthy = health.gate(facts)
+    if unhealthy:
+        problems.append(f"{len(unhealthy)} Codex trial(s) show a broken agent (infra status, sandbox error, too few turns, no successful tool call)")
+    notes = health.notes(facts)
+    agent_health = health.summarize(facts, json.loads(baseline.read_text(encoding="utf-8")))
+    summary = {"plan_digest": plan["digest"], "planned_slots": len(slots), "trials_replayed": trials,
                "replay_mismatches": mismatches, "ledger": [
                    {"shard": shard, "cap_usd": cap, "used_usd": used, "unknown_turns": unknown} for shard, cap, used, unknown in ledgers],
-               "ledger_total_usd": total_used, "ceiling_usd": ceiling, "accounting": table, "fingerprints": stale and stale["counts"], "problems": problems}
+               "ledger_total_usd": total_used, "ceiling_usd": ceiling, "accounting": table, "agent_health": agent_health,
+               "unhealthy_trials": unhealthy, "agent_notes": notes, "fingerprints": stale and stale["counts"], "problems": problems}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out_dir / "results.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out_dir / "summary.md").write_text(render(summary), encoding="utf-8")
@@ -176,6 +213,10 @@ def render(summary: dict[str, Any]) -> str:
     for row in summary["accounting"]:
         lines.append(f"| {row['project']} | {row['condition']} | {row['planned']} | {row['completed']} | {row['failed']} | "
                      f"{row['infra_exhausted']} | {row['missing']} | {row['reward_1']} | {row['attempts']} |")
+    lines += ["", health.render(summary["agent_health"]).rstrip()]
+    if summary.get("agent_notes"):
+        lines += ["", "Informational (results, not broken agents): Codex trials with an empty plan on a faulty task or a non-completed model-side status:"]
+        lines += [f"- {slot}: {'; '.join(why)}" for slot, why in summary["agent_notes"].items()]
     lines += ["", "Problems: " + ("none" if not summary["problems"] else "")] + [f"- {p}" for p in summary["problems"]]
     return "\n".join(lines) + "\n"
 
@@ -190,7 +231,13 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--shards", type=int, required=True)
     plan.add_argument("--replicates", type=int, default=1)
     plan.add_argument("--seed", type=int, default=launch.SEED)
+    plan.add_argument("--canary-task-list")
+    plan.add_argument("--canary-shards", type=int, default=5)
     plan.add_argument("--out", required=True)
+    gate = sub.add_parser("gate")
+    gate.add_argument("--shards-dir", required=True)
+    gate.add_argument("--baseline")
+    gate.add_argument("--summary")
     merge = sub.add_parser("merge")
     merge.add_argument("--shards-dir", required=True)
     merge.add_argument("--plan", required=True)
@@ -200,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     merge.add_argument("--cap-usd", type=float, required=True)
     merge.add_argument("--key-spend-usd", type=float, required=True)
     args = parser.parse_args(argv)
-    return plan_main(args) if args.command == "plan" else merge_main(args)
+    return {"plan": plan_main, "merge": merge_main, "gate": health.gate_main}[args.command](args)
 
 
 if __name__ == "__main__":
