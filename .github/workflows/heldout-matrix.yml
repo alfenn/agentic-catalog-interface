@@ -67,6 +67,7 @@ jobs:
           set -euo pipefail
           echo "::add-mask::$OPENROUTER_API_KEY"
           usage=$(curl -fsS https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_API_KEY" | jq -r '.data.usage')
+          echo "provider-reported key usage: $usage USD"
           echo "### Provider-reported key usage: \$$usage (key_spend_usd input: \$$KEY_SPEND)" >> "$GITHUB_STEP_SUMMARY"
           if echo "$ARMS" | grep -Eq '(steward|codex)-'; then
             python3 -c "import sys; sys.exit(0 if float('$usage') <= float('$KEY_SPEND') + 1e-9 else 1)" \
