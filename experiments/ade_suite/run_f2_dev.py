@@ -284,7 +284,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--min-free-gib", type=int, default=launch.DEFAULT_MIN_FREE_GIB)
     parser.add_argument("--use-verified-existing-key", action="store_true",
-                        help="authorize the existing capped OpenRouter key; the $2 dev ledger is admission control")
+                        help="authorize the existing capped OpenRouter key; the shared ledger records actual spend; no per-trial cost cap")
     parser.add_argument("--host-dotenv", type=Path,
                         help="host-only project .env; only OPENROUTER_API_KEY is read into the launcher environment")
     args = parser.parse_args(argv)
@@ -306,7 +306,9 @@ def main(argv=None):
             rows = run_arm(manifest, condition, out / condition, args.min_free_gib)
             write(out / condition / "receipt.json", rows)
     else:
-        require(read(out / "manifest.json") == manifest, "sealed manifest changed since deterministic runs")
+        budget_keys = ("dev_admission_cap_usd", "dev_reserves_usd")
+        sealed = {k: v for k, v in read(out / "manifest.json").items() if k not in budget_keys}
+        require(sealed == {k: v for k, v in manifest.items() if k not in budget_keys}, "sealed manifest changed since deterministic runs")
     result = {condition: check_arm(manifest, condition, out / condition) for condition in DETERMINISTIC}
     if args.phase == "steward":
         require(args.use_verified_existing_key and args.host_dotenv, "paid F2 requires authorized host-only key use")
