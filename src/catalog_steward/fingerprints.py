@@ -1,0 +1,329 @@
+"""Content fingerprints that decide whether a stored run result may be reused.
+
+Every run record carries four fingerprints under ``versions`` (the schema already allows extra string
+fields there, so the attested ``run_record.schema.json`` is unchanged and old records still read; a
+record without them is simply "unfingerprinted"):
+
+``task_fp``     the task's agent-facing inputs: ``environment/``, ``instruction.md`` and the agent, metadata and
+                environment tables of ``task.toml`` (the verifier tables belong to ``grade_fp``).
+``grade_fp``    the verifier image digest named by ``tests/Dockerfile``, the ``tests/`` tree (key, Dockerfile,
+                test.sh, ...) and the grader source files.
+``agent_fp``    condition, model, reasoning effort, the arm's code/prompt/config files, pinned Codex CLI
+                (Codex arms) and the harness limits.
+``harness_fp``  launcher, replay, relay and egress sources. Recorded for audit; never part of validity.
+
+Reuse rule (``decide``): a stored (task, arm) result is reused only if ``task_fp`` and ``agent_fp`` match the
+current tree; if only ``grade_fp`` differs the result must be regraded offline from its artifacts with the
+current verifier; any other mismatch, or a record without fingerprints, means a rerun.
+
+    python -m catalog_steward.fingerprints check --results <dir...> --dataset <harbor root...>
+    python -m catalog_steward.fingerprints show --task-dir <task> --condition <arm>
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import tomllib
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+import yaml
+
+from catalog_steward import records
+from catalog_steward.config import REPO_ROOT
+
+FIELDS = ("task_fp", "grade_fp", "agent_fp", "harness_fp")
+VALIDITY_FIELDS = ("task_fp", "grade_fp", "agent_fp")
+AGENT_FACING_TOML = ("agent", "metadata", "environment")
+CONFIG = "experiments/configs/final_steward.yaml"
+CODEX_BASE_CONFIG = "experiments/configs/codex_baseline_v1.yaml"
+
+GRADER_FILES = (
+    "src/catalog_steward/grading.py", "src/catalog_steward/authorization.py", "src/catalog_steward/contract.py",
+    "src/catalog_steward/records.py", "src/catalog_steward/harbor/grade.py", "src/catalog_steward/harbor/plans.py",
+    "src/catalog_steward/harbor/policy.py", "src/catalog_steward/harbor/paths.py", "src/catalog_steward/harbor/verify.py",
+    "design/hygiene_contract.yaml", "design/final/final_plan.schema.json", "design/final/final_plan.codex.schema.json",
+    "design/final/task_key.schema.json", "design/final/run_record.schema.json", "design/final/write_audit.schema.json",
+)
+STEWARD_FILES = (
+    "src/catalog_steward/agent.py", "src/catalog_steward/steward.py", "src/catalog_steward/final_steward.py",
+    "src/catalog_steward/tools.py", "src/catalog_steward/retrieval.py", "src/catalog_steward/evidence.py",
+    "src/catalog_steward/llm.py", "src/catalog_steward/episodes.py", "src/catalog_steward/contract.py",
+    "src/catalog_steward/authorization.py", "src/catalog_steward/harbor/agents.py",
+    "src/catalog_steward/harbor/steward_bridge.py", "src/catalog_steward/harbor/plans.py", CONFIG,
+    "design/hygiene_contract.yaml", "design/final/final_plan.schema.json",
+)
+CODEX_FILES = (
+    "src/catalog_steward/harbor/codex.py", "src/catalog_steward/harbor/codex_openrouter.py",
+    "src/catalog_steward/harbor/agents.py", "src/catalog_steward/harbor/plans.py",
+    "src/catalog_steward/authorization.py", "design/final/final_plan.codex.schema.json", CODEX_BASE_CONFIG, CONFIG,
+)
+COMPARATOR_FILES = (
+    "src/catalog_steward/comparators.py", "src/catalog_steward/harbor/agents.py", "src/catalog_steward/harbor/plans.py",
+    "design/final/ci_rules.yaml", "design/final/gx_expectations/mapping.yaml", "design/hygiene_contract.yaml",
+)
+ACCEPTANCE_FILES = ("src/catalog_steward/harbor/agents.py", "src/catalog_steward/harbor/plans.py")
+HARNESS_FILES = (
+    "src/catalog_steward/harbor/launch.py", "src/catalog_steward/harbor/replay.py",
+    "src/catalog_steward/harbor/egress_proxy.py", "src/catalog_steward/harbor/codex_openrouter.py",
+    "src/catalog_steward/matrix_budget.py", "src/catalog_steward/harbor/taskfiles.py",
+)
+_ALIAS_DIGEST = re.compile(r"sha256[:-]([0-9a-f]{64})")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+class FingerprintError(ValueError):
+    pass
+
+
+class StaleResultError(RuntimeError):
+    """A stored result cannot be reused as is."""
+
+
+def _tree(root: Path, names: Iterable[str]) -> dict[str, str]:
+    result = {}
+    for name in sorted(set(names)):
+        path = Path(root) / name
+        if not path.is_file():
+            raise FingerprintError(f"fingerprinted file is missing: {name}")
+        result[name] = records.file_sha256(path)
+    return result
+
+
+def task_fp(task_dir: Path) -> str:
+    task_dir = Path(task_dir)
+    toml = tomllib.loads((task_dir / "task.toml").read_text(encoding="utf-8"))
+    return records.sha256_of({
+        "schema": "task-fp/1",
+        "environment": records.artifact_hashes(task_dir / "environment"),
+        "instruction": records.file_sha256(task_dir / "instruction.md"),
+        "task_toml": {name: toml.get(name) for name in AGENT_FACING_TOML},
+    })
+
+
+def verifier_digest(task_dir: Path) -> str:
+    """The verifier image identity: the digest its pinned alias encodes, else the alias itself."""
+    lines = (Path(task_dir) / "tests/Dockerfile").read_text(encoding="utf-8").splitlines()
+    base = next((line.split(None, 1)[1].strip() for line in lines if line.upper().startswith("FROM ")), None)
+    if not base:
+        raise FingerprintError(f"{task_dir}: tests/Dockerfile has no FROM line")
+    found = _ALIAS_DIGEST.search(base)
+    return found.group(1) if found else base
+
+
+def grade_fp(task_dir: Path, root: Path = REPO_ROOT) -> str:
+    task_dir = Path(task_dir)
+    toml = tomllib.loads((task_dir / "task.toml").read_text(encoding="utf-8"))
+    return records.sha256_of({
+        "schema": "grade-fp/1",
+        "verifier_image": verifier_digest(task_dir),
+        "tests": records.artifact_hashes(task_dir / "tests"),
+        "verifier_toml": toml.get("verifier"),
+        "grader": _tree(root, GRADER_FILES),
+    })
+
+
+def agent_spec(condition: str, root: Path = REPO_ROOT) -> dict[str, Any]:
+    """What an arm is: identity, model, effort and the exact files that define its behaviour."""
+    root = Path(root)
+    if condition not in records.CONDITIONS:
+        raise FingerprintError(f"unknown condition {condition!r}")
+    config = yaml.safe_load((root / CONFIG).read_text(encoding="utf-8"))
+    model = effort = None
+    extra: dict[str, Any] = {}
+    if condition in config["arms"]:
+        arm = config["arms"][condition]
+        model, effort, files = arm["model"], arm["reasoning_effort"], STEWARD_FILES
+        extra = {"policy": arm.get("policy")}
+    elif condition in config["codex"]["arms"]:
+        from catalog_steward.harbor import codex
+
+        arm = config["codex"]["arms"][condition]
+        model, effort, files = arm["model"], arm["reasoning_effort"], CODEX_FILES
+        extra = {"codex_cli_version": codex.CODEX_VERSION, "codex_cli_sha256": codex.CODEX_SHA256,
+                 "bwrap_sha256": codex.BWRAP_SHA256}
+    elif condition in records.DETERMINISTIC_CONDITIONS:
+        files = COMPARATOR_FILES
+    else:
+        files = ACCEPTANCE_FILES
+    return {
+        "schema": "agent-fp/1", "condition": condition, "model": model, "effort": effort, **extra,
+        "limits": {"agent_timeout_sec": records.AGENT_TIMEOUT_SEC, "setup_timeout_sec": records.SETUP_TIMEOUT_SEC,
+                   "verifier_timeout_sec": records.VERIFIER_TIMEOUT_SEC, "max_retries": records.MAX_RETRIES,
+                   "max_turns": config.get("max_turns"), "response_cache": config.get("response_cache")},
+        "files": _tree(root, files),
+    }
+
+
+def agent_fp(condition: str, root: Path = REPO_ROOT) -> str:
+    return records.sha256_of(agent_spec(condition, root))
+
+
+def harness_fp(root: Path = REPO_ROOT) -> str:
+    return records.sha256_of({"schema": "harness-fp/1", "files": _tree(root, HARNESS_FILES)})
+
+
+def compute(task_dir: Path, condition: str, root: Path = REPO_ROOT) -> dict[str, str]:
+    return {
+        "task_fp": task_fp(task_dir), "grade_fp": grade_fp(task_dir, root),
+        "agent_fp": agent_fp(condition, root), "harness_fp": harness_fp(root),
+    }
+
+
+def of_record(record: Mapping[str, Any]) -> dict[str, str] | None:
+    """The fingerprints a run record carries, or None for a record written before they existed."""
+    versions = record.get("versions") or {}
+    found = {name: versions.get(name) for name in FIELDS}
+    if any(not isinstance(found[name], str) or not _HEX64.fullmatch(found[name]) for name in VALIDITY_FIELDS):
+        return None
+    return {name: value for name, value in found.items() if isinstance(value, str)}
+
+
+def decide(recorded: Mapping[str, str] | None, current: Mapping[str, str]) -> tuple[str, list[str]]:
+    """``reuse`` | ``regrade`` | ``rerun`` for a stored result against the current fingerprints."""
+    if recorded is None:
+        return "rerun", ["no fingerprints recorded"]
+    stale = [name for name in ("task_fp", "agent_fp") if recorded[name] != current[name]]
+    if stale:
+        return "rerun", [f"{name} differs" for name in stale]
+    if recorded["grade_fp"] != current["grade_fp"]:
+        return "regrade", ["grade_fp differs: regrade offline from the stored artifacts with the current verifier"]
+    return "reuse", []
+
+
+def task_index(roots: Iterable[Path]) -> dict[tuple[str, str], Path]:
+    from catalog_steward.harbor.launch import discover_tasks
+    from catalog_steward.harbor.replay import public_task_path
+
+    index: dict[tuple[str, str], Path] = {}
+    for root in roots:
+        for task_dir in discover_tasks(Path(root)):
+            public = json.loads(public_task_path(task_dir).read_text(encoding="utf-8"))
+            key = public["project"], public["task_id"]
+            if key in index:
+                raise FingerprintError(f"duplicate task {key[0]}/{key[1]} across dataset roots")
+            index[key] = task_dir
+    return index
+
+
+def load_accepted(results: Iterable[Path]) -> list[tuple[Path, dict[str, Any]]]:
+    """Accepted run records from launcher output directories (any ``records/*.json`` underneath)."""
+    found = []
+    for directory in results:
+        directory = Path(directory)
+        paths = sorted(directory.rglob("records/*.json")) if directory.is_dir() else [directory]
+        for path in paths:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record.get("schema") == "run-record/1" and record.get("accepted"):
+                found.append((path, record))
+    return found
+
+
+def slot_of(record: Mapping[str, Any]) -> tuple[str, int, str, str]:
+    key = record["run_key"]
+    return key["condition"], key["replicate"], key["project"], key["task_id"]
+
+
+class ReuseIndex:
+    """Earlier accepted results by slot, for a launcher that may skip a slot only on matching fingerprints."""
+
+    def __init__(self, results: Iterable[Path]):
+        self.by_slot: dict[tuple[str, int, str, str], list[dict[str, Any]]] = defaultdict(list)
+        for _, record in load_accepted(results):
+            self.by_slot[slot_of(record)].append(record)
+
+    def lookup(self, slot: Any, current: Mapping[str, str]) -> tuple[str, list[str], dict[str, Any] | None]:
+        entries = self.by_slot.get((slot.condition, slot.replicate, slot.project, slot.task_id))
+        if not entries:
+            return "none", [], None
+        if len(entries) > 1:
+            return "rerun", ["several accepted earlier results for this slot"], None
+        action, reasons = decide(of_record(entries[0]), current)
+        return action, reasons, entries[0] if action == "reuse" else None
+
+
+def check(results: Iterable[Path], datasets: Iterable[Path], root: Path = REPO_ROOT) -> dict[str, Any]:
+    """Per-slot reuse/regrade/rerun for stored results, plus the mixing a combined analysis would hide."""
+    results = list(results)
+    index = task_index(datasets)
+    accepted = load_accepted(results)
+    by_slot: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
+    for _, record in accepted:
+        by_slot[slot_of(record)].append(record)
+    slots: list[dict[str, Any]] = []
+    problems: list[str] = []
+    agent_cache: dict[str, str] = {}
+    for slot in sorted(by_slot, key=lambda s: (s[0], s[2], s[3], s[1])):
+        condition, replicate, project, task_id = slot
+        entries = by_slot[slot]
+        label = f"{condition}/{project}/{task_id}/r{replicate}"
+        if len(entries) > 1:
+            same = len({json.dumps(of_record(record), sort_keys=True) for record in entries}) == 1
+            problems.append(f"{label}: {len(entries)} accepted results" + ("" if same else " with differing fingerprints"))
+        task_dir = index.get((project, task_id))
+        if task_dir is None:
+            action, reasons = "rerun", ["task is not in the current dataset"]
+        else:
+            current = {"task_fp": task_fp(task_dir), "grade_fp": grade_fp(task_dir, root),
+                       "agent_fp": agent_cache.setdefault(condition, agent_fp(condition, root))}
+            action, reasons = decide(of_record(entries[0]), current)
+        slots.append({"condition": condition, "replicate": replicate, "project": project, "task_id": task_id,
+                      "run_ids": [record["run_id"] for record in entries], "action": action, "reasons": reasons})
+    by_arm: dict[str, set[str]] = defaultdict(set)
+    by_task: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for _, record in accepted:
+        fingerprints = of_record(record)
+        if fingerprints:
+            condition, _, project, task_id = slot_of(record)
+            by_arm[condition].add(fingerprints["agent_fp"])
+            by_task[project, task_id].add(fingerprints["grade_fp"])
+    for condition, values in sorted(by_arm.items()):
+        if len(values) > 1:
+            problems.append(f"{condition}: results from {len(values)} different agent fingerprints are mixed")
+    for (project, task_id), values in sorted(by_task.items()):
+        if len(values) > 1:
+            problems.append(f"{project}/{task_id}: arms were graded under {len(values)} different verifier fingerprints")
+    counts = {action: sum(1 for slot in slots if slot["action"] == action) for action in ("reuse", "regrade", "rerun")}
+    return {"slots": slots, "problems": problems, "counts": counts}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    checking = sub.add_parser("check", help="classify stored results as reuse, regrade or rerun")
+    checking.add_argument("--results", type=Path, nargs="+", required=True, help="launcher output directories")
+    checking.add_argument("--dataset", type=Path, nargs="+", required=True, help="current Harbor dataset roots")
+    checking.add_argument("--json", action="store_true")
+    showing = sub.add_parser("show", help="print the current fingerprints for one task and arm")
+    showing.add_argument("--task-dir", type=Path, required=True)
+    showing.add_argument("--condition", required=True)
+    args = parser.parse_args(argv)
+    if args.command == "show":
+        print(json.dumps(compute(args.task_dir, args.condition), indent=2, sort_keys=True))
+        return 0
+    report = check(args.results, args.dataset)
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        for slot in report["slots"]:
+            why = f"  ({'; '.join(slot['reasons'])})" if slot["reasons"] else ""
+            print(f"{slot['action']:<8} {slot['condition']} r{slot['replicate']} {slot['project']}/{slot['task_id']}{why}")
+        counts = report["counts"]
+        print(f"reuse={counts['reuse']} regrade={counts['regrade']} rerun={counts['rerun']}")
+        for problem in report["problems"]:
+            print(f"MIXED: {problem}", file=sys.stderr)
+    if report["problems"]:
+        return 2
+    return 0 if counts_clean(report) else 1
+
+
+def counts_clean(report: Mapping[str, Any]) -> bool:
+    return report["counts"]["regrade"] == report["counts"]["rerun"] == 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
