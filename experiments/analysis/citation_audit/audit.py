@@ -111,6 +111,20 @@ def generate(output, seed):
             'mapping': str(output/'mapping.private.json')}
 
 
+def append_quoted_excerpt(citation, excerpt):
+    """Preserve fact verbatim and append a quote the strict extractor parses exactly."""
+    fact = citation.get('fact')
+    if not isinstance(fact, str):
+        raise ValueError('citation fact is not a string')
+    for delimiter in ('`', '"', "'"):
+        if delimiter in excerpt:
+            continue
+        candidate = {**citation, 'fact': fact + '\n' + delimiter + excerpt + delimiter}
+        if excerpt in grading._excerpts(candidate):
+            return candidate['fact']
+    raise ValueError('excerpt cannot be represented as an exact parsed quote without changing the original fact')
+
+
 def replay(mapping_path, reviews_path, output):
     """Replay reviewed excerpt-only repairs in isolated bundle copies, failing closed on provenance or parity."""
     mapping = json.loads(Path(mapping_path).read_text())
@@ -127,7 +141,7 @@ def replay(mapping_path, reviews_path, output):
     for ident, review in reviews.items():
         if review['label'] == 'recoverable+supports':
             by_trial.setdefault(mapping['mapping'][ident]['trial'], []).append((ident, review))
-    results = []
+    results, repair_results = [], []
     for slot in mapping['slots']:
         trial = Path(slot['trial'])
         bundle = trial/'verifier/bundle'
@@ -172,16 +186,27 @@ def replay(mapping_path, reviews_path, output):
                         raise ValueError(f'{ident}: excerpt not verbatim in exact successful replay output')
                 else:
                     raise ValueError(f'{ident}: unsupported citation kind')
-                citation['excerpt'] = excerpt
-                (copy/'plan.json').write_text(json.dumps(plan))
-                modified = grading.load_bundle(copy)
-                resolved = grading.resolve_citation(citation, modified, grading.executed_commands(modified.events))
+                try:
+                    corrected = {**citation, 'fact': append_quoted_excerpt(citation, excerpt)}
+                except ValueError as exc:
+                    repair_results.append({'id': ident, 'applied': False, 'reason': str(exc)})
+                    continue
+                resolved = grading.resolve_citation(corrected, before, grading.executed_commands(before.events))
                 if resolved['status'] != 'resolved':
-                    raise ValueError(f'{ident}: proposed excerpt fails strict citation resolution')
+                    repair_results.append({'id': ident, 'applied': False,
+                                           'reason': 'original fact retains quotes that do not resolve under strict verifier'})
+                    continue
+                citation['fact'] = corrected['fact']
+                (copy/'plan.json').write_text(json.dumps(plan))
+                repair_results.append({'id': ident, 'applied': True})
             revised = grade_bundle(copy, key)
+            if baseline['status'] == 'completed' and revised['status'] == 'invalid_final':
+                raise ValueError(f'{trial}: repaired completed plan became invalid_final')
         results.append({'arm': slot['arm'], 'task': slot['task'], 'original_reward': baseline['reward'],
                         'sensitivity_reward': revised['reward'], 'original_status': baseline['status'],
-                        'sensitivity_status': revised['status'], 'repairs': len(by_trial.get(str(trial), []))})
+                        'sensitivity_status': revised['status'],
+                        'repairs': sum(item['applied'] for item in repair_results
+                                       if mapping['mapping'][item['id']]['trial'] == str(trial))})
     summary = {}
     for arm in sorted({r['arm'] for r in results}):
         subset = [r for r in results if r['arm'] == arm]
@@ -189,7 +214,8 @@ def replay(mapping_path, reviews_path, output):
                         'sensitivity_pass': sum(r['sensitivity_reward'] == 1 for r in subset)}
     report = {'interpretation': 'strict offline replay; only explicitly reviewed supporting excerpt repairs',
               'baseline_parity': len(results), 'reviews_received': len(reviews),
-              'unreviewed_cases': len(mapping['mapping'])-len(reviews), 'arms': summary, 'slots': results}
+              'unreviewed_cases': len(mapping['mapping'])-len(reviews), 'arms': summary, 'slots': results,
+              'repairs': repair_results}
     output = Path(output).resolve()
     if output == ROOT or ROOT in output.parents:
         raise ValueError('private report must be written outside the repository')
