@@ -20,10 +20,15 @@ def main(argv=None):
         excluded = [row for rows in results.values() for row in rows if row.get("status") != "completed"]
         results = {slot: [row for row in rows if row.get("status") == "completed"] for slot, rows in results.items()}
         results = {slot: rows for slot, rows in results.items() if rows}
+        summary = preflight_summary(results)
+        excluded_costs = [(row.get("usage") or {}).get("cost_usd") for row in excluded]
+        known_excluded = [cost for cost in excluded_costs if cost is not None]
+        if known_excluded and summary["cost_usd"]["max"] is not None:
+            summary["cost_usd"]["max"] = max(summary["cost_usd"]["max"], *known_excluded)
         target = args.out / arm
         target.mkdir(parents=True, exist_ok=True)
         (target / "preflight.json").write_text(
-            json.dumps({"source": str(directory), "preflight": preflight_summary(results),
+            json.dumps({"source": str(directory), "preflight": summary,
                         "excluded_non_completed": [{"slot": row.get("slot"), "status": row["status"],
                                                     "cost_usd": (row.get("usage") or {}).get("cost_usd")} for row in excluded]}, indent=2, sort_keys=True) + "\n",
             encoding="utf-8")
