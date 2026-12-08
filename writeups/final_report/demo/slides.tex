@@ -147,22 +147,22 @@
 \end{frame}
 
 \setpart{Final study}
-\begin{frame}{Held-out: 52 tasks on two dbt projects}
+\begin{frame}{Held-out: 104 tasks on two dbt projects}
   \small
   \begin{columns}[T]
   \column{0.5\textwidth}
   \textbf{Projects} (ADE-bench): \texttt{helixops\_saas} (28 models), \texttt{airbnb} (12 models).\\[0.5em]
-  \textbf{Per project, 26 evaluated:}\\
+  \textbf{Per project, 52 evaluated:}\\
   \begin{tabular}{@{}lcc@{}}
     \toprule
     Family & Remed. & Review \\
     \midrule
-    Missing metadata & 2 & 2 \\
-    SQL/metadata drift & 2 & 2 \\
-    Grain / join drift & 2 & 2 \\
-    Unsupported claim & 2 & 2 \\
-    Lifecycle drift & 2 & 2 \\
-    Clean controls & 3 & 3 \\
+    Missing metadata & 4 & 4 \\
+    SQL/metadata drift & 4 & 4 \\
+    Grain / join drift & 4 & 4 \\
+    Unsupported claim & 4 & 4 \\
+    Lifecycle drift & 4 & 4 \\
+    Clean controls & 6 & 6 \\
     \bottomrule
   \end{tabular}
   \column{0.48\textwidth}
@@ -172,7 +172,7 @@
   Codex CLI: task materials + shell, explicit citations.\\
   Luna arms: GPT-6 Luna/low; Sol arms: GPT-6.1 Sol/medium.\\
   CI rules: catalog checks; GX: declared data expectations; neither uses a model.}\\[0.4em]
-  6 model arms $\times$ 52 tasks, one replicate each $=$ \textbf{312} model trials, plus 104 deterministic executions (\textbf{416} total). Order: 1-task smoke, 5-task draft (40 runs), then 10, 24, 52. Draft results: first look only, no subgroup estimates, contrasts or selectivity decision.
+  6 model arms $\times$ 104 tasks, one replicate each $=$ \textbf{624} model trials, plus 208 deterministic executions: \textbf{832 accepted slots}. Full-study aggregation pending.
   \end{columns}
   \vspace{0.4em}
   \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
@@ -220,18 +220,18 @@
   {\footnotesize Per-mode results are descriptive only. Run 2 on a disposable branch namespace (recorded 2026-12-07, \texttt{experiments/ci\_enforcement/evidence/}). Run 1 could not merge the clean case because of a one-reviewer ruleset setting, so it was changed for run 2.}
 \end{frame}
 
-\begin{frame}{Historical pre-fix snapshot: same-model Luna}
+\begin{frame}{Historical 24-task pre-fix snapshot: same-model Luna}
   \centering\includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{figures/luna_eager_selective_slide.png}
 \end{frame}
 
-\begin{frame}{A possible mechanism: findings that verify}
+\begin{frame}{Historical 24-task snapshot: findings that verify}
   \centering
   \includegraphics[width=.88\textwidth]{figures/fig0_mechanism.png}
 
   {\scriptsize \textbf{Historical pre-fix snapshot.} Sol detection 18 vs.\ 17, evidence-kind check 20 vs.\ 7 (20 seeded tasks); checks are not task passes. Codex receives citation rules up front; steward gets stable IDs and a validator. In \texttt{t\_8af6dc1f77b0} both found the issue; Codex's quote and command did not resolve and the diff was uncited. Grader and validator share the contract. \textbf{Citation-only sensitivity, corrected strict $\rightarrow$ alternative:} Codex Luna 6/24 $\rightarrow$ 6/24; Sol 9/24 $\rightarrow$ 10/24. Not official scores; masked review has limitations.}
 \end{frame}
 
-\begin{frame}{Historical pre-fix snapshot: cost versus passes}
+\begin{frame}{Historical 24-task pre-fix snapshot: cost versus passes}
   \centering\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/cost_passes_slide.png}
 
   {\footnotesize \textbf{Official regrade, still pending adjudication:} selective-Sol 19/24, tools-only 10/24; other plotted counts unchanged. Zero model cost excludes compute.}
@@ -251,15 +251,15 @@
   \end{tabular}
   \end{tbd}
   \vspace{0.6em}
-  {\small\textbf{Not evaluated at 24 tasks}: no selectivity decision yet; stage 0+1 (eager 16/24 vs.\ selective-luna 10/24) points the other way.\par}
+  {\small\textbf{Full-study decision pending}: no selectivity claim until all four criteria, coverage and adjudication are evaluated.\par}
   {\small Also: selective vs.\ Codex at both model strengths (v3 success); per-project, mode and family breakdowns; two matched case walkthroughs \todo{choose cases}.}
 \end{frame}
 
 \setpart{Next}
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
-    \item \textbf{Thesis, provisional on 24 tasks:} eager-Luna passes more tasks than Codex at the same and a stronger model. Typed evidence IDs and validation are a plausible mechanism, not a causal finding; the grader shares the validator's evidence contract. \textbf{Contingent} on stage 2; one replicate, pre-adjudication.
-    \item \textbf{Done:} 24 of 52 tasks, verifier regrade; stage 0 replayed 120 trials and stage 1 112, 0 mismatches. \textbf{Pending:} adjudication and the remaining 28 tasks \todo{coverage as completed over planned}.
+    \item \textbf{Full study:} 104 tasks, 832 accepted slots, one replicate per arm and task. Corrected aggregation and blind adjudication are pending: \todo{full-study scores}.
+    \item \textbf{Verification:} first 24 tasks fingerprint-linked and regraded; subsequent waves of 28, 26 and 26 ran on the corrected verifier and passed offline parity.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
@@ -305,7 +305,7 @@
   \vspace{0.5em}
 
   \begin{keybox}\raggedright\footnotesize
-  \textbf{Provisional:} reward 1 with extras pending, pre-adjudication/regrade; 1 run per arm, no significance. Eager-luna 16 vs.\ codex-luna 6 (same model) and codex-sol 9, at about 37$\times$ lower cost. Selective-sol is top. \texttt{ci-rules} (\$0) passes 10: claim the margin over rules. Eager vs.\ selective flipped from the dev pilot (2/8 vs.\ 6/8). [\todo{52-task matrix}]
+  \textbf{Historical subset only:} reward 1 with extras pending, pre-adjudication/regrade; 1 run per arm, no significance. The full 104-task results await corrected aggregation.
   \end{keybox}
 \end{frame}
 
