@@ -1,0 +1,211 @@
+import json
+from decimal import Decimal
+
+import pytest
+
+from catalog_steward.harbor import codex, codex_openrouter as relay_mod
+
+KEY = "sk-or-v1-" + "f" * 40
+SCHEMA = json.loads(codex.output_schema_path().read_text())
+EXEC_TOOL = {"type": "function", "name": "exec_command",
+             "parameters": {"type": "object", "properties": {"cmd": {"type": "string"}}}}
+VALID = {
+    "model": "gpt-6-luna", "stream": True, "store": False, "instructions": "Review the catalog.",
+    "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Go."}]}],
+    "tools": [EXEC_TOOL], "tool_choice": "auto", "parallel_tool_calls": False,
+    "reasoning": {"effort": "low", "summary": "auto"}, "include": ["reasoning.encrypted_content"],
+    "prompt_cache_key": "session-123",
+    "text": {"format": {"type": "json_schema", "name": "final_plan", "strict": True, "schema": SCHEMA}},
+}
+HEADERS = {"Content-Type": "application/json"}
+
+
+def sse(*events):
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+
+
+CALL = {"type": "response.output_item.done", "item": {
+    "type": "function_call", "name": "exec_command", "call_id": "call_1", "arguments": '{"cmd":"ls"}'}}
+DONE = {"type": "response.completed", "response": {
+    "id": "resp_1", "model": "openai/gpt-6-luna", "output": [], "usage": {"input_tokens": 10, "cost": 0.0123}}}
+
+
+class FakeResponse:
+    def __init__(self, body, status=200, content_type="text/event-stream"):
+        self.status, self._body, self._type = status, body, content_type
+
+    def getheader(self, name):
+        return {"Content-Type": self._type}.get(name)
+
+    def read1(self, size):
+        chunk, self._body = self._body[:7], self._body[7:]
+        return chunk
+
+
+class Upstream:
+    def __init__(self, response):
+        self.response, self.calls = response, []
+
+    def __call__(self, host, port, **kwargs):
+        upstream = self
+
+        class Connection:
+            def request(self, method, route, body, headers):
+                upstream.calls.append({"host": host, "port": port, "method": method, "route": route,
+                                       "body": json.loads(body), "headers": headers,
+                                       "verify": kwargs["context"].check_hostname})
+
+            def getresponse(self):
+                return upstream.response
+
+            def close(self):
+                pass
+
+        return Connection()
+
+
+@pytest.fixture
+def harness(monkeypatch):
+    def make(response=None, *, reserve=True, max_requests=4, key=KEY):
+        upstream = Upstream(response or FakeResponse(sse(CALL, DONE)))
+        monkeypatch.setattr(relay_mod.http.client, "HTTPSConnection", upstream)
+        log = {"reads": 0, "reserved": 0, "settled": []}
+
+        def read_key():
+            log["reads"] += 1
+            return key
+
+        def reserve_turn():
+            log["reserved"] += 1
+            return reserve
+
+        relay = relay_mod.Relay("codex-luna", read_key=read_key, reserve_turn=reserve_turn,
+                                settle_turn=log["settled"].append, max_requests=max_requests,
+                                max_output_tokens=8192)
+        return relay, upstream, log
+    return make
+
+
+def call(relay, payload=VALID, *, method="POST", path="/v1/responses", headers=HEADERS):
+    statuses, frames = [], []
+    relay.dispatch(method, path, headers, json.dumps(payload).encode(), statuses.append, frames.append)
+    return statuses, b"".join(frames)
+
+
+def test_forwards_exact_arm_and_preserves_stream_with_cost_receipt(harness):
+    relay, upstream, log = harness()
+    statuses, body = call(relay)
+    assert statuses == [200] and body == sse(CALL, DONE)
+    [sent] = upstream.calls
+    assert (sent["host"], sent["port"], sent["method"], sent["route"]) == ("openrouter.ai", 443, "POST", "/api/v1/responses")
+    assert sent["verify"] is True and sent["headers"]["Authorization"] == f"Bearer {KEY}"
+    assert sent["body"]["model"] == "openai/gpt-6-luna" and sent["body"]["reasoning"]["effort"] == "low"
+    assert sent["body"]["store"] is False and sent["body"]["max_output_tokens"] == 8192
+    assert "prompt_cache_key" not in sent["body"]
+    assert log["settled"] == [Decimal("0.0123")]
+    assert KEY not in repr(vars(relay)) and KEY.encode() not in body
+
+
+@pytest.mark.parametrize("change", [
+    {"model": "gpt-6.1-sol"}, {"model": "openai/gpt-6-luna"}, {"reasoning": {"effort": "high"}},
+    {"stream": False}, {"store": True}, {"tools": []}, {"tools": [{"type": "function", "name": "exec_command"}]},
+    {"tools": [EXEC_TOOL, {"type": "web_search"}]},
+    {"tools": [EXEC_TOOL, {"type": "mcp", "server_url": "https://example.com"}]},
+    {"tools": [EXEC_TOOL, {**EXEC_TOOL, "name": "fetch_url"}]}, {"tools": [EXEC_TOOL, EXEC_TOOL]},
+    {"background": True}, {"previous_response_id": "resp_0"}, {"n": 4}, {"max_output_tokens": 100_000},
+    {"include": ["file_search_call.results"]}, {"text": None},
+    {"input": [{"type": "input_image", "image_url": "https://example.com/x.png"}]},
+    {"input": [{"type": "message", "role": "user", "content": [{"type": "input_file", "file_url": "https://x"}]}]},
+])
+def test_rejects_unsupported_requests_before_reading_key(harness, change):
+    relay, upstream, log = harness()
+    payload = {key: value for key, value in {**VALID, **change}.items() if value is not None}
+    assert call(relay, payload)[0] == [422]
+    assert upstream.calls == [] and log == {"reads": 0, "reserved": 0, "settled": []}
+
+
+@pytest.mark.parametrize(("method", "path", "headers", "status"), [
+    ("GET", "/v1/models", HEADERS, 404), ("CONNECT", "openrouter.ai:443", HEADERS, 404),
+    ("POST", "/api/v1/responses", HEADERS, 404), ("POST", "/v1/responses?route=fallback", HEADERS, 404),
+    ("POST", "/v1/responses", {**HEADERS, "Authorization": "Bearer x"}, 403),
+    ("POST", "/v1/responses", {**HEADERS, "Content-Encoding": "zstd"}, 403),
+    ("POST", "/v1/responses", {"Content-Type": "text/plain"}, 415),
+])
+def test_rejects_other_routes_methods_and_client_auth(harness, method, path, headers, status):
+    relay, upstream, log = harness()
+    assert call(relay, method=method, path=path, headers=headers)[0] == [status]
+    assert upstream.calls == [] and log["reads"] == 0
+
+
+def test_bounds_requests_and_budget_refusal(harness):
+    relay, upstream, _ = harness(max_requests=1)
+    assert call(relay)[0] == [200] and call(relay)[0] == [429] and len(upstream.calls) == 1
+    relay, upstream, log = harness(reserve=False)
+    assert call(relay)[0] == [429] and upstream.calls == [] and log["settled"] == []
+    relay, upstream, log = harness(key="bad key")
+    assert call(relay)[0] == [503] and upstream.calls == [] and log["reserved"] == 0
+
+
+@pytest.mark.parametrize("response", [
+    FakeResponse(b"", status=500),
+    FakeResponse(sse(CALL, DONE), content_type="application/json"),
+])
+def test_upstream_errors_fail_closed_with_unknown_cost(harness, response):
+    relay, _, log = harness(response)
+    assert call(relay) == ([502], b"") and log["settled"] == [None]
+
+
+@pytest.mark.parametrize("events", [
+    (CALL, {"type": "response.mcp_call.in_progress"}),
+    (CALL, {"type": "response.output_item.done", "item": {"type": "web_search_call", "id": "ws"}}),
+    (CALL, {"type": "response.output_item.done", "item": {"type": "function_call", "name": "fetch_url",
+                                                           "call_id": "c", "arguments": "{}"}}),
+    (CALL, {"type": "response.completed", "response": {**DONE["response"], "model": "anthropic/other"}}),
+    (CALL, {"type": "response.failed", "response": {"output": []}}),
+    (CALL, {"type": "response.output_text.delta", "delta": KEY}),
+])
+def test_stream_stops_on_remote_tools_wrong_route_or_echoed_key(harness, events):
+    relay, _, log = harness(FakeResponse(sse(*events)))
+    statuses, body = call(relay)
+    assert statuses == [200] and body == sse(CALL)
+    assert log["settled"] == [None] and KEY.encode() not in body
+
+
+def test_missing_cost_settles_unknown_and_comments_are_dropped(harness):
+    done = {"type": "response.completed", "response": {"id": "r", "output": [], "usage": {"input_tokens": 3}}}
+    relay, _, log = harness(FakeResponse(b": OPENROUTER PROCESSING\n\n" + sse(CALL, done)))
+    assert call(relay) == ([200], sse(CALL, done)) and log["settled"] == [None]
+
+
+def test_listener_is_loopback_only(harness):
+    relay, _, _ = harness()
+    server = relay_mod.loopback_server(relay)
+    try:
+        assert server.server_address[0] == "127.0.0.1"
+    finally:
+        server.server_close()
+
+
+def test_loopback_listener_streams_sse_end_to_end(harness):
+    import http.client
+    import threading
+
+    relay, upstream, log = harness()
+    server = relay_mod.loopback_server(relay)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        client.request("POST", "/v1/responses", body=json.dumps(VALID), headers=HEADERS)
+        response = client.getresponse()
+        assert response.status == 200 and response.getheader("Content-Type") == "text/event-stream"
+        assert response.read() == sse(CALL, DONE)
+        client.close()
+        client = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        client.request("GET", "/v1/models")
+        assert client.getresponse().status == 404
+        client.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(upstream.calls) == 1 and log["settled"] == [Decimal("0.0123")]
