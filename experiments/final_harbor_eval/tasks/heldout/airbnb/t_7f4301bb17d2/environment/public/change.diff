@@ -1,0 +1,95 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -231,6 +231,40 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.airbnb.dim_listings_hosts"
++    },
++    {
++      "unique_id": "model.airbnb.fct_listing_reviews",
++      "canonical": true,
++      "columns": {
++        "LISTING_ID": {
++          "claims": {
++            "accepted_values": null,
++            "not_null": true,
++            "unique": null
++          },
++          "description": null
++        },
++        "REVIEW_SENTIMENT": {
++          "claims": {
++            "accepted_values": [
++              "positive",
++              "negative",
++              "neutral"
++            ],
++            "not_null": null,
++            "unique": null
++          },
++          "description": null
++        }
++      },
++      "description": "Review fact with one row per review from src_reviews, keeping only reviews whose REVIEW_TEXT is not null. Incremental runs append only reviews with a REVIEW_DATE later than the latest one already loaded. No unique key is configured.",
++      "grain": null,
++      "lifecycle": "active",
++      "name": "fct_listing_reviews",
++      "owner": "unknown",
++      "replaced_by": null,
++      "replaces": null,
++      "type": "model"
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/fact/fct_listing_reviews.sql
+@@ -0,0 +1,22 @@
++{{
++	config(
++		materialized="incremental" ,
++		alias="fct_listing_reviews" ,
++		schema="main"
++	)
++}}
++
++WITH src_reviews_cte AS (
++	SELECT *
++	FROM {{ref('src_reviews')}}
++)
++
++SELECT * 
++FROM src_reviews_cte
++WHERE REVIEW_TEXT IS NOT NULL
++
++{% if is_incremental() %}
++	AND REVIEW_DATE > (SELECT MAX(REVIEW_DATE)
++					   FROM {{ this}}
++					   )
++{% endif %}
+--- a/models/fact/fct_reviews.sql
++++ b/models/fact/fct_reviews.sql
+@@ -1,22 +1,9 @@
+ {{
+ 	config(
+-		materialized="incremental" ,
++		materialized="view" ,
+ 		alias="fct_reviews" ,
+ 		schema="main"
+ 	)
+ }}
+ 
+-WITH src_reviews_cte AS (
+-	SELECT *
+-	FROM {{ref('src_reviews')}}
+-)
+-
+-SELECT * 
+-FROM src_reviews_cte
+-WHERE REVIEW_TEXT IS NOT NULL
+-
+-{% if is_incremental() %}
+-	AND REVIEW_DATE > (SELECT MAX(REVIEW_DATE)
+-					   FROM {{ this}}
+-					   )
+-{% endif %}
++select * from {{ ref('fct_listing_reviews') }}

@@ -1,0 +1,50 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -143,6 +143,21 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.helixops_saas.int_account_engagement"
++    },
++    {
++      "unique_id": "model.helixops_saas.int_account_seat_utilization",
++      "name": "int_account_seat_utilization",
++      "type": "model",
++      "description": "Contracted seats from the latest subscription next to active users, one row per account.",
++      "owner": "support-analytics",
++      "lifecycle": "active",
++      "canonical": true,
++      "replaced_by": null,
++      "replaces": null,
++      "grain": [
++        "account_id"
++      ],
++      "columns": {}
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/intermediate/_int_account_seat_utilization.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: int_account_seat_utilization
++  description: Contracted seats from the latest subscription next to active users, one row per account.
++  config:
++    meta:
++      owner: support-analytics
+--- /dev/null
++++ b/models/intermediate/int_account_seat_utilization.sql
+@@ -0,0 +1,13 @@
++with billing as (
++    select account_id, contracted_seats from {{ ref('int_account_billing_snapshot') }}
++),
++engagement as (
++    select account_id, active_user_count from {{ ref('int_account_engagement') }}
++)
++select
++    b.account_id,
++    b.contracted_seats,
++    coalesce(e.active_user_count, 0) as active_user_count,
++    case when b.contracted_seats > 0 then round(coalesce(e.active_user_count, 0) / b.contracted_seats, 4) end as seat_utilization
++from billing b
++left join engagement e using (account_id)

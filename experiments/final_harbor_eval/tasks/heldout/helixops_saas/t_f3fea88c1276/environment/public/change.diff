@@ -1,0 +1,11 @@
+--- a/models/intermediate/int_invoice_finance.sql
++++ b/models/intermediate/int_invoice_finance.sql
+@@ -23,7 +23,7 @@
+         count(*) as payment_attempt_count,
+         sum(case when payment_status = 'paid' then 1 else 0 end) as successful_payment_count,
+         sum(case when payment_status = 'failed' then 1 else 0 end) as failed_payment_count,
+-        sum(case when payment_status = 'paid' then amount_usd else 0 end) as amount_paid_usd,
++        sum(amount_usd) as amount_paid_usd,
+         sum(case when payment_status = 'paid' then processor_fee_usd else 0 end) as processor_fee_usd
+     from payments
+     group by 1

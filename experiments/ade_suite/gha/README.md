@@ -1,5 +1,7 @@
 # Held-out stages on GitHub Actions (free public ARM runners)
 
+Start at the [final Harbor evaluation setup](../../final_harbor_eval/README.md) for the browsable tasks and deployment overview. This page documents the workflow's dispatch and budget options.
+
 `.github/workflows/heldout-matrix.yml` runs the Harbor launcher on `ubuntu-24.04-arm`
 (arm64, matching the laptop images). Task packages, private keys and results are public by decision.
 

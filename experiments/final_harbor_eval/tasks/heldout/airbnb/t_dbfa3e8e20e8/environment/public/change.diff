@@ -1,0 +1,25 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -392,6 +392,12 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "LISTING_NAME": {
++          "description": null,
++          "claims": {
++            "unique": true
++          }
+         }
+       },
+       "description": "Source-conformed copy of raw_listings with one row per raw listing record: ID is renamed LISTING_ID, NAME LISTING_NAME and PRICE PRICE_STR (text), with URL, room type, minimum nights, host ID and timestamps. No rows are filtered.",
+--- /dev/null
++++ b/models/source/_src_listings.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: src_listings
++  columns:
++  - name: LISTING_NAME
++    data_tests:
++    - unique

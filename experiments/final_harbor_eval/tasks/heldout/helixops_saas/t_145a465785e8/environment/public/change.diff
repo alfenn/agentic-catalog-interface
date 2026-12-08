@@ -1,0 +1,30 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -314,6 +314,14 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "workspace_status": {
++          "description": null,
++          "claims": {
++            "accepted_values": [
++              "active"
++            ]
++          }
+         }
+       },
+       "description": "One row per membership_id from stg_workspace_memberships, with the member's user attributes from stg_users and the workspace's and its account's attributes from stg_workspaces and stg_accounts through left joins. All membership statuses are included.",
+--- /dev/null
++++ b/models/intermediate/_int_workspace_roster.yml
+@@ -0,0 +1,10 @@
++version: 2
++models:
++- name: int_workspace_roster
++  columns:
++  - name: workspace_status
++    data_tests:
++    - accepted_values:
++        arguments:
++          values:
++          - active

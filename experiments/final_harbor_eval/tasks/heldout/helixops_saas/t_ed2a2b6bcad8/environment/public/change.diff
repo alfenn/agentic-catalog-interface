@@ -1,0 +1,25 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -66,6 +66,12 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "resolved_month": {
++          "description": null,
++          "claims": {
++            "not_null": true
++          }
+         }
+       },
+       "description": "Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.",
+--- /dev/null
++++ b/models/marts/_fct_support_tickets.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: fct_support_tickets
++  columns:
++  - name: resolved_month
++    data_tests:
++    - not_null

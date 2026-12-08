@@ -1,0 +1,47 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -39,6 +39,21 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.helixops_saas.fct_daily_account_usage"
++    },
++    {
++      "unique_id": "model.helixops_saas.fct_invoice_payments",
++      "name": "fct_invoice_payments",
++      "type": "model",
++      "description": null,
++      "owner": "data-platform",
++      "lifecycle": "active",
++      "canonical": true,
++      "replaced_by": null,
++      "replaces": null,
++      "grain": [
++        "invoice_id"
++      ],
++      "columns": {}
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/marts/_fct_invoice_payments.yml
+@@ -0,0 +1,6 @@
++version: 2
++models:
++- name: fct_invoice_payments
++  config:
++    meta:
++      owner: data-platform
+--- /dev/null
++++ b/models/marts/fct_invoice_payments.sql
+@@ -0,0 +1,11 @@
++select
++    invoice_id,
++    account_id,
++    invoice_month,
++    invoice_status,
++    payment_attempt_count,
++    failed_payment_count,
++    amount_paid_usd,
++    outstanding_amount_usd,
++    is_fully_paid
++from {{ ref('int_invoice_finance') }}

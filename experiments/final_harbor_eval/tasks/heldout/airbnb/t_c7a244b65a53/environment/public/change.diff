@@ -1,0 +1,34 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -71,6 +71,21 @@
+       "replaces": null,
+       "type": "model",
+       "unique_id": "model.airbnb.dim_dates"
++    },
++    {
++      "unique_id": "model.airbnb.dim_host_listing_counts",
++      "name": "dim_host_listing_counts",
++      "type": "model",
++      "description": "Number of listings and distinct room types per host.",
++      "owner": null,
++      "lifecycle": "active",
++      "canonical": true,
++      "replaced_by": null,
++      "replaces": null,
++      "grain": [
++        "HOST_ID"
++      ],
++      "columns": {}
+     },
+     {
+       "canonical": true,
+--- /dev/null
++++ b/models/dim/dim_host_listing_counts.sql
+@@ -0,0 +1,7 @@
++SELECT
++	HOST_ID ,
++	COUNT(*) AS LISTING_COUNT ,
++	COUNT(DISTINCT ROOM_TYPE) AS ROOM_TYPE_COUNT
++FROM {{ref('dim_listings')}}
++GROUP BY
++	HOST_ID

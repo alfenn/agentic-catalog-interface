@@ -1,0 +1,17 @@
+--- a/models/marts/mart_account_health.sql
++++ b/models/marts/mart_account_health.sql
+@@ -23,11 +23,9 @@
+         select
+             r.*,
+             row_number() over (partition by account_id order by invoice_month desc) as rn
+-        from {{ ref('fct_monthly_revenue') }} r
+-    ) ranked
+-    where rn = 1
+-)
+-select
++        from {{ ref('fct_monthly_revenue') }} r    ) ranked
++    where rn <= 3
++)select
+     a.account_id,
+     a.account_name,
+     a.segment,

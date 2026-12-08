@@ -1,0 +1,11 @@
+--- a/models/intermediate/int_account_billing_snapshot.sql
++++ b/models/intermediate/int_account_billing_snapshot.sql
+@@ -23,7 +23,7 @@
+     from invoice_finance f
+ ),
+ latest_inv as (
+-    select * from inv_ranked where rn = 1
++    select * from inv_ranked where rn <= 2
+ ),
+ acct_rollup as (
+     select

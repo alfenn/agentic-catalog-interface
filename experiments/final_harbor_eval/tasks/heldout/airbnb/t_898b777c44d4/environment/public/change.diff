@@ -1,0 +1,25 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -368,6 +368,12 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "CREATED_AT": {
++          "description": null,
++          "claims": {
++            "unique": true
++          }
+         }
+       },
+       "description": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.",
+--- /dev/null
++++ b/models/source/_src_hosts.yml
+@@ -0,0 +1,7 @@
++version: 2
++models:
++- name: src_hosts
++  columns:
++  - name: CREATED_AT
++    data_tests:
++    - unique

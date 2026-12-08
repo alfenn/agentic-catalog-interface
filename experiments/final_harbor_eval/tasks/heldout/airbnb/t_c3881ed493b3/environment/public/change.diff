@@ -1,0 +1,11 @@
+--- a/models/agg/daily_agg_reviews.sql
++++ b/models/agg/daily_agg_reviews.sql
+@@ -13,7 +13,7 @@
+ )
+ 
+ SELECT
+-	COUNT(*) AS REVIEW_TOTALS ,
++	COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,
+ 	REVIEW_SENTIMENT ,
+ 	REVIEW_DATE::DATE AS REVIEW_DATE ,
+ 	{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID
