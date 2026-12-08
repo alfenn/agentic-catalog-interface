@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this SQL-supported description and add it to the catalog and dbt model documentation. This proposal does not apply any change.",
+        "value": "Projects invoice_id, account_id, invoice_month, invoice_status, payment_attempt_count, failed_payment_count, amount_paid_usd, outstanding_amount_usd and is_fully_paid from int_invoice_finance without filtering or aggregation."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The proposed model has no required model description: the catalog value is null, the schema supplies none, and the manifest description is empty.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_745006c59e26"
+        },
+        {
+          "fact": "The schema entry supplies owner metadata but no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6401f5e7ac6a"
+        },
+        {
+          "fact": "The manifest description is empty; SQL selects nine columns directly from model.helixops_saas.int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f9833c344b6b"
+        },
+        {
+          "fact": "The model is a projection with no filters, joins, aggregations or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a7daf553d5c6"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One confirmed documentation issue requires review. The proposed model's invoice_id key is unique and non-null across all 432 current rows. No writes were applied; canonical-role intent remains unresolved.",
+  "unresolved_questions": [
+    "Is model.helixops_saas.fct_invoice_payments intended as a separate canonical interface or a replacement for model.helixops_saas.int_invoice_finance? Both are marked canonical, and explicit lineage confirms the new model directly projects the existing one. The diff establishes the addition but not replacement intent; read_history returned no task-local history. No lifecycle or canonical change is justified without that intent."
+  ]
+}

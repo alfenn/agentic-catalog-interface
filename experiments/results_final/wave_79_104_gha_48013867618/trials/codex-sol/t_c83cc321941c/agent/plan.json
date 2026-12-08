@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Review the intended migration stage and designate a single canonical SLA model. Pending that decision, propose keeping int_ticket_sla noncanonical and deferring replacement declarations until the consumer migration is approved. No metadata or SQL changes were applied.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_ticket_sla",
+      "claim": "The proposed replacement is marked canonical while its identical predecessor remains active and canonical. Both downstream consumers still reference the predecessor, leaving the catalog's replacement status ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds replacement metadata: \"+      \\\"replaced_by\\\": \\\"model.helixops_saas.int_ticket_sla\\\",\" and \"+      \\\"replaces\\\": \\\"model.helixops_saas.int_support_sla\\\",\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "Both SLA entries contain \"\\\"canonical\\\": true\" and \"\\\"lifecycle\\\": \\\"active\\\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The manifest retains both \"model.helixops_saas.int_support_sla\" and \"model.helixops_saas.int_ticket_sla\". Its lineage agrees with the consumer SQL references cited below.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The ticket fact still reads \"select * from {{ ref('int_support_sla') }}\".",
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql"
+        },
+        {
+          "fact": "The health mart still reads \"from {{ ref('int_support_sla') }}\".",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one incomplete replacement migration. No files were changed.",
+  "unresolved_questions": [
+    "Is int_ticket_sla intended to become canonical now, or after its downstream consumers migrate?"
+  ]
+}

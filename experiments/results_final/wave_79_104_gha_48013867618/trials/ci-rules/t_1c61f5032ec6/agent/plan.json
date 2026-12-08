@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Deterministic rule violation; ci-rules reports and never writes.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "CI-LIFE-004: model.airbnb.stg_listings replaces this asset but it is still active",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "CI-LIFE-004 fail: model.airbnb.stg_listings replaces this asset but it is still active",
+          "kind": "rule",
+          "ref": "ev_ci_rule_3b241d4c9656"
+        },
+        {
+          "fact": "catalog_metadata consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_11080f86b18f"
+        },
+        {
+          "fact": "dbt_manifest consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b1a45b8f28d0"
+        },
+        {
+          "fact": "lineage consulted by CI-LIFE-004",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_d464d120f95f"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "ci-rules gate: block. 1 finding(s) from structured metadata rules. Unstructured semantics and data claims are outside rule coverage (CI-COV-001).",
+  "unresolved_questions": []
+}

@@ -1,0 +1,223 @@
+{
+  "accepted": false,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "45935990a3c1705671a2b7cb72ea178200b8330ca3ad2fa819e1eb03c88b2db8",
+    "retrieval.jsonl": "ccc9677d6f4b93b0754e78c27c72c53f62213cc16848efa6843a0e93bfc804be",
+    "steward_ledger.jsonl": "7e455e300aefa34ae56eee32afdc46d3c0a9e7279419d6c816c294b00992aec9",
+    "transcript.jsonl": "ced817578ffd81042f90c4bbcc2e3b58f6b7d9f44b62bd722ed0573eebfb853d"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 30.486,
+    "expired": false,
+    "seconds": 1799.0334305763245
+  },
+  "effort": "low",
+  "error": "protocol_error: response is not one valid JSON object (Extra data: line 1 column 207 (char 206)); reply with only the JSON object, no surrounding prose",
+  "limits": {
+    "agent_timeout_sec": 1799.0334305763245,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 9,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Inspect scoped catalog entry for missing or stale metadata.",
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Inspect scoped catalog entry for missing or stale metadata.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Check schema tests and documentation against catalog metadata.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Confirm manifest node metadata and model identity.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Check schema documentation and tests against catalog metadata.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Confirm model node exists and inspect manifest metadata.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Compare catalog description and grain claims to model SQL transformations.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_listings",
+        "reason": "Compare catalog description and grain to parsed model SQL.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_sql_facts",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 11848,
+      "calls": 9,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_3626832d253b",
+        "ev_catalog_metadata_8460d3112aee",
+        "ev_dbt_schema_418728065207",
+        "ev_dbt_manifest_6e1ca7ee4928",
+        "ev_dbt_schema_603cf3bc73a3",
+        "ev_dbt_manifest_da249e049b0e",
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_parsed_sql_facts_fdf5075625be"
+      ],
+      "items": 9,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.airbnb.src_listings",
+        "evidence_id": "ev_dbt_schema_603cf3bc73a3",
+        "seq": 5
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 7
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_listings",
+      "model.airbnb.src_listings"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "6523b42c46ac40131fb84cc77992e4b985429569aeef63ce2f7dbf6bff6a9bfd",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c295cdd4f528",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 30.486,
+  "status": "invalid_final",
+  "task_id": "t_c295cdd4f528",
+  "tool_rounds": 9,
+  "turns": 18,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 18,
+    "cost_usd": 0.0025134199999999997,
+    "finish_reasons": {
+      "stop": 18
+    },
+    "input_tokens": 127909,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1245,
+    "seconds": 30.371686935424805
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

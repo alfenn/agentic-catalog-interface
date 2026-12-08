@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The SQL explicitly maps paid and settled to paid, past_due to past_due, and every other status to open. Applied this verified correction as a trial-local catalog override, as permitted for an in-scope description in remediation mode.",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses 'paid' and 'settled' map to paid, 'past_due' maps to past_due, and all other statuses map to open."
+      },
+      "asset": "model.helixops_saas.stg_invoices",
+      "claim": "The catalog says settled invoices remain open, but the model maps settled to paid.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says \"Only invoices whose source status is literally 'paid' are reported as paid; settled invoices remain open.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL contains \"when lower(trim(inv_stat_cd)) in ('paid', 'settled') then 'paid'\" and \"when lower(trim(inv_stat_cd)) in ('past_due') then 'past_due'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_invoices.sql"
+        },
+        {
+          "fact": "Observed output: \"[('open', 7), ('paid', 422), ('past_due', 3)]\"",
+          "kind": "command",
+          "ref": "SELECT invoice_status, count(*) FROM stg_invoices GROUP BY 1 ORDER BY 1"
+        },
+        {
+          "fact": "The written override description is \"Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses 'paid' and 'settled' map to paid, 'past_due' maps to past_due, and all other statuses map to open.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog description mismatch and applied an allowed trial-local override for stg_invoices. The other in-scope model description aligns with its SQL. No repository owner is named, so the accepted owner value \"unknown\" remains unchanged.",
+  "unresolved_questions": []
+}

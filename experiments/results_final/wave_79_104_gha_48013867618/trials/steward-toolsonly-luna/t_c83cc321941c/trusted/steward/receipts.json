@@ -1,0 +1,250 @@
+{
+  "accepted": false,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "74b327715083fe0b702fedc8b36e96ffa9f9b843bc8f96fc81a8a048e905c7ec",
+    "retrieval.jsonl": "6dcb28708474a37c226d25cbf6c5b40139715aba053296ceb1be17187ca074eb",
+    "steward_ledger.jsonl": "b55a5c90d23d7fc56b96e827d1d9843d038d98ffbb709d14a1d2a66710278b93",
+    "transcript.jsonl": "8a23656d7c0240f4077c949c2d61f397523c3918a079c95e360e17511764b10f"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 40.524,
+    "expired": false,
+    "seconds": 1799.7139751911163
+  },
+  "effort": "low",
+  "error": "invalid final plan: evidence ev_lineage_24b0e3befb1e does not concern asset model.helixops_saas.int_support_sla",
+  "limits": {
+    "agent_timeout_sec": 1799.7139751911163,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Identify proposed edits and affected assets in this change-review task.",
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify current catalog metadata and assess proposed lifecycle/replacement change.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Check proposed model catalog metadata against dbt documentation and manifest.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Verify proposed model description and inspect its declared tests.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Confirm whether proposed replacement model exists in the dbt manifest.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Check parsed SQL sources, joins, and expressions against the proposed catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Check old model manifest for evidence supporting the proposed replacement/lifecycle relationship.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Check dependencies and downstream impact relevant to proposed replacement and lifecycle metadata.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Assess whether new model and references support the proposed replacement lifecycle metadata.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check repository history for evidence supporting the proposed replacement and lifecycle transition.",
+        "scope_relation": null,
+        "seq": 10,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Verify proposed ticket_id uniqueness and non-null reliability claims with a bounded key probe.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "probe_key",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "reason": "Obtain defining model SQL evidence required to support the description-versus-SQL drift finding.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_model_sql",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 26228,
+      "calls": 12,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_4907e209017c",
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_catalog_metadata_1244998e0da2",
+        "ev_dbt_schema_1abcb7710ffc",
+        "ev_dbt_manifest_4d2c7f7d3c55",
+        "ev_parsed_sql_facts_9a4c15a32519",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_6427d3593f26",
+        "ev_lineage_24b0e3befb1e",
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_bounded_uniqueness_probe_61901aff4bf6",
+        "ev_dbt_model_sql_2474e9e4323c"
+      ],
+      "items": 12,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "evidence_id": "ev_dbt_schema_1abcb7710ffc",
+        "seq": 4
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.int_ticket_sla",
+      "model.helixops_saas.mart_account_health",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_support_tickets",
+      "model.helixops_saas.stg_workspaces"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "6e2eb815883b237235a03ea8b07dab30e2c0b45760e1eb5c23fc8c35fd34aee3",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c83cc321941c",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 40.524,
+  "status": "invalid_final",
+  "task_id": "t_c83cc321941c",
+  "tool_rounds": 12,
+  "turns": 15,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.0041219049999999995,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 134360,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 3263,
+    "seconds": 40.370092153549194
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

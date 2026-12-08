@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One lifecycle concern requires review. No files were changed. Bounded checks found no null or duplicate grain keys across the six scoped models.",
+  "unresolved_questions": [
+    "Is int_support_sla intentionally being deprecated? If so, what replacement and migration plan cover its existing consumers?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.int_support_sla",
+      "field": "lifecycle",
+      "claim": "The proposal marks int_support_sla deprecated and noncanonical despite continued use by two enabled models, without identifying a replacement or migration plan.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal changes lifecycle with \"-      \\\"lifecycle\\\": \\\"active\\\",\" and \"+      \\\"lifecycle\\\": \\\"deprecated\\\",\" and also changes canonical with \"+      \\\"canonical\\\": false,\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The int_support_sla entry contains \"\\\"lifecycle\\\": \\\"deprecated\\\"\" and \"\\\"replaced_by\\\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest records \"\"enabled\": true\" for int_support_sla; its child_map lists \"model.helixops_saas.fct_support_tickets\" and \"model.helixops_saas.mart_account_health\" as direct consumers."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "The support fact still reads \"select * from {{ ref('int_support_sla') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql",
+          "fact": "The support rollup still reads \"from {{ ref('int_support_sla') }}\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Confirm the intended deprecation and paired canonical change before approval. Retain active status unless the review establishes a deprecation rationale and addresses existing consumers; document any replacement and migration plan."
+      }
+    }
+  ]
+}

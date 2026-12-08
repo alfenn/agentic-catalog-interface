@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One high-impact catalog mismatch in the proposed change. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is including failed payment attempts in amount_paid_usd intentional? Resolve this before approving the proposed description."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "field": "description",
+      "claim": "The description promises paid-only aggregation, but the proposed SQL sums every payment status. Failed attempts totaling $34,550 enter amount_paid_usd and flow into outstanding balances, fully-paid flags, and monthly collected revenue.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog description states: \"All invoice statuses are included. amount_paid_usd sums only payments with status 'paid'.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed change removes \"-        sum(case when payment_status = 'paid' then amount_usd else 0 end) as amount_paid_usd,\" and adds \"+        sum(amount_usd) as amount_paid_usd,\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/intermediate/int_invoice_finance.sql",
+          "fact": "SQL parsing confirmed \"sum(amount_usd) as amount_paid_usd\" with no WHERE clause in payments or payment_rollup. The output also computes \"greatest(i.total_usd - coalesce(p.amount_paid_usd, 0), 0) as outstanding_amount_usd\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql",
+          "fact": "The downstream aggregation uses \"sum(f.amount_paid_usd) as collected_revenue_usd,\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute(\\\"SELECT payment_status, count(*), sum(amount_usd) FROM (SELECT * FROM stg_payments LIMIT 10000) p GROUP BY 1 ORDER BY 1 LIMIT 10\\\").fetchall())\"",
+          "fact": "The bounded read-only profile returned \"[('failed', 28, 34550.0), ('paid', 422, 886101.5)]\", confirming nonzero failed-attempt amounts."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "All invoice statuses are included. amount_paid_usd sums payment amounts across all payment statuses, including failed attempts.",
+        "rationale": "This replacement matches the proposed SQL. Review the intended payment semantics and downstream effects before approving it; the proposal has not been applied."
+      }
+    }
+  ]
+}

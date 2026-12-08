@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "A model description is required, but the schema and manifest provide no verified description text. Request a reviewed, accurate description before updating the catalog.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The proposed catalog entry has a null model description, and the dbt schema and manifest also provide no description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry says \"\\\"description\\\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model schema contains only owner metadata: \"owner: data-platform\".",
+          "kind": "file",
+          "ref": "project/models/marts/_fct_invoice_payments.yml"
+        },
+        {
+          "fact": "The manifest node records \"\\\"description\\\": \\\"\\\"\" for this model.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

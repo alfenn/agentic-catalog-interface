@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "owner",
+        "operation": "update_catalog_field",
+        "rationale": "Repository evidence names the owner, so this in-scope catalog owner field can be repaired under the remediation write policy; the change remains a trial-local draft requiring review.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null, while the dbt schema and manifest identify marketplace-analytics as the model owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for monthly_agg_reviews has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "The dbt schema declares model owner marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The manifest model metadata identifies owner marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported owner metadata gap found. The other in-scope catalog descriptions and tested column claims are consistent with the available dbt evidence.",
+  "unresolved_questions": []
+}

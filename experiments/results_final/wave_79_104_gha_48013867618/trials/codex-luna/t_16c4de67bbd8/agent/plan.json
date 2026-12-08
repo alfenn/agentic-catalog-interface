@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed grouping introduces listing-level rows, and the existing date-sentiment key can repeat across listings. Review and align the catalog grain and key description with the intended model grain.",
+        "value": [
+          "LISTING_ID",
+          "DATE_SENTIMENT_ID"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog claims one row per DATE_SENTIMENT_ID, while the proposed query groups by LISTING_ID as well and generates DATE_SENTIMENT_ID from only sentiment and review date. Multiple listings can therefore share the key at the proposed grain.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The diff adds `LISTING_ID ,` to the SELECT and changes the GROUP BY to `LISTING_ID,DATE_SENTIMENT_ID`.",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "`{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID`",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "`\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]`",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "`\"model.airbnb.daily_agg_reviews\": [\"model.airbnb.fct_reviews\"]`",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "`[(datetime.datetime(2019, 8, 7, 0, 0), 'neutral', 121), (datetime.datetime(2019, 9, 25, 0, 0), 'positive', 181), (datetime.datetime(2019, 9, 30, 0, 0), 'negative', 34), (datetime.datetime(2019, 10, 8, 0, 0), 'negative', 15), (datetime.datetime(2019, 10, 12, 0, 0), 'negative', 152)]`",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute(\"SELECT REVIEW_DATE, REVIEW_SENTIMENT, COUNT(DISTINCT LISTING_ID) AS listings FROM fct_reviews GROUP BY 1,2 HAVING COUNT(DISTINCT LISTING_ID)>1 LIMIT 5\").fetchall())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed `daily_agg_reviews` change adds `LISTING_ID` to the output and grouping but leaves the key and catalog metadata at date-and-sentiment grain. This makes the documented uniqueness claim unsupported at the changed grain.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,204 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Five high-impact grain violations arise from retaining two invoices per account. Bounded read-only probes confirm duplication in the billing snapshot and four downstream models. No files were changed.",
+  "unresolved_questions": [
+    "Is retaining two invoices per account intentional? Reviewers must resolve the intended grain before approving SQL or catalog changes."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "field": "grain",
+      "claim": "The proposed invoice ranking filter violates the documented one-row-per-account grain: 79 account keys have duplicate rows.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed change replaces \"-    select * from inv_ranked where rn = 1\" with \"+    select * from inv_ranked where rn <= 2\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The snapshot description states \"One row per account_id combining the account's latest subscription\" and refers to \"its most recent invoice\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql",
+          "fact": "The expression \"row_number() over (partition by account_id order by invoice_date desc, invoice_id desc) as rn\" ranks invoices within accounts. Keeping \"select * from inv_ranked where rn <= 2\" lets \"full outer join latest_inv li on ls.account_id = li.account_id\" produce two rows per account."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The snapshot node's dependencies include \"model.helixops_saas.int_subscription_history\" and \"model.helixops_saas.int_invoice_finance\", confirming the subscription and invoice lineage."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model, key in [('int_account_billing_snapshot', 'account_id'), ('fct_monthly_revenue', 'account_id, invoice_month'), ('fct_support_tickets', 'ticket_id'), ('mart_account_360', 'account_id'), ('mart_account_health', 'account_id')]:\n    sql = f'WITH s AS (SELECT * FROM {model} LIMIT 10000), g AS (SELECT {key}, count(*) n FROM s GROUP BY {key}) SELECT sum(n), count(*), count(*) FILTER (WHERE n > 1) FROM g'\n    print(model, 'rows, keys, duplicated_keys =', c.execute(sql).fetchone())\nPY",
+          "fact": "The bounded probe returned \"int_account_billing_snapshot rows, keys, duplicated_keys = (169, 90, 79)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Resolve whether the snapshot should retain one or two invoices per account before approval. If two are intentional, review a verified replacement grain, description, uniqueness claim, and downstream join contracts together."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "field": "grain",
+      "claim": "Joining the duplicated billing snapshot on account_id multiplies monthly revenue rows, violating account-and-month grain and making summed revenue susceptible to overstatement.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The revenue description promises \"Mart table with one row per account_id and invoice_month from int_monthly_revenue_prep\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_monthly_revenue.sql",
+          "fact": "Billing reads \"select account_id, plan_name, latest_subscription_status, has_past_due_invoice from {{ ref('int_account_billing_snapshot') }}\" without deduplication, then joins through \"left join billing b using (account_id)\". Revenue measures such as \"r.total_revenue_usd\" are repeated for each matching billing row."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The revenue node depends on \"model.helixops_saas.int_monthly_revenue_prep\" and \"model.helixops_saas.int_account_billing_snapshot\", confirming both sides of the join."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model, key in [('int_account_billing_snapshot', 'account_id'), ('fct_monthly_revenue', 'account_id, invoice_month'), ('fct_support_tickets', 'ticket_id'), ('mart_account_360', 'account_id'), ('mart_account_health', 'account_id')]:\n    sql = f'WITH s AS (SELECT * FROM {model} LIMIT 10000), g AS (SELECT {key}, count(*) n FROM s GROUP BY {key}) SELECT sum(n), count(*), count(*) FILTER (WHERE n > 1) FROM g'\n    print(model, 'rows, keys, duplicated_keys =', c.execute(sql).fetchone())\nPY",
+          "fact": "The bounded composite-key probe returned \"fct_monthly_revenue rows, keys, duplicated_keys = (853, 432, 421)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Require an approved billing join cardinality that preserves the declared monthly grain, or review an intentional revised contract and its revenue aggregation implications before approval."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "grain",
+      "claim": "The billing join duplicates tickets, violating the documented ticket grain and inflating downstream ticket counts.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The ticket description states \"Mart table with one row per ticket_id from int_support_sla\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "Billing reads \"select account_id, plan_name, plan_family, support_tier from {{ ref('int_account_billing_snapshot') }}\" and joins tickets through \"left join billing b using (account_id)\". Multiple billing matches therefore repeat \"s.ticket_id\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The downstream support rollup uses \"count(*) as lifetime_ticket_count\" over \"from {{ ref('fct_support_tickets') }}\", so repeated ticket rows contribute repeatedly."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The ticket node depends on \"model.helixops_saas.int_support_sla\" and \"model.helixops_saas.int_account_billing_snapshot\", confirming the fanout path."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model, key in [('int_account_billing_snapshot', 'account_id'), ('fct_monthly_revenue', 'account_id, invoice_month'), ('fct_support_tickets', 'ticket_id'), ('mart_account_360', 'account_id'), ('mart_account_health', 'account_id')]:\n    sql = f'WITH s AS (SELECT * FROM {model} LIMIT 10000), g AS (SELECT {key}, count(*) n FROM s GROUP BY {key}) SELECT sum(n), count(*), count(*) FILTER (WHERE n > 1) FROM g'\n    print(model, 'rows, keys, duplicated_keys =', c.execute(sql).fetchone())\nPY",
+          "fact": "The bounded ticket-key probe returned \"fct_support_tickets rows, keys, duplicated_keys = (578, 320, 258)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review the billing enrichment cardinality and downstream ticket aggregates before approval. Confirm the intended ticket grain before proposing catalog changes."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.mart_account_360",
+      "field": "grain",
+      "claim": "The account mart inherits billing fanout, producing multiple rows with potentially different invoice attributes for 79 accounts despite its one-row-per-account contract.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description promises \"Mart table with one row per account_id from dim_accounts\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The billing CTE reads \"select * from {{ ref('int_account_billing_snapshot') }}\" and the final query uses \"left join billing b using (account_id)\" without reducing billing cardinality. Invoice-dependent fields include \"b.latest_invoice_date\" and \"b.latest_outstanding_amount_usd\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The mart node depends on \"model.helixops_saas.dim_accounts\" and \"model.helixops_saas.int_account_billing_snapshot\"; its dependencies also include \"model.helixops_saas.fct_support_tickets\" and \"model.helixops_saas.fct_monthly_revenue\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model, key in [('int_account_billing_snapshot', 'account_id'), ('fct_monthly_revenue', 'account_id, invoice_month'), ('fct_support_tickets', 'ticket_id'), ('mart_account_360', 'account_id'), ('mart_account_health', 'account_id')]:\n    sql = f'WITH s AS (SELECT * FROM {model} LIMIT 10000), g AS (SELECT {key}, count(*) n FROM s GROUP BY {key}) SELECT sum(n), count(*), count(*) FILTER (WHERE n > 1) FROM g'\n    print(model, 'rows, keys, duplicated_keys =', c.execute(sql).fetchone())\nPY",
+          "fact": "The bounded account-key probe returned \"mart_account_360 rows, keys, duplicated_keys = (169, 90, 79)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review account-level billing cardinality and the affected revenue and support dependencies together. Approve a consistent grain before revising the catalog contract."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.mart_account_health",
+      "field": "grain",
+      "claim": "The account health mart inherits two billing matches for 79 accounts, violating its documented account grain and repeating account-level measures.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The health mart description states \"Mart table with one row per account_id from dim_accounts with billing, engagement, support\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql",
+          "fact": "Billing reads \"select * from {{ ref('int_account_billing_snapshot') }}\" and joins through \"left join billing b using (account_id)\". No final aggregation removes repeated accounts, and the output includes \"b.latest_outstanding_amount_usd\" and \"as account_health_score\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The health mart node depends on \"model.helixops_saas.dim_accounts\", \"model.helixops_saas.int_account_billing_snapshot\", and \"model.helixops_saas.fct_monthly_revenue\", confirming the affected lineage."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model, key in [('int_account_billing_snapshot', 'account_id'), ('fct_monthly_revenue', 'account_id, invoice_month'), ('fct_support_tickets', 'ticket_id'), ('mart_account_360', 'account_id'), ('mart_account_health', 'account_id')]:\n    sql = f'WITH s AS (SELECT * FROM {model} LIMIT 10000), g AS (SELECT {key}, count(*) n FROM s GROUP BY {key}) SELECT sum(n), count(*), count(*) FILTER (WHERE n > 1) FROM g'\n    print(model, 'rows, keys, duplicated_keys =', c.execute(sql).fetchone())\nPY",
+          "fact": "The bounded account-key probe returned \"mart_account_health rows, keys, duplicated_keys = (169, 90, 79)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Resolve the billing join cardinality before approving the change, then verify the account-level contract and review any necessary metadata revisions."
+      }
+    }
+  ]
+}

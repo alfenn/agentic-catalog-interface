@@ -1,0 +1,52 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all four assets. Found one missing-owner issue. No files changed; no owner is supported by repository evidence.",
+  "unresolved_questions": [
+    "Who should own fct_daily_account_usage?",
+    "Git history is unavailable in this workspace, so historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "field": "owner",
+      "claim": "The effective owner is null, which violates the catalog convention. Repository configuration and manifest metadata name no owner, so an owner repair cannot be applied.",
+      "impact": "low",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The fct_daily_account_usage entry contains \"\"owner\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override file contains \"\"assets\": {}\", so the null owner remains effective."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The only schema YAML declares \"sources:\" and \"schema: main\"; it contains source definitions and no model ownership declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/dbt_project.yml",
+          "fact": "The project config declares \"model-paths: ['models']\" and contains no owner declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The fct_daily_account_usage node has \"\"meta\": {}\", \"\"group\": null\" and \"\"patch_path\": null\", providing no named owner."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "owner",
+        "value": null,
+        "rationale": "Request ownership attribution from a reviewer. Without a repository-supported owner, policy permits only a proposal or report; no override was written."
+      }
+    }
+  ]
+}

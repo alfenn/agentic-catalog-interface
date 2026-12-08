@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose a minimal description limited to the output fields and their source, without adding unverified business meaning. No catalog or SQL write is made in change_review.",
+        "value": "Selects invoice identifiers, month and status, payment attempt and failure counts, paid and outstanding amounts, and a fully-paid indicator from int_invoice_finance."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The catalog description is null. The model selects invoice identifiers, month and status, payment attempt and failure counts, paid and outstanding amounts, and a fully-paid indicator from int_invoice_finance. The available evidence supports describing those selected fields, but does not verify their business definitions or calculations for this asset; avoid asserting them.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description for fct_invoice_payments is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_745006c59e26"
+        },
+        {
+          "fact": "The model is present in dbt schema documentation; no tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6401f5e7ac6a"
+        },
+        {
+          "fact": "The model selects invoice_id, account_id, invoice_month, invoice_status, payment_attempt_count, failed_payment_count, amount_paid_usd, outstanding_amount_usd, and is_fully_paid from int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_cb99cf860a6b"
+        },
+        {
+          "fact": "The manifest identifies this in-scope model and its dependency on int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f9833c344b6b"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority documentation gap is supported for the proposed model: its catalog description is null. Propose a factual description for review; do not apply a write in change_review.",
+  "unresolved_questions": [
+    "The asset-specific evidence does not define the business meaning or calculation of these selected fields; confirm those before expanding the description."
+  ]
+}

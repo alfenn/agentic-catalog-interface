@@ -1,0 +1,246 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended invoice cardinality before approval. Review restoring rn = 1 if the existing account snapshot contract remains intended; otherwise require an explicitly reviewed grain and description redesign with consumer impact analysis. Add an account_id uniqueness regression test for the retained contract and rerun downstream probes. Do not merely relabel the grain to conceal fanout."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The proposed rn <= 2 invoice filter retains two invoices per account before the full outer join, contradicting the declared account_id grain and the description's single most-recent-invoice promise. The full probe found 169 rows for 90 account keys, including 79 duplicated keys.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares account_id grain, account_id uniqueness, and one most recent invoice per account.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f0552a5156be"
+        },
+        {
+          "fact": "Proposed change relaxes latest_inv from rn = 1 to rn <= 2.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_281ef24a44c1"
+        },
+        {
+          "fact": "Invoices are ranked per account; the two retained invoice rows join to latest_sub on account_id without subsequent deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e90e42cd7154"
+        },
+        {
+          "fact": "Parsed ranking, latest_inv filter and full outer join confirm account-level fanout.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_6812c392a576"
+        },
+        {
+          "fact": "Full account_id probe found 79 duplicate key groups in 169 rows; A1001 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_b212b55a678e"
+        },
+        {
+          "fact": "Four direct consumers depend on this snapshot.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_f2801dc4487b"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2fd58b77d00c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the upstream cardinality change before approval, retain the account-month contract unless explicitly redesigned, and propose a composite-key regression test. Rebuild and verify uniqueness and revenue totals after the approved upstream resolution; do not automatically change the join or weaken the catalog grain."
+      },
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "claim": "The account_id billing join preserves multiple snapshot matches and violates the declared (account_id, invoice_month) grain. The full probe found 853 rows for 432 keys, with 421 duplicated account-month groups; repeated revenue rows can inflate sums.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog promises one row per account_id and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3da262b623b8"
+        },
+        {
+          "fact": "Revenue rows left join billing on account_id, projecting revenue measures without deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5b177234f22a"
+        },
+        {
+          "fact": "Parsed final join uses account_id and has no aggregation or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_40addd5df008"
+        },
+        {
+          "fact": "Full account_id/invoice_month probe found 421 duplicate groups across 853 rows; A1001/2025-01-01 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1fe97872c12e"
+        },
+        {
+          "fact": "The billing snapshot is a direct upstream dependency.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b7b0d1767433"
+        },
+        {
+          "fact": "No dbt schema or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a3ce2405e378"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review upstream billing cardinality and propose a ticket_id uniqueness regression test. After an approved correction, rebuild this model and validate ticket counts and dependent rollups. Preserve the ticket-grain contract rather than automatically accepting duplicate tickets."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "Joining ticket rows to billing on account_id violates the declared ticket_id grain when billing has multiple matches. The full probe found 578 rows for 320 ticket keys, including 258 duplicated tickets, making row-based ticket counts unreliable.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares one row per ticket_id and a ticket_id unique claim.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "Ticket rows left join the billing snapshot on account_id without deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_6e558b065773"
+        },
+        {
+          "fact": "Parsed join preserves billing multiplicity, with no grouping or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_7086d1100681"
+        },
+        {
+          "fact": "Full ticket_id probe found 258 duplicate groups in 578 rows; T10001 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_f78bcea974b3"
+        },
+        {
+          "fact": "The billing snapshot is a direct upstream dependency.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_ad1544e3f756"
+        },
+        {
+          "fact": "No dbt schema or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_50a66772337f"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Require review of the upstream account-cardinality regression and add an account_id uniqueness test for the intended mart contract. Following approved upstream corrections, rebuild and reconcile lifetime/open-ticket counts as well as account uniqueness. Do not automatically change joins or adopt a wider grain."
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "The direct billing join violates the declared account_id grain: the full probe found 169 rows for 90 accounts, with 79 duplicated account keys. Its support rollup also counts rows from the fanout-exposed ticket fact, creating an additional count-inflation risk.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog promises one row per account_id and declares account_id unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d40d3d641b01"
+        },
+        {
+          "fact": "Final output directly joins billing on account_id; support_rollup uses count(*) over the ticket fact.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9641687c0413"
+        },
+        {
+          "fact": "Parsed SQL confirms the direct billing join and account-level ticket count aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_cfa39dfcbc17"
+        },
+        {
+          "fact": "Full account_id probe found 79 duplicate groups among 169 rows; A1001 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_4f8066f34840"
+        },
+        {
+          "fact": "Direct upstream dependencies include the billing snapshot, ticket fact and monthly revenue fact.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_0479bc608198"
+        },
+        {
+          "fact": "No dbt schema or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8a28e79dafea"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the upstream cardinality change before approval and propose an account_id uniqueness regression test. Rebuild and verify the account-grain health output after the approved resolution; do not automatically modify joins, health-score logic or catalog grain."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The direct account_id billing join violates the declared one-row-per-account grain. The full probe found 169 rows for 90 accounts, with 79 duplicated account keys, exposing consumers to repeated health and billing records.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares account_id grain and uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "Account rows directly left join billing on account_id with no final deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e6d66278c7ae"
+        },
+        {
+          "fact": "Parsed final billing join preserves multiple matching rows.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_9d5406e83cde"
+        },
+        {
+          "fact": "Full account_id probe found 79 duplicate groups across 169 rows; A1001 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_338e8657583e"
+        },
+        {
+          "fact": "The billing snapshot and monthly revenue fact are direct upstream dependencies.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_9e7475785474"
+        },
+        {
+          "fact": "No dbt schema or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Five prioritized grain/join findings: the proposed two-invoice selection violates the billing snapshot's account grain and propagates duplication into four direct consumers. Full-relation probes confirm every reported violation. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is selecting two invoices per account intentional? The proposed diff provides no business rationale or approved replacement grain; that decision is required before revising the snapshot description or consumer contracts.",
+    "All five probes scanned their full relations without scan truncation, but each counterexample list was capped at 20. Reported duplicate totals are full aggregates, not estimates from those lists.",
+    "No dbt schema documentation or tests were available for the five affected models. Regression tests above are proposals, not existing protections."
+  ]
+}

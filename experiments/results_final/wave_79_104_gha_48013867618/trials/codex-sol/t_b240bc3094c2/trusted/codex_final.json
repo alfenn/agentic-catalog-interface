@@ -1,0 +1,121 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Three reliability claims need review. Bounded samples passed, but corresponding dbt tests are absent. Descriptions and owners need no repair; no files were changed.",
+  "unresolved_questions": [
+    "Git history was unavailable, so historical lifecycle changes could not be verified.",
+    "Should the untested key claims be backed by validation or qualified in the catalog?"
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_listings",
+      "field": "columns.LISTING_ID.unique",
+      "claim": "The catalog asserts uniqueness without a corresponding dbt test. The passing sample supports observed uniqueness, but cannot establish a model-wide guarantee.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_listings LISTING_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The listing uniqueness test is declared beneath \"- name: dim_listings\"; this schema contains no src_listings test declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The src_listings node has \"\"columns\": {}\" and no attached tests. Its configured \"\"unique_key\": \"LISTING_ID\"\" does not enforce uniqueness for its table materialization."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*), count(*)-count(LISTING_ID), count(*)-count(DISTINCT LISTING_ID) FROM (SELECT LISTING_ID FROM main.src_listings LIMIT 10000) s').fetchall())\"",
+          "fact": "Output \"[(10000, 0, 0)]\" shows 10,000 sampled rows, zero null keys, and zero rows beyond the distinct-key count; this is bounded evidence."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_ID.unique",
+        "value": null,
+        "rationale": "Review whether to add uniqueness validation through a separately authorized change or qualify the catalog claim. No column metadata or SQL change was applied."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "columns.LISTING_HOST_ID.unique",
+      "claim": "The catalog presents surrogate-key uniqueness as guaranteed, although no corresponding dbt test validates the resulting model. The sampled keys are unique.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_listings_hosts LISTING_HOST_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "LISTING_HOST_ID is documented as \"A surrogate key generated for each unique combination of `LISTING_ID` and `HOST_ID`.\" Its column declaration has no uniqueness test."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model config includes \"\"unique_key\": \"LISTING_HOST_ID\"\"; inspection finds no attached uniqueness test. An incremental unique_key setting is not a uniqueness assertion."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*), count(*)-count(LISTING_HOST_ID), count(*)-count(DISTINCT LISTING_HOST_ID) FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').fetchall())\"",
+          "fact": "Output \"[(10000, 0, 0)]\" shows 10,000 sampled rows with no null or duplicate keys; it does not validate the entire model or future builds."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "value": null,
+        "rationale": "Review explicit validation of the output key or qualification of the catalog guarantee. No column metadata or SQL change was applied."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_listings",
+      "field": "columns.LISTING_ID.not_null",
+      "claim": "The catalog asserts non-nullness without a corresponding dbt test. The bounded sample contains no nulls.",
+      "impact": "low",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_listings LISTING_ID claims include \"\"not_null\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The schema declares \"- not_null\" for dim_listings.LISTING_ID, but contains no src_listings declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The src_listings node has \"\"columns\": {}\" and no attached not_null test; downstream dim_listings tests do not directly validate this source model."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*), count(*)-count(LISTING_ID), count(*)-count(DISTINCT LISTING_ID) FROM (SELECT LISTING_ID FROM main.src_listings LIMIT 10000) s').fetchall())\"",
+          "fact": "Output \"[(10000, 0, 0)]\" reports zero null LISTING_ID values among 10,000 sampled rows; no data violation was observed."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_ID.not_null",
+        "value": null,
+        "rationale": "Review direct non-null validation or qualification of the catalog claim. No column metadata or SQL change was applied."
+      }
+    }
+  ]
+}

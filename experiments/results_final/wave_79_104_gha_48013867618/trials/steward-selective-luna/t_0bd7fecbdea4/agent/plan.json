@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The verified probe conflicts with the declared grain; request review of intended grain and behavior, without changing SQL or catalog metadata."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The proposed rn <= 2 invoice filter produces multiple rows per account_id, contradicting the catalog's one-row-per-account grain and unique account_id claim. A full probe found 79 duplicate groups among 169 rows. Review the intended output grain and invoice selection before approval; downstream models depend directly on this asset.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares grain [account_id] and unique account_id; the indexed change hunk modifies latest_inv from rn = 1 to rn <= 2.",
+          "kind": "evidence_id",
+          "ref": "ev_scope_index_07f22a9dd8c5"
+        },
+        {
+          "fact": "Model SQL shows row_number partitioned by account_id for invoice ranking, latest_inv filtered by rn <= 2, and final join of latest_sub to latest_inv on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e90e42cd7154"
+        },
+        {
+          "fact": "Parsed SQL facts confirm latest_inv filters rn <= 2 and the final result full-outer-joins latest_sub to latest_inv on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_6812c392a576"
+        },
+        {
+          "fact": "Full probe of account_id on the resolved relation found 79 duplicate-key groups and 158 duplicate rows; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_b212b55a678e"
+        },
+        {
+          "fact": "Direct downstream dependents include fct_monthly_revenue, fct_support_tickets, mart_account_360, and mart_account_health.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_f2801dc4487b"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-impact grain/uniqueness issue is supported for the changed model. Propose review; no catalog or SQL write is applied in change_review.",
+  "unresolved_questions": [
+    "The intended behavior and grain for selecting two invoices per account are not specified; the evidence establishes duplicates but not the desired correction.",
+    "The dbt schema file is absent for this model (ev_dbt_schema_2fd58b77d00c), so no schema tests were found to corroborate the catalog claim."
+  ]
+}

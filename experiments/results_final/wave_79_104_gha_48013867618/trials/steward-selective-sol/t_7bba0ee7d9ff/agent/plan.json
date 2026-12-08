@@ -1,0 +1,64 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with its existing description, SQL, and observed key. Grain writes are not permitted under remediation policy; submit this metadata-only correction for review without changing SQL or downstream dependencies.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog declares account_id grain, but 102 rows contain only 90 distinct account IDs, with 12 accounts appearing twice. The documented subscription_id grain matches the SQL and current warehouse: all 102 subscription IDs are unique and non-null.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is account_id, while its description explicitly states one row per subscription_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c05677e96a7"
+        },
+        {
+          "fact": "No dbt schema entry or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abbf51929aa3"
+        },
+        {
+          "fact": "SQL selects subscription_id from stg_subscriptions and left joins plans and accounts without account-level aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e9e6da68f3ab"
+        },
+        {
+          "fact": "Parsed SQL confirms the left joins and absence of grouping, aggregation, or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a4ebca1de3d6"
+        },
+        {
+          "fact": "Untruncated full probe found 102 rows, 90 distinct account IDs, and 12 duplicate account-key groups.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3f2a0c1083a5"
+        },
+        {
+          "fact": "Untruncated full probe established subscription_id uniqueness across all 102 rows, with no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_ee47fd233136"
+        },
+        {
+          "fact": "Direct downstream consumer is model.helixops_saas.int_account_billing_snapshot; direct inputs are the subscription, plan, and account staging models.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e462f2808a1d"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported grain issue found. Full-relation probes confirmed all five declared column keys are unique and non-null in the current warehouse. No writes were made; the grain correction requires review.",
+  "unresolved_questions": [
+    "Repository history is marked unavailable in the scope index; no historical lifecycle conclusion was drawn.",
+    "The scope index truncates model descriptions. Apart from int_subscription_history, full descriptions were not retrieved because the selective index exposed no description-specific trigger; their full accuracy remains unverified."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Change review mode denies catalog writes. Request that a verified description be supplied for review rather than inventing replacement text."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The catalog description is null, the dbt schema file declares no description, and the manifest description is empty. A verified replacement description is not supported by the available evidence.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_745006c59e26"
+        },
+        {
+          "fact": "The dbt schema declaration contains model name and owner configuration but no description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6401f5e7ac6a"
+        },
+        {
+          "fact": "Manifest node for this asset has an empty description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f9833c344b6b"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed model has a missing required description. Its catalog metadata, schema declaration, and manifest confirm the omission; available evidence does not establish accurate replacement text. No other issue is reported.",
+  "unresolved_questions": [
+    "What accurate description is supported by the model's implementation and business context?"
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the intended timestamp versus calendar-date grain and the associated uniqueness claim. Grain, column-claim, and SQL changes are outside the permitted writes; none were applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "DATE_SENTIMENT_ID does not guarantee the documented grain: grouping uses the original timestamp, while the key uses its calendar date. A two-timestamp fixture produces duplicate keys; the bounded warehouse sample contained none.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The declared grain is \"\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The key uses the date cast: \"{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID\", but grouping uses \"GROUP BY\n\tREVIEW_DATE,\n\tREVIEW_SENTIMENT,\n\tDATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "Executing the compiled grouping against two same-day timestamps returned \"Fixture rows/distinct keys: (2, 1)\". The bounded uniqueness probe returned \"Sample rows/distinct keys: (10000, 10000)\". Manifest lineage returned \"Parents: ['model.airbnb.fct_reviews']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json,duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nn=json.load(open('project/target/manifest.json'))['nodes']['model.airbnb.daily_agg_reviews']\ns=n['compiled_code'].replace('\"warehouse\".\"main\".\"fct_reviews\"',\"(VALUES (TIMESTAMP '2026-12-01 08:00:00','positive'),(TIMESTAMP '2026-12-01 09:00:00','positive')) AS f(REVIEW_DATE,REVIEW_SENTIMENT)\")\nprint('Fixture rows/distinct keys:',c.execute('SELECT count(*),count(DISTINCT DATE_SENTIMENT_ID) FROM ('+s+')').fetchone())\nprint('Sample rows/distinct keys:',c.execute('SELECT count(*),count(DISTINCT DATE_SENTIMENT_ID) FROM (SELECT * FROM main.daily_agg_reviews LIMIT 10000)').fetchone())\nprint('Parents:',n['depends_on']['nodes'])\nc.close()\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote and validated the full SQL-supported replacement in project/catalog/overrides.json as a trial-local draft requiring review.",
+        "value": "Counts fct_reviews rows by the original REVIEW_DATE timestamp and REVIEW_SENTIMENT, then exposes REVIEW_DATE as a date. DATE_SENTIMENT_ID hashes the sentiment and the date-cast REVIEW_DATE, so different timestamps on one date can produce duplicate keys. The model is incremental with DATE_SENTIMENT_ID configured as its unique key; incremental runs use the predicate REVIEW_DATE = CURRENT_DATE."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The original description promises daily aggregation and key uniqueness, while the SQL groups by timestamps and hashes calendar dates. The description draft now states the verified SQL behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The original description states \"A surrogate key is generated based on the review sentiment and review date to ensure uniqueness.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Parsed SQL facts are supported by \"REVIEW_DATE::DATE AS REVIEW_DATE\", \"{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID\", and \"GROUP BY\n\tREVIEW_DATE,\n\tREVIEW_SENTIMENT,\n\tDATE_SENTIMENT_ID\". Configuration includes \"materialized=\"incremental\"\" and \"unique_key=\"DATE_SENTIMENT_ID\"\"; the incremental predicate is \"WHERE REVIEW_DATE = CURRENT_DATE\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "The saved replacement is \"Counts fct_reviews rows by the original REVIEW_DATE timestamp and REVIEW_SENTIMENT, then exposes REVIEW_DATE as a date. DATE_SENTIMENT_ID hashes the sentiment and the date-cast REVIEW_DATE, so different timestamps on one date can produce duplicate keys. The model is incremental with DATE_SENTIMENT_ID configured as its unique key; incremental runs use the predicate REVIEW_DATE = CURRENT_DATE.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found two related issues in daily_agg_reviews. Wrote one description draft requiring review and proposed a grain review. No supported issues found in fct_reviews.",
+  "unresolved_questions": [
+    "Repository history was unavailable: the mounted .git directory is empty, so historical lifecycle changes could not be verified."
+  ]
+}

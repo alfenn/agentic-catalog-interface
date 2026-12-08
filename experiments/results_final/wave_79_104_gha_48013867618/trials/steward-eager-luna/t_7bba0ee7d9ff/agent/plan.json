@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain changes are not eligible for applied patches under the write policy; propose the correction for review.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog grain is account_id, although the model selects subscription_id without aggregation or deduplication; a full-relation probe confirms subscription_id is unique and account_id is duplicated. Review changing the grain to [\"subscription_id\"].",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is account_id; catalog description states one row per subscription_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c05677e96a7"
+        },
+        {
+          "fact": "Model selects subscription_id and account_id directly from subscriptions, without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e9e6da68f3ab"
+        },
+        {
+          "fact": "Parsed facts show no aggregations, groupings, or windows in this model; subscription_id and account_id are output columns.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a4ebca1de3d6"
+        },
+        {
+          "fact": "Lineage identifies stg_subscriptions as an upstream dependency and int_account_billing_snapshot as downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e462f2808a1d"
+        },
+        {
+          "fact": "Full-relation probe establishes subscription_id uniqueness: 102 distinct keys, zero duplicate groups, and zero null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_ee47fd233136"
+        },
+        {
+          "fact": "Profile shows 102 rows and 12 duplicate account_id rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_e103199583bb"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog grain mismatch found. Subscription history has subscription_id-level rows, while its catalog grain says account_id. Propose review of the grain correction; no catalog edits are applied.",
+  "unresolved_questions": []
+}

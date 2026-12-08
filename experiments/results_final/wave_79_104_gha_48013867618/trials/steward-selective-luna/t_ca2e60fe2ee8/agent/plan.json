@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of both the catalog claim and dbt test: the proposed restriction is contradicted by the full relation profile. The observed value \"t\" is evidence of the mismatch, but the intended allowed-value contract is not established, so do not prescribe a definitive replacement set."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed accepted-values claim [\"f\"] is violated: the full profile found 1,920 rows with value \"t\". The corresponding dbt test therefore does not hold for the current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares IS_SUPERHOST accepted_values as [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cc8a47f65442"
+        },
+        {
+          "fact": "The dbt schema adds an accepted_values test for IS_SUPERHOST with values [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d64415fbf658"
+        },
+        {
+          "fact": "Manifest identifies model.airbnb.src_hosts and confirms IS_SUPERHOST is an output column of the model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_034d443a5667"
+        },
+        {
+          "fact": "Full profile scanned 14,111 rows and found 1,920 rows with value \"t\", violating accepted_values [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d62f14fa3b50"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed accepted-values claim for IS_SUPERHOST excludes values present in the model. Propose a correction for review; no changes applied.",
+  "unresolved_questions": [
+    "What is the intended accepted-value contract for IS_SUPERHOST? The profile establishes that \"t\" occurs, but does not establish the complete set of values intended by the source or business contract."
+  ]
+}

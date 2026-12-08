@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed join is approved, review this replacement description alongside it so the catalog accurately describes the resulting inclusion rule.",
+        "value": "A surrogate key is generated for each unique combination of LISTING_ID and HOST_ID. Listings are inner joined to dim_hosts on HOST_ID; listings without a matching host are excluded."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog promises that unmatched listings remain, but the proposed INNER JOIN excludes them. Current data checks found no unmatched listings, so no present row loss was demonstrated.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: \"Every listing is kept: hosts are attached with a left join on HOST_ID, so listings without a matching host remain.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change replaces \"-LEFT JOIN hosts_cte\" with \"+INNER JOIN hosts_cte\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed SQL contains \"INNER JOIN hosts_cte\" and \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Parsing the compiled SQL returned \"{\"kind\": \"INNER\", \"table\": \"hosts_cte\", \"on\": \"listings_cte.HOST_ID = hosts_cte.HOST_ID\"}\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport json, sqlglot\nsql=Path('project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql').read_text()\ntree=sqlglot.parse_one(sql,read='duckdb')\nfor join in tree.find_all(sqlglot.exp.Join):\n print(json.dumps({'kind':join.args.get('kind'),'table':join.this.sql(),'on':join.args['on'].sql()}))\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog description issue. No files changed; all checks were read-only.",
+  "unresolved_questions": [
+    "Is excluding listings without matching hosts intentional in the proposed change?"
+  ]
+}

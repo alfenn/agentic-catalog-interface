@@ -1,0 +1,53 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align grain with the existing description, parsed SQL, lineage, and observed uniqueness. Grain writes are prohibited in remediation mode, so this proposal requires review and was not applied.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog declares account_id grain, but SQL preserves subscription rows and the warehouse contains 102 distinct subscriptions across 90 accounts. Treating account_id as unique risks collapsing subscription history.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The int_subscription_history entry declares \"\"grain\": [\n        \"account_id\"\n      ]\" while its description states \"One row per subscription_id from stg_subscriptions with plan attributes from stg_plans and account attributes from stg_accounts (left joins).\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Projects \"s.subscription_id,\" and \"s.account_id,\" from subscription rows through \"from subs s\nleft join plans p using (plan_id)\nleft join accounts a using (account_id)\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_subscription_history.sql"
+        },
+        {
+          "fact": "Parsed SQL reports \"from: FROM subs AS s\", \"joins: ['LEFT JOIN plans AS p USING (plan_id)', 'LEFT JOIN accounts AS a USING (account_id)']\", and \"group_by: None distinct: None\"; there is no account-level aggregation or deduplication.",
+          "kind": "command",
+          "ref": "python -c 'import sqlglot; from pathlib import Path; t=sqlglot.parse_one(Path(\"project/target/compiled/helixops_saas/models/intermediate/int_subscription_history.sql\").read_text(), read=\"duckdb\"); print(\"from:\", t.args[\"from_\"].sql()); print(\"joins:\", [j.sql() for j in t.args[\"joins\"]]); print(\"group_by:\", t.args.get(\"group\"), \"distinct:\", t.args.get(\"distinct\"))'"
+        },
+        {
+          "fact": "Manifest lineage identifies upstream \"model.helixops_saas.stg_subscriptions\", \"model.helixops_saas.stg_plans\", and \"model.helixops_saas.stg_accounts\", with downstream \"model.helixops_saas.int_account_billing_snapshot\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded read-only probe returns \"[(102, 90, 102, 0)]\": 102 rows, 90 distinct accounts, 102 distinct subscriptions, and zero null subscription IDs.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); q=\"WITH s AS (SELECT account_id, subscription_id FROM main.int_subscription_history LIMIT 10000) SELECT count(*) AS rows, count(DISTINCT account_id) AS accounts, count(DISTINCT subscription_id) AS subscriptions, count(*) FILTER (WHERE subscription_id IS NULL) AS null_subscription_ids FROM s\"; print(c.execute(q).description); print(c.execute(q).fetchall())'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five assets. Found one grain mismatch requiring review. No files changed.",
+  "unresolved_questions": [
+    "Repository history was unavailable: .git is empty and git log failed, so historical lifecycle changes could not be verified."
+  ]
+}

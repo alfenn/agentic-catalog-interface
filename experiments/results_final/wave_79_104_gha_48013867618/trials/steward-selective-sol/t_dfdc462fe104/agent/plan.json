@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If reviewers approve the inner-join behavior, replace the stale retention guarantee with this SQL-supported description. Confirm intended retention semantics before approving either change; do not alter SQL automatically to match existing metadata.",
+        "value": "This model combines dim_listings and dim_hosts using an inner join on HOST_ID; only listings with a matching host are included in the query result. LISTING_HOST_ID is generated from the listing's LISTING_ID and the matched host's HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog promises a left join that retains every listing, including listings without matching hosts. The proposed SQL instead uses an inner join on HOST_ID, which excludes unmatched listings from the query result.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description explicitly states that every listing is kept through a left join and unmatched listings remain.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc126b611081"
+        },
+        {
+          "fact": "The proposed change replaces LEFT JOIN with INNER JOIN in dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5ec53dd236ed"
+        },
+        {
+          "fact": "The defining SQL joins listings_cte to hosts_cte using INNER JOIN on equal HOST_ID values and generates LISTING_HOST_ID from listing and host IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9cce230992d5"
+        },
+        {
+          "fact": "Parsed SQL confirms an inner join on listings_cte.HOST_ID = hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b0c70682ab04"
+        },
+        {
+          "fact": "Schema documentation describes combining dim_listings and dim_hosts on HOST_ID and generating a surrogate key from LISTING_ID and HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift finding in the proposed change. The full-relation probe found LISTING_HOST_ID unique and non-null across 17,499 rows. No writes were applied. Review was selective; the truncated dim_listings description in the scope index was not independently assessed.",
+  "unresolved_questions": [
+    "Is excluding listings without matching hosts intentional? The proposed diff establishes the technical change but not its business approval.",
+    "The number of listings without matching hosts, and therefore the actual row-retention impact, was not measured by the available key probe."
+  ]
+}

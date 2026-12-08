@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Copied the full schema and manifest description after verifying it against model SQL. Wrote only the permitted description override as a trial-local draft requiring review.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n"
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly states that UPDATED_AT ignores host updates; the SQL takes the greater listing or host timestamp.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states \"UPDATED_AT is the listing's own update time; host updates are ignored.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The expression \"GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT\" explicitly uses both timestamps.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Compiled SQL confirms \"GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT\"; the parsed expression selects the greater timestamp.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The verified replacement description reads \"This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The written draft contains \"It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\" The full replacement was verified to equal the manifest description.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and drafted its description repair in project/catalog/overrides.json. The draft requires review. Bounded warehouse key checks found no violations.",
+  "unresolved_questions": [
+    "Repository history was unavailable: the workspace .git directory is empty, so historical lifecycle changes could not be verified."
+  ]
+}

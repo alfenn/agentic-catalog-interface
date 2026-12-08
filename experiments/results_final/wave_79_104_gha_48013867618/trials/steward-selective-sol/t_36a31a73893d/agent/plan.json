@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this SQL-supported replacement description; do not change SQL to match stale documentation. This proposal is not an applied catalog repair.",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. After trimming and lowercasing the source status, 'paid' and 'settled' map to invoice_status='paid' and is_paid_invoice=true; 'past_due' maps to invoice_status='past_due'; all other statuses map to invoice_status='open'. is_open_invoice is true only when the normalized source status is 'open' or 'past_due'."
+      },
+      "asset": "model.helixops_saas.stg_invoices",
+      "claim": "The description incorrectly says only literal 'paid' source statuses are paid and settled invoices remain open. SQL lowercases and trims source statuses, maps both 'paid' and 'settled' to invoice_status='paid', and sets is_paid_invoice=true for both; settled does not satisfy is_open_invoice.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog explicitly describes literal-paid-only classification and settled invoices remaining open.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f2c520f035c9"
+        },
+        {
+          "fact": "The status and paid-flag CASE expressions use lower(trim(inv_stat_cd)) in ('paid', 'settled'); the open flag uses only ('open', 'past_due').",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_08bf8850acef"
+        },
+        {
+          "fact": "The staging model reads raw_invoices without filters, joins, aggregation, or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_133e3a0631bd"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description mismatch requires review. Both models' invoice_id uniqueness and not-null claims hold across all 432 current rows. No writes were performed.",
+  "unresolved_questions": [
+    "The repository change diff could not be read because /workspace/change.diff is absent; the timing and intent of the description mismatch remain unverified. Repository history was marked unavailable in the scope index.",
+    "No write tool is available to create a trial-local description draft; the replacement is proposed for review only."
+  ]
+}
