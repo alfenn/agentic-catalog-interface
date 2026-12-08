@@ -6,12 +6,12 @@
 
 **Premise check.** The pass counts match the brief (eager-luna 7, selective-sol 6, ci-rules 5, selective-luna 4, codex-sol 3, codex-luna 3, gx-only 2, toolsonly-luna 1). Two qualifications:
 
-- Four of the 10 tasks do not separate the arms. The two clean tasks are passed by almost every arm, and `t_dea81671547b` fails for every arm for reasons that look like pending adjudication, not agent error. On the 8 seeded tasks the counts are eager 5, selective-sol 4, ci-rules 3, selective-luna 2, codex-sol 1, codex-luna 1, gx-only 0, toolsonly 0.
+- Three of the 10 tasks do not separate the arms. The two clean tasks are passed by almost every arm, and `t_dea81671547b` fails for every arm for reasons that look like pending adjudication, not agent error. On the 8 seeded tasks the counts are eager 5, selective-sol 4, ci-rules 3, selective-luna 2, codex-sol 1, codex-luna 1, gx-only 0, toolsonly 0.
 - "Selective beats Codex at matched models" is solid for Sol (6 vs 3). For Luna it is a one-task gap (4 vs 3; 2/8 vs 1/8 on seeded tasks). The steward-over-Codex story is mostly an *eager-luna and selective-sol* story.
 
 **1. What helps steward over Codex (the lead finding): Codex finds the issue about as often, but its evidence does not verify.** Required findings detected, out of 8 seeded tasks: eager-luna 6, selective-sol 7, codex-sol 6, codex-luna 5, selective-luna 3. The grader's required-evidence-kinds check is where they split: it passes 7/8 (eager-luna), 8/8 (selective-sol), 1/8 (codex-sol) and 2/8 (codex-luna).
 
-- All 132 steward evidence citations resolve. They are harness-issued evidence IDs.
+- All 124 evidence citations from the four steward arms resolve. They are harness-issued evidence IDs.
 - Only 33/55 (codex-sol) and 13/26 (codex-luna) Codex citations resolve. The rest are quotes that are not verbatim in the file (11 and 7) or command citations the grader cannot match to a run command (11 and 6).
 - Codex does read the right material: by command and file patterns it touched 28/28 (sol) and 27/28 (luna) of the required evidence kinds, an upper bound. But only 13 (sol) and 10 (luna) kinds end up in verified citations, and 9 and 7 in the matched finding. The steward arms with evidence in hand verify 27–28 kinds (21 and 25 in the matched finding for eager-luna and selective-sol).
 
