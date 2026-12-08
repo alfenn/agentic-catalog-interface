@@ -235,6 +235,7 @@ jobs:
           set +e
           uv run --locked --group harbor --group gx python experiments/ade_suite/gha/matrix.py merge \
             --shards-dir "$RUNNER_TEMP/in" --plan "$RUNNER_TEMP/in/plan/plan.json" --out "$RUNNER_TEMP/combined/summary" \
+            --dataset "/opt/heldout/$PACKAGE/harbor/airbnb" --dataset "/opt/heldout/$PACKAGE/harbor/helixops_saas" \
             --cap-usd "$CAP" --key-spend-usd "$KEY_SPEND" | tee "$RUNNER_TEMP/merge.md"
           code=${PIPESTATUS[0]}
           cat "$RUNNER_TEMP/merge.md" >> "$GITHUB_STEP_SUMMARY"

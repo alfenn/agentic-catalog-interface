@@ -114,3 +114,12 @@ def test_health_summary_flags_arms_far_below_the_pilot(tmp_path):
     out = fake_trial(tmp_path, "t_1__codex-sol__r1", outputs=["a"], exit_codes=[0], turns=2, findings=1)
     flags = health.summarize(health.collect([out]), {"codex-sol": {"turns": 7.0, "tool_calls": 9.6}})["codex-sol"]["flags"]
     assert len(flags) == 2
+
+
+def test_merge_health_is_not_strict_about_empty_plans_but_catches_a_broken_agent(tmp_path):
+    out = fake_trial(tmp_path, "t_1__codex-luna__r1", outputs=["a"], exit_codes=[0], turns=3, findings=0, status="invalid_final")
+    facts = health.collect([out])
+    assert health.gate(facts) and health.gate(facts, strict=False) == {}
+    out = fake_trial(tmp_path / "b", "t_2__codex-luna__r1", outputs=["bwrap: No permissions to create a new namespace"],
+                     exit_codes=[1], turns=3, findings=0)
+    assert health.gate(health.collect([out]), strict=False)

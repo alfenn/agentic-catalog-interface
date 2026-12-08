@@ -58,9 +58,11 @@ def trial_facts(trial: Path, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def trial_problems(facts: dict[str, Any]) -> list[str]:
+def trial_problems(facts: dict[str, Any], strict: bool = True) -> list[str]:
+    """strict (canary gate): also status and empty-plan. Non-strict: only signs the agent could not work at all."""
+
     problems = []
-    if facts["status"] != "completed":
+    if strict and facts["status"] != "completed":
         problems.append(f"status {facts['status']}")
     if (facts["turns"] or 0) < MIN_TURNS:
         problems.append(f"{facts['turns']} model turn(s), need >= {MIN_TURNS}")
@@ -68,7 +70,7 @@ def trial_problems(facts: dict[str, Any]) -> list[str]:
         problems.append("no command_execution with exit_code 0")
     if facts["sandbox_errors"]:
         problems.append(f"{facts['sandbox_errors']} sandbox error(s) in command output")
-    if not facts["findings"] and not facts["clean"]:
+    if strict and not facts["findings"] and not facts["clean"]:
         problems.append("empty plan on a task that is not clean")
     return problems
 
@@ -88,12 +90,12 @@ def collect(out_dirs: list[Path]) -> dict[str, dict[str, Any]]:
     return found
 
 
-def gate(facts: dict[str, dict[str, Any]], arms_prefix: str = "codex-") -> dict[str, list[str]]:
+def gate(facts: dict[str, dict[str, Any]], arms_prefix: str = "codex-", strict: bool = True) -> dict[str, list[str]]:
     failures = {}
     for slot, fact in sorted(facts.items()):
         if not fact["condition"].startswith(arms_prefix):
             continue
-        problems = trial_problems(fact)
+        problems = trial_problems(fact, strict)
         if problems:
             failures[slot] = problems
     return failures
@@ -109,7 +111,7 @@ def summarize(facts: dict[str, dict[str, Any]], baseline: dict[str, Any] | None 
         entry = {"trials": len(rows), "mean_turns": mean(turns) if turns else None,
                  "mean_tool_calls": mean(row["tool_calls"] for row in rows),
                  "sandbox_errors": sum(row["sandbox_errors"] for row in rows),
-                 "unhealthy_trials": sum(1 for row in rows if trial_problems(row)) if arm.startswith("codex-") else None,
+                 "unhealthy_trials": sum(1 for row in rows if trial_problems(row, False)) if arm.startswith("codex-") else None,
                  "flags": []}
         reference = (baseline or {}).get(arm)
         if reference:

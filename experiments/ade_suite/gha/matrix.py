@@ -164,6 +164,14 @@ def merge_main(args: argparse.Namespace) -> int:
     mismatches = [row for part in parts for row in part["mismatches"]]
     ledgers = [row for part in parts for row in part["ledgers"]]
     trials = sum(part["trials"] for part in parts)
+    stale = None
+    if getattr(args, "dataset", None):
+        from catalog_steward import fingerprints
+
+        stale = fingerprints.check([root], [Path(path) for path in args.dataset])
+        problems += [f"fingerprints: {problem}" for problem in stale["problems"]]
+        problems += [f"fingerprints: {row['condition']}/{row['project']}/{row['task_id']} r{row['replicate']} needs {row['action']} "
+                     f"({'; '.join(row['reasons'])})" for row in stale["slots"] if row["action"] != "reuse"]
     table = launch.accounting(slots, results)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -178,15 +186,17 @@ def merge_main(args: argparse.Namespace) -> int:
         problems.append(f"{len(mismatches)} offline replay mismatches")
     baseline = Path(__file__).with_name("health_baseline.json")
     facts = health.collect([out for part in parts for out in part["outs"]])
-    unhealthy = health.gate(facts)
+    unhealthy = health.gate(facts, strict=False)
     if unhealthy:
-        problems.append(f"{len(unhealthy)} Codex trial(s) failed the agent-health checks")
+        problems.append(f"{len(unhealthy)} Codex trial(s) show a broken agent (sandbox error, too few turns, no successful tool call)")
+    review = health.gate(facts)
+    notes = {slot: why for slot, why in review.items() if slot not in unhealthy}
     agent_health = health.summarize(facts, json.loads(baseline.read_text(encoding="utf-8")))
     summary = {"plan_digest": plan["digest"], "planned_slots": len(slots), "trials_replayed": trials,
                "replay_mismatches": mismatches, "ledger": [
                    {"shard": shard, "cap_usd": cap, "used_usd": used, "unknown_turns": unknown} for shard, cap, used, unknown in ledgers],
                "ledger_total_usd": total_used, "ceiling_usd": ceiling, "accounting": table, "agent_health": agent_health,
-               "unhealthy_trials": unhealthy, "problems": problems}
+               "unhealthy_trials": unhealthy, "agent_notes": notes, "fingerprints": stale and stale["counts"], "problems": problems}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out_dir / "results.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out_dir / "summary.md").write_text(render(summary), encoding="utf-8")
@@ -205,6 +215,9 @@ def render(summary: dict[str, Any]) -> str:
         lines.append(f"| {row['project']} | {row['condition']} | {row['planned']} | {row['completed']} | {row['failed']} | "
                      f"{row['infra_exhausted']} | {row['missing']} | {row['reward_1']} | {row['attempts']} |")
     lines += ["", health.render(summary["agent_health"]).rstrip()]
+    if summary.get("agent_notes"):
+        lines += ["", "Codex trials that finished without findings or not `completed` (not infra; scored as run):"]
+        lines += [f"- {slot}: {'; '.join(why)}" for slot, why in summary["agent_notes"].items()]
     lines += ["", "Problems: " + ("none" if not summary["problems"] else "")] + [f"- {p}" for p in summary["problems"]]
     return "\n".join(lines) + "\n"
 
@@ -230,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     merge.add_argument("--shards-dir", required=True)
     merge.add_argument("--plan", required=True)
     merge.add_argument("--out", required=True)
+    merge.add_argument("--dataset", action="append", default=[],
+                       help="current Harbor dataset root; when given, every shard result must carry matching fingerprints")
     merge.add_argument("--cap-usd", type=float, required=True)
     merge.add_argument("--key-spend-usd", type=float, required=True)
     args = parser.parse_args(argv)
