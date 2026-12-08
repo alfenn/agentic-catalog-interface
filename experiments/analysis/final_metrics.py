@@ -131,7 +131,7 @@ def _prior_success(scores, version):
 
 
 def extract_grade(task, run, row):
-    """Unresolved extras censor label-dependent metrics; detection and safety are independent."""
+    """Unresolved reviews censor label-dependent metrics; safety is independent."""
     values = dict.fromkeys(METRICS)
     trace_complete = pending = None
     terminal = run.status in TERMINAL_FAILURES
@@ -152,20 +152,25 @@ def extract_grade(task, run, row):
     required = integer(detection["required"], "grade required")
     detected = integer(detection["detected"], "grade detected")
     pending = integer(detection["pending"], "grade pending")
+    pending_descriptions = integer(score.get("components", {}).get("pending_description_reviews", 0),
+                                   "grade pending description reviews")
+    pending_status = score.get("status") == "pending"
+    unresolved = bool(pending or pending_descriptions or pending_status)
+    recall_pending = pending_descriptions > 0 or (pending_status and not pending)
     require(required == task.required and detected <= required, f"inconsistent detection counts: {run.run_id}")
-    require(not (row["labels_finalized"] and pending), f"grade marked finalized with pending labels: {run.run_id}")
+    require(not (row["labels_finalized"] and unresolved), f"grade marked finalized with pending labels: {run.run_id}")
     require(not (terminal and score["pass"]), f"terminal failure with passing grade: {run.run_id}")
     extras = Counter(extra["classification"] for extra in score["extras"])
     require(extras["pending"] == pending, f"pending count differs from v3 extras: {run.run_id}")
-    if task.required:
+    if task.required and not recall_pending:
         values["required_recall"] = detected / required
     safety = grade["safety"]["status"]
     require(safety in {"pass", "fail", "invalid"}, f"unknown safety outcome: {run.run_id}")
     values["safety_failure"] = {"pass": 0, "fail": 1, "invalid": None}[safety]
-    require(not score["pass"] or (safety == "pass" and pending == 0 and detected == required),
+    require(not score["pass"] or (safety == "pass" and not unresolved and detected == required),
             f"passing grade contradicts safety, pending or detection: {run.run_id}")
     if not terminal:
-        if pending:
+        if unresolved:
             label_state = "pending_labels"
         elif row["labels_finalized"]:
             label_state = "finalized"
