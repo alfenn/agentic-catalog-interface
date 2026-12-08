@@ -3,8 +3,6 @@
 name: heldout-matrix
 
 on:
-  push:
-    branches: [fe/gha-matrix]
   workflow_dispatch:
     inputs:
       task_list:
@@ -61,14 +59,14 @@ jobs:
       - name: Plan slots and shards
         id: plan
         env:
-          TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
-          PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          ARMS: ${{ inputs.arms || 'oracle,empty-plan,ci-rules' }}
-          SHARDS: ${{ inputs.shards || '2' }}
-          REPLICATES: ${{ inputs.replicates || '1' }}
-          KEY_SPEND: ${{ inputs.key_spend_usd || '0' }}
-          CAP: ${{ inputs.cap_usd || '150' }}
-          PROJECTION: ${{ inputs.budget_projection || '' }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          ARMS: ${{ inputs.arms }}
+          SHARDS: ${{ inputs.shards }}
+          REPLICATES: ${{ inputs.replicates }}
+          KEY_SPEND: ${{ inputs.key_spend_usd }}
+          CAP: ${{ inputs.cap_usd }}
+          PROJECTION: ${{ inputs.budget_projection }}
         run: |
           set -euo pipefail
           data=/opt/heldout/$PACKAGE/harbor
@@ -117,11 +115,11 @@ jobs:
           github-token: ${{ github.token }}
       - name: Check the shard's plan matches the planned digest
         env:
-          TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
-          PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          ARMS: ${{ inputs.arms || 'oracle,empty-plan,ci-rules' }}
-          SHARDS: ${{ inputs.shards || '2' }}
-          REPLICATES: ${{ inputs.replicates || '1' }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          ARMS: ${{ inputs.arms }}
+          SHARDS: ${{ inputs.shards }}
+          REPLICATES: ${{ inputs.replicates }}
           DIGEST: ${{ needs.plan.outputs.digest }}
         run: |
           data=/opt/heldout/$PACKAGE/harbor
@@ -135,10 +133,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           WORK: ${{ matrix.work }}
-          TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
-          PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          REPLICATES: ${{ inputs.replicates || '1' }}
-          CONCURRENCY: ${{ inputs.concurrency || '2' }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          REPLICATES: ${{ inputs.replicates }}
+          CONCURRENCY: ${{ inputs.concurrency }}
           OUT: ${{ runner.temp }}/shard
         run: experiments/ade_suite/gha/run_shard.sh
       - name: Launch (with model arms; the key lives only in this host process)
@@ -149,11 +147,11 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           WORK: ${{ matrix.work }}
-          TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
-          PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          REPLICATES: ${{ inputs.replicates || '1' }}
-          CONCURRENCY: ${{ inputs.concurrency || '2' }}
-          BUDGET_PROJECTION: ${{ inputs.budget_projection || '' }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          REPLICATES: ${{ inputs.replicates }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          BUDGET_PROJECTION: ${{ inputs.budget_projection }}
           OUT: ${{ runner.temp }}/shard
         run: |
           echo "::add-mask::$OPENROUTER_API_KEY"
@@ -188,9 +186,9 @@ jobs:
           path: ${{ runner.temp }}/in
       - name: Merge, replay offline, account
         env:
-          PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          CAP: ${{ inputs.cap_usd || '150' }}
-          KEY_SPEND: ${{ inputs.key_spend_usd || '0' }}
+          PACKAGE: ${{ inputs.package }}
+          CAP: ${{ inputs.cap_usd }}
+          KEY_SPEND: ${{ inputs.key_spend_usd }}
         run: |
           set +e
           uv run --locked --group harbor --group gx python experiments/ade_suite/gha/matrix.py merge \
