@@ -15,6 +15,10 @@ latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' writeups/final_report/demo/s
 
 **Placeholders.** Anything shown as red `[TBD F3: ...]` (slides 11, 12, 13, backup) waits on the held-out F3 matrix, which had not run when this was drafted. Fill from `experiments/analysis/final_metrics` output (`arm_summary.csv`, `paired_estimates.csv`, `selectivity_rule.csv`, `coverage`). If F3 is partial, report completed/planned and label it partial; never fill from pilot or dev. Search `\todo` in `slides.tex`. Every other number is from a committed file (sources below).
 
+## Through-line (user directive)
+
+A weak model (`gpt-6-luna`) in a strong harness (steward-eager-luna) is strong relative to Codex at the same model and at the stronger `gpt-6.1-sol`, and cheap and fast enough for two uses: CI lint of proposed changes (change-review mode) and background cleanup (remediation mode). Evidence (provisional stage 0, n=10, one replicate, pre-adjudication, pre-verifier-fix regrade): eager-luna 7/10 vs codex-luna 3/10 (matched model isolates harness from model) and codex-sol 3/10; mean cost $0.0028 vs $0.0937 per run for codex-sol (about 33x); median wall 66 s (max 87 s) for eager-luna. Qualifiers to say aloud: `ci-rules` passes 5/10 at $0, so the claim is the margin over rules, not absolute strength; eager > selective reverses the dev pilot, so variance is real; "extremely strong" is not supported; the claim is contingent on stages 1-2 holding the ordering. Per-mode results are descriptive only. CI evidence: E2 run 2 (ruleset blocked the 3 bad scenarios, merged the clean one).
+
 ## Script and timings (7:00)
 
 | Time | Slide | Say |
