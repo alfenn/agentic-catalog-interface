@@ -147,22 +147,22 @@
 \end{frame}
 
 \setpart{Final study}
-\begin{frame}{Held-out benchmark: 104 tasks, two dbt projects}
+\begin{frame}{Held-out: 52 tasks on two dbt projects}
   \small
   \begin{columns}[T]
   \column{0.5\textwidth}
   \textbf{Projects} (ADE-bench): \texttt{helixops\_saas} (28 models), \texttt{airbnb} (12 models).\\[0.5em]
-  \textbf{Per project, 52 tasks:}\\
+  \textbf{Per project, 26 evaluated:}\\
   \begin{tabular}{@{}lcc@{}}
     \toprule
     Family & Remed. & Review \\
     \midrule
-    Missing metadata & 4 & 4 \\
-    SQL/metadata drift & 4 & 4 \\
-    Grain / join drift & 4 & 4 \\
-    Unsupported claim & 4 & 4 \\
-    Lifecycle drift & 4 & 4 \\
-    Clean controls & 6 & 6 \\
+    Missing metadata & 2 & 2 \\
+    SQL/metadata drift & 2 & 2 \\
+    Grain / join drift & 2 & 2 \\
+    Unsupported claim & 2 & 2 \\
+    Lifecycle drift & 2 & 2 \\
+    Clean controls & 3 & 3 \\
     \bottomrule
   \end{tabular}
   \column{0.48\textwidth}
@@ -174,7 +174,7 @@
     steward selective; Codex & \texttt{gpt-6.1-sol}, medium\\
     \texttt{ci-rules}, \texttt{gx-only} & no model\\
   \end{tabular}}\\[0.6em]
-  6 model arms $\times$ 104 tasks, one replicate each $=$ \textbf{624} model trials, plus 208 deterministic executions (\textbf{832} total).
+  6 model arms $\times$ 52 tasks, one replicate each $=$ \textbf{312} model trials, plus 104 deterministic executions (\textbf{416} total). Half predeclared by seed from the 104-task bank (4 per family cell built; 2 run); per-family results are descriptive only.
   \end{columns}
   \vspace{0.4em}
   \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
@@ -272,7 +272,7 @@
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
     \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
-    \item \textbf{Pending:} the 624-trial model matrix (plus 208 deterministic executions) \todo{status / coverage as completed over planned}.
+    \item \textbf{Pending:} the 312-trial model matrix (plus 104 deterministic executions) \todo{status / coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
