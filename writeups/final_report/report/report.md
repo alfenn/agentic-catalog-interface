@@ -152,7 +152,7 @@ Arm & Stage 0 & Stage 1 & Combined (of 24) & Invalid & \$/trial & Wall (s) \\
 
 ## Ablation: what does selectivity buy? {#sec:ablation}
 
-The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). The pre-registered decision rule is in Table\ \ref{tbl:decision} (Appendix D).
+The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). The pre-registered decision rule is in Table\ \ref{tbl:decision} (Appendix D). On 24 provisional paired tasks eager and selective Luna both passed 9, eager alone 7, selective alone 1, neither 7. Among 68 required task--evidence-kind pairs on the 20 seeded tasks, eager preloaded 62 and fetched 3 more; selective fetched 33. Respectively 61 and 26 pairs were cited and resolved in any finding; a resolved citation does not establish that the fact supports its claim. Figures\ \ref{fig:costpasses}--\ \ref{fig:lunabehavior} (Appendix D) show cost and behavior. These observations do not prove the cause of the gap.
 
 
 \todo{Ablation table: eager vs. tools-only vs. selective at Luna: v3 success, items and bytes delivered/fetched/cited, recall on history- and profile-dependent cases (lifecycle and grain), extras, safety. Use complete-trace runs only for evidence volume and report trace coverage (\texttt{trace\_coverage.csv}).}
@@ -369,6 +369,21 @@ Arm & Stage 0 scored & Stage 1 scored & Invalid finals & Infra-exhausted & Stage
 \bottomrule
 \end{tabular}
 \end{table}
+
+
+\begin{figure}[p]
+\centering\includegraphics[width=\linewidth]{figures/cost_passes.pdf}
+\caption{Provisional 24-task cost and pass counts. Mean realized model/relay spend per trial excludes compute costs; CI and GX are shown separately at exactly \$0 model cost. One replicate; pending adjudication and verifier regrade.}
+\label{fig:costpasses}
+\end{figure}
+
+\begin{figure}[p]
+\centering\includegraphics[width=\linewidth]{figures/luna_eager_selective.pdf}
+\caption{Same-model Luna evidence policies on the same 24 tasks: paired provisional outcomes, 68 required task--kind pairs on seeded tasks, and illustrative native-indexed traces. A delivered item may be missing, and resolved citations do not independently validate a claim. These cases are not representative by construction.}
+\label{fig:lunabehavior}
+\end{figure}
+
+**Cost and behavior reproducibility.** The figures use the selected 192 slots and realized model/relay spend (not infrastructure cost), with one replicate. Definitions, overlapping taxonomy flags, full source selection, commands and case-level source indices are in \texttt{experiments/analysis/stage0/cost\_behavior/APPENDIX.md} and \texttt{taxonomy.csv}. Exact repeats compare full unwrapped Codex commands or the same steward tool and normalized arguments (excluding reason); a repeat need not be waste. This corrects an older stage-24 summary that truncated commands at 300 characters and falsely classified two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Use the newer taxonomy for repeat analysis. Pending items are not established false positives. The matched cases are illustrative: on \texttt{t\_72fd1591ed83}, selective-Sol passed while eager-Luna failed, a counterexample to a blanket claim that higher cost or more tool use is worse.
 
 ## E. Planned supplementary tables {#app:tbd}
 
