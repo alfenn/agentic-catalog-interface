@@ -209,3 +209,85 @@ def test_loopback_listener_streams_sse_end_to_end(harness):
         server.shutdown()
         server.server_close()
     assert len(upstream.calls) == 1 and log["settled"] == [Decimal("0.0123")]
+
+
+def test_relay_token_is_required_when_configured(monkeypatch):
+    upstream = Upstream(FakeResponse(sse(CALL, DONE)))
+    monkeypatch.setattr(relay_mod.http.client, "HTTPSConnection", upstream)
+    relay = relay_mod.Relay("codex-luna", read_key=lambda: KEY, reserve_turn=lambda: True,
+                            settle_turn=lambda cost: None, max_requests=3, max_output_tokens=8192, token="t" * 24)
+    assert call(relay)[0] == [403] and call(relay, headers={**HEADERS, "Authorization": "Bearer wrong"})[0] == [403]
+    assert upstream.calls == []
+    assert call(relay, headers={**HEADERS, "Authorization": "Bearer " + "t" * 24})[0] == [200]
+    assert upstream.calls[0]["headers"]["Authorization"] == f"Bearer {KEY}"
+
+
+def test_wildcard_bind_needs_a_token(harness):
+    relay, _, _ = harness()
+    for host in ("0.0.0.0", "::", ""):
+        with pytest.raises(ValueError, match="wildcard"):
+            relay_mod.loopback_server(relay, 0, host)
+
+
+class Budget:
+    def __init__(self, allow=True):
+        self.rows, self.allow = {}, allow
+
+    def reserve(self, attempt_id, condition, amount):
+        self.rows[attempt_id] = ("reserved", amount, condition) if self.allow else ("refused",)
+        return self.allow
+
+    def settle(self, attempt_id, actual):
+        self.rows[attempt_id] = ("unknown" if actual is None else "settled", actual)
+
+
+def test_turn_ledger_reserves_one_row_per_request_and_settles_unknown_as_none():
+    budget = Budget()
+    ledger = relay_mod.TurnLedger(budget, "runabc", "codex-luna", 0.05)
+    assert ledger.open() and budget.rows == {"runabc/turn-01": ("reserved", 0.05, "codex-luna")}
+    assert ledger.reserve_turn() and len(budget.rows) == 1
+    ledger.settle_turn(Decimal("0.01"))
+    assert ledger.reserve_turn() and set(budget.rows) == {"runabc/turn-01", "runabc/turn-02"}
+    ledger.settle_turn(None)
+    assert budget.rows["runabc/turn-01"] == ("settled", 0.01) and budget.rows["runabc/turn-02"] == ("unknown", None)
+    assert ledger.total_usd is None and ledger.summary()["turn_count"] == 2
+    with pytest.raises(ValueError):
+        ledger.settle_turn(Decimal(1))
+    refusing = relay_mod.TurnLedger(Budget(allow=False), "r", "codex-sol", 0.05)
+    assert not refusing.open()
+    with pytest.raises(ValueError, match="positive per-turn"):
+        relay_mod.TurnLedger(Budget(), "r", "codex-sol", None)
+
+
+def test_unused_prereserved_turn_is_released_at_zero_when_no_request_is_sent():
+    budget = Budget()
+    ledger = relay_mod.TurnLedger(budget, "r", "codex-luna", 0.05)
+    ledger.open()
+    ledger.close()
+    assert budget.rows["r/turn-01"] == ("settled", 0)
+
+
+def test_attempt_relay_end_to_end_with_token_and_ledger(harness):
+    import http.client
+
+    _, upstream, _ = harness()
+    budget = Budget()
+    ledger = relay_mod.TurnLedger(budget, "attempt1", "codex-luna", 0.05)
+    assert ledger.open()
+    with relay_mod.attempt_relay("codex-luna", ledger, max_requests=3, read_key=lambda: KEY) as (port, token):
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        client.request("POST", "/v1/responses", body=json.dumps(VALID), headers={**HEADERS, "Authorization": f"Bearer {token}"})
+        response = client.getresponse()
+        assert response.status == 200 and response.read() == sse(CALL, DONE)
+        client.close()
+    assert budget.rows["attempt1/turn-01"] == ("settled", 0.0123)
+    assert ledger.summary() == {"turns": [{"turn": 1, "cost_usd": 0.0123}], "turn_count": 1, "cost_usd": 0.0123}
+    assert KEY not in json.dumps(ledger.summary()) and token not in json.dumps(ledger.summary())
+
+
+def test_host_key_comes_only_from_the_process_environment(monkeypatch):
+    monkeypatch.setenv(relay_mod.KEY_ENV, KEY)
+    assert relay_mod.host_key() == KEY
+    monkeypatch.delenv(relay_mod.KEY_ENV)
+    with pytest.raises(KeyError):
+        relay_mod.host_key()

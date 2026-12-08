@@ -36,6 +36,7 @@ from catalog_steward import records
 from catalog_steward.harbor.replay import build_run_record, public_task_path, replay_trial
 
 AGENTS = "catalog_steward.harbor.agents"
+CODEX_CONDITIONS = frozenset({"codex-luna", "codex-sol"})
 SEED = 20261203
 MAX_RETRIES = 2
 GIB = 1024**3
@@ -167,7 +168,8 @@ class Launcher:
     def __init__(self, out: Path, *, overlay: Path | None, harbor: str, extra_args: list[str],
                  budget: AttemptBudget | None = None, reservation_usd: float | None = None,
                  matrix_cap_usd: float | None = None, min_free_bytes: int = DEFAULT_MIN_FREE_GIB * GIB,
-                 disk_paths: Sequence[Path] = ()):
+                 disk_paths: Sequence[Path] = (), codex_relay: bool = False, relay_bind: str = "127.0.0.1",
+                 turn_reservation_usd: float | None = None, max_turns: int | None = None):
         self.out = out
         self.overlay = overlay
         self.harbor = harbor
@@ -175,6 +177,10 @@ class Launcher:
         self.budget = budget
         self.reservation_usd = reservation_usd
         self.matrix_cap_usd = matrix_cap_usd
+        self.codex_relay = codex_relay
+        self.relay_bind = relay_bind
+        self.turn_reservation_usd = turn_reservation_usd
+        self.max_turns = max_turns
         self.min_free_bytes = min_free_bytes
         self.disk_paths = tuple(dict.fromkeys(
             path.resolve() for path in (out, Path.home(), Path(tempfile.gettempdir()), *disk_paths)
@@ -209,7 +215,28 @@ class Launcher:
                     break
             return self.disk_stop
 
-    def run_attempt(self, slot: Slot, attempt: int, retry_of: str | None) -> dict[str, Any]:
+    def run_attempt(self, slot: Slot, attempt: int, retry_of: str | None, ledger: Any = None) -> dict[str, Any]:
+        if slot.condition not in CODEX_CONDITIONS:
+            return self._run_harbor(slot, attempt, retry_of)
+        from catalog_steward.harbor import codex, codex_openrouter
+        from catalog_steward.matrix_budget import MAX_TURNS
+
+        if not self.codex_relay or ledger is None:
+            raise ValueError(codex.RELAY_REQUIRED_REASON)
+        overlay = self.out / "jobs" / f"{slot.name}__a{attempt}.compose.yaml"
+        with codex_openrouter.attempt_relay(slot.condition, ledger, max_requests=self.max_turns or MAX_TURNS,
+                                            host=self.relay_bind) as (port, token):
+            codex.compose_overlay(overlay, relay_port=port)
+            env = {name: value for name, value in os.environ.items() if name != codex_openrouter.KEY_ENV}
+            env[codex.RELAY_TOKEN_ENV] = token
+            row = self._run_harbor(slot, attempt, retry_of, overlay=overlay, env=env)
+        relay = ledger.summary()
+        row["usage"] = {**(row.get("usage") or {}), "cost_usd": relay["cost_usd"]}
+        row["relay"] = relay
+        return row
+
+    def _run_harbor(self, slot: Slot, attempt: int, retry_of: str | None, *, overlay: Path | None = None,
+                    env: dict[str, str] | None = None) -> dict[str, Any]:
         task_dir = Path(slot.task_dir)
         revision, input_hash = _key_meta(task_dir)
         job = f"{slot.name}__a{attempt}"
@@ -219,7 +246,7 @@ class Launcher:
         command = [
             self.harbor, "run", "-p", str(task_dir), "-o", str(self.out / "jobs"), "--job-name", job,
             "-n", "1", "-k", "1", "--max-retries", "0", "-y", "-q", "--delete",
-            *condition_args(slot.condition, self.overlay),
+            *condition_args(slot.condition, overlay or self.overlay),
             *self.extra_args,
         ]
         if not command[command.index("--agent") + 1] in {"oracle", "nop"}:
@@ -228,7 +255,7 @@ class Launcher:
                         "--verifier-env", "CATALOG_STEWARD_EXPECT_HARNESS=1"]
         started = time.time()
         self.log({"event": "start", "slot": slot.name, "attempt": attempt, "argv": command})
-        env = os.environ.copy()
+        env = dict(os.environ if env is None else env)
         if slot.condition.startswith("steward-") and self.matrix_cap_usd is not None:
             env["CATALOG_STEWARD_BUDGET_USD"] = str(self.matrix_cap_usd)
         process = subprocess.run(command, capture_output=True, text=True, cwd=self.out, env=env, check=False)
@@ -278,6 +305,28 @@ class Launcher:
                 break
             budget = self.budget if slot.condition in records.MODEL_CONDITIONS else None
             attempt_id = None
+            if slot.condition in CODEX_CONDITIONS:
+                from catalog_steward.harbor.codex_openrouter import TurnLedger
+
+                revision, digest = _key_meta(Path(slot.task_dir))
+                attempt_id = records.run_id(records.run_key(
+                    project=slot.project, task_id=slot.task_id, task_revision=revision, input_hash=digest,
+                    condition=slot.condition, replicate=slot.replicate, attempt=attempt,
+                ))
+                ledger = TurnLedger(budget, attempt_id, slot.condition, self.turn_reservation_usd)
+                if not ledger.open():
+                    self.log({"event": "missing_budget", "slot": slot.name, "attempt": attempt, "run_id": attempt_id})
+                    rows.append({"status": "missing_budget", "attempt_started": False})
+                    break
+                try:
+                    row = self.run_attempt(slot, attempt, retry_of, ledger)
+                finally:
+                    ledger.close()
+                rows.append(row)
+                if row["status"] != "infra_error":
+                    break
+                retry_of = row["run_id"]
+                continue
             if budget is not None:
                 if self.reservation_usd is None:
                     raise ValueError("the paid condition requires its measured reservation amount")
@@ -349,10 +398,15 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
     if (out / "plan.json").exists():
         raise FileExistsError(f"{out} already has a run plan; choose a fresh --out")
     overlay = None
-    if args.condition.startswith("codex-"):
-        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
+    codex_relay = bool(getattr(args, "codex_relay", False))
+    if args.condition in CODEX_CONDITIONS:
+        from catalog_steward.harbor import codex
+        from catalog_steward.harbor.codex_openrouter import KEY_ENV
 
-        raise ValueError(LIVE_DISABLED_REASON)
+        if not codex_relay:
+            raise ValueError(codex.LIVE_DISABLED_REASON + "; " + codex.RELAY_REQUIRED_REASON)
+        if not os.environ.get(KEY_ENV):
+            raise ValueError(f"the Codex relay reads {KEY_ENV} from the launcher's own environment")
     slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
     if args.limit:
         slots = slots[: args.limit]
@@ -363,7 +417,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
             key = json.loads((Path(slot.task_dir) / "tests/key.json").read_text(encoding="utf-8"))
             if key.get("dev") is not True:
                 raise ValueError("non-dev task selected; held-out model jobs require --allow-held-out after all gates pass")
-    reservation_usd = cap = None
+    reservation_usd = cap = turn_reservation_usd = max_turns = None
     if args.condition in records.MODEL_CONDITIONS and args.command == "run":
         from catalog_steward.final_steward import load_final_config
         from catalog_steward.matrix_budget import MatrixBudget, key_headroom_usd
@@ -386,6 +440,13 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
                 or not 0 < len(slots) <= planned[args.condition]):
             raise ValueError("matrix projection is denied or does not cover the selected slots and all paid arms")
         reservation_usd = reserves[args.condition]
+        if args.condition in CODEX_CONDITIONS:
+            turn_reservation_usd = (projection.get("turn_reserve_usd_by_arm") or {}).get(args.condition)
+            max_turns = (projection.get("max_turns_by_arm") or {}).get(args.condition)
+            if (type(turn_reservation_usd) not in (int, float) or not 0 < turn_reservation_usd
+                    or type(max_turns) is not int or not 0 < max_turns
+                    or turn_reservation_usd * max_turns > reservation_usd + 1e-9):
+                raise ValueError("the matrix projection has no per-turn reserve for this Codex arm")
         if budget is None:
             budget = MatrixBudget(args.budget_path, cap_usd=headroom)
     (out / "plan.json").write_text(json.dumps({"seed": args.seed, "condition": args.condition, "replicates": args.replicates,
@@ -393,7 +454,9 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
     launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [], budget=budget,
                         reservation_usd=reservation_usd, matrix_cap_usd=cap,
                         min_free_bytes=getattr(args, "min_free_gib", DEFAULT_MIN_FREE_GIB) * GIB,
-                        disk_paths=getattr(args, "disk_check_path", None) or ())
+                        disk_paths=getattr(args, "disk_check_path", None) or (), codex_relay=codex_relay,
+                        relay_bind=getattr(args, "relay_bind", "127.0.0.1"),
+                        turn_reservation_usd=turn_reservation_usd, max_turns=max_turns)
     results: dict[str, list[dict[str, Any]]] = {}
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         for slot, rows in zip(slots, pool.map(launcher.run_slot, slots)):
@@ -410,7 +473,16 @@ def preflight_summary(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any
         values = [value for value in values if value is not None]
         return {"n": len(values), "mean": sum(values) / len(values) if values else None, "max": max(values) if values else None}
     usage = [row.get("usage") or {} for row in rows]
+    relayed = [row["relay"] for row in rows if row.get("relay")]
+    turns = [turn for relay in relayed for turn in relay["turns"]]
+    per_turn = ({
+        "turns_per_trial": stats([relay["turn_count"] for relay in relayed]),
+        "turn_cost_usd": stats([turn["cost_usd"] for turn in turns]),
+        "turn_total": len(turns),
+        "unknown_turn_costs": sum(turn["cost_usd"] is None for turn in turns),
+    } if relayed else {})
     return {
+        **per_turn,
         "trials": len(rows),
         "wall_sec": stats([row["wall_sec"] for row in rows]),
         "disk_bytes": stats([row["disk_bytes"] for row in rows]),
@@ -440,6 +512,10 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--budget-projection", type=Path, help="approved output of python -m catalog_steward.matrix_budget")
         command.add_argument("--min-free-gib", type=int, default=DEFAULT_MIN_FREE_GIB,
                              help="stop starting attempts below this disk floor (default: %(default)s GiB)")
+        command.add_argument("--codex-relay", action="store_true",
+                             help="run Codex arms through a per-attempt host OpenRouter relay (key from this process env)")
+        command.add_argument("--relay-bind", default="127.0.0.1",
+                             help="host address for the relay listener (default loopback; see CODEX_RELAY.md)")
         command.add_argument("--disk-check-path", type=Path, action="append",
                              help="also check the filesystem for this existing local path, e.g. a separate Docker data volume")
     args = parser.parse_args(argv)

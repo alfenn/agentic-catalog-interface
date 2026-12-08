@@ -586,3 +586,78 @@ esac
     calls = log.read_text().splitlines()
     assert "rm -f t_abc__x1y2__env-main-1" in calls
     assert "image rm -f t_abc__x1y2__env-main:latest t_abc__x1y2__verifier__trial-main:latest" in calls
+
+
+def test_codex_relay_overlay_forwards_only_the_host_relay(tmp_path):
+    text = codex.compose_overlay(tmp_path / "o.yaml", relay_port=40123).read_text()
+    assert f"--forward\n  - {codex.RELAY_FORWARD_PORT}={codex.HOST_GATEWAY}:40123" in text.replace("- --forward", "- --forward")
+    assert "--allow" not in text and "host-gateway" in text and "internal: true" in text
+    with pytest.raises(ValueError):
+        codex.compose_overlay(tmp_path / "bad.yaml", relay_port=0)
+    assert "--forward" not in codex.compose_overlay(tmp_path / "plain.yaml").read_text()
+
+
+def test_codex_relay_flags_and_env_carry_no_provider_key():
+    flags = codex.relay_flags()
+    assert f'base_url="{codex.RELAY_BASE_URL}"' in " ".join(flags) and codex.RELAY_BASE_URL.startswith("http://egress:")
+    assert codex.RELAY_TOKEN_ENV in " ".join(flags)
+    env = codex.codex_env(relay=True)
+    assert env["NO_PROXY"] == "egress" and not any("OPENAI" in name or "OPENROUTER" in name for name in env)
+    assert codex.RELAY_TOKEN_ENV not in env
+
+
+def test_egress_forward_spec_parses():
+    assert egress_proxy.parse_forward("8766=host.docker.internal:40123") == (8766, "host.docker.internal", 40123)
+    with pytest.raises(Exception):
+        egress_proxy.parse_forward("x=host")
+
+
+def test_codex_agent_refuses_without_a_relay_token(tmp_path, monkeypatch):
+    import asyncio
+    from catalog_steward.harbor.agents import CodexAgent
+
+    monkeypatch.delenv(codex.RELAY_TOKEN_ENV, raising=False)
+    with pytest.raises(RuntimeError, match="host OpenRouter relay"):
+        asyncio.run(CodexAgent(logs_dir=tmp_path).act(TASK, None, None, None, None))
+
+
+def test_launcher_requires_the_relay_flag_and_a_host_key(tmp_path, monkeypatch):
+    import argparse
+
+    args = argparse.Namespace(out=tmp_path / "o", condition="codex-luna", command="run", dataset=[], codex_relay=False)
+    with pytest.raises(ValueError, match="host OpenRouter relay"):
+        launch.execute(args)
+    args = argparse.Namespace(out=tmp_path / "p", condition="codex-luna", command="run", dataset=[], codex_relay=True)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        launch.execute(args)
+
+
+def test_codex_attempt_runs_through_a_relay_without_the_key_in_harbor_env(tmp_path, monkeypatch):
+    from catalog_steward.harbor import codex_openrouter
+
+    seen = {}
+
+    def fake_harbor(self, slot, attempt, retry_of, *, overlay=None, env=None):
+        seen.update(env=env, overlay=overlay.read_text())
+        return {"status": "completed", "run_id": "r", "usage": {"input_tokens": 1}}
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-" + "9" * 40)
+    monkeypatch.setattr(launch.Launcher, "_run_harbor", fake_harbor)
+    ledger = codex_openrouter.TurnLedger(None, "r", "codex-luna", None)
+    slot = launch.Slot("airbnb", "t_000000000000", str(tmp_path), "codex-luna", 1, 0)
+    launcher = launch.Launcher(tmp_path / "run", overlay=None, harbor="x", extra_args=[], codex_relay=True)
+    row = launcher.run_attempt(slot, 1, None, ledger)
+    assert "OPENROUTER_API_KEY" not in seen["env"] and seen["env"][codex.RELAY_TOKEN_ENV]
+    assert "sk-or-v1" not in seen["overlay"] and seen["env"][codex.RELAY_TOKEN_ENV] not in seen["overlay"]
+    assert "--forward" in seen["overlay"] and row["relay"]["turn_count"] == 0 and row["usage"]["cost_usd"] == 0.0
+    with pytest.raises(ValueError, match="host OpenRouter relay"):
+        launch.Launcher(tmp_path / "run2", overlay=None, harbor="x", extra_args=[]).run_attempt(slot, 1, None, ledger)
+
+
+def test_preflight_summary_reports_per_turn_costs():
+    row = {"wall_sec": 1, "disk_bytes": 1, "status": "completed", "usage": {"cost_usd": 0.03},
+           "relay": {"turn_count": 2, "turns": [{"turn": 1, "cost_usd": 0.01}, {"turn": 2, "cost_usd": 0.02}], "cost_usd": 0.03}}
+    summary = launch.preflight_summary({"slot": [row]})
+    assert summary["turn_cost_usd"]["max"] == 0.02 and summary["turn_total"] == 2 and summary["unknown_turn_costs"] == 0
+    assert summary["turns_per_trial"]["max"] == 2

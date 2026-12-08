@@ -77,3 +77,59 @@ def test_projection_refuses_incomplete_or_failed_cost_preflights(receipt: dict) 
 def test_projection_refuses_a_missing_arm() -> None:
     with pytest.raises(ValueError, match="each paid arm"):
         measured_budget({"arm": _preflight(0.1)}, {"arm": 312, "other": 312}, cap_usd=300)
+
+
+def _turn_preflight(turn_max: float, turns_max: int = 10) -> dict:
+    return {"preflight": {
+        "trials": 2, "statuses": ["completed"], "cost_usd": {"n": 2, "max": turn_max * turns_max},
+        "turns_per_trial": {"n": 2, "max": turns_max}, "turn_cost_usd": {"n": 14, "max": turn_max},
+        "turn_total": 14, "unknown_turn_costs": 0,
+    }}
+
+
+def test_projection_understands_per_turn_rows() -> None:
+    projection = measured_budget({"codex-luna": _turn_preflight(0.01)}, {"codex-luna": 312}, cap_usd=150)
+    assert projection["turn_reserve_usd_by_arm"] == {"codex-luna": 0.015}
+    assert projection["max_turns_by_arm"] == {"codex-luna": 15}
+    assert projection["reserve_usd_by_arm"] == {"codex-luna": 0.225}
+    bad = _turn_preflight(0.01)
+    bad["preflight"]["unknown_turn_costs"] = 1
+    with pytest.raises(ValueError, match="every relayed turn"):
+        measured_budget({"codex-luna": bad}, {"codex-luna": 1}, cap_usd=150)
+
+
+def test_reconcile_settles_unknown_turns_from_a_key_usage_delta(tmp_path: Path) -> None:
+    from catalog_steward import matrix_budget
+
+    ledger = tmp_path / "ledger.sqlite3"
+    budget = MatrixBudget(ledger, cap_usd=1)
+    ids = [matrix_budget.turn_id("run1", n) for n in (1, 2, 3)]
+    assert all(budget.reserve(row, "codex-luna", 0.2) for row in ids)
+    budget.settle(ids[0], 0.1)
+    budget.settle(ids[1], None)
+    budget.settle(ids[2], None)
+    assert not budget.reserve("run2/turn-01", "codex-luna", 0.1)
+    with pytest.raises(ValueError, match="below the known"):
+        budget.reconcile("run1", 0.05)
+    result = budget.reconcile("run1", 0.5)
+    assert result["reconciled_turns"] == ["run1/turn-02", "run1/turn-03"] and result["known_usd"] == 0.1
+    assert budget.reserve("run3/turn-01", "codex-luna", 0.1)
+    with pytest.raises(ValueError, match="no unknown turns"):
+        budget.reconcile("run1", 0.5)
+    assert budget.reserve("run1x/turn-01", "codex-luna", 0.01) and budget.reserve("run10", "arm", 0.01)
+    budget.settle("run1x/turn-01", None)
+    with pytest.raises(ValueError, match="no unknown"):
+        budget.reconcile("run1", 0.5)
+
+
+def test_reconcile_cli(tmp_path: Path, capsys) -> None:
+    from catalog_steward import matrix_budget
+
+    ledger = tmp_path / "l.sqlite3"
+    budget = MatrixBudget(ledger, cap_usd=1)
+    budget.reserve("r/turn-01", "codex-sol", 0.3)
+    budget.settle("r/turn-01", None)
+    assert matrix_budget.main(["reconcile", "--ledger", str(ledger), "--cap-usd", "1", "--attempt", "r",
+                               "--usd", "0.25"]) == 0
+    assert '"reconciled_turns": [\n    "r/turn-01"' in capsys.readouterr().out
+    assert budget.reserve("next", "codex-sol", 0.5)

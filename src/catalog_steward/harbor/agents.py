@@ -613,12 +613,15 @@ class CodexAgent(HarnessAgent):
         return result
 
     async def act(self, task, environment, scratch, audit, context):
-        from catalog_steward.harbor.codex import LIVE_DISABLED_REASON
+        from catalog_steward.harbor import codex
 
-        raise RuntimeError(LIVE_DISABLED_REASON)
+        token = os.environ.get(codex.RELAY_TOKEN_ENV)
+        if not token:
+            raise RuntimeError(codex.LIVE_DISABLED_REASON + "; " + codex.RELAY_REQUIRED_REASON)
+        return await self._run_isolated_cli(task, environment, scratch, audit, context, relay_token=token)
 
-    async def _run_isolated_cli(self, task, environment, scratch, audit, context):
-        """Run the pinned CLI without copying host credentials."""
+    async def _run_isolated_cli(self, task, environment, scratch, audit, context, *, relay_token: str | None = None):
+        """Run the pinned CLI without copying host credentials; with a relay token, through the host relay."""
         from catalog_steward.harbor import codex
 
         version = await self._root(
@@ -650,24 +653,36 @@ class CodexAgent(HarnessAgent):
         events = codex.RUN_DIR / "events.jsonl"
         stderr = codex.RUN_DIR / "stderr.txt"
         argv = codex.codex_argv(model=self.model, effort=self.effort, schema=schema, final=final)
-        env = codex.codex_env()
+        if relay_token is not None:
+            argv[-1:-1] = codex.relay_flags()
+            (staging / "relay-token").write_text(relay_token, encoding="utf-8")
+        env = codex.codex_env(relay=relay_token is not None)
         await self._root(environment, f"rm -rf {codex.CODEX_HOME} {codex.RUN_DIR} && mkdir -p {codex.CODEX_HOME} {codex.RUN_DIR}")
         await environment.upload_file(source_path=staging / "config.toml", target_path=str(codex.CODEX_HOME / "config.toml"))
         await environment.upload_file(source_path=schema_local, target_path=str(schema))
         await environment.upload_file(source_path=staging / "prompt.md", target_path=str(codex.RUN_DIR / "prompt.md"))
+        token_file = codex.RUN_DIR / "relay-token"
+        if relay_token is not None:
+            await environment.upload_file(source_path=staging / "relay-token", target_path=str(token_file))
+            (staging / "relay-token").unlink()
         await self._root(
             environment,
             f"chown -R agent:agent {codex.CODEX_HOME} {codex.RUN_DIR} && chmod 0700 {codex.CODEX_HOME} {codex.RUN_DIR}",
         )
         env_args = " ".join(f"{key}={json.dumps(value)}" for key, value in env.items())
+        relay_env = ""
+        if relay_token is not None:
+            env_args += f' {codex.RELAY_TOKEN_ENV}="$relay_token"'
+            relay_env = f"relay_token=$(cat {token_file}) && rm -f {token_file} && "
         command = (
-            f"cd {paths.WORKSPACE} && echo $$ > {codex.RUN_DIR}/pid && exec env -i {env_args} {codex.quote(argv)} "
+            f"cd {paths.WORKSPACE} && {relay_env}echo $$ > {codex.RUN_DIR}/pid && exec env -i {env_args} {codex.quote(argv)} "
             f"< {codex.RUN_DIR}/prompt.md > {events} 2> {stderr}"
         )
         self.harness.update(
             model=self.model, effort=self.effort, codex_version=codex.CODEX_VERSION, codex_sha256=codex.CODEX_SHA256,
             argv=argv, env=env, prompt_version=codex.PROMPT_VERSION, output_schema=str(schema_local.relative_to(codex.REPO_ROOT)),
-            allowed_hosts=list(codex.ALLOWED_HOSTS),
+            allowed_hosts=[] if relay_token is not None else list(codex.ALLOWED_HOSTS),
+            provider={"relay": codex.RELAY_BASE_URL, "token_env": codex.RELAY_TOKEN_ENV} if relay_token is not None else None,
         )
         (self.trusted_dir / "codex_prompt.md").write_text(prompt, encoding="utf-8")
         started = time.time()

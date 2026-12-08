@@ -1,11 +1,21 @@
-"""Host-only, single-attempt Responses relay. Not wired into the Harbor launcher."""
+"""Host-only, single-attempt Responses relay for the Codex arms.
+
+The launcher starts one relay per attempt (``attempt_relay``). The real OpenRouter key is read
+from the launcher's own process environment per forwarded request and only ever placed in the
+upstream TLS request; the container gets a per-attempt relay token that is useless upstream.
+Each forwarded request is one ledger turn (``TurnLedger``).
+"""
 
 from __future__ import annotations
 
 import http.client
 import json
+import os
 import re
+import secrets
 import ssl
+import threading
+from contextlib import contextmanager
 from collections.abc import Callable
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -16,6 +26,9 @@ from catalog_steward.harbor import codex, codex_mock
 
 UPSTREAM_HOST = "openrouter.ai"
 UPSTREAM_ROUTE = "/api/v1/responses"
+KEY_ENV = "OPENROUTER_API_KEY"
+LOOPBACK = "127.0.0.1"
+WILDCARD_BINDS = frozenset({"0.0.0.0", "::", ""})
 LOCAL_FUNCTIONS = frozenset({"exec_command", "write_stdin", "apply_patch", "update_plan"})
 REQUEST_FIELDS = frozenset({
     "model", "stream", "store", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls",
@@ -114,7 +127,7 @@ class Relay:
     def __init__(
         self, condition: str, *, read_key: Callable[[], str],
         reserve_turn: Callable[[], bool], settle_turn: Callable[[Decimal | None], None],
-        max_requests: int, max_output_tokens: int,
+        max_requests: int, max_output_tokens: int, token: str | None = None,
     ):
         arm = codex.CONDITIONS[condition]
         if type(max_requests) is not int or not 1 <= max_requests <= 64:
@@ -127,6 +140,7 @@ class Relay:
         self._reserve_turn, self._settle_turn = reserve_turn, settle_turn
         self._left, self._output_max = max_requests, max_output_tokens
         self._active = Lock()
+        self._token = token
 
     def _payload(self, data: bytes) -> bytes:
         payload = _loads(data)
@@ -174,8 +188,14 @@ class Relay:
 
         if (method, path) != ("POST", codex_mock.MOCK_ROUTE):
             return start(404)
-        if any(header(name) is not None for name in ("authorization", "proxy-authorization", "transfer-encoding",
+        if any(header(name) is not None for name in ("proxy-authorization", "transfer-encoding",
                                                      "content-encoding", "upgrade", "expect")):
+            return start(403)
+        presented = header("authorization")
+        if self._token is None:
+            if presented is not None:
+                return start(403)
+        elif not isinstance(presented, str) or not secrets.compare_digest(presented.encode(), f"Bearer {self._token}".encode()):
             return start(403)
         if len(data) > codex_mock.MAX_REQUEST:
             return start(413)
@@ -283,8 +303,10 @@ def _frames(response, deadline, key, model):
             raise UpstreamFailure
 
 
-def loopback_server(relay: Relay, port: int = 0) -> HTTPServer:
-    """Construct a loopback-only host listener. No public bind or container wiring."""
+def loopback_server(relay: Relay, port: int = 0, host: str = LOOPBACK) -> HTTPServer:
+    """Construct the host listener; anything wider than loopback requires the relay token check."""
+    if host in WILDCARD_BINDS and relay._token is None:
+        raise ValueError("refusing a wildcard relay bind without a per-attempt token")
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -325,4 +347,94 @@ def loopback_server(relay: Relay, port: int = 0) -> HTTPServer:
         def handle_error(self, request, client_address):
             pass
 
-    return QuietServer(("127.0.0.1", port), Handler)
+    return QuietServer((host, port), Handler)
+
+
+def host_key() -> str:
+    """The OpenRouter key from the launcher's own environment, read at forward time."""
+    return os.environ[KEY_ENV]
+
+
+class TurnLedger:
+    """Per-turn reservations for one Codex attempt: ``<attempt_id>/turn-NN`` rows in a shared budget.
+
+    ``open`` pre-reserves the first turn so an attempt that cannot afford one request never starts.
+    Receipts keep only the turn number and provider cost, never stream content.
+    """
+
+    def __init__(self, budget, attempt_id: str, condition: str, amount_usd: float | None):
+        if budget is not None and (amount_usd is None or amount_usd <= 0):
+            raise ValueError("a budgeted Codex attempt needs a positive per-turn reservation")
+        self.budget, self.attempt_id, self.condition, self.amount = budget, attempt_id, condition, amount_usd
+        self.receipts: list[dict] = []
+        self._held: str | None = None
+        self._lock = Lock()
+
+    def turn_id(self, n: int) -> str:
+        from catalog_steward.matrix_budget import turn_id
+
+        return turn_id(self.attempt_id, n)
+
+    def _reserve(self, n: int) -> bool:
+        return self.budget is None or self.budget.reserve(self.turn_id(n), self.condition, self.amount)
+
+    def open(self) -> bool:
+        with self._lock:
+            if not self._reserve(1):
+                return False
+            self._held = self.turn_id(1)
+            return True
+
+    def reserve_turn(self) -> bool:
+        with self._lock:
+            n = len(self.receipts) + 1
+            if self._held == self.turn_id(n):
+                self._held = None
+            elif not self._reserve(n):
+                return False
+            self.receipts.append({"turn": n, "cost_usd": None, "settled": False})
+            return True
+
+    def settle_turn(self, cost: Decimal | None) -> None:
+        with self._lock:
+            receipt = self.receipts[-1]
+            if receipt["settled"]:
+                raise ValueError("turn already settled")
+            receipt.update(cost_usd=None if cost is None else float(cost), settled=True)
+            if self.budget is not None:
+                self.budget.settle(self.turn_id(receipt["turn"]), receipt["cost_usd"])
+
+    def close(self) -> None:
+        """Release a pre-reserved turn that never reached upstream (no request was sent: zero spend)."""
+        with self._lock:
+            if self._held is not None and self.budget is not None:
+                self.budget.settle(self._held, 0)
+            self._held = None
+
+    @property
+    def total_usd(self) -> float | None:
+        costs = [receipt["cost_usd"] for receipt in self.receipts]
+        return None if any(cost is None for cost in costs) else float(sum(Decimal(str(cost)) for cost in costs))
+
+    def summary(self) -> dict:
+        return {"turns": [{"turn": r["turn"], "cost_usd": r["cost_usd"]} for r in self.receipts],
+                "turn_count": len(self.receipts), "cost_usd": self.total_usd}
+
+
+@contextmanager
+def attempt_relay(condition: str, ledger: TurnLedger, *, max_requests: int, max_output_tokens: int = 32_768,
+                  host: str = LOOPBACK, read_key: Callable[[], str] = host_key):
+    """Serve one attempt's relay on ``host`` (an ephemeral port); yield (port, token)."""
+    token = secrets.token_urlsafe(24)
+    relay = Relay(condition, read_key=read_key, reserve_turn=ledger.reserve_turn, settle_turn=ledger.settle_turn,
+                  max_requests=max_requests, max_output_tokens=max_output_tokens, token=token)
+    server = loopback_server(relay, 0, host)
+    thread = threading.Thread(target=server.serve_forever, name=f"codex-relay-{ledger.attempt_id}", daemon=True)
+    thread.start()
+    try:
+        yield server.server_address[1], token
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+        ledger.close()
