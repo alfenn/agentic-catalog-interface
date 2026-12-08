@@ -222,21 +222,8 @@
   {\footnotesize Per-mode results are descriptive only. Run 2 on a disposable branch namespace (recorded 2026-12-07, \texttt{experiments/ci\_enforcement/evidence/}). Run 1 could not merge the clean case because of a one-reviewer ruleset setting, so it was changed for run 2.}
 \end{frame}
 
-\begin{frame}{Rules and data tests see different defects, and neither reads prose}
-  \small\centering
-  \begin{tabular}{@{}llcc@{}}
-    \toprule
-    Project & Seeded case & \texttt{ci-rules} & \texttt{gx-only} \\
-    \midrule
-    airbnb & \texttt{dim\_hosts} owner deleted & \textbf{block} & inconclusive \\
-    airbnb & one invalid \texttt{REVIEW\_SENTIMENT} value & pass & \textbf{fail} \\
-    helixops & owner deleted & \textbf{block} & pass \\
-    both & description contradicts SQL in prose only & pass & pass \\
-    \bottomrule
-  \end{tabular}
-  \vspace{0.8em}
-
-  \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
+\begin{frame}[plain]
+  \makebox[\textwidth][c]{\includegraphics[width=\paperwidth,height=0.96\paperheight,keepaspectratio]{figures/luna_eager_selective_slide.png}}
 \end{frame}
 
 \begin{frame}{A possible mechanism: findings that verify}
@@ -246,27 +233,8 @@
   {\scriptsize Sol: detection 18 vs.\ 17, evidence-kind check 20 vs.\ 7 (20 seeded tasks); checks are not task passes. Codex is told up front to cite exact commands or relative paths and double-quoted verbatim excerpts, not paraphrases; the steward gets stable IDs and a validator. Different burdens: this systems comparison tests rapid verification for CI/reviewers, not reasoning alone. In \texttt{t\_8af6dc1f77b0} both found the same lifecycle issue; Codex's quote and command did not resolve, and the diff was uncited. Grader and steward validator share the contract. Independent masked citation-only audit: \todo{score deltas pending}.}
 \end{frame}
 
-\begin{frame}{24 tasks: weak model + harness beats Codex}
-  \centering\footnotesize
-  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
-    \toprule
-    Arm & pass, 24 tasks & (stage 0 + 1) & invalid finals & mean cost / run & median wall (s) \\
-    \midrule
-    steward-selective-sol & 18/24 & 6 + 12 & 0 & \$0.0528 & 76 \\
-    steward-eager-luna & 16/24 & 7 + 9 & 1 & \$0.0026 & 63 \\
-    steward-selective-luna & 10/24 & 4 + 6 & 4 & \$0.0018 & 62 \\
-    steward-toolsonly-luna & 9/24 & 1 + 8 & 4 & \$0.0022 & 72 \\
-    codex-sol & 9/24 & 3 + 6 & 0 & \$0.0956 & 103 \\
-    codex-luna & 6/24 & 3 + 3 & 0 & \$0.0037 & 73 \\
-    ci-rules (no model) & 10/24 & 5 + 5 & -- & \$0 & 38 \\
-    gx-only (no model) & 5/24 & 2 + 3 & -- & \$0 & 43 \\
-    \bottomrule
-  \end{tabular}}
-  \vspace{0.5em}
-
-  \begin{keybox}\raggedright\footnotesize
-  \textbf{Provisional:} reward 1 with extras pending, pre-adjudication/regrade; 1 run per arm, no significance. Eager-luna 16 vs.\ codex-luna 6 (same model) and codex-sol 9, at about 37$\times$ lower cost. Selective-sol is top. \texttt{ci-rules} (\$0) passes 10: claim the margin over rules. Eager vs.\ selective flipped from the dev pilot (2/8 vs.\ 6/8). [\todo{52-task matrix}]
-  \end{keybox}
+\begin{frame}[plain]
+  \makebox[\textwidth][c]{\includegraphics[width=\paperwidth,height=0.96\paperheight,keepaspectratio]{figures/cost_passes_slide.png}}
 \end{frame}
 
 \begin{frame}{Did selectivity help? Preregistered decision rule}
@@ -300,6 +268,29 @@
 \end{frame}
 
 \appendix
+\begin{frame}{24 tasks: weak model + harness beats Codex}
+  \centering\footnotesize
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
+    \toprule
+    Arm & pass, 24 tasks & (stage 0 + 1) & invalid finals & mean cost / run & median wall (s) \\
+    \midrule
+    steward-selective-sol & 18/24 & 6 + 12 & 0 & \$0.0528 & 76 \\
+    steward-eager-luna & 16/24 & 7 + 9 & 1 & \$0.0026 & 63 \\
+    steward-selective-luna & 10/24 & 4 + 6 & 4 & \$0.0018 & 62 \\
+    steward-toolsonly-luna & 9/24 & 1 + 8 & 4 & \$0.0022 & 72 \\
+    codex-sol & 9/24 & 3 + 6 & 0 & \$0.0956 & 103 \\
+    codex-luna & 6/24 & 3 + 3 & 0 & \$0.0037 & 73 \\
+    ci-rules (no model) & 10/24 & 5 + 5 & -- & \$0 & 38 \\
+    gx-only (no model) & 5/24 & 2 + 3 & -- & \$0 & 43 \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{0.5em}
+
+  \begin{keybox}\raggedright\footnotesize
+  \textbf{Provisional:} reward 1 with extras pending, pre-adjudication/regrade; 1 run per arm, no significance. Eager-luna 16 vs.\ codex-luna 6 (same model) and codex-sol 9, at about 37$\times$ lower cost. Selective-sol is top. \texttt{ci-rules} (\$0) passes 10: claim the margin over rules. Eager vs.\ selective flipped from the dev pilot (2/8 vs.\ 6/8). [\todo{52-task matrix}]
+  \end{keybox}
+\end{frame}
+
 \begin{frame}{Backup: midway outcomes by category}
   \centering\includegraphics[width=0.9\textwidth]{figures/success_by_category.png}
 \end{frame}
