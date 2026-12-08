@@ -38,7 +38,7 @@ Passes by wave (tasks 1-24 / 25-52 / 53-78 / 79-104) are in `summary.json`. `tri
 | 53-78 | `wave_53_78_gha_48009385301/` (corrected verifier) | 208 |
 | 79-104 | run 48013867618, artifact 16148606122 (`heldout-combined`, sha256 `179bff14b4e784e010e78fba043a8a00ae44aad1f895bcbc41c750bde127348f`; 208 slots, 0 replay mismatches); every reward cross-checked against the run's `results.json` | 208 |
 
-Superseded and excluded as in the main README: run 47973629147's Codex attempts, the disconnected `t_33e43a00a706` codex-luna slot (replaced by run 47983257233), and run 47977544242. The script aborts on a duplicate slot, a missing task, or a task without exactly eight arms. The raw final artifact is not committed.
+Superseded and excluded as in the main README: run 47973629147's Codex attempts, the disconnected `t_33e43a00a706` codex-luna slot (replaced by run 47983257233), and run 47977544242. The script aborts on a duplicate slot, a missing task, or a task without exactly eight arms. The per-trial files for run 48013867618 are archived in [wave_79_104_gha_48013867618](../wave_79_104_gha_48013867618/); the full raw artifact stays on GitHub Actions.
 
 ## Model spend and latency
 
