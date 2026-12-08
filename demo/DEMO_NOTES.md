@@ -11,6 +11,8 @@ latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
 
 **Staging.** Order of runs: (1) setup smoke on ONE task, `heldout_smoke1.json` (airbnb `t_dea81671547b`, all arms); (2) a DRAFT stage of five tasks, `heldout_first5.json` (4 HelixOps + 1 Airbnb, one clean, five families; 30 model + 10 deterministic trials), nested in (3) stage 0, `heldout_first10.json` (10 tasks, 5/project; 60 + 20 = 80), then (4) stage 1, `heldout_first24.json` (24 tasks; 144 + 48 = 192) and (5) the 52-task half (stage 2 = remaining 28). Draft results are a first look only: say so on slides 11-13, give completed/planned, show no per-project, mode or family estimates, no contrasts and no selectivity decision (slide 12's rule is not evaluable at this size).
 
+**Stage-0 numbers on slide 11** come from `experiments/results_final/stage0_gha_47973629147/results.json` (GHA run 47973629147, plan digest d520b18e..., 120 trials replayed offline, 0 mismatches, ledger $0.667): last `end` event per slot, `reward`, mean `usage.cost_usd` and `usage.calls`. Pass = v3 Harbor reward with extras pending. Invalid finals: toolsonly-luna 2 (airbnb), selective-luna 1 (HelixOps). Update the Codex row when the rerun lands.
+
 **Placeholders.** Anything shown as red `[TBD F3: ...]` (slides 11, 12, 13, backup) waits on the held-out F3 matrix, which had not run when this was drafted. Fill from `experiments/analysis/final_metrics` output (`arm_summary.csv`, `paired_estimates.csv`, `selectivity_rule.csv`, `coverage`). If F3 is partial, report completed/planned and label it partial; never fill from pilot or dev. Search `\todo` in `slides.tex`. Every other number is from a committed file (sources below).
 
 ## Script and timings (7:00)
@@ -27,7 +29,7 @@ latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
 | 3:50 | 8 **Live demo** | Run the `ci-rules` command (below), about 40 s including narration. Show `needs_review`, zero model calls. |
 | 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
 | 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
-| 5:30 | 11 Headline | Fill from F3. If not available: "the matrix is running; here is what the table will report" and state the exact definitions. |
+| 5:30 | 11 First look | Stage-0 table (10 of 52 tasks, one run each): eager 7/10 beats selective-luna 4/10, reversing the dev pilot; selective-sol 6/10; ci-rules 5/10; gx-only 2/10. Say plainly: n=10, nothing significant, extras still pending adjudication, Codex arms failed to start (infra) and are being rerun. Honest message: the selectivity hypothesis is not supported in this first look. |
 | 6:10 | 12 Selectivity rule | Four preregistered criteria, decided before results. |
 | 6:40 | 13 Next | Pending status, release plan, open questions. Stop at 7:00. |
 
