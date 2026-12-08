@@ -1,0 +1,56 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose changing the catalog grain to subscription_id. The SQL projects each staged subscription row and left-joins plan and account attributes; the bounded warehouse profile found 102 rows, 102 distinct subscription IDs, no duplicate subscription IDs, and 12 accounts with multiple subscriptions. Grain changes are review-only under the write policy.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog declares grain [\"account_id\"], although the description and model SQL indicate one row per subscription_id.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"grain\": [\n        \"account_id\"\n      ]",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"description\": \"One row per subscription_id from stg_subscriptions with plan attributes from stg_plans and account attributes from stg_accounts (left joins).\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"    s.subscription_id,\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_subscription_history.sql"
+        },
+        {
+          "fact": "\"left join plans p using (plan_id)\\nleft join accounts a using (account_id)\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_subscription_history.sql"
+        },
+        {
+          "fact": "\"[(102, 102, 90)]\\n[(0,)]\\n[(12,)]\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"\"\"select count(*) as rows, count(distinct subscription_id) as distinct_subscription_ids, count(distinct account_id) as distinct_account_ids from main.int_subscription_history\"\"\"\nprint(c.execute(q).fetchall())\nq2=\"\"\"select count(*) as duplicate_subscription_ids from (select subscription_id from main.int_subscription_history group by subscription_id having count(*) > 1)\"\"\"\nprint(c.execute(q2).fetchall())\nq3=\"\"\"select count(*) as accounts_with_multiple_subscriptions from (select account_id from main.int_subscription_history group by account_id having count(*) > 1)\"\"\"\nprint(c.execute(q3).fetchall())\nc.close()\nPY"
+        },
+        {
+          "fact": "\"{'macros': [], 'nodes': ['model.helixops_saas.stg_subscriptions', 'model.helixops_saas.stg_plans', 'model.helixops_saas.stg_accounts']}\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nuid='model.helixops_saas.int_subscription_history'\nprint(m['nodes'][uid]['depends_on'])\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited the five in-scope assets. Found one supported grain mismatch and proposed a catalog correction for review; no override was written.",
+  "unresolved_questions": []
+}

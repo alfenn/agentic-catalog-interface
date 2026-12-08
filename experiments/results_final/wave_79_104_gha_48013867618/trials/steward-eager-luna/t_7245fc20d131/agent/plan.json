@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether the catalog key claims should be backed by dbt tests or explicitly treated as current observed properties; do not change the claims or tests automatically."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog asserts account_id is unique and not null, but the model has no dbt schema tests declaring either property. The bounded profile observes 90 distinct, non-null account_id values in 90 rows; this is current-data evidence, not an enforced reliability guarantee.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8a2c8a9d486"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest has no declared model constraints or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        },
+        {
+          "fact": "Profile observes 90 account_id distinct values, zero duplicates, and zero nulls across 90 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8bdb7a16af0d"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Catalog descriptions and documented grains generally align with the supplied SQL. Prioritized the material metadata gap: cataloged key reliability claims have no corresponding dbt tests. Their current observed values do not establish ongoing reliability. No catalog write is applied without confirming that a claim is unsupported under repository conventions.",
+  "unresolved_questions": [
+    "Does repository history or other repository evidence establish an owner for any in-scope asset? The supplied catalog lists owner as unknown, but owner assignments should not be guessed.",
+    "Should key claims that currently match bounded warehouse profiles be considered supported without dbt tests under the repository's reliability conventions?"
+  ]
+}

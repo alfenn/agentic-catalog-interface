@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all six assets against catalog metadata, dbt SQL, manifest, history, and bounded read-only warehouse probes. Found one lifecycle inconsistency requiring review. No files changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "field": "lifecycle",
+      "claim": "The roster remains active and canonical despite an explicit replacement recorded in both repository history and catalog metadata.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The roster entry contains \"\"lifecycle\": \"active\"\" and \"\"replaced_by\": \"model.helixops_saas.int_workspace_members\"\"; both roster and replacement have \"\"canonical\": true\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --oneline --all",
+          "fact": "History explicitly records \"9ab7bb5 Introduce int_workspace_members to replace int_workspace_roster\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.int_workspace_roster\"; print(\"asset:\",u); print(\"enabled:\",m[\"nodes\"][u][\"config\"][\"enabled\"]); print(\"parents:\",m[\"parent_map\"][u]); print(\"children:\",m[\"child_map\"][u])'",
+          "fact": "Manifest confirms \"asset: model.helixops_saas.int_workspace_roster\", \"enabled: True\", \"parents: ['model.helixops_saas.stg_accounts', 'model.helixops_saas.stg_users', 'model.helixops_saas.stg_workspace_memberships', 'model.helixops_saas.stg_workspaces']\", and \"children: []\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "lifecycle",
+        "value": "deprecated",
+        "rationale": "Review marking the replaced roster deprecated and reconciling its canonical designation. Lifecycle and canonical writes are prohibited in remediation mode; this proposal has not been applied."
+      }
+    }
+  ]
+}

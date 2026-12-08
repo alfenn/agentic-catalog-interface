@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose aligning the catalog owner with the owner explicitly recorded in dbt schema and manifest metadata; proposal requires review and is not applied.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null, but both dbt schema configuration and manifest metadata identify marketplace-analytics as the owner. The catalog entry is missing required owner metadata.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset records owner as null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "dbt schema config meta.owner is marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The dbt manifest node for model.airbnb.monthly_agg_reviews records meta.owner as marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The monthly aggregation model has a null catalog owner, while dbt schema and manifest metadata name marketplace-analytics. Propose a catalog owner repair for review; no write is applied.",
+  "unresolved_questions": []
+}

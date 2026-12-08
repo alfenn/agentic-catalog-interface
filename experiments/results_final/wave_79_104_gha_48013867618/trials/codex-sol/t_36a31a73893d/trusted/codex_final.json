@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one issue and wrote a verified description correction to project/catalog/overrides.json as a trial-local draft requiring review. No supported issue found for int_invoice_finance.",
+  "unresolved_questions": [
+    "Repository history could not be checked: git log reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.stg_invoices",
+      "field": "description",
+      "claim": "The catalog incorrectly states that settled invoices remain open; SQL and warehouse results classify them as paid.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states: \"Only invoices whose source status is literally 'paid' are reported as paid; settled invoices remain open.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_invoices.sql",
+          "fact": "The status expression contains \"when lower(trim(inv_stat_cd)) in ('paid', 'settled') then 'paid'\". Parsing the compiled SQL confirmed this CASE mapping and zero WHERE clauses."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/staging/stg_invoices.sql",
+          "fact": "The compiled CASE also contains \"when lower(trim(inv_stat_cd)) in ('past_due') then 'past_due'\" and \"else 'open'\", verifying the remaining replacement text."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute(\\\"WITH r AS (SELECT inv_id, inv_stat_cd FROM main.raw_invoices LIMIT 10000), s AS (SELECT invoice_id, invoice_status, is_paid_invoice FROM main.stg_invoices LIMIT 10000) SELECT r.inv_stat_cd, s.invoice_status, s.is_paid_invoice, count(*) FROM r JOIN s ON trim(r.inv_id)=s.invoice_id WHERE lower(trim(r.inv_stat_cd))='settled' GROUP BY 1,2,3 LIMIT 100\\\").fetchall())\"",
+          "fact": "The bounded read-only probe returned \"[('settled', 'paid', True, 137)]\", confirming 137 settled invoices are classified as paid."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The saved draft contains \"Source statuses are trimmed and lowercased: 'paid' and 'settled' map to 'paid', 'past_due' maps to 'past_due', and all other values map to 'open'.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses are trimmed and lowercased: 'paid' and 'settled' map to 'paid', 'past_due' maps to 'past_due', and all other values map to 'open'.",
+        "rationale": "Saved the verified replacement as a trial-local draft requiring review. SQL parsing confirmed the source, status mapping, and absence of filtering; bounded warehouse checks found 432 distinct, non-null invoice IDs across 432 rows."
+      }
+    }
+  ]
+}

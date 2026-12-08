@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed SQL changes the number of invoice rows retained per account, conflicting with the current catalog description and account_id grain. Request review of the SQL change and any corresponding catalog update; do not apply either during change_review."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog describes a single most-recent invoice per account, but the proposed SQL retains rows ranked up to 2 per account. The profile shows account_id is duplicated (79 duplicates across 169 rows), so the catalog's one-row-per-account grain is not reflected by the proposed output.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says the model combines the account's most recent invoice and records grain as account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f0552a5156be"
+        },
+        {
+          "fact": "The model SQL ranks invoices per account and selects rows with rn <= 2.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e90e42cd7154"
+        },
+        {
+          "fact": "Parsed SQL facts confirm invoice ranking partitions by account_id and the latest_inv filter is rn <= 2.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_6812c392a576"
+        },
+        {
+          "fact": "The bounded profile reports account_id has 79 duplicates among 169 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_06b808f4d281"
+        },
+        {
+          "fact": "The proposed diff changes the invoice filter from rn = 1 to rn <= 2.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_281ef24a44c1"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog description conflicts with the proposed SQL change. Propose review; no changes are applied in change_review mode.",
+  "unresolved_questions": []
+}

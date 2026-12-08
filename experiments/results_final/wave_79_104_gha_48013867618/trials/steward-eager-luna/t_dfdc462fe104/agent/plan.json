@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the intended join behavior and, if the proposed inner join is retained, update the catalog description so it does not claim unmatched listings remain."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog description says the model uses a left join so listings without a matching host remain, but the proposed SQL uses an inner join on HOST_ID. The description no longer matches the proposed SQL behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that every listing is kept and that hosts are attached with a left join, retaining listings without a matching host.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc126b611081"
+        },
+        {
+          "fact": "The proposed model SQL uses INNER JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9cce230992d5"
+        },
+        {
+          "fact": "Parsed SQL facts identify the final join as inner on listings_cte.HOST_ID = hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b0c70682ab04"
+        },
+        {
+          "fact": "The proposed diff changes LEFT JOIN to INNER JOIN in dim_listings_hosts.sql.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5ec53dd236ed"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority description drift is supported: the proposed join change conflicts with the catalog\u2019s description of retained unmatched listings. No catalog or SQL changes are applied in this change review.",
+  "unresolved_questions": [
+    "Is the proposed inner join intentional, or should the SQL preserve the cataloged behavior of retaining listings without a matching host?"
+  ]
+}

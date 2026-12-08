@@ -1,0 +1,120 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Confirm whether listing-level aggregation is intended, then reconcile the catalog grain and incremental key with that decision. SQL and metadata changes require review; none were applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "Adding LISTING_ID to the grouping changes the output grain, while the catalog grain and configured incremental key still use DATE_SENTIMENT_ID alone. That ID excludes LISTING_ID and repeats across listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed grouping adds the listing: \"+\tLISTING_ID,DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The catalog still declares \"\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The incremental configuration remains \"unique_key=\"DATE_SENTIMENT_ID\"\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "Parsed SQL and manifest lineage show \"group_by=['REVIEW_DATE', 'REVIEW_SENTIMENT', 'LISTING_ID', 'DATE_SENTIMENT_ID']\", \"key_columns=['REVIEW_SENTIMENT', 'REVIEW_DATE']\", and \"parents=['model.airbnb.fct_reviews']\".",
+          "kind": "command",
+          "ref": "python -c 'import json,sqlglot; from sqlglot import exp; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.daily_agg_reviews\"; t=sqlglot.parse_one(m[\"nodes\"][u][\"compiled_code\"],read=\"duckdb\"); print(\"group_by=\"+str([x.sql() for x in t.args[\"group\"].expressions])); print(\"key_columns=\"+str([x.name for x in next(x for x in t.expressions if x.alias==\"DATE_SENTIMENT_ID\").find_all(exp.Column)])); print(\"parents=\"+str(m[\"nodes\"][u][\"depends_on\"][\"nodes\"])); print(\"tests=\"+str([n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and u in n[\"depends_on\"][\"nodes\"]]))'"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"sampled_rows, distinct_ids, distinct_date_sentiment_listing: [(10000, 114, 10000)]\".",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(\"sampled_rows, distinct_ids, distinct_date_sentiment_listing:\", c.execute(\"WITH s AS (SELECT * FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*), count(DISTINCT DATE_SENTIMENT_ID), count(DISTINCT (REVIEW_DATE, REVIEW_SENTIMENT, LISTING_ID)) FROM s\").fetchall())'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "operation": "request_review",
+        "rationale": "Reconcile the uniqueness claim with the approved grain and key design, and add appropriate validation. Do not approve the current uniqueness assertion while duplicates exist.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog asserts DATE_SENTIMENT_ID is unique, but the bounded warehouse sample directly contradicts that claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "DATE_SENTIMENT_ID claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The daily model's key is documented as \"description: \"A surrogate key generated from the review sentiment and the review date, ensuring uniqueness for each date-sentiment combination.\"\"; its column block declares no uniqueness test.",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "The manifest contains no attached tests for this model: \"tests=[]\".",
+          "kind": "command",
+          "ref": "python -c 'import json,sqlglot; from sqlglot import exp; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.daily_agg_reviews\"; t=sqlglot.parse_one(m[\"nodes\"][u][\"compiled_code\"],read=\"duckdb\"); print(\"group_by=\"+str([x.sql() for x in t.args[\"group\"].expressions])); print(\"key_columns=\"+str([x.name for x in next(x for x in t.expressions if x.alias==\"DATE_SENTIMENT_ID\").find_all(exp.Column)])); print(\"parents=\"+str(m[\"nodes\"][u][\"depends_on\"][\"nodes\"])); print(\"tests=\"+str([n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and u in n[\"depends_on\"][\"nodes\"]]))'"
+        },
+        {
+          "fact": "The read-only profile returned \"sampled_rows, distinct_ids, distinct_date_sentiment_listing: [(10000, 114, 10000)]\", proving duplicate IDs within the sample.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(\"sampled_rows, distinct_ids, distinct_date_sentiment_listing:\", c.execute(\"WITH s AS (SELECT * FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*), count(DISTINCT DATE_SENTIMENT_ID), count(DISTINCT (REVIEW_DATE, REVIEW_SENTIMENT, LISTING_ID)) FROM s\").fetchall())'"
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL accurately. Review it alongside the grain decision and update it if that SQL changes; no replacement was applied.",
+        "value": "Counts reviews from fct_reviews grouped by review date, review sentiment, and LISTING_ID. This incremental model is configured with DATE_SENTIMENT_ID as its unique key; incremental runs filter REVIEW_DATE = CURRENT_DATE. DATE_SENTIMENT_ID is generated from review sentiment and review date only and can repeat across listings."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The model description omits the new listing-level grouping and incorrectly says the date-sentiment surrogate key ensures uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states \"This model aggregates the total number of reviews and their sentiment for each day.\" and \"A surrogate key is generated based on the review sentiment and review date to ensure uniqueness.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL inspection identifies listing-level grouping in \"GROUP BY\n\tREVIEW_DATE,\n\tREVIEW_SENTIMENT,\n\tLISTING_ID,DATE_SENTIMENT_ID\", while the key expression uses only \"generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "The model reads \"FROM {{ref('fct_reviews')}}\", computes \"COUNT(*) AS REVIEW_TOTALS\", and applies \"WHERE REVIEW_DATE = CURRENT_DATE\" inside the incremental branch.",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings in daily_agg_reviews: grain drift, a contradicted uniqueness claim, and a stale description. No files were changed. Bounded checks found no catalog issue in fct_reviews.",
+  "unresolved_questions": [
+    "Is listing-level aggregation intended? Confirm the intended grain and incremental key before approving the change."
+  ]
+}

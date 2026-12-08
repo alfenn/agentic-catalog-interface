@@ -1,0 +1,205 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "acbcbf1de16d229c3cc1a2be42ac18d337d3bcebbce8afab493c5217b6f1b8cb",
+    "plan.json": "2a8c7f1a595540ee75c646ffc551f0ec9999a6b105e648656d1bdf437d4cfc52",
+    "retrieval.jsonl": "5c4481123db6e2da04e9a651623686d57e0da2d43c5c6397fb9b284acca86e80",
+    "steward_ledger.jsonl": "e086289cef96fa3f97e828b4b0b76f24223bbaf99ec33d8fdc8d10c8a83f9dfd",
+    "transcript.jsonl": "fbe62d3bec44eb5c16c2792c3ca67708e9aa4e6d3237a8a25f83103ff09b4308"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 15.902,
+    "expired": false,
+    "seconds": 1798.605759859085
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.src_hosts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.605759859085,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5362,
+      "evidence_ids": [
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_dbt_manifest_034d443a5667",
+        "ev_dbt_schema_d64415fbf658"
+      ],
+      "from_fetched": [
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_dbt_manifest_034d443a5667",
+        "ev_dbt_schema_d64415fbf658"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check added accepted_values test and declared column documentation for changed model.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Inspect changed model's sources, filters, and transformations relevant to the new accepted-values constraint.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Verify declared HOST_ID grain/uniqueness for the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check whether the proposed accepted-values claim matches observed values in the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Verify merged catalog claims and description for the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Confirm manifest identity and node metadata for the changed model's reliability-claim review.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 6774,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_d64415fbf658",
+        "ev_parsed_sql_facts_4dd09fe7a0ec",
+        "ev_bounded_uniqueness_probe_cb266d9bbea0",
+        "ev_bounded_data_profile_d62f14fa3b50",
+        "ev_catalog_metadata_cc8a47f65442",
+        "ev_dbt_manifest_034d443a5667"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4738,
+      "evidence_ids": [
+        "ev_scope_index_447d98ceb496"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.src_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "a919da094ced88cc8dd7ca469ce94ccb616ed7da24f2c0d8293d1fa2740afbe1",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ca2e60fe2ee8",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 15.902,
+  "status": "completed",
+  "task_id": "t_ca2e60fe2ee8",
+  "tool_rounds": 6,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.001657375,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 53435,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1218,
+    "seconds": 15.704411745071411
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

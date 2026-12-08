@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Identify a repository-backed owner before assigning one. If repository review confirms that no owner is named, propose the accepted unknown value. No owner is inferred and this proposal is not applied."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog owner is null, which violates the required-owner convention. The retrieved schema and manifest provide no named owner to support an automatic repair.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry is present and its owner is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f9e880f886fe"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The manifest has empty meta and config.meta objects and no configured group or named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped assets. Found one missing-owner documentation issue. Full-relation key probes passed for all four assets; account_id not-null and uniqueness profiles passed for both assets declaring those column claims. No supported SQL/metadata drift was identified. No writes were performed.",
+  "unresolved_questions": [
+    "Who owns model.helixops_saas.fct_daily_account_usage? No named owner was found in its retrieved schema, manifest, or defining SQL; repository-wide ownership evidence remains unverified.",
+    "Repository history was marked unavailable by the scope index, and get_change_diff failed because /workspace/change.diff was absent. Historical or change-based drift could not be assessed."
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Request catalog review to correct the declared grain based on model SQL and full-relation probe results. Grain changes are not eligible for remediation patches.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "Catalog declares LISTING_NAME as the grain, but a full warehouse probe found 307 duplicate LISTING_NAME groups and 830 duplicate rows. SQL passes through raw listing records without grouping or joins. LISTING_ID is unique and non-null across all 17,499 rows. Propose review of the grain metadata; do not change it automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain LISTING_NAME and claims LISTING_ID unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8460d3112aee"
+        },
+        {
+          "fact": "SQL selects ID as LISTING_ID and NAME as LISTING_NAME from raw listings without grouping or joins.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c35b64cda802"
+        },
+        {
+          "fact": "Parsed SQL facts show passthrough from the listings source with no aggregation, grouping, joins, or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fdf5075625be"
+        },
+        {
+          "fact": "Full relation probe found 307 duplicate LISTING_NAME groups and 830 duplicate rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_af5883abbb7e"
+        },
+        {
+          "fact": "Full relation probe found LISTING_ID unique and non-null across 17,499 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_54e11459bc83"
+        },
+        {
+          "fact": "src_listings directly depends on the listings source and has dim_listings as a direct downstream model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aa9ecadf4832"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported source-grain mismatch. The dim_listings LISTING_ID key claim is corroborated by dbt tests and a full-relation probe. No description or owner issue is supported; repository history was unavailable.",
+  "unresolved_questions": [
+    "Repository history was unavailable, so prior changes or lifecycle context could not be assessed.",
+    "No dbt schema documentation or tests are present for src_listings; warehouse observations support current key behavior but do not establish a durable business-key contract."
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Evidence supports a mismatch between documented semantics and the proposed aggregation. Confirm intended meaning before deciding whether metadata or SQL should change; writes are denied in change_review."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed SQL uses sum(amount_usd) for amount_paid_usd in the payment rollup without a paid-status condition, conflicting with the catalog description. This also affects downstream outstanding_amount_usd and is_fully_paid expressions that use that aggregate. Request review of intended behavior before updating metadata or SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that amount_paid_usd sums only payments with status 'paid'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_188556c1d24f"
+        },
+        {
+          "fact": "Model SQL defines amount_paid_usd as sum(amount_usd) in payment_rollup and uses the result in outstanding_amount_usd and is_fully_paid.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c7531aed6a4c"
+        },
+        {
+          "fact": "Parsed SQL facts confirm SUM(amount_usd) in payment_rollup and no payment_status predicate on that aggregation; the paid-status predicate is used for successful_payment_count instead.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_775d80861dc4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed payment aggregation includes all payment statuses, while the catalog states that amount_paid_usd sums only paid payments. Request review of the intended semantics; no catalog or SQL writes are made in change_review.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "declared accepted_values on IS_SUPERHOST has 1 distinct value(s) outside ['f'] in a bounded projection of 3 distinct values of a 14111-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeInSet(IS_SUPERHOST): 1 unexpected of 3 (distinct projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_data_profile_cf700e35aa10"
+        },
+        {
+          "fact": "declared claim model.airbnb.src_hosts.columns.IS_SUPERHOST.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b3fe253b15b6"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.accepted_values_src_hosts_IS_SUPERHOST__f.d902719f5b",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8245ef580aad"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.accepted_values_src_hosts_IS_SUPERHOST__f.d902719f5b",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_0cacf1a9ee51"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 7 declared expectation(s) on 2 asset(s); 1 failed, 0 passed, 6 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "6 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

@@ -1,0 +1,270 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "93252c7fe1915469c425c4f0abf3806ac899e5cec6f40aeb36c3639ac7990989",
+    "plan.json": "43896dbe764533a27b52345d00ffa4ae5a22fc0c501c48a08d483de84033157b",
+    "retrieval.jsonl": "16013b17966b89509f588c3c85d3bde60a30d70829a77979deccaf1cffebaded",
+    "steward_ledger.jsonl": "208f0b59341316c683c7ab097fea6d2cf7cbb46795fcb372414ff3d03d748aa9",
+    "transcript.jsonl": "dd64660f02b2ffc9824a9f1f496dcc238a5724cea7495dc4386538d9296c4698"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 36.446,
+    "expired": false,
+    "seconds": 1799.6974041461945
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.6974041461945,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 4901,
+      "evidence_ids": [
+        "ev_catalog_metadata_745006c59e26",
+        "ev_dbt_manifest_f9833c344b6b",
+        "ev_dbt_schema_6401f5e7ac6a",
+        "ev_parsed_sql_facts_a7daf553d5c6"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_745006c59e26",
+        "ev_dbt_manifest_f9833c344b6b",
+        "ev_dbt_schema_6401f5e7ac6a",
+        "ev_parsed_sql_facts_a7daf553d5c6"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Verify missing required description.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Check documentation and declared tests for missing description and invoice grain.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Verify manifest documentation and dependency for the new model.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Check whether proposed projection changes filters, joins or invoice grain.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": null,
+        "reason": "Verify proposed additions and prior catalog state for canonical overlap.",
+        "scope_relation": null,
+        "seq": 6,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Test catalog-declared invoice key on the proposed model.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_invoice_payments",
+        "reason": "Establish direct relationship between the two canonical invoice models.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Read full truncated description and verify canonical status of the direct upstream.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check prior intent for introducing another canonical invoice model; avoid assuming replacement.",
+        "scope_relation": null,
+        "seq": 10,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Verify declared invoice reliability tests on the canonical upstream.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Verify upstream documentation, owner metadata and declared key configuration.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Validate catalog not-null and unique claims without treating missing tests alone as a failure.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "profile_model",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 17550,
+      "calls": 12,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_745006c59e26",
+        "ev_dbt_schema_6401f5e7ac6a",
+        "ev_dbt_manifest_f9833c344b6b",
+        "ev_parsed_sql_facts_a7daf553d5c6",
+        "ev_repository_diff_or_history_3e8faac58790",
+        "ev_bounded_uniqueness_probe_6750b645c850",
+        "ev_lineage_0bae26e1095b",
+        "ev_catalog_metadata_1f58640d4f5a",
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_dbt_schema_1271b08551f6",
+        "ev_dbt_manifest_a28001e4915f",
+        "ev_bounded_data_profile_2ecaf2bdee4b"
+      ],
+      "items": 12,
+      "refused": 0,
+      "rows": 432
+    },
+    "initial": {
+      "bytes": 5204,
+      "evidence_ids": [
+        "ev_scope_index_8582fc02a074"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 10
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "evidence_id": "ev_dbt_schema_1271b08551f6",
+        "seq": 11
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_invoice_payments",
+      "model.helixops_saas.int_invoice_finance"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "2351f742100b9363590d3eff230b2c5774f8b21708ec174f317e6a233214b4c9",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_60dda19ca1bc",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 36.446,
+  "status": "completed",
+  "task_id": "t_60dda19ca1bc",
+  "tool_rounds": 12,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.0421712,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 108347,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1218,
+    "seconds": 36.267098903656006
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

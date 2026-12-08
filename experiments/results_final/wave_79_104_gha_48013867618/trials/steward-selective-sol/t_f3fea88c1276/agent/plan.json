@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Before approval, confirm whether including all payment statuses is intentional. If approved as written, replace the description with the suggested text; otherwise resolve the proposed SQL change through review rather than changing SQL merely to match metadata. This proposal is not applied.",
+        "value": "All invoice statuses are included. amount_paid_usd sums payment amounts across all payment statuses, with missing payment totals represented as 0."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The catalog says amount_paid_usd sums only paid payments, but the proposed SQL removes that condition and sums amount_usd across all payment statuses. This aggregate also feeds outstanding_amount_usd and is_fully_paid.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: All invoice statuses are included. amount_paid_usd sums only payments with status 'paid'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_188556c1d24f"
+        },
+        {
+          "fact": "The proposed change replaces the paid-only conditional sum with sum(amount_usd).",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f82ebc50e4a9"
+        },
+        {
+          "fact": "payment_rollup sums amount_usd without filtering payment status; the resulting amount_paid_usd feeds outstanding_amount_usd and is_fully_paid.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c7531aed6a4c"
+        },
+        {
+          "fact": "Parsed SQL confirms SUM(amount_usd) in payment_rollup with no payment-status filter.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_775d80861dc4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority description drift finding in the proposed change. The full-relation invoice_id probe found no duplicates or null keys across 432 rows. No changes were applied.",
+  "unresolved_questions": [
+    "Repository evidence does not establish whether removing the paid-payment condition is intended business behavior. A reviewer must resolve that intent before approving the SQL change and corresponding description."
+  ]
+}

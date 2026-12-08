@@ -1,0 +1,199 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "a6bc31c3e4563a33ac658098fcb4a5daf47bf6f9efb037dc4e53a47f69d99be1",
+    "plan.json": "624038e640a50ead22a312b38aa1258ed9d4ac0b411227b46e51be6ece2ba622",
+    "retrieval.jsonl": "680397cac0fb58ee8bf2b6d776ab705b0633befb9bcc6ce53c01529610597a1f",
+    "steward_ledger.jsonl": "e80847e551c11f013558a1cd9fd2a68be658f74358e9423ca0230e4039eaa0e3",
+    "transcript.jsonl": "cebb5c3862363828babbd584c97d8473cb8dc70fff98d0c2191987a1a66cb9dc"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 29.85,
+    "expired": false,
+    "seconds": 1799.5892586708069
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.5892586708069,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 2,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Inspect declared key tests for changed model.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Check grouping and joins after changed CTE reference.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Validate declared account key on resolved proposed-state relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": null,
+        "reason": "Verify whether proposed edit changes semantics beyond CTE renaming.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Verify defining SQL for changed model and account-level rollups.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Read full truncated description to compare changed SQL with documented semantics.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 8762,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_cf702857bbb9",
+        "ev_parsed_sql_facts_65141111cfd8",
+        "ev_bounded_uniqueness_probe_ce5048df634c",
+        "ev_repository_diff_or_history_6461bd216383",
+        "ev_dbt_model_sql_2cf4533a5c1e",
+        "ev_catalog_metadata_bede302c079f"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 9203,
+      "evidence_ids": [
+        "ev_scope_index_d31e7bf2a82b"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "evidence_id": "ev_dbt_schema_cf702857bbb9",
+        "seq": 2
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_daily_usage",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_account_users",
+      "model.helixops_saas.int_account_workspaces",
+      "model.helixops_saas.mart_account_360",
+      "model.helixops_saas.mart_account_health"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "7eb68bc16f5d5f008b05b5e995678b7c107cbc1ed631e3dd751ba1e7ed162241",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_60c6b66da5f3",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 29.85,
+  "status": "completed",
+  "task_id": "t_60c6b66da5f3",
+  "tool_rounds": 6,
+  "turns": 9,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 9,
+    "cost_usd": 0.0317117,
+    "finish_reasons": {
+      "stop": 9
+    },
+    "input_tokens": 76144,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 847,
+    "seconds": 29.62378740310669
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

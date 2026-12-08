@@ -1,0 +1,188 @@
+{
+  "accepted": false,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "307283ef2dba318f74bfc3204192463777b1f5c87d442dbc11b475d78a241b5b",
+    "retrieval.jsonl": "63ebadaf29489bb44fcfda06b6b28024523f8980e15e4368f33e3d08e4808313",
+    "steward_ledger.jsonl": "f06a08a125db96e2ab33d1213b509bb8397d2f985c15b2224a08f2acc7f578b9",
+    "transcript.jsonl": "136c844ea7768f4b8e1abf13961e489ab4f561c5970a02ca0ccb65be8d04ad06"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 26.887,
+    "expired": false,
+    "seconds": 1799.1172263622284
+  },
+  "effort": "low",
+  "error": "invalid final plan: finding grain_or_join_drift lacks required evidence kinds: ['lineage', 'parsed_sql_facts']",
+  "limits": {
+    "agent_timeout_sec": 1799.1172263622284,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Inspect declared documentation and tests triggered by the changed join and declared key.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Verify join type, join keys, grouping, and SQL structure for the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Test the declared incremental unique key on the resolved relation after the join change.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Assess direct upstream and downstream impact of changed join semantics.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Verify current catalog description and metadata before assessing description drift.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Get defining model SQL as required to substantiate catalog-vs-SQL join drift.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_model_sql",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 8110,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_parsed_sql_facts_b0c70682ab04",
+        "ev_bounded_uniqueness_probe_3b4ef1b8dab2",
+        "ev_lineage_622873d1a115",
+        "ev_catalog_metadata_bc126b611081",
+        "ev_dbt_model_sql_9cce230992d5"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4940,
+      "evidence_ids": [
+        "ev_scope_index_8e5a121a1f37"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "ff35555d4549f7ac3da8776211c9dff552f9c0e9434d34ee91cd86c02cc6d718",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_dfdc462fe104",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 26.887,
+  "status": "invalid_final",
+  "task_id": "t_dfdc462fe104",
+  "tool_rounds": 6,
+  "turns": 9,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 9,
+    "cost_usd": 0.0027130149999999996,
+    "finish_reasons": {
+      "stop": 9
+    },
+    "input_tokens": 67441,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2751,
+    "seconds": 26.7565495967865
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

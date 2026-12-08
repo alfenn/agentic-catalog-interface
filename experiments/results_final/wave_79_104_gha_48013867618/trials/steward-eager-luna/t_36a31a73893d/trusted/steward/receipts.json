@@ -1,0 +1,183 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-luna",
+  "artifacts": {
+    "evidence.json": "918489c6308794258bca2406a87af32d78630114e4bd81122c9b05145e13b354",
+    "plan.json": "70f3a0eb24a008aefbfd2415f8e3b900642854ecad3a8cce8e948fed72b2d749",
+    "retrieval.jsonl": "1877a0ec267d6d1f8826b01a5e0852d51c5ccf7e108c9a7c8f49df9074c958e8",
+    "steward_ledger.jsonl": "631487e1a04e400a45a45b632768726f1ad9f95e87db3e707abd962ae4c3b1e2",
+    "transcript.jsonl": "3cdb968b3d98166430f7a3495aa37b0914de379e3c19a6d6836fab0c81d6fb21"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 12.029,
+    "expired": false,
+    "seconds": 1799.5694544315338
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_invoices",
+      "class": "patch",
+      "decision": "allow",
+      "field": "description",
+      "outcome": "applied",
+      "reason": "trial-local draft override of description on model.helixops_saas.stg_invoices in project/catalog/overrides.json"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5694544315338,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [
+    {
+      "asset": "model.helixops_saas.stg_invoices",
+      "attempt": 1,
+      "event": "patch_submitted",
+      "field": "description",
+      "operation": "update_catalog_field",
+      "value_sha256": "743c588b9754d93b0cb84334f16cb7389dd046986f3062c0a6cdfccdba5ba97b"
+    }
+  ],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3481,
+      "evidence_ids": [
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_parsed_sql_facts_133e3a0631bd"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_parsed_sql_facts_133e3a0631bd"
+      ],
+      "items": 3
+    },
+    "expansions": [],
+    "fetched": {
+      "bytes": 0,
+      "calls": 0,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [],
+      "items": 0,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 32070,
+      "evidence_ids": [
+        "ev_catalog_metadata_d2bc0640bfa7",
+        "ev_dbt_schema_1271b08551f6",
+        "ev_dbt_model_sql_86773b3a5452",
+        "ev_parsed_sql_facts_cd03c9682734",
+        "ev_dbt_manifest_a28001e4915f",
+        "ev_lineage_a96c6d6c57f4",
+        "ev_bounded_data_profile_3f667c38b22b",
+        "ev_catalog_metadata_f2c520f035c9",
+        "ev_dbt_schema_b6bc7aa49409",
+        "ev_dbt_model_sql_08bf8850acef",
+        "ev_parsed_sql_facts_133e3a0631bd",
+        "ev_dbt_manifest_9f66cc8fb9bb",
+        "ev_lineage_7687f01d5754",
+        "ev_bounded_data_profile_eff9067e6bb0"
+      ],
+      "items": 14
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "evidence_id": "ev_dbt_schema_1271b08551f6",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.stg_invoices",
+        "evidence_id": "ev_dbt_schema_b6bc7aa49409",
+        "seq": 9
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.stg_invoices"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-luna",
+    "input_hash": "2d548b966fb27b41a5d5922e3e8c566c3c6d8e2c1b73999ef0a1715eeae685f8",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_36a31a73893d",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 12.029,
+  "status": "completed",
+  "task_id": "t_36a31a73893d",
+  "tool_rounds": 0,
+  "turns": 2,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 2,
+    "cost_usd": 0.00204321,
+    "finish_reasons": {
+      "stop": 2
+    },
+    "input_tokens": 27483,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1232,
+    "seconds": 11.301902770996094
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

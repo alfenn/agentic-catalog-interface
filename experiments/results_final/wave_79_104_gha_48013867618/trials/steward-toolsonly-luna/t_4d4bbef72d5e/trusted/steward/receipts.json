@@ -1,0 +1,240 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "c8fd87737c941d1736ede00bfa84448c84fd6441ff1158d8c3318aec45d2cf09",
+    "plan.json": "1b00d38182406656f5a1d1113cd344ba4378928ff3df08018d691f5a1e16f641",
+    "retrieval.jsonl": "237c68f8bfa44138ad62c0f4e311f136dcc6cac29bbdbbda6ddac16828de17b9",
+    "steward_ledger.jsonl": "80c244bb473799cdac54065047296fb7cbffcdcf004e09c79a37f957d88d8476",
+    "transcript.jsonl": "0f18fc242b358b7bc16f5c7c1b1a95b4af0fc8de271baef95292618c3c8c0194"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 25.521,
+    "expired": false,
+    "seconds": 1798.642834186554
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "class": "patch",
+      "decision": "deny",
+      "field": "owner",
+      "outcome": "denied",
+      "reason": "patch cites no verified repository owner for this asset"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.642834186554,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [
+    {
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "attempt": 1,
+      "event": "patch_submitted",
+      "field": "owner",
+      "operation": "update_catalog_field",
+      "value_sha256": "f8cef917a0b9bf46eb8910d51310e4b7082a2b649244498219aeaa55ea51c9c3"
+    }
+  ],
+  "policy": "tools-only",
+  "protocol_rejections": 3,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 7253,
+      "evidence_ids": [
+        "ev_catalog_metadata_4c8df59eec20",
+        "ev_dbt_manifest_57f9d462b61b",
+        "ev_dbt_schema_6f158e9241ae"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_4c8df59eec20",
+        "ev_dbt_manifest_57f9d462b61b",
+        "ev_dbt_schema_6f158e9241ae"
+      ],
+      "from_initial": [],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Inspect in-scope catalog metadata for required-field and drift issues.",
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Check schema documentation and tests against catalog claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Compare catalog description to model SQL and verify its technical statements.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Verify parsed technical facts for the catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Inspect catalog metadata for required-field and accuracy issues.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Check schema documentation and tests for this model.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Verify catalog description against defining SQL.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Confirm parsed sources, grouping, and incremental filter to assess description accuracy.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Confirm manifest identity and model metadata for a supported missing-owner finding.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 13751,
+      "calls": 9,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_6ac43951d3ec",
+        "ev_dbt_schema_9dd9d08c056f",
+        "ev_dbt_model_sql_645141c39f54",
+        "ev_parsed_sql_facts_28c98b1444cc",
+        "ev_catalog_metadata_4c8df59eec20",
+        "ev_dbt_schema_6f158e9241ae",
+        "ev_dbt_model_sql_88dcab728b4b",
+        "ev_parsed_sql_facts_6274bbf4dfa3",
+        "ev_dbt_manifest_57f9d462b61b"
+      ],
+      "items": 9,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.fct_reviews",
+      "model.airbnb.monthly_agg_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "64e262eb268234d49bb63208d5bba0223addbe4716a24730e86dc26c60befe29",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_4d4bbef72d5e",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 25.521,
+  "status": "completed",
+  "task_id": "t_4d4bbef72d5e",
+  "tool_rounds": 9,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.002374745,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 79853,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1865,
+    "seconds": 25.3314208984375
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

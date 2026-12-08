@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to identify an owner only if repository evidence supports one; do not invent or apply an owner value."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog owner is null, which is a documentation issue under the stated conventions. No owner value is proposed because available evidence does not identify one.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Merged catalog metadata for this asset has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f9e880f886fe"
+        },
+        {
+          "fact": "The dbt schema documentation result reports present false and no declared tests for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The manifest node confirms this asset is a dbt model with the specified unique ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One required catalog metadata issue is supported: fct_daily_account_usage has a null owner. No repository evidence naming an owner is available, so request review rather than guessing. Its dbt schema documentation file is absent; the manifest confirms the model exists.",
+  "unresolved_questions": [
+    "Does repository history or another repository source identify an owner for fct_daily_account_usage?",
+    "The dbt schema documentation is absent, so there is no schema entry to corroborate owner metadata."
+  ]
+}

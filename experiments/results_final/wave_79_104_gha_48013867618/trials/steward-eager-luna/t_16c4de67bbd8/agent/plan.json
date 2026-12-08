@@ -1,0 +1,115 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review the intended grain and key before accepting the proposed SQL change. Do not automatically alter SQL or catalog grain; a bounded sample alone does not establish the full intended key."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The proposed SQL groups by LISTING_ID while DATE_SENTIMENT_ID is generated only from REVIEW_SENTIMENT and REVIEW_DATE. The cataloged grain and key claim therefore do not describe the proposed output: the same key can occur across listings. The bounded profile shows 7,403 duplicate DATE_SENTIMENT_ID values among 10,000 sampled rows; this is a bounded sample, not a full uniqueness result.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog records grain DATE_SENTIMENT_ID and says the key represents each date-sentiment combination.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_64671500db15"
+        },
+        {
+          "fact": "Proposed SQL selects and groups by LISTING_ID but generates DATE_SENTIMENT_ID from REVIEW_SENTIMENT and REVIEW_DATE::DATE.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_03109428a4df"
+        },
+        {
+          "fact": "Parsed output and grouping include LISTING_ID; configured unique_key is DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8025ccafb423"
+        },
+        {
+          "fact": "The model's upstream dependency is model.airbnb.fct_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_582ec07aafab"
+        },
+        {
+          "fact": "Bounded sample reports 7,403 duplicate DATE_SENTIMENT_ID values out of 10,000 rows; profile is truncated at its sample limit.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_5910489f1fed"
+        },
+        {
+          "fact": "Proposed diff adds LISTING_ID to selection and grouping.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_81d8d8c95e2f"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Ask repository maintainers to identify an owner or confirm the accepted unknown-owner state; do not invent an owner."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog owner is recorded as unknown, and the provided repository evidence does not name an owner. This remains an owner documentation issue under the stated catalog convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_64671500db15"
+        },
+        {
+          "fact": "The dbt schema documents the model but provides no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest identifies the model and its dbt metadata but names no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_803a5c39c795"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Ask repository maintainers to identify an owner or confirm the accepted unknown-owner state; do not invent an owner."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog owner is recorded as unknown, and the provided repository evidence does not name an owner. This remains an owner documentation issue under the stated catalog convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The dbt schema documents columns and tests but provides no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_9dd9d08c056f"
+        },
+        {
+          "fact": "The manifest identifies the model and its dbt metadata but names no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_eda29a590f70"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized the supported grain/key mismatch in the proposed daily aggregate and the missing owner documentation. Both actions are proposals for review; no changes are applied in change_review.",
+  "unresolved_questions": [
+    "Is LISTING_ID intended to be part of the daily aggregate's grain and unique key, or should the proposed grouping remain at date and sentiment? A full bounded uniqueness probe was not available in the supplied evidence.",
+    "No repository evidence provided names an owner for either in-scope model."
+  ]
+}

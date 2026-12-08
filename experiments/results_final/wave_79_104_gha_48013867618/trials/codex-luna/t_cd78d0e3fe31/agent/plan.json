@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Drafted this description in project/catalog/overrides.json. Its timestamp and join claims match the dbt schema description, and the model SQL confirms the GREATEST expression.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables. It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured. A surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says host updates are ignored, but the model uses the greater UPDATED_AT value from the listing and host. The description was drafted to match the dbt schema description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description ends: \"UPDATED_AT is the listing's own update time; host updates are ignored.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model selects: \"GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The schema describes the timestamp as: \"It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "Observed bounded result: \"[(17499, 17499, 0, 0)]\" for rows, distinct LISTING_HOST_ID values, null keys, and timestamp mismatches.",
+          "kind": "command",
+          "ref": "python DuckDB read-only aggregate query against main.dim_listings_hosts"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and drafted one supported catalog description correction for dim_listings_hosts. No other scoped hygiene issues were supported by the inspected evidence.",
+  "unresolved_questions": []
+}

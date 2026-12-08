@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review the proposed accepted-values assertion against authoritative domain evidence before retaining or changing it; do not weaken the test merely to make it pass."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed accepted-values claim limits IS_SUPERHOST to [\"f\"], but the bounded profile reports two distinct values in the sampled rows. The claim is not supported by this profile.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed dbt schema declares an accepted_values test for IS_SUPERHOST with values [\"f\"].",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d64415fbf658"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and its compiled model definition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_034d443a5667"
+        },
+        {
+          "fact": "The bounded profile reports two distinct IS_SUPERHOST values among 10,000 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_660899e44315"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One proposed accepted-values reliability claim for src_hosts is contradicted by the bounded data profile; request review rather than applying a change.",
+  "unresolved_questions": [
+    "What are the valid IS_SUPERHOST values according to an authoritative source? The bounded profile shows a second distinct value but does not identify its meaning."
+  ]
+}

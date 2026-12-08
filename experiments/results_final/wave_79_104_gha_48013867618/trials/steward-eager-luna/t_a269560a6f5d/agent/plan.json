@@ -1,0 +1,37 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "A description is required and direct dbt documentation is available; propose review of a catalog description aligned to that documentation, without applying a write."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog description is missing, while dbt schema documentation and the manifest provide a model description. Propose aligning catalog metadata with that documented description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for model.airbnb.src_hosts has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_aa91793c874a"
+        },
+        {
+          "fact": "The dbt schema documents src_hosts as a source-conformed copy of raw_hosts, including its field mappings and that no rows are filtered.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2e66a392d61e"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and carries its model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4fbc40647322"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the in-scope src_hosts model has no catalog description despite dbt documentation providing one. No description repair is applied; it is proposed for review.",
+  "unresolved_questions": []
+}

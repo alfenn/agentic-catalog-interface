@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified repository description into the catalog. This description repair is permitted in remediation, but no write tool is available; this proposal has not been applied and requires review.",
+        "value": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog description is null, although the dbt schema and manifest provide a description corroborated by the defining SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_aa91793c874a"
+        },
+        {
+          "fact": "The schema supplies the proposed replacement description verbatim.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2e66a392d61e"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and repeats the schema description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4fbc40647322"
+        },
+        {
+          "fact": "The SQL projects raw host records, renames ID to HOST_ID and NAME to HOST_NAME, retains the flag and timestamps, and applies no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c5e18db2bfdd"
+        },
+        {
+          "fact": "Parsed SQL confirms the source projection with no filters, joins, aggregation, or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_4dd09fe7a0ec"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: model.airbnb.src_hosts lacks a required description. A verified replacement is proposed; no writes were applied because the available tools are read-only. Full-relation checks found HOST_ID unique and non-null in both scoped models (14,111 rows each), with no truncation.",
+  "unresolved_questions": [
+    "An authorized write mechanism is unavailable in this session. The proposed description still needs to be drafted to project/catalog/overrides.json and reviewed."
+  ]
+}

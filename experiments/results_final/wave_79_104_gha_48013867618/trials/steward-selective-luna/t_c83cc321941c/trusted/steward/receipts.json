@@ -1,0 +1,195 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "35efcb694e2e97e350ad52040c31a5b56ac90e85eaeb92c31bc4206391538d5e",
+    "plan.json": "7ff83403bd707d9421360cd4979ba7dd4b237ed8296c628a844d4f616e7903e2",
+    "retrieval.jsonl": "4074f06c5ccc761e2d76609340002682e048daaf7035429f6493b2c7f0e13c02",
+    "steward_ledger.jsonl": "4a05a239843840b8858c5dcd769eadd35df819c32efb6ffb7673d994c816a2be",
+    "transcript.jsonl": "a914d3e88c8cc66878e24547bd6ff7fa091d057fea646b24f16f89a68ed362f4"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 22.8,
+    "expired": false,
+    "seconds": 1799.6541838645935
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_support_sla",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.6541838645935,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 26232,
+      "evidence_ids": [
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_scope_index_b9ca8bebe81d"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_repository_diff_or_history_f750b755b172"
+      ],
+      "from_initial": [
+        "ev_scope_index_b9ca8bebe81d"
+      ],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify proposed canonical and replacement metadata for the reported conflict.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify dbt manifest identity and dependencies for proposed replacement.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Check replacement lineage and downstream dependencies before assessing lifecycle/canonical conflict.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_lineage",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": null,
+        "reason": "Check repository history for evidence supporting the proposed model replacement and lifecycle change.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "read_history",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      }
+    ],
+    "fetched": {
+      "bytes": 9475,
+      "calls": 4,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_repository_diff_or_history_f750b755b172"
+      ],
+      "items": 4,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 16757,
+      "evidence_ids": [
+        "ev_scope_index_b9ca8bebe81d"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.int_ticket_sla",
+      "model.helixops_saas.mart_account_health",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_support_tickets",
+      "model.helixops_saas.stg_workspaces"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "6e2eb815883b237235a03ea8b07dab30e2c0b45760e1eb5c23fc8c35fd34aee3",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c83cc321941c",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 22.8,
+  "status": "completed",
+  "task_id": "t_c83cc321941c",
+  "tool_rounds": 4,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.0030638799999999997,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 77234,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2438,
+    "seconds": 22.714231967926025
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "4f7ced46d0226eb4aba96432b8e9edd59292070f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

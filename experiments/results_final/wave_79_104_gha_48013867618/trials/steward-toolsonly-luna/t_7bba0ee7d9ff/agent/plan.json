@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of a grain metadata correction. Grain changes are not permitted as remediation writes, and the evidence does not establish a replacement grain/key with sufficient certainty."
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "Catalog grain is account_id, but the model output includes subscription_id and the full-relation probe found 12 duplicate account_id groups among 102 rows. The account_id grain claim is contradicted by the model and warehouse evidence.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c05677e96a7"
+        },
+        {
+          "fact": "Model selects subscription_id and account_id from subscriptions without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e9e6da68f3ab"
+        },
+        {
+          "fact": "Parsed SQL shows subscription_id and account_id in output, with no grouping, aggregation, or unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a4ebca1de3d6"
+        },
+        {
+          "fact": "Model's upstream lineage includes stg_subscriptions, stg_plans, and stg_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_fefe29c8b5dc"
+        },
+        {
+          "fact": "Full probe of account_id found 12 duplicate groups and 24 duplicate rows; uniqueness was violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3f2a0c1083a5"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported, high-impact catalog grain discrepancy found: int_subscription_history is described as one row per account_id, but the model returns multiple rows for some accounts. Propose correcting its grain metadata for review; no catalog write has been applied.",
+  "unresolved_questions": [
+    "What grain or key should replace account_id in the catalog? A candidate should be verified before changing the grain metadata."
+  ]
+}
