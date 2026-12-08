@@ -366,26 +366,28 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
     reservation_usd = cap = None
     if args.condition.startswith("steward-") and args.command == "run":
         from catalog_steward.final_steward import load_final_config
-        from catalog_steward.matrix_budget import MatrixBudget
+        from catalog_steward.matrix_budget import MatrixBudget, key_headroom_usd
 
         if args.budget_projection is None or (args.budget_path is None and budget is None):
             raise ValueError("scored steward runs require --budget-path and --budget-projection from dev preflight")
         projection = json.loads(args.budget_projection.read_text(encoding="utf-8"))
         config = load_final_config()
         cap = config["budget"]["matrix_cap_usd"]
+        headroom = key_headroom_usd(cap, projection["prior_key_spend_usd"])
         reserves = projection["reserve_usd_by_arm"]
         planned = projection["planned_slots_by_arm"]
         if (projection.get("allowed") is not True or projection.get("cap_usd") != cap
+                or projection.get("headroom_usd") != headroom
                 or set(reserves) != set(planned) or set(reserves) != set(config["arms"])
                 or any(type(amount) not in (int, float) or not math.isfinite(amount) or amount <= 0
                        for amount in reserves.values())
                 or any(type(count) is not int or count < 1 for count in planned.values())
-                or not 0 < sum(reserves[arm] * count for arm, count in planned.items()) <= cap + 1e-9
+                or not 0 < sum(reserves[arm] * count for arm, count in planned.items()) <= headroom + 1e-9
                 or not 0 < len(slots) <= planned[args.condition]):
             raise ValueError("matrix projection is denied or does not cover the selected slots and all paid arms")
         reservation_usd = reserves[args.condition]
         if budget is None:
-            budget = MatrixBudget(args.budget_path, cap_usd=cap)
+            budget = MatrixBudget(args.budget_path, cap_usd=headroom)
     (out / "plan.json").write_text(json.dumps({"seed": args.seed, "condition": args.condition, "replicates": args.replicates,
                                                "slots": [asdict(slot) for slot in slots]}, indent=2) + "\n", encoding="utf-8")
     launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [], budget=budget,

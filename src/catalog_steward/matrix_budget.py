@@ -25,10 +25,14 @@ def _micros(value: int | float | str | Decimal) -> int:
         raise ValueError("USD amount must be finite and nonnegative") from exc
 
 
+def key_headroom_usd(cap_usd: float, prior_key_spend_usd: float) -> float:
+    return max(0, _micros(cap_usd) - _micros(prior_key_spend_usd)) / MICROS_PER_DOLLAR
+
+
 class MatrixBudget:
     """A persistent ledger shared by concurrent launchers for one matrix."""
 
-    def __init__(self, path: Path | str, *, cap_usd: float = 300) -> None:
+    def __init__(self, path: Path | str, *, cap_usd: float = 150) -> None:
         self.path = Path(path)
         self.cap = _micros(cap_usd)
         if not self.cap:
@@ -88,6 +92,7 @@ def measured_budget(
     planned_slots: dict[str, int],
     *,
     cap_usd: float,
+    prior_key_spend_usd: float = 0,
 ) -> dict:
     """Project planned attempts from completed dev costs, padding each arm's observed maximum."""
     if not planned_slots or planned_slots.keys() != preflights.keys():
@@ -95,6 +100,8 @@ def measured_budget(
     cap = _micros(cap_usd)
     if not cap:
         raise ValueError("matrix cap must be positive")
+    prior_spend = _micros(prior_key_spend_usd)
+    headroom = max(0, cap - prior_spend)
     reserves = {}
     projected = 0
     for arm, count in sorted(planned_slots.items()):
@@ -111,8 +118,10 @@ def measured_budget(
         reserves[arm] = amount / MICROS_PER_DOLLAR
     return {
         "cap_usd": cap / MICROS_PER_DOLLAR,
+        "prior_key_spend_usd": prior_spend / MICROS_PER_DOLLAR,
+        "headroom_usd": headroom / MICROS_PER_DOLLAR,
         "projected_usd": projected / MICROS_PER_DOLLAR,
-        "allowed": projected <= cap,
+        "allowed": projected <= headroom,
         "reserve_usd_by_arm": reserves,
         "planned_slots_by_arm": planned_slots,
     }
@@ -122,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Project the paid Harbor matrix from dev preflight receipts")
     parser.add_argument("--preflight", action="append", required=True, metavar="ARM=PATH")
     parser.add_argument("--slots-per-arm", type=int, default=312)
+    parser.add_argument("--key-spend-usd", type=float, required=True, help="current provider-reported cumulative key use")
     args = parser.parse_args(argv)
     config = load_final_config()
     try:
@@ -132,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             {arm: json.loads(Path(path).read_text(encoding="utf-8")) for arm, path in paths.items()},
             dict.fromkeys(paths, args.slots_per_arm),
             cap_usd=config["budget"]["matrix_cap_usd"],
+            prior_key_spend_usd=args.key_spend_usd,
         )
     except (KeyError, OSError, ValueError, InvalidOperation) as exc:
         parser.error(str(exc))
