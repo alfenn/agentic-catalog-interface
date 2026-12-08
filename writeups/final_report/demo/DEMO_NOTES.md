@@ -2,11 +2,11 @@
 
 Format (from `writeups/final_report/final_demo_spec.pdf`): **7 minutes** presentation, then **3 minutes** Q&A (at least one staff question). All team members are encouraged to speak. The rubric scores clarity (define terms, motivate before solving), craft (one idea per slide, figures over prose) and substance (show results and artifacts, not a narrated timeline).
 
-Deck: `demo/slides.pdf` (13 main slides + 3 backup). Build from repo root:
+Deck: `writeups/final_report/demo/slides.pdf` (13 main slides + 3 backup). Build from repo root:
 
 ```bash
-latexmk -pdf -cd -quiet -interaction=nonstopmode demo/slides.tex
-latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
+latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex
+latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' writeups/final_report/demo/slides.tex
 ```
 
 **Staging.** Order of runs: (1) setup smoke on ONE task, `heldout_smoke1.json` (airbnb `t_dea81671547b`, all arms); (2) a DRAFT stage of five tasks, `heldout_first5.json` (4 HelixOps + 1 Airbnb, one clean, five families; 30 model + 10 deterministic trials), nested in (3) stage 0, `heldout_first10.json` (10 tasks, 5/project; 60 + 20 = 80), then (4) stage 1, `heldout_first24.json` (24 tasks; 144 + 48 = 192) and (5) the 52-task half (stage 2 = remaining 28). Draft results are a first look only: say so on slides 11-13, give completed/planned, show no per-project, mode or family estimates, no contrasts and no selectivity decision (slide 12's rule is not evaluable at this size).
@@ -64,14 +64,14 @@ Optional extras (all offline):
 ```bash
 uv run python experiments/ci_enforcement/exercise.py simulate        # 4 scenarios, about 35 s; expect failure/failure/success/success
 uv run python -m catalog_steward.demo codex --example change_daily_revenue_filter   # saved Codex run, shows its catalog write
-open demo/assets/steward_input_trace.html                              # midway trace viewer (copy; page loads Google fonts, falls back without network)
+open writeups/final_report/demo/assets/steward_input_trace.html                              # midway trace viewer (copy; page loads Google fonts, falls back without network)
 ```
 
 ## Fallback plan
 
 1. **Command errors or is slow:** run `exercise.py simulate` or the saved-Codex command instead; both are offline.
-2. **Terminal fails entirely:** show the expected output above on the slide 8 terminal block, and `demo/assets/steward_input_trace.html` / `experiments/ci_enforcement/evidence/enforcement_20261207T202328+0000.json` in a browser or editor.
-3. **No laptop display:** present from `demo/slides.pdf` alone (slide 8 already shows the commands and result). Keep a copy on a USB stick and in the repo.
+2. **Terminal fails entirely:** show the expected output above on the slide 8 terminal block, and `writeups/final_report/demo/assets/steward_input_trace.html` / `experiments/ci_enforcement/evidence/enforcement_20261207T202328+0000.json` in a browser or editor.
+3. **No laptop display:** present from `writeups/final_report/demo/slides.pdf` alone (slide 8 already shows the commands and result). Keep a copy on a USB stick and in the repo.
 4. Do **not** run a live steward or Codex model call on stage (needs a key, costs money, slow).
 
 ## Likely Q&A
