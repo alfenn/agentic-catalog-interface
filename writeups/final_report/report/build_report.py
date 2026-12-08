@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    uv run --group report python writeups/final_report/build_report.py
+    uv run --group report python writeups/final_report/report/build_report.py
 
 report.md is the only file to edit. This script converts it with pandoc (pypandoc-binary) and
 iclr_pandoc.latex using natbib citations from references.bib, builds report.pdf with latexmk in a

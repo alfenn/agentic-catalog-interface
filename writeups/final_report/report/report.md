@@ -259,7 +259,7 @@ Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at m
 
 \begin{verbatim}
 uv sync --locked --group report
-uv run --group report python writeups/final_report/build_report.py
+uv run --group report python writeups/final_report/report/build_report.py
 # analysis, once the held-out run records and grades exist:
 uv run --locked python -m experiments.analysis.final_metrics \
   --tasks <tasks.csv> --runs <attempts.jsonl> --grades <grades.jsonl> \
