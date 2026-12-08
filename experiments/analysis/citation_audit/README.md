@@ -39,10 +39,14 @@ uv run --locked --group harbor python experiments/analysis/citation_audit/audit.
 
 The script verifies the record, bundle inputs and task key hashes, copies each bundle,
 and requires the complete unchanged-copy grade to match the saved grade before applying
-repairs. It modifies **only** `excerpt` on reviewed citations. It uses the existing
+repairs. It appends a schema-valid quoted excerpt to the citation's existing `fact`
+without changing the original text. If the quote cannot be represented exactly, or
+original quoted content still fails resolution, that repair is reported as unapplied.
+It uses the existing
 strict verifier and does not modify the finding, cited ref, task key, snapshots, audit,
 or grading rules. Every repair must resolve under the strict verifier and its excerpt
-must be verbatim in the same source. The report contains per-arm original and replayed
+must be verbatim in the same source. A repaired completed run becoming `invalid_final`
+is an error. The report contains per-arm original and replayed
 task pass counts. Unreviewed or non-supporting cases receive no repair, so an incomplete
 review is not a completed sensitivity estimate. This implementation does not attempt
 locator/ref corrections or relaxed resolution; potentially recoverable citations that
