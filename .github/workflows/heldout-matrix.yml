@@ -5,6 +5,9 @@ name: heldout-matrix
 on:
   workflow_dispatch:
     inputs:
+      bundle_tag:
+        description: GitHub release containing the task and image bundle
+        default: heldout-bundle-taskbank5
       task_list:
         description: Task list JSON in the repo
         default: experiments/ade_suite/taskbank/heldout_smoke1.json
@@ -64,6 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/heldout-setup
         with:
+          bundle-tag: ${{ inputs.bundle_tag }}
           github-token: ${{ github.token }}
           codex: ${{ contains(inputs.arms, 'codex-') }}
       - name: Provider key usage
@@ -144,6 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/heldout-shard
         with:
+          bundle-tag: ${{ inputs.bundle_tag }}
           artifact: canary-shard-${{ matrix.shard }}
           shard: ${{ matrix.shard }}
           shards: ${{ matrix.shards }}
@@ -169,6 +174,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/heldout-setup
         with:
+          bundle-tag: ${{ inputs.bundle_tag }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -196,6 +202,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/heldout-shard
         with:
+          bundle-tag: ${{ inputs.bundle_tag }}
           artifact: shard-${{ matrix.shard }}
           shard: ${{ matrix.shard }}
           shards: ${{ matrix.shards }}
@@ -221,6 +228,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/heldout-setup
         with:
+          bundle-tag: ${{ inputs.bundle_tag }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

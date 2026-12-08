@@ -1,6 +1,8 @@
 name: heldout-shard
 description: Run one shard of the held-out matrix (setup, Codex preflight, launcher, secret scan, artifact upload)
 inputs:
+  bundle-tag:
+    default: heldout-bundle-taskbank5
   artifact:
     required: true
   shard:
@@ -36,6 +38,7 @@ runs:
   steps:
     - uses: ./.github/actions/heldout-setup
       with:
+        bundle-tag: ${{ inputs.bundle-tag }}
         images: "true"
         codex: ${{ contains(inputs.work, 'codex-') }}
         github-token: ${{ inputs.github-token }}
