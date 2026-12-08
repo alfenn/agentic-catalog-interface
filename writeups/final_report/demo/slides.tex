@@ -166,14 +166,12 @@
     \bottomrule
   \end{tabular}
   \column{0.48\textwidth}
-  \textbf{Eight arms}\\[0.3em]
-  {\footnotesize
-  \begin{tabular}{@{}p{3.1cm}p{2.7cm}@{}}
-    steward: eager, tools-only, selective & \texttt{gpt-6-luna}, low\\
-    Codex & \texttt{gpt-6-luna}, low\\
-    steward selective; Codex & \texttt{gpt-6.1-sol}, medium\\
-    \texttt{ci-rules}, \texttt{gx-only} & no model\\
-  \end{tabular}}\\[0.6em]
+  \textbf{Eight arms} {\scriptsize (details in backup)}\\
+  {\scriptsize
+  Steward: eager = scoped preload; selective = index + tools; tools-only = no preload/index, same tools, IDs and validator.\\
+  Codex CLI: task materials + shell, explicit citations.\\
+  Luna arms: GPT-6 Luna/low; Sol arms: GPT-6.1 Sol/medium.\\
+  CI rules: catalog checks; GX: declared data expectations; neither uses a model.}\\[0.4em]
   6 model arms $\times$ 52 tasks, one replicate each $=$ \textbf{312} model trials, plus 104 deterministic executions (\textbf{416} total). Order: 1-task smoke, 5-task draft (40 runs), then 10, 24, 52. Draft results: first look only, no subgroup estimates, contrasts or selectivity decision.
   \end{columns}
   \vspace{0.4em}
@@ -222,19 +220,21 @@
   {\footnotesize Per-mode results are descriptive only. Run 2 on a disposable branch namespace (recorded 2026-12-07, \texttt{experiments/ci\_enforcement/evidence/}). Run 1 could not merge the clean case because of a one-reviewer ruleset setting, so it was changed for run 2.}
 \end{frame}
 
-\begin{frame}[plain]
-  \makebox[\textwidth][c]{\includegraphics[width=\paperwidth,height=0.96\paperheight,keepaspectratio]{figures/luna_eager_selective_slide.png}}
+\begin{frame}{Historical pre-fix snapshot: same-model Luna}
+  \centering\includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{figures/luna_eager_selective_slide.png}
 \end{frame}
 
 \begin{frame}{A possible mechanism: findings that verify}
   \centering
   \includegraphics[width=.88\textwidth]{figures/fig0_mechanism.png}
 
-  {\scriptsize Sol: detection 18 vs.\ 17, evidence-kind check 20 vs.\ 7 (20 seeded tasks); checks are not task passes. Codex is told up front to cite exact commands or relative paths and double-quoted verbatim excerpts, not paraphrases; the steward gets stable IDs and a validator. Different burdens: this systems comparison tests rapid verification for CI/reviewers, not reasoning alone. In \texttt{t\_8af6dc1f77b0} both found the same lifecycle issue; Codex's quote and command did not resolve, and the diff was uncited. Grader and steward validator share the contract. Independent masked citation-only audit: \todo{score deltas pending}.}
+  {\scriptsize \textbf{Historical pre-fix snapshot.} Sol detection 18 vs.\ 17, evidence-kind check 20 vs.\ 7 (20 seeded tasks); checks are not task passes. Codex receives citation rules up front; steward gets stable IDs and a validator. In \texttt{t\_8af6dc1f77b0} both found the issue; Codex's quote and command did not resolve and the diff was uncited. Grader and validator share the contract. \textbf{Citation-only sensitivity, corrected strict $\rightarrow$ alternative:} Codex Luna 6/24 $\rightarrow$ 6/24; Sol 9/24 $\rightarrow$ 10/24. Not official scores; masked review has limitations.}
 \end{frame}
 
-\begin{frame}[plain]
-  \makebox[\textwidth][c]{\includegraphics[width=\paperwidth,height=0.96\paperheight,keepaspectratio]{figures/cost_passes_slide.png}}
+\begin{frame}{Historical pre-fix snapshot: cost versus passes}
+  \centering\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/cost_passes_slide.png}
+
+  {\footnotesize \textbf{Official regrade, still pending adjudication:} selective-Sol 19/24, tools-only 10/24; other plotted counts unchanged. Zero model cost excludes compute.}
 \end{frame}
 
 \begin{frame}{Did selectivity help? Preregistered decision rule}
@@ -258,8 +258,8 @@
 \setpart{Next}
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
-    \item \textbf{Thesis, provisional on 24 tasks:} eager-Luna passes more tasks than Codex at the same and a stronger model. Typed evidence IDs and validation are a plausible mechanism, not a causal finding; the grader shares the validator's evidence contract. \textbf{Contingent} on stage 2; one replicate, pre-adjudication, pre-regrade.
-    \item \textbf{Done:} 24 of 52 tasks (all arms complete; stage 0 replayed 120 trials and stage 1 112, 0 mismatches; ledger \$0.667 + \$2.16). \textbf{Pending:} verifier regrade, adjudication, the remaining 28 tasks \todo{coverage as completed over planned}.
+    \item \textbf{Thesis, provisional on 24 tasks:} eager-Luna passes more tasks than Codex at the same and a stronger model. Typed evidence IDs and validation are a plausible mechanism, not a causal finding; the grader shares the validator's evidence contract. \textbf{Contingent} on stage 2; one replicate, pre-adjudication.
+    \item \textbf{Done:} 24 of 52 tasks, verifier regrade; stage 0 replayed 120 trials and stage 1 112, 0 mismatches. \textbf{Pending:} adjudication and the remaining 28 tasks \todo{coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
@@ -268,7 +268,25 @@
 \end{frame}
 
 \appendix
-\begin{frame}{24 tasks: weak model + harness beats Codex}
+\begin{frame}{Evaluation arms: interface, context and model}
+  \scriptsize
+  \begin{tabular}{@{}p{2.4cm}p{6.0cm}p{3.0cm}@{}}
+    \toprule
+    Arm & Interface and initial context & Model / effort \\
+    \midrule
+    Steward eager & Full scoped evidence preload; steward validator and IDs & GPT-6 Luna / low \\
+    Steward selective & Compact index; on-demand native catalog tools, IDs and validator & GPT-6 Luna / low; GPT-6.1 Sol / medium \\
+    Steward tools-only & No preload or index; same steward tools, IDs, validator and write policy (not Simple-SWE-Agent) & GPT-6 Luna / low \\
+    Codex CLI & General shell, task materials and explicit verifiable citations; no steward IDs & GPT-6 Luna / low; GPT-6.1 Sol / medium \\
+    CI rules & Deterministic repository and catalog policy checks & No model \\
+    GX-only & Deterministic declared data expectations & No model \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  Oracle, empty-plan and no-op are acceptance controls, not main arms. Evaluated models are distinct from the agents used to build the project.
+\end{frame}
+\begin{frame}{Historical pre-fix snapshot: detailed results}
   \centering\footnotesize
   \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
     \toprule
