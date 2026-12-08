@@ -1,4 +1,4 @@
-"""Render the stage-0 trajectory figures from data/*.csv (run build.py first).
+"""Render the stage-0 and stage-1 trajectory figures from data/*.csv (run build.py first).
 
     uv run --group report python -m experiments.analysis.stage0.figures
 """
@@ -25,12 +25,15 @@ ACT_LABEL = {"inspect_catalog": "inspect catalog / metadata / history", "read_sq
              "query_profile": "query / profile warehouse", "propose_edit": "propose / edit (final plan)", "verify": "verify",
              "setup_other": "setup / other (incl. rejected replies)"}
 ACT_COLOR = dict(zip(ACT, ["#4c78a8", "#72b7b2", "#f58518", "#54a24b", "#b279a2", "#bab0ac"]))
-NOTE = "stage 0: provisional, n=10 tasks, 1 replicate, pre-adjudication, pre-verifier-fix"
 TRIALS = list(csv.DictReader(open(DATA / "trials.csv")))
 ACTIONS = list(csv.DictReader(open(DATA / "actions.csv")))
 FUNNEL = list(csv.DictReader(open(DATA / "funnel.csv")))
 CITES = list(csv.DictReader(open(DATA / "citations.csv")))
 f = lambda r, k: float(r[k]) if r.get(k) not in (None, "") else 0.0
+N = len({r["task"] for r in TRIALS})
+NS = len({r["task"] for r in TRIALS if r["clean"] == "0"})
+NK = int(sum(f(r, "n_required_kinds") for r in FUNNEL if r["arm"] == "eager-luna"))
+NOTE = f"stages 0+1: provisional, n={N} tasks ({NS} seeded), 1 replicate, pre-adjudication, pre-verifier-fix"
 
 
 def by_arm(rows):
@@ -70,8 +73,8 @@ def fig_mechanism():
             if v:
                 ax[0].text(l + v / 2, y, int(v), ha="center", va="center", fontsize=8, color="white" if i in (0, 3, 4, 5, 6) else "black")
         left += vals
-    ax[0].invert_yaxis(); ax[0].set_xlim(0, 8)
-    ax[0].set_title("(a) outcome on the 8 tasks with a seeded issue", fontsize=10)
+    ax[0].invert_yaxis(); ax[0].set_xlim(0, NS)
+    ax[0].set_title(f"(a) outcome on the {NS} tasks with a seeded issue", fontsize=10)
     ax[0].legend(fontsize=6.5, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2)
     # (b) citation resolution
     cg = by_arm(CITES)
@@ -103,10 +106,10 @@ def fig_mechanism():
         for xi, v in zip(x, vals):
             ax[2].text(xi + (k - 1.5) * w, v + 0.4, int(v), ha="center", fontsize=7)
     ax[2].set_xticks(x); ax[2].set_xticklabels(arms, rotation=20, fontsize=8)
-    ax[2].set_title("(c) required evidence kinds (28 over 8 tasks)", fontsize=10)
+    ax[2].set_title(f"(c) required evidence kinds ({NK} over {NS} tasks)", fontsize=10)
     ax[2].legend(fontsize=6.5, loc="upper right", bbox_to_anchor=(1.0, 1.0))
-    ax[2].set_ylim(0, 36)
-    fig.suptitle("Why steward beats Codex at matched models: both find the issue, but only the harness makes the evidence verifiable", fontsize=11, y=1.03)
+    ax[2].set_ylim(0, NK * 1.28)
+    fig.suptitle("Steward and Codex: similar detection for Sol, different evidence verification", fontsize=11, y=1.03)
     fig.text(0.62, -0.1, "*Codex 'seen' is an upper bound from shell command/file patterns; steward 'obtained' counts evidence IDs returned or preloaded.",
              fontsize=6.5, color="#444")
     save(fig, "fig0_mechanism.png")
@@ -125,10 +128,10 @@ def fig_effort():
         ax.barh(ARMS, vals, left=left, color=ACT_COLOR[a_], label=ACT_LABEL[a_])
         left += np.array(vals)
     for y, a in enumerate(ARMS):
-        n = len(g[a]) / 10
+        n = len(g[a]) / N
         extra = f" | {np.mean([f(r, 'preloaded_items') for r in tr[a]]):.0f} items preloaded" if a == "eager-luna" else ""
         ax.text(101, y, f"{n:.1f} actions/trial{extra}", va="center", fontsize=7.5)
-    ax.invert_yaxis(); ax.set_xlim(0, 100); ax.set_xlabel("% of agent actions (10 trials per arm; final plan counts as 'propose')")
+    ax.invert_yaxis(); ax.set_xlim(0, 100); ax.set_xlabel(f"% of agent actions ({N} trials per arm; final plan counts as 'propose')")
     ax.legend(fontsize=7, loc="upper center", bbox_to_anchor=(0.45, -0.18), ncol=3)
     ax.set_title("Effort distribution by activity (first-match classifier over raw actions)", fontsize=10)
     save(fig, "fig1_effort.png")
@@ -139,7 +142,7 @@ def fig_tools():
     cg = by_arm([r for r in ACTIONS if r["kind"] == "shell"])
     stew = ["eager-luna", "selective-sol", "selective-luna", "toolsonly-luna"]
     tools = sorted({r["name"] for a in stew for r in sg[a]}, key=lambda t: -sum(r["name"] == t for a in stew for r in sg[a]))
-    M1 = np.array([[sum(r["name"] == t for r in sg[a]) / 10 for a in stew] for t in tools])
+    M1 = np.array([[sum(r["name"] == t for r in sg[a]) / N for a in stew] for t in tools])
     pats = Counter()
     for a in ("codex-sol", "codex-luna"):
         for r in cg[a]:
@@ -147,11 +150,11 @@ def fig_tools():
                 pats[p] += 1
     progs = [p for p, _ in pats.most_common(12) if p not in ("?",)]
     cx = ["codex-sol", "codex-luna"]
-    M2 = np.array([[sum(p in set(r["name"].split(",")) for r in cg[a]) / 10 for a in cx] for p in progs])
+    M2 = np.array([[sum(p in set(r["name"].split(",")) for r in cg[a]) / N for a in cx] for p in progs])
     det = by_arm([r for r in ACTIONS if r["kind"] == "stage"])
     dn = ["ci-rules", "gx-only"]
     stages = [s for s, _ in Counter(r["name"] for a in dn for r in det[a]).most_common(10)]
-    M3 = np.array([[sum(r["name"] == s for r in det[a]) / 10 for a in dn] for s in stages])
+    M3 = np.array([[sum(r["name"] == s for r in det[a]) / N for a in dn] for s in stages])
     fig, ax = plt.subplots(1, 3, figsize=(15, 5.4), gridspec_kw={"width_ratios": [4, 2, 2], "wspace": 1.1})
     for a, M, rows, cols, ttl in ((ax[0], M1, tools, stew, "steward tool calls / trial"), (ax[1], M2, progs, cx, "Codex shell programs / trial\n(a call counts once per program)"),
                                   (ax[2], M3, stages, dn, "deterministic stages / trial")):
@@ -177,9 +180,9 @@ def fig_funnel():
     for k, (lab, key, col) in enumerate(stages):
         vals = [100 * sum(n(r[key]) for r in fg[a]) / sum(f(r, "n_required_kinds") for r in fg[a]) for a in ARMS]
         ax[0].bar(x + (k - 1.5) * w, vals, w, label=lab, color=col)
-    ax[0].set_xticks(x); ax[0].set_xticklabels(ARMS, rotation=25, fontsize=8); ax[0].set_ylabel("% of required evidence kinds (28 over 8 tasks)")
+    ax[0].set_xticks(x); ax[0].set_xticklabels(ARMS, rotation=25, fontsize=8); ax[0].set_ylabel(f"% of required evidence kinds ({NK} over {NS} tasks)")
     ax[0].legend(fontsize=7); ax[0].set_title("Evidence funnel", fontsize=10)
-    comps = [("required finding complete (pass)", "#3a9a4a"), ("detected, not complete", "#e8833a"), ("optional-supported extras", "#9ecae1"),
+    comps = [("required finding complete (trial may still fail)", "#3a9a4a"), ("detected, not complete", "#e8833a"), ("optional-supported extras", "#9ecae1"),
              ("pending extras", "#e3c14a"), ("other unmatched findings", "#c0504d")]
     left = np.zeros(len(ARMS))
     rowsv = []
@@ -196,8 +199,8 @@ def fig_funnel():
             if v:
                 ax[1].text(l + v / 2, y, int(v), ha="center", va="center", fontsize=7.5)
         left += rowsv[:, i]
-    ax[1].invert_yaxis(); ax[1].legend(fontsize=7); ax[1].set_title("Findings emitted on the 8 seeded tasks, by grader outcome", fontsize=10)
-    ax[1].set_xlabel("findings (8 tasks)")
+    ax[1].invert_yaxis(); ax[1].legend(fontsize=7); ax[1].set_title(f"Findings emitted on the {NS} seeded tasks, by grader outcome", fontsize=10)
+    ax[1].set_xlabel(f"findings ({NS} tasks)")
     save(fig, "fig3_funnel.png")
 
 
@@ -217,19 +220,20 @@ def fig_errors():
         inv = sum(r["status"] == "invalid_final" for r in tr[a])
         if inv:
             ax.text(xi, -6, f"{inv} invalid final", ha="center", fontsize=7.5, color="#2b2b2b")
-    ax.set_xticks(x); ax.set_xticklabels(ARMS, rotation=20, fontsize=8); ax.set_ylabel("count over 10 trials"); ax.legend(fontsize=7)
+    ax.set_xticks(x); ax.set_xticklabels(ARMS, rotation=20, fontsize=8); ax.set_ylabel(f"count over {N} trials"); ax.legend(fontsize=7)
     ax.set_title("Errors, rejections and repeats", fontsize=10)
     save(fig, "fig4_errors.png")
 
 
 def fig_matrix():
-    tasks = sorted({r["task"] for r in TRIALS}, key=lambda t: (next(r for r in TRIALS if r["task"] == t)["clean"] == "0", t))
+    stage_of = {r["task"]: r["stage"] for r in TRIALS}
+    tasks = sorted({r["task"] for r in TRIALS}, key=lambda t: (stage_of[t], next(r for r in TRIALS if r["task"] == t)["clean"] == "0", t))
     cell = {(r["task"], r["arm"]): r for r in TRIALS}
     short = {"pass": "pass", "pending_extras": "pend\nextra", "pending_description_review": "pend\ndesc", "value_mismatch": "value\nmism.",
              "evidence_kinds_incomplete": "evid\nkinds", "wrong_asset": "wrong\nasset", "wrong_field": "wrong\nfield", "wrong_family_label": "wrong\nfamily",
              "right_target_wrong_value_or_evidence": "target,\nvalue/evid", "missed_no_finding": "missed", "invalid_final": "invalid\nfinal",
              "extra_on_clean": "extra on\nclean", "forbidden_write": "forbidden\nwrite", "other": "other"}
-    fig, ax = plt.subplots(figsize=(11, 7))
+    fig, ax = plt.subplots(figsize=(11, 0.42 * len(tasks) + 2.2))
     M = np.zeros((len(tasks), len(ARMS)))
     for i, t in enumerate(tasks):
         for j, a in enumerate(ARMS):
@@ -239,15 +243,30 @@ def fig_matrix():
     for i, t in enumerate(tasks):
         for j, a in enumerate(ARMS):
             c = cell[(t, a)]
-            ax.text(j, i, short[c["failure_category"]], ha="center", va="center", fontsize=6.5, color="white" if M[i, j] in (0, 3, 4, 5, 6) else "black")
-    labels = [f"{t[:10]}  {next(r for r in TRIALS if r['task'] == t)['family'][:22]}{' (clean)' if next(r for r in TRIALS if r['task'] == t)['clean'] == '1' else ''}" for t in tasks]
+            ax.text(j, i, short[c["failure_category"]], ha="center", va="center", fontsize=5.5, color="white" if M[i, j] in (0, 3, 4, 5, 6) else "black")
+    labels = [f"S{stage_of[t]} {t[:10]}  {next(r for r in TRIALS if r['task'] == t)['family'][:22]}{' (clean)' if next(r for r in TRIALS if r['task'] == t)['clean'] == '1' else ''}" for t in tasks]
     ax.set_yticks(range(len(tasks))); ax.set_yticklabels(labels, fontsize=8)
-    ax.set_xticks(range(len(ARMS))); ax.set_xticklabels([f"{a}\n{sum(cell[(t, a)]['reward'] == '1' for t in tasks)}/10" for a in ARMS], fontsize=8)
+    ax.set_xticks(range(len(ARMS))); ax.set_xticklabels([f"{a}\n{sum(cell[(t, a)]['reward'] == '1' for t in tasks)}/{N}" for a in ARMS], fontsize=8)
     ax.xaxis.tick_top()
     import matplotlib.patches as mp
     ax.legend(handles=[mp.Patch(color=c, label=l) for c, l in zip(OUT_COLOR, OUTCOME)], fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=3)
     ax.set_title("Per-task outcome matrix with failure category (first-match classifier over grade.json)", fontsize=10, pad=34)
     save(fig, "fig5_outcome_matrix.png")
+
+
+def fig_stages():
+    fig, ax = plt.subplots(1, 3, figsize=(15, 4.2), sharey=True)
+    for a_, (key, ttl) in zip(ax, (("detected", "required finding detected"), ("evidence_ok", "required evidence kinds verified"), ("complete", "required finding complete"))):
+        for k, st in enumerate(("0", "1")):
+            vals = []
+            for a in ARMS:
+                T = [r for r in TRIALS if r["arm"] == a and r["clean"] == "0" and r["stage"] == st]
+                vals.append(100 * sum(f(r, key) for r in T) / len(T))
+            a_.bar(np.arange(len(ARMS)) + (k - 0.5) * 0.4, vals, 0.4, color=["#9ecae1", "#08519c"][k], label=f"stage {st} ({len(T)} seeded)")
+        a_.set_xticks(range(len(ARMS))); a_.set_xticklabels(ARMS, rotation=35, ha="right", fontsize=8); a_.set_title(ttl, fontsize=10)
+    ax[0].set_ylabel("% of seeded tasks"); ax[0].legend(fontsize=8)
+    fig.suptitle("Does 'detect equal, verify differs' replicate in stage 1?", fontsize=11)
+    save(fig, "fig7_stage_replication.png")
 
 
 def fig_cost():
@@ -261,7 +280,7 @@ def fig_cost():
             xv = max(xv, 3e-4) if key == "cost_usd" else xv
             a_.scatter(xv, yv, s=90, color=COLOR[a], edgecolor="k", zorder=3)
             a_.annotate(a, (xv, yv), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
-        a_.set_xlabel(lab); a_.set_ylabel("passes / 10"); a_.grid(alpha=0.3)
+        a_.set_xlabel(lab); a_.set_ylabel(f"passes / {N}"); a_.grid(alpha=0.3)
     ax[0].set_xscale("log")
     ax[0].text(0.02, 0.04, "deterministic arms plotted at $0 → floor 3e-4", transform=ax[0].transAxes, fontsize=6.5, color="#555")
     fig.suptitle("Cost, time and calls vs success (one point per arm; 1 replicate)", fontsize=11)
@@ -269,6 +288,6 @@ def fig_cost():
 
 
 if __name__ == "__main__":
-    for fn in (fig_mechanism, fig_effort, fig_tools, fig_funnel, fig_errors, fig_matrix, fig_cost):
+    for fn in (fig_mechanism, fig_effort, fig_tools, fig_funnel, fig_errors, fig_matrix, fig_cost, fig_stages):
         fn()
     print("figures ->", FIGS)

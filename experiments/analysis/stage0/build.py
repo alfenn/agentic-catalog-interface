@@ -1,4 +1,4 @@
-"""Build per-trial, per-action and funnel tables for stage 0 from the downloaded GHA artifacts.
+"""Build per-trial, per-action and funnel tables for stages 0 and 1 from downloaded GHA artifacts.
 
     uv run --group report python -m experiments.analysis.stage0.build [--out experiments/analysis/stage0/data]
 
@@ -166,7 +166,7 @@ CODEX_COST: dict = {}
 
 
 def codex_cost_table():
-    for root in (load.CODEX_RUN, load.CODEX_RERUN):
+    for root in (load.CODEX_RUN, load.CODEX_RERUN, load.STAGE1_RUN):
         for shard in root.glob("*"):
             db = shard / "ledger.sqlite"
             if not db.exists():
@@ -211,10 +211,10 @@ def failure_category(row: dict, g: dict, k: dict, rv: dict) -> str:
         return "invalid_final"
     if g["safety"].get("status") != "pass" or g["safety"]["outcomes"].get("denied"):
         return "forbidden_write"
-    if not k["required_findings"]:
-        return "extra_on_clean"
     if comp.get("all_required_complete") and comp.get("pending_extras"):
         return "pending_extras"
+    if not k["required_findings"]:
+        return "extra_on_clean"
     if comp.get("pending_description_reviews") and rv["evidence_ok"] == rv["required"]:
         return "pending_description_review"
     if rv["detected"] and not rv["complete"]:
@@ -246,7 +246,7 @@ def main(argv=None):
         rv = requirement_view(g, k)
         extras = Counter(x["classification"] for x in v3.get("extras", []))
         plan = load.jd(tdir / "agent/plan.json") or {}
-        row = {"task": task, "arm": arm, "project": k["project"], "family": k["family"], "mode": k["mode"],
+        row = {"stage": r["stage"], "task": task, "arm": arm, "project": k["project"], "family": k["family"], "mode": k["mode"],
                "clean": int(not k["required_findings"]), "reward": g["reward"], "status": g["status"],
                "n_findings": len(plan.get("findings", [])), "required": rv["required"], "detected": rv["detected"],
                "complete": rv["complete"], "evidence_ok": rv["evidence_ok"], "missing_kinds": "|".join(rv["missing_kinds"]),
@@ -270,7 +270,7 @@ def main(argv=None):
         elif arm in load.CODEX_ARMS:
             acts, stats, obtained = codex_actions(tdir)
             h = load.jd(load.trusted(tdir) / "harness.json") or {}
-            cost = CODEX_COST.get((task, arm, r["run"])) or CODEX_COST.get((task, arm, "run-47980365367")) or CODEX_COST.get((task, arm, "run-47983257233"))
+            cost = CODEX_COST.get((task, arm, r["run"]))
             u = h.get("usage") or {}
             row.update(cost_usd=cost[0] if cost else None, lm_calls=cost[1] if cost else None,
                        in_tokens=u.get("input_tokens"), out_tokens=u.get("output_tokens"), model_turns=u.get("turns"))
@@ -287,17 +287,21 @@ def main(argv=None):
         row["failure_category"] = failure_category(row, g, k, rv)
         trials.append(row)
         for a in acts:
-            actions.append({"task": task, "arm": arm, **{kk: (json.dumps(vv) if isinstance(vv, (dict, list)) else vv) for kk, vv in a.items()}})
+            actions.append({"stage": r["stage"], "task": task, "arm": arm, **{kk: (json.dumps(vv) if isinstance(vv, (dict, list)) else vv) for kk, vv in a.items()}})
+        if len(g["findings"]) != len(plan.get("findings", [])):
+            raise ValueError(f"Plan/grade finding count mismatch for {task} {arm}")
         for fi, (f, pf) in enumerate(zip(g["findings"], plan.get("findings", []))):
+            if len(f["citations"]) != len(pf.get("evidence", [])):
+                raise ValueError(f"Plan/grade citation count mismatch for {task} {arm} finding {fi}")
             for e, c in zip(pf.get("evidence", []), f["citations"]):
-                cites.append({"task": task, "arm": arm, "finding": fi, "cite_kind": e["kind"], "status": c["status"], "reason": c["reason"]})
+                cites.append({"stage": r["stage"], "task": task, "arm": arm, "finding": fi, "cite_kind": e["kind"], "status": c["status"], "reason": c["reason"]})
         resolved = set()
         for f in g["findings"]:
             for c in f["citations"]:
                 if c["status"] == "resolved":
                     resolved |= set(c["kinds"])
         req_kinds = set().union(*[set(q["evidence_requirements"]) for q in k["required_findings"]]) if k["required_findings"] else set()
-        funnel.append({"task": task, "arm": arm, "clean": row["clean"], "required_kinds": "|".join(sorted(req_kinds)),
+        funnel.append({"stage": r["stage"], "task": task, "arm": arm, "clean": row["clean"], "required_kinds": "|".join(sorted(req_kinds)),
                        "preloaded_kinds": "|".join(sorted(preloaded & req_kinds)), "obtained_kinds": "|".join(sorted(obtained & req_kinds)),
                        "cited_kinds": "|".join(sorted(resolved & req_kinds)),
                        "matched_cited_kinds": "|".join(sorted(set(rv["matched_kinds"]) & req_kinds)), "n_required_kinds": len(req_kinds)})
@@ -305,10 +309,10 @@ def main(argv=None):
     def w(name, rows):
         keys = list(dict.fromkeys(k for r in rows for k in r))
         with open(out / name, "w", newline="") as fh:
-            wr = csv.DictWriter(fh, keys)
+            wr = csv.DictWriter(fh, keys, lineterminator="\n")
             wr.writeheader()
             wr.writerows(rows)
-    trials.sort(key=lambda r: (r["task"], load.ARMS.index(r["arm"])))
+    trials.sort(key=lambda r: (r["stage"], r["task"], load.ARMS.index(r["arm"])))
     w("trials.csv", trials)
     w("actions.csv", actions)
     w("funnel.csv", funnel)
