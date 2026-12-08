@@ -36,8 +36,28 @@ gh workflow run heldout-matrix.yml --ref <branch> \
 ```
 
 Inputs: `task_list`, `package` (`taskbank-5` or `taskbank-5-optional-sql-facts`), `arms`, `shards`, `concurrency`
-(trials per runner), `replicates`, `key_spend_usd`, `cap_usd`, `budget_projection`. `plan` rejects a projection
+(trials per runner), `replicates`, `key_spend_usd`, `cap_usd`, `canary`, `canary_task_list`, `budget_projection`. Any dispatch needs the workflow file on the default branch; use `--ref <branch>` to run a branch's copy. `plan` rejects a projection
 that is denied or whose `cap_usd`/`prior_key_spend_usd` differ from the inputs.
+
+## Canary and agent health
+
+With `canary=true` (default) and any `codex-*` arm, a `canary` job first runs the Codex arms on
+`canary_task_list` (default `heldout_first5.json`, nested in every larger list) across 5 shards. `canary-gate`
+(`matrix.py gate`, `health.py`) then fails the workflow unless every Codex canary trial: finished `completed`, made
+at least 2 model turns (relay requests), ran at least one `command_execution` with exit code 0, shows no bwrap/sandbox
+error in any command output, and wrote a non-empty plan unless the task is clean. The main `run` shards depend on the
+gate and skip the canary's (arm, task) slots (`--exclude-task-list`); merge combines both sets, re-applies the health
+checks to every Codex trial, and adds a per-arm table of mean turns and tool calls compared with the dev pilot
+(`health_baseline.json`; arms below half the pilot are flagged). Ledger caps use `--cap-divisor`
+(`shards + canary shards`), so canary and main shards together still stay under `cap_usd - key_spend_usd`.
+
+## Codex container confinement
+
+Codex trials get `security_opt: [seccomp=unconfined, apparmor=unconfined]` on their `main` service, the effective
+confinement of Docker Desktop on the laptop. The Linux Engine's defaults block bwrap. The runner also sets
+`kernel.apparmor_restrict_unprivileged_userns=0`. `check_codex.sh` runs `codex sandbox -- bash -c 'echo SANDBOX_OK'`
+in the project image with the same options before any trial and fails the shard if bwrap cannot run. See
+`src/catalog_steward/harbor/CODEX_RELAY.md`.
 
 ## How it works
 

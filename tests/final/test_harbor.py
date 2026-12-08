@@ -428,6 +428,9 @@ def test_codex_live_fails_closed_before_the_cli_is_called(tmp_path):
 def test_codex_overlay_resets_network(tmp_path):
     text = codex.compose_overlay(tmp_path / "o.yaml").read_text()
     assert "network_mode: !reset null" in text and "internal: true" in text and ":/opt/codex:ro" in text
+    main = _load_overlay(text)["services"]["main"]
+    assert main["security_opt"] == ["seccomp=unconfined", "apparmor=unconfined"]
+    assert not {"privileged", "cap_add", "devices"} & set(main)
 
 
 def test_codex_write_attempts_from_events():

@@ -29,3 +29,15 @@ with a `--budget-projection` produced from per-turn dev preflights (`launch pref
   `content-encoding`); the `view_image` tool is not advertised. OpenRouter accepted this shape live.
 - **Cost:** OpenRouter returned `usage.cost` on every `response.completed`; the sum of relay receipts
   matches the key-usage delta once the key counter catches up (it lags by seconds).
+
+## Container confinement on Linux runners
+
+Codex runs its own bwrap sandbox (`--sandbox workspace-write`) inside the trial container. bwrap needs namespace
+and mount calls that a Linux Docker Engine's default seccomp and AppArmor (`docker-default`) profiles refuse
+("bwrap: No permissions to create a new namespace"), even with `kernel.apparmor_restrict_unprivileged_userns=0`.
+Docker Desktop (the laptop) runs containers **seccomp-unconfined with no AppArmor**, so the compose overlay gives the
+Codex `main` service `security_opt: [seccomp=unconfined, apparmor=unconfined]` (`codex.CONTAINER_SECURITY_OPT`):
+the same effective confinement as the laptop. There is no `privileged`, no `cap_add`, no change of sandbox mode,
+and the internal-network isolation is unchanged. Steward and deterministic arms keep the Engine defaults.
+`harbor.codex.sandbox_failures` marks any trial whose command output carries the bwrap namespace error as
+`infra_error`, never a scored completion.

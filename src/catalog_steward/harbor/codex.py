@@ -33,6 +33,10 @@ CACHE = Path.home() / ".cache/catalog-steward/ade" / f"codex-{CODEX_VERSION}"
 CODEX_PACKAGE_DIR = CACHE / "package"
 CONTAINER_PACKAGE = PurePosixPath("/opt/codex")
 CONTAINER_CODEX = CONTAINER_PACKAGE / "bin/codex"
+CONTAINER_SECURITY_OPT = ("seccomp=unconfined", "apparmor=unconfined")
+"""Docker Desktop (the laptop) runs containers seccomp-unconfined with no AppArmor; a Linux Engine's defaults block
+bwrap's namespace and mount calls. Codex trials get the laptop's effective confinement, nothing more: no privileged,
+no cap_add, same sandbox mode, same internal network."""
 CODEX_HOME = PurePosixPath("/home/agent/.codex-harbor")
 RUN_DIR = PurePosixPath("/home/agent/.codex-harbor-run")
 PROXY_IMAGE = "catalog-steward-b5/egress-proxy:2"
@@ -303,6 +307,7 @@ def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow:
                 "networks": ["codex_internal"],
                 "volumes": [f"{package_dir}:{CONTAINER_PACKAGE}:ro"],
                 "depends_on": ["egress"],
+                "security_opt": list(CONTAINER_SECURITY_OPT),
             },
             "egress": {"image": PROXY_IMAGE, "command": command, "networks": ["codex_internal", "codex_external"],
                        **({"extra_hosts": [f"{HOST_GATEWAY}:host-gateway"]} if relay_port is not None else {})},
