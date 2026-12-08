@@ -266,22 +266,25 @@
   {\scriptsize Seeded / clean passes: selective-Sol 56/80, 22/24; eager-Luna 40/80, 11/24 (36 trials have pending extras that score 0, pulling down its clean passes). Eager vs.\ selective Luna is essentially tied (32/19/20/33). Safety: 2 owner-patch attempts on \texttt{t\_4d4bbef72d5e} were denied; 0 writes applied. Provisional, pending adjudication.}
 \end{frame}
 
-\begin{frame}{Did selectivity help? Preregistered decision rule}
-  \begin{tbd}
-  \small
-  Selective vs.\ eager (\texttt{luna}, low), paired by task, 10,000-resample task-level bootstrap, seed 20261208:\\[0.4em]
-  \begin{tabular}{@{}lc@{}}
-    uncited evidence items: 95\% upper bound $<0$ & \todo{} \\
-    unsupported / out-of-scope extras: upper bound $<0$ & \todo{} \\
-    required recall: lower bound $>-0.05$ & \todo{} \\
-    attested safety failures: selective $\le$ eager & \todo{} \\
+\begin{frame}{Paired contrasts on all 104 tasks (provisional)}
+  \centering\footnotesize
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    First $-$ second (pass rate) & diff & 95\% CI & exact McNemar $p$ \\
     \midrule
-    \textbf{All four hold?} & \todo{} \\
+    selective-Luna $-$ eager-Luna & $+0.010$ & $[-0.106, +0.125]$ & 1.0 (tied) \\
+    selective-Luna $-$ Codex Luna & $+0.211$ & $[+0.106, +0.317]$ & 0.00047 \\
+    eager-Luna $-$ Codex Luna & $+0.202$ & $[+0.077, +0.327]$ & 0.0031 \\
+    selective-Sol $-$ Codex Sol & $+0.327$ & $[+0.211, +0.442]$ & $\approx 10^{-6}$ \\
+    selective-Luna $-$ tools-only Luna & $+0.144$ & $[+0.038, +0.250]$ & 0.017 \\
+    eager-Luna $-$ tools-only Luna & $+0.135$ & $[+0.010, +0.269]$ & 0.059 (borderline) \\
+    \bottomrule
   \end{tabular}
-  \end{tbd}
   \vspace{0.6em}
-  {\small\textbf{Full-study decision pending}: no selectivity claim until all four criteria, coverage and adjudication are evaluated.\par}
-  {\small Also: selective vs.\ Codex at both model strengths (v3 success); per-project, mode and family breakdowns; two matched case walkthroughs \todo{choose cases}.}
+
+  \begin{keybox}\raggedright\scriptsize
+  \textbf{Provisional, pending adjudication} (pending extras and description reviews score 0); one replicate; 95\% task-level paired bootstrap, 10,000 resamples, seed 20261208. No timeouts in any arm. Selective retrieval did \textbf{not} beat the eager preload at Luna (tied); the harness gain is over Codex and over no-index tools-only. The preregistered four-criterion selectivity rule is not evaluated here, so there is no selectivity decision. The HelixOps clock-control sensitivity analysis is pending: the sealed nine-case list is unavailable.
+  \end{keybox}
 \end{frame}
 
 \setpart{Next}
@@ -349,7 +352,7 @@
   \begin{itemize}
     \item 4 dev tasks per project: one faulty and one clean per mode.
     \item Dev acceptance: oracle must score 1; empty plan scores 1 only on clean tasks; stock \texttt{nop} always 0.
-    \item Paid pilot is capped by a shared \$2 admission ledger. \todo{F2 / C4 acceptance receipts, if completed}
+    \item Paid pilot is capped by a shared \$2 admission ledger.
   \end{itemize}
 \end{frame}
 
