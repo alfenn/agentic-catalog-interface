@@ -99,7 +99,13 @@ def discover_tasks(dataset: Path) -> list[Path]:
     return sorted(path for path in dataset.iterdir() if (path / "task.toml").is_file())
 
 
-def plan_slots(dataset: Path | Sequence[Path], condition: str, replicates: int, seed: int = SEED) -> list[Slot]:
+def load_task_list(path: Path) -> set[tuple[str, str]]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {(project, task_id) for project, ids in data["tasks"].items() for task_id in ids}
+
+
+def plan_slots(dataset: Path | Sequence[Path], condition: str, replicates: int, seed: int = SEED,
+               only: set[tuple[str, str]] | None = None) -> list[Slot]:
     """Shuffle within project × mode, then interleave one task per stratum each cycle."""
 
     roots = [dataset] if isinstance(dataset, Path) else dataset
@@ -109,10 +115,14 @@ def plan_slots(dataset: Path | Sequence[Path], condition: str, replicates: int, 
         for task_dir in discover_tasks(root):
             public = json.loads(public_task_path(task_dir).read_text(encoding="utf-8"))
             project, mode, task_id = public["project"], public["mode"], public["task_id"]
+            if only is not None and (project, task_id) not in only:
+                continue
             if (project, task_id) in seen:
                 raise ValueError(f"duplicate selected task {project}/{task_id}")
             seen.add((project, task_id))
             groups[(project, mode)].append((task_dir, task_id))
+    if only is not None and seen != only:
+        raise ValueError(f"task list names {len(only - seen)} task(s) missing from the datasets")
     slots = []
     for replicate in range(1, replicates + 1):
         rng = random.Random(f"{seed}:{condition}:{replicate}")
@@ -407,7 +417,8 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
             raise ValueError(codex.LIVE_DISABLED_REASON + "; " + codex.RELAY_REQUIRED_REASON)
         if not os.environ.get(KEY_ENV):
             raise ValueError(f"the Codex relay reads {KEY_ENV} from the launcher's own environment")
-    slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
+    slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed,
+                       load_task_list(args.task_list) if args.task_list else None)
     if args.limit:
         slots = slots[: args.limit]
     if not slots:
@@ -504,6 +515,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--concurrency", type=int, default=2)
         command.add_argument("--seed", type=int, default=SEED)
         command.add_argument("--limit", type=int, default=0)
+        command.add_argument("--task-list", type=Path, help="JSON {tasks: {project: [task_id, ...]}} restricting the planned tasks")
         command.add_argument("--out", type=Path, default=REPO_ROOT / ".runs/harbor" / time.strftime("%Y%m%dT%H%M%S"))
         command.add_argument("--harbor", default=shutil.which("harbor") or str(Path(sys.executable).with_name("harbor")))
         command.add_argument("--harbor-arg", action="append", help="extra argument passed to harbor run")
@@ -524,7 +536,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.min_free_gib < 1:
         parser.error("min-free-gib must be positive")
     if args.command == "plan":
-        slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed)
+        slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed,
+                       load_task_list(args.task_list) if args.task_list else None)
         if args.limit:
             slots = slots[:args.limit]
         print(json.dumps([asdict(slot) for slot in slots], indent=2))

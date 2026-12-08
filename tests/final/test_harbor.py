@@ -486,6 +486,21 @@ def test_launch_interleaves_project_mode_strata(tmp_path):
         assert {(slot.project, slot.mode) for slot in slots[offset:offset + 4]} == strata
 
 
+def test_launch_task_list_restricts_plan_and_rejects_unknown_ids(tmp_path):
+    for index in range(4):
+        public = tmp_path / f"t_{index:012d}" / "environment/public"
+        public.mkdir(parents=True)
+        (public.parent.parent / "task.toml").touch()
+        (public / "task.json").write_text(json.dumps({"project": "airbnb", "task_id": f"t_{index:012d}", "mode": "remediation"}))
+    listing = tmp_path / "half.json"
+    listing.write_text(json.dumps({"tasks": {"airbnb": ["t_000000000001", "t_000000000003"]}}))
+    only = launch.load_task_list(listing)
+    slots = launch.plan_slots(tmp_path, "empty-plan", 1, only=only)
+    assert sorted(slot.task_id for slot in slots) == ["t_000000000001", "t_000000000003"]
+    with pytest.raises(ValueError, match="missing"):
+        launch.plan_slots(tmp_path, "empty-plan", 1, only=only | {("airbnb", "t_999999999999")})
+
+
 @pytest.mark.parametrize("condition", ["steward-selective-luna", "codex-luna"])
 def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, monkeypatch, condition):
     from catalog_steward.matrix_budget import MatrixBudget
