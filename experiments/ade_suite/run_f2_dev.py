@@ -30,6 +30,12 @@ KEY_ADMISSION_STOP = 140
 DEV_CAP = KEY_ADMISSION_STOP
 RESERVES = {"openai/gpt-6-luna": .01, "openai/gpt-6.1-sol": .01}
 PER_TURN_RESERVE_USD = .01
+HOST_ONLY_FILES = frozenset({
+    "design/final_evaluation_protocol.md", "src/catalog_steward/ade/taskbank.py", "src/catalog_steward/adjudication.py",
+    "src/catalog_steward/harbor/agents.py", "src/catalog_steward/harbor/codex.py",
+    "src/catalog_steward/harbor/codex_mock.py", "src/catalog_steward/harbor/egress_proxy.py",
+    "src/catalog_steward/harbor/launch.py", "src/catalog_steward/matrix_budget.py",
+})
 KEY_METADATA_URL = "https://openrouter.ai/api/v1/key"
 
 
@@ -84,10 +90,15 @@ def prepare(args) -> dict:
             and mapping["files"] == len(verifier_files)
             and records.file_sha256(args.verifier_files) == mapping["files_sha256"],
             "verifier source mapping does not attest the requested runtime and image")
+    host_drift = {}
     for name, digest in verifier_files.items():
         path = REPO_ROOT / name
-        require(path.resolve().is_relative_to(REPO_ROOT) and records.file_sha256(path) == digest,
-                f"{name}: runtime bytes differ from verifier source mapping")
+        require(path.resolve().is_relative_to(REPO_ROOT), f"{name}: outside the repository")
+        actual = records.file_sha256(path)
+        if args.phase == "codex" and name in HOST_ONLY_FILES and actual != digest:
+            host_drift[name] = actual
+            continue
+        require(actual == digest, f"{name}: runtime bytes differ from verifier source mapping")
     bank_dev = {}
     for bank_path in args.bank:
         bank = read(bank_path)
@@ -166,7 +177,8 @@ def prepare(args) -> dict:
             "packer_shas": sorted(packer_shas), "verifier_files_sha256": mapping["files_sha256"],
             "seed": launch.SEED, "inventory": inventory, "roots": list(map(str, roots)),
             "steward_arms": config["arms"], "codex_arms": codex_harness.CONDITIONS,
-            "verifier_mapping_git_sha": mapping["git_sha"], "dev_admission_cap_usd": DEV_CAP, "dev_reserves_usd": RESERVES,
+            "verifier_mapping_git_sha": mapping["git_sha"], "host_only_drift": host_drift,
+            "dev_admission_cap_usd": DEV_CAP, "dev_reserves_usd": RESERVES,
             "steward_config_sha256": records.file_sha256(REPO_ROOT / "experiments/configs/final_steward.yaml")}
 
 
