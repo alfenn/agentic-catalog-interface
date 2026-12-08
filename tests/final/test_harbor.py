@@ -496,12 +496,16 @@ def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, mo
     )
     database = tmp_path / "matrix.sqlite"
     first = launch.Launcher(tmp_path / "a", overlay=None, harbor="harbor", extra_args=[],
-                            budget=MatrixBudget(database, cap_usd=1), reservation_usd=.75)
+                            budget=MatrixBudget(database, cap_usd=1), reservation_usd=.75,
+                            turn_reservation_usd=.75 if condition.startswith("codex-") else None)
     monkeypatch.setattr(first, "check_disk", lambda: None)
     calls = []
 
-    def execute(*args):
-        calls.append(args)
+    def execute(slot, attempt, retry_of, ledger=None):
+        calls.append((slot, attempt, retry_of))
+        if condition.startswith("codex-"):
+            assert ledger.reserve_turn()
+            ledger.settle_turn(None)
         return {"status": "infra_error", "run_id": "attempt", "usage": None}
 
     monkeypatch.setattr(first, "run_attempt", execute)
@@ -588,13 +592,28 @@ esac
     assert "image rm -f t_abc__x1y2__env-main:latest t_abc__x1y2__verifier__trial-main:latest" in calls
 
 
+def _load_overlay(text):
+    import yaml
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    Loader.add_constructor("!reset", lambda loader, node: None)
+    return yaml.load(text, Loader=Loader)
+
+
 def test_codex_relay_overlay_forwards_only_the_host_relay(tmp_path):
     text = codex.compose_overlay(tmp_path / "o.yaml", relay_port=40123).read_text()
-    assert f"--forward\n  - {codex.RELAY_FORWARD_PORT}={codex.HOST_GATEWAY}:40123" in text.replace("- --forward", "- --forward")
-    assert "--allow" not in text and "host-gateway" in text and "internal: true" in text
+    overlay = _load_overlay(text)
+    egress = overlay["services"]["egress"]
+    assert egress["command"] == ["python", "/egress_proxy.py", "--port", "3128", "--forward",
+                                 f"{codex.RELAY_FORWARD_PORT}={codex.HOST_GATEWAY}:40123"]
+    assert egress["extra_hosts"] == [f"{codex.HOST_GATEWAY}:host-gateway"]
+    assert overlay["networks"]["codex_internal"] == {"internal": True}
     with pytest.raises(ValueError):
         codex.compose_overlay(tmp_path / "bad.yaml", relay_port=0)
-    assert "--forward" not in codex.compose_overlay(tmp_path / "plain.yaml").read_text()
+    plain = _load_overlay(codex.compose_overlay(tmp_path / "plain.yaml").read_text())["services"]["egress"]
+    assert "--forward" not in plain["command"] and "extra_hosts" not in plain
 
 
 def test_codex_relay_flags_and_env_carry_no_provider_key():
