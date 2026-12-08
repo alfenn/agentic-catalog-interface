@@ -11,6 +11,9 @@ KEYS = Path(os.environ.get("STAGE0_KEYS", Path.home() / ".capy/work/b1-images/ta
 STEWARD_RUN = WORK / "run-47973629147/combined/shards"
 CODEX_RUN = WORK / "run-47980365367/heldout-combined/shards"
 CODEX_RERUN = WORK / "run-47983257233/combined/shards"
+STAGE1_RUN = Path(os.environ.get(
+    "STAGE1_SHARDS", Path.home() / ".capy/work/stage1/run-47987954835/combined/shards"
+))
 CODEX_RERUN_SLOT = ("t_33e43a00a706", "codex-luna")
 ARMS = ["eager-luna", "selective-sol", "ci-rules", "selective-luna", "codex-sol", "codex-luna", "gx-only", "toolsonly-luna"]
 ARM_DIR = {"eager-luna": "steward-eager-luna", "selective-sol": "steward-selective-sol", "selective-luna": "steward-selective-luna",
@@ -23,9 +26,9 @@ JOB = re.compile(r"^(t_[0-9a-f]+)__(.+)__r(\d+)__a(\d+)$")
 
 
 def trials() -> list[dict]:
-    """One row per (task, arm); Codex slots come from the held-out Codex runs, the rest from the steward run."""
+    """Combine the stage-0 sources and stage-1 shards, superseding the disconnected Codex slot."""
     out = {}
-    for root in (STEWARD_RUN, CODEX_RUN, CODEX_RERUN):
+    for root in (STEWARD_RUN, CODEX_RUN, CODEX_RERUN, STAGE1_RUN):
         for job in sorted(root.glob("*/*/jobs/*")):
             m = JOB.match(job.name)
             if not m:
@@ -39,8 +42,18 @@ def trials() -> list[dict]:
             tdirs = [d for d in job.iterdir() if d.is_dir() and d.name.startswith(task + "__")]
             if not tdirs:
                 continue
-            out[(task, arm)] = {"task": task, "arm": arm, "dir": tdirs[0], "run": root.parent.parent.name}
+            if len(tdirs) != 1:
+                raise ValueError(f"Expected one trial in {job}, found {len(tdirs)}")
+            if (task, arm) in out and not (root == CODEX_RERUN and (task, arm) == CODEX_RERUN_SLOT):
+                raise ValueError(f"Duplicate slot {(task, arm)} in {job}")
+            out[(task, arm)] = {"task": task, "arm": arm, "dir": tdirs[0], "run": root.parent.parent.name,
+                                 "stage": 1 if root == STAGE1_RUN else 0}
     rows = list(out.values())
+    from collections import Counter
+    counts = Counter((r["stage"], r["arm"]) for r in rows)
+    expected = {(stage, arm): n for stage, n in ((0, 10), (1, 14)) for arm in ARMS}
+    if counts != expected:
+        raise ValueError(f"Incomplete or unexpected stage/arm coverage: {dict(counts)}; expected {expected}")
     for r in rows:
         r["project"] = project_of(r["task"])
     return rows
