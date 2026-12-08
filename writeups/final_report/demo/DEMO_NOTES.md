@@ -2,7 +2,7 @@
 
 Format (from `writeups/final_report/final_demo_spec.pdf`): **7 minutes** presentation, then **3 minutes** Q&A (at least one staff question). All team members are encouraged to speak. The rubric scores clarity (define terms, motivate before solving), craft (one idea per slide, figures over prose) and substance (show results and artifacts, not a narrated timeline).
 
-Deck: `writeups/final_report/demo/slides.pdf` (13 main slides + 3 backup). Build from repo root:
+Deck: `writeups/final_report/demo/slides.pdf` (14 main slides + 4 backup). Build from repo root:
 
 ```bash
 latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex
@@ -36,9 +36,9 @@ Evidence (provisional, 24 held-out tasks = stage 0 + stage 1, one replicate, pre
 | 3:10 | 7 Benchmark | Two real dbt projects, 26 evaluated tasks each (a predeclared stratified half of a 52-task-per-project bank: per mode 3 clean + 2 per family), five defect families plus clean controls, eight arms, one replicate per model arm; a 1-task smoke and a 5-task draft run first and are labeled first look only: 312 model trials plus 104 deterministic executions (416 total). Success includes no forbidden write. |
 | 3:50 | 8 **Live demo** | Run the `ci-rules` command (below), about 40 s including narration. Show `needs_review`, zero model calls. |
 | 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
-| 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
+| 5:00 | 10 Same Luna model | Eager 16/24 vs selective 10/24; paired: both 9, eager only 7, selective only 1, neither 7. The 68 task–kind pairs are a common denominator; preloaded or fetched does not mean independently verified support. Illustrative miss and counterexample, not causal proof. |
 | 5:20 | 11 Mechanism (fig0, cumulative 24) | Codex gets the citation contract up front; steward gets stable IDs and validation. This tests rapid verifiability, not reasoning alone. Both diagnose `t_8af6dc1f77b0`, but Codex's quote and command do not resolve and the diff is uncited. Audit pending. State the shared-contract fairness caveat. |
-| 5:30 | 12 Results | Provisional 24-task table, one run per arm and task: selective-Sol 18/24, eager-Luna 16/24, selective-Luna and ci-rules 10/24 each, Codex Sol 9/24 and Codex Luna 6/24. Note the gap between eager and selective on Luna and the zero-model-cost rules baseline. No confirmatory claim; regrade and adjudication pending. |
+| 5:30 | 12 Cost and performance | Provisional 24-task passes vs mean model/relay cost; eager-Luna 16/24 at $0.0026, selective-Sol 18/24 at $0.0528, Codex Sol 9/24 at $0.0956. Rules: 10/24 at $0 model cost, excluding compute. No causal or significance claim; regrade and adjudication pending. |
 | 6:10 | 13 Selectivity rule | Four preregistered criteria, decided before results. |
 | 6:40 | 14 Next | Pending status, release plan, open questions. Stop at 7:00. |
 
@@ -102,3 +102,7 @@ open writeups/final_report/demo/assets/steward_input_trace.html                 
 | Enforcement table | `experiments/ci_enforcement/README.md`, `evidence/enforcement_20261207T202328+0000.json` |
 | Comparator cases | `experiments/comparators/README.md` |
 | Selectivity rule, bootstrap 10,000 / seed 20261208 | `experiments/analysis/FINAL_METRICS.md`, protocol Coverage section |
+
+## Graphics reproducibility and interpretation
+
+The two slide graphics are copies from `experiments/analysis/stage0/cost_behavior/`. See `APPENDIX.md`, `taxonomy.csv`, and the commands there. One replicate per task; results are provisional, pre-adjudication and pre-verifier-fix. Model/relay $0 excludes compute. Delivered items can be marked missing; resolved citations do not independently establish support. The full-command repeat audit corrects an older 300-character-prefix truncation: `t_734cb1c97419` / codex-sol commands [16] and [21] differ after the prefix and are not exact repeats. Do not infer that repeated calls or longer traces are waste. Citation-only audit remains pending.
