@@ -1,7 +1,7 @@
 """Run launcher for the final matrix: seeded blocked order, per-slot attempts, infra-only retries, accounting.
 
 ``python -m catalog_steward.harbor.launch run --dataset .artifacts/harbor/helixops_saas --condition
-steward-selective-luna --replicates 3 --concurrency 4 --out .runs/final/<name>`` plans one slot per
+steward-selective-luna --replicates 1 --concurrency 4 --out .runs/final/<name>`` plans one slot per
 (task, replicate), shuffles tasks within each replicate block with the recorded seed, and runs each
 slot attempt as its own fresh Harbor trial (one ``harbor run -p <task>`` job, cache off, environment
 deleted afterwards). Only ``infra_error`` attempts are retried, at most twice, each attempt keeping
@@ -500,7 +500,7 @@ def main(argv: list[str] | None = None) -> int:
         command = sub.add_parser(name)
         command.add_argument("--dataset", action="append", required=True, help="flat Harbor dataset root (repeatable)")
         command.add_argument("--condition", required=True, choices=records.CONDITIONS)
-        command.add_argument("--replicates", type=int, default=3 if name == "run" else 1)
+        command.add_argument("--replicates", type=int, default=1)
         command.add_argument("--concurrency", type=int, default=2)
         command.add_argument("--seed", type=int, default=SEED)
         command.add_argument("--limit", type=int, default=0)
