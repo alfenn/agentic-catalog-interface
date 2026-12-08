@@ -34,7 +34,7 @@ CONTAINER_PACKAGE = PurePosixPath("/opt/codex")
 CONTAINER_CODEX = CONTAINER_PACKAGE / "bin/codex"
 CODEX_HOME = PurePosixPath("/home/agent/.codex-harbor")
 RUN_DIR = PurePosixPath("/home/agent/.codex-harbor-run")
-PROXY_IMAGE = "catalog-steward-b5/egress-proxy:1"
+PROXY_IMAGE = "catalog-steward-b5/egress-proxy:2"
 PROXY_URL = "http://egress:3128"
 ALLOWED_HOSTS = ("chatgpt.com", "auth.openai.com", "api.openai.com")
 CODEX_SCHEMA_PATH = REPO_ROOT / "design/final/final_plan.codex.schema.json"
@@ -47,6 +47,27 @@ CONDITIONS = {
 SYSTEM_PATH = f"{CONTAINER_PACKAGE}/codex-path:/usr/local/bin:/usr/bin:/bin"
 DENIAL_MARKERS = ("Permission denied", "Read-only file system", "Operation not permitted")
 LIVE_DISABLED_REASON = "live Codex is disabled until tool-process credential isolation is verified"
+RELAY_REQUIRED_REASON = "Codex arms run only through the host OpenRouter relay (launch --codex-relay)"
+RELAY_FORWARD_PORT = 8766
+RELAY_BASE_URL = f"http://egress:{RELAY_FORWARD_PORT}/v1"
+RELAY_TOKEN_ENV = "CATALOG_CODEX_RELAY_TOKEN"
+HOST_GATEWAY = "host.docker.internal"
+
+
+def relay_flags() -> list[str]:
+    """Point the pinned CLI at the per-attempt host relay; the bearer is the relay token, not a provider key."""
+    return [
+        "-c", 'model_provider="catalog_relay"',
+        "-c", 'model_providers.catalog_relay.name="Catalog OpenRouter relay"',
+        "-c", f'model_providers.catalog_relay.base_url="{RELAY_BASE_URL}"',
+        "-c", 'model_providers.catalog_relay.wire_api="responses"',
+        "-c", f'model_providers.catalog_relay.env_key="{RELAY_TOKEN_ENV}"',
+        "-c", "model_providers.catalog_relay.requires_openai_auth=false",
+        "-c", "model_providers.catalog_relay.supports_websockets=false",
+        "-c", "model_providers.catalog_relay.request_max_retries=0",
+        "-c", "model_providers.catalog_relay.stream_max_retries=0",
+        "-c", "sandbox_workspace_write.network_access=false",
+    ]
 
 
 def isolation_args() -> list[str]:
@@ -85,8 +106,8 @@ def codex_argv(*, model: str, effort: str, schema: PurePosixPath, final: PurePos
     ]
 
 
-def codex_env() -> dict[str, str]:
-    return {
+def codex_env(*, relay: bool = False) -> dict[str, str]:
+    env = {
         "PATH": SYSTEM_PATH,
         "HOME": "/home/agent",
         "CODEX_HOME": str(CODEX_HOME),
@@ -102,6 +123,9 @@ def codex_env() -> dict[str, str]:
         "DBT_PROFILES_DIR": str(paths.PROJECT),
         "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
+    if relay:
+        env.update({"NO_PROXY": "egress", "no_proxy": "egress"})
+    return env
 
 
 def build_prompt(task: dict[str, Any], contract: dict[str, Any] | None = None) -> str:
@@ -240,10 +264,20 @@ def escalations(events: list[dict[str, Any]], stderr: str) -> list[dict[str, Any
     return found
 
 
-def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow: tuple[str, ...] = ALLOWED_HOSTS) -> Path:
-    """Docker Compose overlay for Codex arms: internal-only network, proxy sidecar, read-only Codex mount."""
+def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow: tuple[str, ...] = ALLOWED_HOSTS,
+                    relay_port: int | None = None) -> Path:
+    """Docker Compose overlay for Codex arms: internal-only network, proxy sidecar, read-only Codex mount.
+
+    With ``relay_port`` the sidecar allows no CONNECT host at all and only forwards its
+    RELAY_FORWARD_PORT to the host relay through Docker's host gateway.
+    """
 
     command = ["python", "/egress_proxy.py", "--port", "3128"]
+    if relay_port is not None:
+        if type(relay_port) is not int or not 0 < relay_port < 65536:
+            raise ValueError("relay port must be a TCP port")
+        allow = ()
+        command += ["--forward", f"{RELAY_FORWARD_PORT}={HOST_GATEWAY}:{relay_port}"]
     for host in allow:
         command += ["--allow", host]
     overlay = {
@@ -254,7 +288,8 @@ def compose_overlay(path: Path, *, package_dir: Path = CODEX_PACKAGE_DIR, allow:
                 "volumes": [f"{package_dir}:{CONTAINER_PACKAGE}:ro"],
                 "depends_on": ["egress"],
             },
-            "egress": {"image": PROXY_IMAGE, "command": command, "networks": ["codex_internal", "codex_external"]},
+            "egress": {"image": PROXY_IMAGE, "command": command, "networks": ["codex_internal", "codex_external"],
+                       **({"extra_hosts": [f"{HOST_GATEWAY}:host-gateway"]} if relay_port is not None else {})},
         },
         "networks": {"codex_internal": {"internal": True}, "codex_external": {}},
     }

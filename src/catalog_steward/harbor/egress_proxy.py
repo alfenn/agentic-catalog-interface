@@ -81,18 +81,43 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, all
     LOG.append({**entry, "decision": "allow", "bytes_up": sent, "bytes_down": received, "t_end": time.time()})
 
 
-async def serve(port: int, allow: list[str]) -> None:
-    server = await asyncio.start_server(lambda r, w: handle(r, w, allow), "0.0.0.0", port)
-    async with server:
-        await server.serve_forever()
+async def forward(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, host: str, port: int) -> None:
+    """Plain TCP hop to one fixed host relay (the Codex OpenRouter relay); the relay checks its token."""
+    started = time.time()
+    entry = {"ts": started, "method": "FORWARD", "host": host, "port": str(port)}
+    try:
+        upstream_reader, upstream_writer = await asyncio.open_connection(host, port)
+    except OSError as exc:
+        LOG.append({**entry, "decision": "allow", "error": str(exc)})
+        writer.close()
+        return
+    sent, received = await asyncio.gather(pipe(reader, upstream_writer), pipe(upstream_reader, writer))
+    LOG.append({**entry, "decision": "allow", "bytes_up": sent, "bytes_down": received, "t_end": time.time()})
+
+
+def parse_forward(spec: str) -> tuple[int, str, int]:
+    listen, _, target = spec.partition("=")
+    host, _, port = target.rpartition(":")
+    if not listen.isdecimal() or not port.isdecimal() or not host:
+        raise argparse.ArgumentTypeError("expected LISTEN_PORT=HOST:PORT")
+    return int(listen), host, int(port)
+
+
+async def serve(port: int, allow: list[str], forwards: list[tuple[int, str, int]] = ()) -> None:
+    servers = [await asyncio.start_server(lambda r, w: handle(r, w, allow), "0.0.0.0", port)]
+    for listen, host, target in forwards:
+        servers.append(await asyncio.start_server(
+            lambda r, w, host=host, target=target: forward(r, w, host, target), "0.0.0.0", listen))
+    await asyncio.gather(*(server.serve_forever() for server in servers))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=3128)
     parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--forward", action="append", type=parse_forward, default=[], metavar="LISTEN_PORT=HOST:PORT")
     args = parser.parse_args(argv)
-    asyncio.run(serve(args.port, [host.lower() for host in args.allow]))
+    asyncio.run(serve(args.port, [host.lower() for host in args.allow], args.forward))
     return 0
 
 
