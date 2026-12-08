@@ -1,0 +1,91 @@
+# Final demo notes (Wed Dec 9, 3:30pm PT)
+
+Format (from `writeups/final_report/final_demo_spec.pdf`): **7 minutes** presentation, then **3 minutes** Q&A (at least one staff question). All team members are encouraged to speak. The rubric scores clarity (define terms, motivate before solving), craft (one idea per slide, figures over prose) and substance (show results and artifacts, not a narrated timeline).
+
+Deck: `demo/slides.pdf` (13 main slides + 3 backup). Build from repo root:
+
+```bash
+latexmk -pdf -cd -quiet -interaction=nonstopmode demo/slides.tex
+latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
+```
+
+**Placeholders.** Anything shown as red `[TBD F3: ...]` (slides 11, 12, 13, backup) waits on the held-out F3 matrix, which had not run when this was drafted. Fill from `experiments/analysis/final_metrics` output (`arm_summary.csv`, `paired_estimates.csv`, `selectivity_rule.csv`, `coverage`). If F3 is partial, report completed/planned and label it partial; never fill from pilot or dev. Search `\todo` in `slides.tex`. Every other number is from a committed file (sources below).
+
+## Script and timings (7:00)
+
+| Time | Slide | Say |
+|---|---|---|
+| 0:00 | 1 Title | "I built an agent that keeps a data catalog honest, and I tested whether showing it less evidence makes it quieter without missing defects." |
+| 0:20 | 2 Drift | Define *catalog* and *steward*. Example: SQL now counts refunded orders, description still says they are excluded. |
+| 0:55 | 3 Prior work | Rules are cheap but can't read prose; data tests need hand-written expectations; coding agents read freely and can write the catalog. Open question: does showing less help? |
+| 1:30 | 4 Architecture | Walk left to right: trigger, evidence, plan, validate, act. Everything cited; steward only writes a draft override. |
+| 2:00 | 5 Why selective | Midway traces: 116 items shown, 54 cited, 1 tool call. Both Codex runs on the refund case rewrote the catalog and still passed. Three design decisions. |
+| 2:40 | 6 Midway pilot | 5/6/7 of 10; extras 6/5/3; call it a pilot (many extras are unmatched labels, one clean control disputed). |
+| 3:10 | 7 Benchmark | Two real dbt projects, 52 tasks each, five defect families plus clean controls, eight arms, 1,872 trials. Success includes no forbidden write. |
+| 3:50 | 8 **Live demo** | Run the `ci-rules` command (below), about 40 s including narration. Show `needs_review`, zero model calls. |
+| 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
+| 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
+| 5:30 | 11 Headline | Fill from F3. If not available: "the matrix is running; here is what the table will report" and state the exact definitions. |
+| 6:10 | 12 Selectivity rule | Four preregistered criteria, decided before results. |
+| 6:40 | 13 Next | Pending status, release plan, open questions. Stop at 7:00. |
+
+Suggested split if presenting with others: slides 1-5 / 6-10 / 11-13 (but the repo has one listed author; adjust).
+
+## Live demo (model-free, offline, no secrets)
+
+Do once beforehand (needs network only for first `uv sync`):
+
+```bash
+uv sync --locked
+rm -rf /tmp/demo-ws
+```
+
+On stage, from the repo root (about 12 s for the first command, a few seconds for the second):
+
+```bash
+uv run python -m catalog_steward.comparators prepare-midway change_daily_revenue_filter --out /tmp/demo-ws/ws
+uv run python -m catalog_steward.comparators ci-rules --workspace /tmp/demo-ws/ws --out /tmp/demo-ws/out
+```
+
+Expected last line (verified locally):
+
+```
+{"arm": "ci-rules", "findings": 0, "gate": "needs_review", "status_counts": {"error": 0, "fail": 1, "inconclusive": 0, "not_applicable": 7, "pass": 7}}
+```
+
+Then show `ls /tmp/demo-ws/out` (`plan.json report.json evidence.json trace.jsonl`) and `cat /tmp/demo-ws/ws/change.diff`.
+
+Optional extras (all offline):
+
+```bash
+uv run python experiments/ci_enforcement/exercise.py simulate        # 4 scenarios, about 35 s; expect failure/failure/success/success
+uv run python -m catalog_steward.demo codex --example change_daily_revenue_filter   # saved Codex run, shows its catalog write
+open demo/assets/steward_input_trace.html                              # midway trace viewer (copy; page loads Google fonts, falls back without network)
+```
+
+## Fallback plan
+
+1. **Command errors or is slow:** run `exercise.py simulate` or the saved-Codex command instead; both are offline.
+2. **Terminal fails entirely:** show the expected output above on the slide 8 terminal block, and `demo/assets/steward_input_trace.html` / `experiments/ci_enforcement/evidence/enforcement_20261207T202328+0000.json` in a browser or editor.
+3. **No laptop display:** present from `demo/slides.pdf` alone (slide 8 already shows the commands and result). Keep a copy on a USB stick and in the repo.
+4. Do **not** run a live steward or Codex model call on stage (needs a key, costs money, slow).
+
+## Likely Q&A
+
+- **Is the steward better than Codex?** Answer from F3 only. Midway was 5 vs. 6 vs. 7 of 10, one run each, so no claim.
+- **Why block on a write attempt?** Both midway Codex runs rewrote the catalog on the refund case and passed the old scorer; a correct diagnosis shouldn't excuse an unapproved write.
+- **Are extras false positives?** Not necessarily: extras are judged blind by reviewers who don't know the system; supported distinct extras are not penalized as false.
+- **Why two projects / replicates?** Avoid single-project overfitting; three replicates because runs vary.
+- **CI enforcement caveat:** sandbox had one human reviewer, so run 1 could not merge the clean case; run 2 relaxed `require_last_push_approval` and does not test that protection.
+
+## Sources of numbers
+
+| Claim | File |
+|---|---|
+| 5/6/7 of 10, extras 6/5/3, 9/6/1 etc. | `writeups/midway_report/figures/results_table.tex` |
+| 116 items, 54 cited, 1 tool call, Codex wrote catalog | `design/final_evaluation_protocol.md` (What had already been seen) |
+| 52 per project, 104 tasks, arms, 1,872 / 208 | `design/final_evaluation_protocol.md`, `experiments/ade_suite/taskbank/*/counts.json` |
+| 28 / 12 models | `writeups/final_report/PLAN.md` |
+| Enforcement table | `experiments/ci_enforcement/README.md`, `evidence/enforcement_20261207T202328+0000.json` |
+| Comparator cases | `experiments/comparators/README.md` |
+| Selectivity rule, bootstrap 10,000 / seed 20261208 | `experiments/analysis/FINAL_METRICS.md`, protocol Coverage section |

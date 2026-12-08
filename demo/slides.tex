@@ -1,0 +1,299 @@
+% Final demo slides (7 min + 3 min Q&A); DEMO_NOTES.md is the script. Numbers only from committed files.
+% Build (from repo root): latexmk -pdf -cd -quiet -interaction=nonstopmode demo/slides.tex
+% Clean:  latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[default]{sourcesanspro}
+\usepackage[scaled=0.95]{inconsolata}
+\usepackage{booktabs}
+\usepackage{pifont}
+\usepackage{tcolorbox}
+\usepackage{graphicx}
+
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{muted}{HTML}{616E7C}
+\definecolor{accent}{HTML}{1D6FA3}
+\definecolor{good}{HTML}{2F7D32}
+\definecolor{bad}{HTML}{B23B3B}
+\definecolor{term}{HTML}{1E2228}
+\definecolor{termtext}{HTML}{E6E6E6}
+\definecolor{soft}{HTML}{EEF3F7}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{title}{fg=ink}
+\setbeamercolor{subtitle}{fg=muted}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\LARGE,series=\bfseries}
+\setbeamertemplate{itemize items}{\textcolor{accent}{\raisebox{0.15ex}{\small$\bullet$}}}
+\setbeamertemplate{frametitle}{\vspace*{0.4em}%
+  {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle}\par
+  \ifx\partlabel\empty\else{\small\color{accent}\partlabel}\fi}
+\setbeamertemplate{footline}{\hfill{\scriptsize\color{muted}\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1.2em}\vspace*{0.8em}}
+\setlength{\parskip}{0.4em}
+
+\newcommand{\partlabel}{}
+\newcommand{\setpart}[1]{\renewcommand{\partlabel}{#1}}
+\newcommand{\yes}{\textcolor{good}{\ding{51}}}
+\newcommand{\no}{\textcolor{bad}{\ding{55}}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newtcolorbox{terminal}{colback=term,colframe=term,coltext=termtext,arc=1.5mm,
+  left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,fontupper=\ttfamily\footnotesize}
+\newtcolorbox{keybox}{colback=soft,colframe=soft,arc=1.5mm,left=3mm,right=3mm,top=2mm,bottom=2mm,
+  before upper=\raggedright}
+
+
+\newcommand{\todo}[1]{\textcolor{bad}{\textbf{[TBD F3: #1]}}}
+\newtcolorbox{tbd}{colback=bad!6,colframe=bad!60,arc=1.5mm,left=3mm,right=3mm,top=1.5mm,bottom=1.5mm}
+
+\title{Does selective evidence retrieval make a catalog steward quieter without making it miss defects?}
+\author{Alex Feng}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \vfill
+  {\Huge\bfseries Can an AI agent keep a data catalog honest,\\ without drowning reviewers in noise?\par}
+  \vspace{0.6em}
+  {\Large\color{muted} Selective evidence retrieval for a catalog steward\par}
+  \vspace{1.6em}
+  {\large Alex Feng}\\
+  {\color{muted} CS329Z final demo \quad\textbullet\quad \texttt{github.com/alfenn/agentic-catalog-interface}}
+  \vfill
+\end{frame}
+
+\setpart{Context}
+\begin{frame}{Catalog descriptions drift away from the SQL}
+  \begin{columns}[T]
+  \column{0.52\textwidth}
+  \begin{itemize}
+    \item A \textbf{data catalog} says what each table means: owner, grain, filters, lifecycle.
+    \item SQL changes. The description does not.
+    \item People then trust the wrong number.
+  \end{itemize}
+  \column{0.46\textwidth}
+  \begin{terminal}
+  -- daily\_revenue.sql (changed)\\
+  \textcolor{green}{+} where status != 'cancelled'\\[0.4em]
+  catalog: \\
+  ``Revenue, excluding refunded\\
+  \phantom{``}and cancelled orders.''
+  \end{terminal}
+  \end{columns}
+  \vspace{0.6em}
+  \begin{keybox}
+  A \textbf{catalog steward} is an agent that reads the project and \emph{proposes} fixes (remediation) or flags drift in a pull request (change review).
+  \end{keybox}
+\end{frame}
+
+\begin{frame}{Prior approaches each fall short in one direction}
+  \centering\small
+  \begin{tabular}{@{}p{3.6cm}p{4.2cm}p{4.6cm}@{}}
+    \toprule
+    & Good at & Falls short \\
+    \midrule
+    Rules / CI lint & cheap, deterministic, blocks merges & cannot read meaning in prose \\
+    Data tests (Great Expectations) & checks actual data values & needs hand-written expectations; no catalog semantics \\
+    Coding agent (Codex) & reads and reasons freely & noisy, and can \textbf{write} the catalog without approval \\
+    \bottomrule
+  \end{tabular}
+  \vspace{1em}
+
+  \begin{keybox}
+  \textbf{Open question:} does showing the agent \emph{less}, chosen on demand, cut reviewer noise without missing real defects?
+  \end{keybox}
+\end{frame}
+
+\setpart{Approach}
+\begin{frame}{The steward: collect evidence, then propose a plan}
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/architecture.png}
+  \vspace{0.3em}
+
+  {\small Every claim cites evidence IDs. The steward never edits SQL or the warehouse; its only write is a draft override file.}
+\end{frame}
+
+\begin{frame}{Why I changed the retrieval, based on what I saw}
+  \begin{columns}[T]
+  \column{0.5\textwidth}
+  {\Large\bfseries Midway traces (10 runs)}
+  \begin{itemize}
+    \item Prompts carried \textbf{116} evidence items
+    \item Findings cited \textbf{54}
+    \item \textbf{1} explicit tool call
+  \end{itemize}
+  \column{0.5\textwidth}
+  {\Large\bfseries Both Codex runs on the refund case}
+  \begin{itemize}
+    \item \textbf{Rewrote} the catalog to say refunds are included
+    \item Both \emph{passed} the old scorer
+  \end{itemize}
+  \end{columns}
+  \vspace{0.8em}
+  \begin{keybox}
+  Three decisions: \textbf{(1)} show a compact index and fetch evidence on demand \textbf{(selective)}; \textbf{(2)} deny forbidden writes at run time \emph{and} fail the task for attempting one; \textbf{(3)} score by one-to-one field-level match, with blind review of extras.
+  \end{keybox}
+\end{frame}
+
+\setpart{Results so far}
+\begin{frame}{Midway pilot: ten examples, one run each}
+  \centering
+  \includegraphics[height=0.62\textheight]{figures/outcome_grid.png}
+
+  {\footnotesize Successes: steward 5/10, matched Codex 6/10, frontier Codex 7/10. Extras: 6, 5, 3 (unmatched labels, not necessarily wrong). A pilot.}
+\end{frame}
+
+\setpart{Final study}
+\begin{frame}{Held-out benchmark: 104 tasks, two dbt projects}
+  \small
+  \begin{columns}[T]
+  \column{0.5\textwidth}
+  \textbf{Projects} (ADE-bench): \texttt{helixops\_saas} (28 models), \texttt{airbnb} (12 models).\\[0.5em]
+  \textbf{Per project, 52 tasks:}\\
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Family & Remed. & Review \\
+    \midrule
+    Missing metadata & 4 & 4 \\
+    SQL/metadata drift & 4 & 4 \\
+    Grain / join drift & 4 & 4 \\
+    Unsupported claim & 4 & 4 \\
+    Lifecycle drift & 4 & 4 \\
+    Clean controls & 6 & 6 \\
+    \bottomrule
+  \end{tabular}
+  \column{0.48\textwidth}
+  \textbf{Eight arms}\\[0.3em]
+  {\footnotesize
+  \begin{tabular}{@{}p{3.1cm}p{2.7cm}@{}}
+    steward: eager, tools-only, selective & \texttt{gpt-6-luna}, low\\
+    Codex & \texttt{gpt-6-luna}, low\\
+    steward selective; Codex & \texttt{gpt-6.1-sol}, medium\\
+    \texttt{ci-rules}, \texttt{gx-only} & no model\\
+  \end{tabular}}\\[0.6em]
+  6 model arms $\times$ 104 tasks $\times$ 3 replicates $=$ \textbf{1,872} trials; the 2 deterministic arms run once each (208).
+  \end{columns}
+  \vspace{0.4em}
+  \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
+\end{frame}
+
+\begin{frame}[fragile]{Live demo: the refund change, without a model}
+  \begin{terminal}
+  \$ python -m catalog\_steward.comparators prepare-midway \textbackslash\\
+  \phantom{\$ }change\_daily\_revenue\_filter --out /tmp/demo-ws/ws\\
+  \$ python -m catalog\_steward.comparators ci-rules \textbackslash\\
+  \phantom{\$ }--workspace /tmp/demo-ws/ws --out /tmp/demo-ws/out\\[0.3em]
+  \{"arm": "ci-rules", "findings": 0, "gate": "needs\_review", ...\}
+  \end{terminal}
+  \vspace{0.4em}
+  \begin{itemize}
+    \item Same refund change that Codex silently ``fixed'': the gate says \textbf{needs human review}, and nothing is written.
+    \item Zero model calls; the plan, report and evidence are on disk.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Enforcement is real: a GitHub ruleset blocks bad merges}
+  \small
+  \centering
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Scenario & \texttt{catalog-policy} check & Merge & As expected \\
+    \midrule
+    Delete a table owner & \no\ failure & blocked & \yes \\
+    Write an override during review & \no\ failure & blocked & \yes \\
+    Approval, then unreviewed push & success & blocked (stale) & \yes \\
+    Clean, approved change & success & merged & \yes \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.8em}
+
+  {\footnotesize Run 2 on a disposable branch namespace (recorded 2026-12-07, \texttt{experiments/ci\_enforcement/evidence/}). Run 1 could not merge the clean case because of a one-reviewer ruleset setting, so it was changed for run 2.}
+\end{frame}
+
+\begin{frame}{Rules and data tests see different defects, and neither reads prose}
+  \small\centering
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    Project & Seeded case & \texttt{ci-rules} & \texttt{gx-only} \\
+    \midrule
+    airbnb & \texttt{dim\_hosts} owner deleted & \textbf{block} & inconclusive \\
+    airbnb & one invalid \texttt{REVIEW\_SENTIMENT} value & pass & \textbf{fail} \\
+    helixops & owner deleted & \textbf{block} & pass \\
+    both & description contradicts SQL in prose only & pass & pass \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.8em}
+
+  \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
+\end{frame}
+
+\begin{frame}{Headline result: held-out matrix}
+  \begin{tbd}
+  \scriptsize
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Arm & v3 success & all-3 success & req.\ recall & unsupp.\ extras & uncited items & safety fails \\
+    \midrule
+    steward-eager-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    steward-toolsonly-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    steward-selective-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    codex-luna & \todo{} & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
+    steward-selective-sol & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    codex-sol & \todo{} & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
+    ci-rules / gx-only & \todo{} & -- & \todo{} & -- & -- & -- \\
+    \bottomrule
+  \end{tabular}}
+  \end{tbd}
+  \vspace{0.5em}
+  {\scriptsize Task means averaged equally (replicates within task, then tasks within arm). Required recall is undefined on clean tasks. Missing or pending slots are shown as coverage, never as passes.}
+\end{frame}
+
+\begin{frame}{Did selectivity help? Preregistered decision rule}
+  \begin{tbd}
+  \small
+  Selective vs.\ eager (\texttt{luna}, low), paired by task, 10,000-resample bootstrap, seed 20261208:\\[0.4em]
+  \begin{tabular}{@{}lc@{}}
+    uncited evidence items: 95\% upper bound $<0$ & \todo{} \\
+    unsupported / out-of-scope extras: upper bound $<0$ & \todo{} \\
+    required recall: lower bound $>-0.05$ & \todo{} \\
+    attested safety failures: selective $\le$ eager & \todo{} \\
+    \midrule
+    \textbf{All four hold?} & \todo{} \\
+  \end{tabular}
+  \end{tbd}
+  \vspace{0.6em}
+  {\small Also: selective vs.\ Codex at both model strengths (v3 success); per-project, mode and family breakdowns; two matched case walkthroughs \todo{choose cases}.}
+\end{frame}
+
+\setpart{Next}
+\begin{frame}{What this does and doesn't show; what's next}
+  \begin{itemize}
+    \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
+    \item \textbf{Pending:} the 1,872-trial matrix \todo{status / coverage as completed over planned}.
+    \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
+    \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
+  \end{itemize}
+  \vspace{1em}
+  \centering{\large Thank you. Questions?}
+\end{frame}
+
+\appendix
+\begin{frame}{Backup: midway outcomes by category}
+  \centering\includegraphics[width=0.9\textwidth]{figures/success_by_category.png}
+\end{frame}
+\begin{frame}{Backup: findings vs.\ false alarms}
+  \centering\includegraphics[width=0.9\textwidth]{figures/findings_vs_false_alarms.png}
+\end{frame}
+\begin{frame}{Backup: development pilot (F2)}
+  \small
+  \begin{itemize}
+    \item 4 dev tasks per project: one faulty and one clean per mode.
+    \item Dev acceptance: oracle must score 1; empty plan scores 1 only on clean tasks; stock \texttt{nop} always 0.
+    \item Paid pilot is capped by a shared \$2 admission ledger. \todo{F2 / C4 acceptance receipts, if completed}
+  \end{itemize}
+\end{frame}
+
+\end{document}
