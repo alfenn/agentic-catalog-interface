@@ -174,7 +174,7 @@
     steward selective; Codex & \texttt{gpt-6.1-sol}, medium\\
     \texttt{ci-rules}, \texttt{gx-only} & no model\\
   \end{tabular}}\\[0.6em]
-  6 model arms $\times$ 104 tasks $\times$ 3 replicates $=$ \textbf{1,872} trials; the 2 deterministic arms run once each (208).
+  6 model arms $\times$ 104 tasks, one replicate each $=$ \textbf{624} model trials, plus 208 deterministic executions (\textbf{832} total).
   \end{columns}
   \vspace{0.4em}
   \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
@@ -233,28 +233,28 @@
 \begin{frame}{Headline result: held-out matrix}
   \begin{tbd}
   \scriptsize
-  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
     \toprule
-    Arm & v3 success & all-3 success & req.\ recall & unsupp.\ extras & uncited items & safety fails \\
+    Arm & v3 success & req.\ recall & unsupp.\ extras & uncited items & safety fails \\
     \midrule
-    steward-eager-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    steward-toolsonly-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    steward-selective-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    codex-luna & \todo{} & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
-    steward-selective-sol & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    codex-sol & \todo{} & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
-    ci-rules / gx-only & \todo{} & -- & \todo{} & -- & -- & -- \\
+    steward-eager-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    steward-toolsonly-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    steward-selective-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    codex-luna & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
+    steward-selective-sol & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    codex-sol & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
+    ci-rules / gx-only & \todo{} & \todo{} & -- & -- & -- \\
     \bottomrule
   \end{tabular}}
   \end{tbd}
   \vspace{0.5em}
-  {\scriptsize Task means averaged equally (replicates within task, then tasks within arm). Required recall is undefined on clean tasks. Missing or pending slots are shown as coverage, never as passes.}
+  {\scriptsize Task means averaged equally (one replicate per task, tasks weighted equally). Required recall is undefined on clean tasks. Missing or pending slots are shown as coverage, never as passes.}
 \end{frame}
 
 \begin{frame}{Did selectivity help? Preregistered decision rule}
   \begin{tbd}
   \small
-  Selective vs.\ eager (\texttt{luna}, low), paired by task, 10,000-resample bootstrap, seed 20261208:\\[0.4em]
+  Selective vs.\ eager (\texttt{luna}, low), paired by task, 10,000-resample task-level bootstrap, seed 20261208:\\[0.4em]
   \begin{tabular}{@{}lc@{}}
     uncited evidence items: 95\% upper bound $<0$ & \todo{} \\
     unsupported / out-of-scope extras: upper bound $<0$ & \todo{} \\
@@ -272,7 +272,7 @@
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
     \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
-    \item \textbf{Pending:} the 1,872-trial matrix \todo{status / coverage as completed over planned}.
+    \item \textbf{Pending:} the 624-trial model matrix (plus 208 deterministic executions) \todo{status / coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
