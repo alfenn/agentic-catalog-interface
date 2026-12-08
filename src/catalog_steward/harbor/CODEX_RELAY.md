@@ -10,9 +10,9 @@ with a `--budget-projection` produced from per-turn dev preflights (`launch pref
 - **Path:** Codex (internal network only) → `http://egress:8766/v1` → egress sidecar `--forward` →
   `host.docker.internal:<ephemeral relay port>` → host relay → TLS `openrouter.ai`. The sidecar allows
   no CONNECT hosts in relay mode, so the container cannot reach OpenRouter or anything else directly.
-- **Bind:** default `127.0.0.1`. Docker Desktop for Mac proxies `host.docker.internal` traffic to
-  host loopback listeners, so loopback is expected to work there; it does not on Linux Docker Engine.
-  **Not yet verified with Docker** (the mock run is the next step). If loopback is unreachable, bind
+- **Bind:** default `127.0.0.1`. Verified on Docker Desktop for Mac (27.4.0): the container reaches a
+  loopback-only listener through `host.docker.internal` via the sidecar forward; it will not on Linux
+  Docker Engine. If loopback is unreachable elsewhere, bind
   the narrowest working address with `--relay-bind <addr>`; a wildcard bind (`0.0.0.0`) is refused
   by `loopback_server` unless the relay token check is on (it always is for launcher attempts).
 - **Ledger:** each relayed request is the row `<run_id>/turn-NN` in the shared `MatrixBudget`, reserved
@@ -20,3 +20,12 @@ with a `--budget-projection` produced from per-turn dev preflights (`launch pref
   (unknown: blocks further reservations). A unknown turn is settled later with
   `python -m catalog_steward.matrix_budget reconcile --ledger … --cap-usd … --attempt <run_id> --usd <key-usage delta>`.
 - **Projection:** a preflight that reports `turn_cost_usd` projects per-turn reserve × padded max turns per attempt.
+
+- **Request shape (observed, Codex 0.167.0):** `gpt-6-luna` and `gpt-6.1-sol` are `use_responses_lite` /
+  `code_mode_only` in the bundled catalog (`--disable` feature flags do not change this). Codex sends
+  no `tools` array: tools arrive as an `additional_tools` input item (namespaces `functions`, `clock`,
+  `collaboration`; a custom Lark-grammar `exec` tool), plus `reasoning.context`, `client_metadata` and
+  `prompt_cache_key` (the last two are dropped before forwarding). Bodies are plain JSON (no
+  `content-encoding`); the `view_image` tool is not advertised. OpenRouter accepted this shape live.
+- **Cost:** OpenRouter returned `usage.cost` on every `response.completed`; the sum of relay receipts
+  matches the key-usage delta once the key counter catches up (it lags by seconds).
