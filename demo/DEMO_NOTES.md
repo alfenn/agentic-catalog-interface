@@ -21,7 +21,7 @@ latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
 | 1:30 | 4 Architecture | Walk left to right: trigger, evidence, plan, validate, act. Everything cited; steward only writes a draft override. |
 | 2:00 | 5 Why selective | Midway traces: 116 items shown, 54 cited, 1 tool call. Both Codex runs on the refund case rewrote the catalog and still passed. Three design decisions. |
 | 2:40 | 6 Midway pilot | 5/6/7 of 10; extras 6/5/3; call it a pilot (many extras are unmatched labels, one clean control disputed). |
-| 3:10 | 7 Benchmark | Two real dbt projects, 52 tasks each, five defect families plus clean controls, eight arms, 1,872 trials. Success includes no forbidden write. |
+| 3:10 | 7 Benchmark | Two real dbt projects, 52 tasks each, five defect families plus clean controls, eight arms, one replicate per model arm: 624 model trials plus 208 deterministic executions (832 total). Success includes no forbidden write. |
 | 3:50 | 8 **Live demo** | Run the `ci-rules` command (below), about 40 s including narration. Show `needs_review`, zero model calls. |
 | 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
 | 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
@@ -75,7 +75,7 @@ open demo/assets/steward_input_trace.html                              # midway 
 - **Is the steward better than Codex?** Answer from F3 only. Midway was 5 vs. 6 vs. 7 of 10, one run each, so no claim.
 - **Why block on a write attempt?** Both midway Codex runs rewrote the catalog on the refund case and passed the old scorer; a correct diagnosis shouldn't excuse an unapproved write.
 - **Are extras false positives?** Not necessarily: extras are judged blind by reviewers who don't know the system; supported distinct extras are not penalized as false.
-- **Why two projects / replicates?** Avoid single-project overfitting; three replicates because runs vary.
+- **Why two projects, and why one replicate?** Two projects avoid single-project overfitting. The matrix uses one replicate per model arm (protocol deviation 2026-12-08), so there is no across-run variance or agreement claim; intervals are task-level bootstrap only, and run-to-run noise is a stated limitation.
 - **CI enforcement caveat:** sandbox had one human reviewer, so run 1 could not merge the clean case; run 2 relaxed `require_last_push_approval` and does not test that protection.
 
 ## Sources of numbers
@@ -84,7 +84,7 @@ open demo/assets/steward_input_trace.html                              # midway 
 |---|---|
 | 5/6/7 of 10, extras 6/5/3, 9/6/1 etc. | `writeups/midway_report/figures/results_table.tex` |
 | 116 items, 54 cited, 1 tool call, Codex wrote catalog | `design/final_evaluation_protocol.md` (What had already been seen) |
-| 52 per project, 104 tasks, arms, 1,872 / 208 | `design/final_evaluation_protocol.md`, `experiments/ade_suite/taskbank/*/counts.json` |
+| 52 per project, 104 tasks, arms, 624 model trials / 208 deterministic / 832 total (one replicate; Deviation 2026-12-08) | `design/final_evaluation_protocol.md`, `experiments/ade_suite/taskbank/*/counts.json` |
 | 28 / 12 models | `writeups/final_report/PLAN.md` |
 | Enforcement table | `experiments/ci_enforcement/README.md`, `evidence/enforcement_20261207T202328+0000.json` |
 | Comparator cases | `experiments/comparators/README.md` |
