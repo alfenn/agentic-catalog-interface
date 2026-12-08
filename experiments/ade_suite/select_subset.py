@@ -58,14 +58,49 @@ def select_ten(harbor_root: Path, first24: dict[str, list[str]]) -> dict[str, li
     return chosen
 
 
+def select_five(harbor_root: Path, ten: dict[str, list[str]]) -> tuple[dict[str, list[str]], tuple[str, str]]:
+    """Seeded draw among 5-task subsets of stage 0 with one clean, distinct families, both projects and modes.
+
+    Also returns the first task of the seeded order as the one-task setup smoke.
+    """
+    from itertools import combinations
+
+    pool = []
+    for project, ids in sorted(ten.items()):
+        for task_id in ids:
+            key = json.loads((harbor_root / project / task_id / "tests/key.json").read_text(encoding="utf-8"))
+            pool.append((project, task_id, key["family"], key["mode"]))
+    valid = [combo for combo in combinations(pool, 5)
+             if sum(item[2] == "clean" for item in combo) == 1
+             and len({item[2] for item in combo}) == 5
+             and len({item[0] for item in combo}) == 2
+             and len({item[3] for item in combo}) == 2]
+    rng = random.Random(f"{SEED}:five")
+    combo = list(rng.choice(valid))
+    rng.shuffle(combo)
+    chosen: dict[str, list[str]] = defaultdict(list)
+    for project, task_id, _, _ in combo:
+        chosen[project].append(task_id)
+    return {project: sorted(ids) for project, ids in sorted(chosen.items())}, (combo[0][0], combo[0][1])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--harbor", type=Path, required=True, help="sealed held-out package harbor/ root")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--per-cell", type=int, help="keep this many per cell (a prefix of the half, so nested in it)")
     parser.add_argument("--ten", action="store_true", help="ten-task stage 0 nested in the per-cell=1 stage")
+    parser.add_argument("--five", action="store_true", help="five-task draft stage nested in stage 0")
+    parser.add_argument("--smoke-out", type=Path, help="with --five, also write the one-task setup smoke list here")
     args = parser.parse_args()
-    if args.ten:
+    if args.five:
+        tasks, (smoke_project, smoke_id) = select_five(args.harbor, select_ten(args.harbor, select(args.harbor, 1)))
+        rule = "seeded draw of 5 stage-0 tasks: one clean, five distinct families, both projects and modes"
+        if args.smoke_out:
+            smoke = {"seed": SEED, "rule": "first task of the five-task seeded order", "tasks": {smoke_project: [smoke_id]},
+                     "counts": {smoke_project: 1}}
+            args.smoke_out.write_text(json.dumps(smoke, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    elif args.ten:
         tasks = select_ten(args.harbor, select(args.harbor, 1))
         rule = "per project: clean + four families from stage 1, a different family dropped per project, modes alternating"
     else:
