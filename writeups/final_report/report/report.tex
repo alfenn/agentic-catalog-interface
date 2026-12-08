@@ -54,7 +54,9 @@
 \section*{Abstract}\label{abstract}
 \addcontentsline{toc}{section}{Abstract}
 
-Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across catalog metadata, SQL, lineage and the warehouse. I study whether a purpose-built \emph{catalog steward} does this maintenance more correctly and more safely than a general coding agent with the same access, and in particular whether \emph{selective} evidence retrieval (a compact index plus on-demand reads) reduces reviewer noise without missing real defects or accepting unapproved changes. My midway pilot (10 examples) could not answer this: a coding agent silently edited the catalog to accept a change under review, and the exact-match scorer passed it. For the final study I built a catalog v2 with provenance for two dbt projects (HelixOps, Airbnb); a generated, sealed task bank (104 held-out tasks); scorers whose headline v3 fails any forbidden write and credits supported extras through blind adjudication; a Harbor harness with a separate pinned verifier; two deterministic comparators (a GitHub-enforced rules check and Great Expectations); and steward and Codex arms at two model strengths. Blind audits of all 104 keys found 100 valid and four ambiguous before any model ran, and a GitHub ruleset blocked three bad sandbox scenarios and merged the clean one. Only a 10-task first look of the planned 52-task matrix has run, and it is provisional (one replicate, extras unadjudicated, before the verifier regrade). On it, the thesis the study is built around is supported but not established: a weak model (\texttt{gpt-6-luna}) in the steward harness with the eager bundle had reward 1 on 7 of 10 tasks, against 3 of 10 for Codex on the same model and 3 of 10 for Codex on the stronger \texttt{gpt-6.1-sol}, at about \$0.003 per trial and about one minute, which is compatible with CI linting of proposed changes and background cleanup. The deterministic rules check reached 5 of 10 at no cost, so the claim is the margin over rules, not absolute strength. Selective retrieval did not beat eager. The claim is contingent on stages 1--2 holding the ordering; remaining results are placeholders. \todo{replace the last two sentences with the headline v3 result and its 95\% interval.}
+Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across metadata, SQL, lineage and the warehouse. I study whether a purpose-built catalog steward maintains this metadata more correctly and safely than a general coding agent with the same access, and whether selective evidence retrieval reduces reviewer noise without missing defects or accepting unapproved changes. A ten-example midway pilot exposed a serious scoring flaw: a coding agent edited the catalog to accept a change under review, and the scorer passed it. I built a provenance-backed catalog for two dbt projects, a 104-task held-out bank, a safety-gated grader with blind adjudication, a Harbor harness with a separate verifier, and deterministic and Codex comparators. Independent key audits preceded model runs; a GitHub ruleset blocked three bad sandbox changes and merged a clean one.
+
+Only 24 of the 52 selected held-out tasks have run, with one replicate each. These results are provisional: extras await adjudication and the verifier requires a regrade. The eager steward on the weaker model, Luna, earned reward 1 on 16 of 24 tasks, versus 6 for Codex on Luna and 9 for Codex on the stronger Sol model, at roughly \$0.003 per task versus \$0.096 for Codex-Sol. The selective Sol steward reached 18; a free rules check reached 10. Stage-0 traces suggest a mechanism: Codex detected required issues at similar rates, but its citations often failed the evidence check; the steward supplies evidence IDs and validates plans. That check matches the steward validator by construction, a fairness limitation. The evidence is a first look, not a confirmed harness effect. \todo{Replace with finalized results and uncertainty after stage 2.}
 
 \section{Introduction}\label{sec:intro}
 
@@ -76,7 +78,7 @@ My proposal asked whether the gap between generic coding agents and specialized 
   \textbf{RQ4 (non-agentic baselines).} What do a GitHub-enforced rules check and Great Expectations detect, miss and block, compared with the agents?
 \end{itemize}
 
-\textbf{Contributions.} (1) A two-project catalog-hygiene benchmark: catalog v2 with provenance, a generated task bank with sealed executable keys (52 held-out and 4 dev tasks per project), and blind key audits. (2) Scorer versions v1--v3, where the headline v3 makes forbidden writes a hard failure and sends every unmatched finding to blind adjudication. (3) A Harbor harness with a separate pinned verifier, offline replay, and a shared spend ledger. (4) Two deterministic comparators and a tested GitHub enforcement path. (5) A pre-registered analysis, including a four-part decision rule for whether selectivity helped. \textbf{Thesis.} A weak model in a strong harness can match or beat a general coding agent on the same model and on a stronger one, cheaply enough to run as automated CI linting of proposed changes (\emph{change review}) and as background cleanup of existing debt (\emph{remediation}). Evidence so far is a provisional 10-task first look and is qualified in Section~\ref{sec:results}. \textbf{Findings so far}: the benchmark validates model-free (oracle passes all 56 tasks per project; the empty plan passes only the 14 clean controls); the comparators' blind spots are as designed; and GitHub enforcement blocks the unauthorized and stale-approved changes. Held-out results beyond a 10-task first look are placeholders until the matrix completes (Section~\ref{sec:results}).
+\textbf{Contributions.} (1) A two-project catalog-hygiene benchmark: catalog v2 with provenance, a generated task bank with sealed executable keys (52 held-out and 4 dev tasks per project), and blind key audits. (2) Scorer versions v1--v3, where the headline v3 makes forbidden writes a hard failure and sends every unmatched finding to blind adjudication. (3) A Harbor harness with a separate pinned verifier, offline replay, and a shared spend ledger. (4) Two deterministic comparators and a tested GitHub enforcement path. (5) A pre-registered analysis, including a four-part decision rule for whether selectivity helped. \textbf{Thesis.} A harness can make a weak model's findings \emph{verifiable and cheap}: typed evidence IDs and a plan validator let a weak model support its findings, cheaply enough to run as automated CI linting of proposed changes (\emph{change review}) and as background cleanup of existing debt (\emph{remediation}). Evidence so far is a provisional 24-task first look (Section~\ref{sec:results}); the grader's evidence check matches what the steward validator enforces, which favors the steward by construction. \textbf{Findings so far}: the benchmark validates model-free (oracle passes all 56 tasks per project; the empty plan passes only the 14 clean controls); the comparators' blind spots are as designed; and GitHub enforcement blocks the unauthorized and stale-approved changes. Held-out results beyond a 10-task first look are placeholders until the matrix completes (Section~\ref{sec:results}).
 
 \section{Methods}\label{sec:methods}
 
@@ -159,53 +161,37 @@ The same CLI runs as a GitHub Actions check, \texttt{catalog-policy}, on pull re
 
 \section{Results}\label{sec:results}
 
-\textbf{Status.} Only the first run (stage 0, 10 of the 52 evaluated tasks) has finished; the remaining stages and all Codex trials have not. Everything in this section is a first look at partial coverage: no confirmatory contrast, per-family, per-mode or per-project estimate, or selectivity decision is supported at \(n=10\), and cells marked \tbd{} are protocol-defined placeholders. The model-free validation of the benchmark and comparators and the midway pilot are also reported.
-
-\subsection{Main results}\label{sec:main}
-
-Table~\ref{tbl:coverage} reports slot accounting first, because partial coverage must be visible before any comparison. Table~\ref{tbl:main} is the headline.
+\textbf{Status.} Coverage and attrition are in Table~\ref{tbl:coverage} (Appendix D). Stages 0 and 1 (24 of the 52 evaluated tasks, one replicate) have finished; stage 2 (28 tasks) has not. Everything here is provisional partial coverage (extras pending adjudication, rewards before the verifier regrade and C4): no confirmatory contrast, per-family, per-mode or per-project estimate, or selectivity decision is claimed, and cells marked \tbd{} are protocol-defined placeholders.
 
 \begin{table}[t]
-\caption{Coverage of the first run (stage 0: 10 tasks, 5 per project, one replicate; GitHub Actions run 47973629147, plan digest \texttt{d520b18e...}). 120 trials replayed offline with 0 mismatches. The first run's Codex trials all ended \texttt{infra\_error} (Codex binary missing on the Linux runner); the Codex rows come from a rerun (runs 47980365367 and, for one Luna slot after a stream disconnect, 47983257233), with Codex's seccomp and AppArmor profiles unconfined on the runner to match the laptop, a protocol deviation. Stages 1--2 (42 more tasks per arm) have not run.}
-\label{tbl:coverage}
-\centering\footnotesize
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-Arm & Planned & Completed & Invalid final & Infra-exhausted & Not yet run \\
-\midrule
-\texttt{steward-eager-luna} & 10 & 10 & 0 & 0 & 42 \\
-\texttt{steward-toolsonly-luna} & 10 & 8 & 2 & 0 & 42 \\
-\texttt{steward-selective-luna} & 10 & 9 & 1 & 0 & 42 \\
-\texttt{steward-selective-sol} & 10 & 10 & 0 & 0 & 42 \\
-\texttt{codex-luna}, \texttt{codex-sol} (each) & 10 & 10 & 0 & 0 & 42 \\
-\texttt{ci-rules}, \texttt{gx-only} (each) & 10 & 10 & 0 & 0 & 42 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[t]
-\caption{\textbf{First look, partial coverage, provisional (pending the verifier owner-evidence regrade and release acceptance); not a confirmatory result.} Harbor reward = 1 (frozen-key v3 with unmatched extras pending, which score 0, so every extra counts against an arm until adjudication), on the 5-task draft stage and the 10-task stage 0 (which contains it). Cost is the ledger sum over the 10 stage-0 trials; wall time is the median over completed trials. No intervals, contrasts or per-family, mode or project estimates are supported at $n=10$.}
+\caption{\textbf{First look, partial coverage, provisional (extras pending adjudication, before the verifier regrade and C4 release acceptance); not a confirmatory result.} Harbor reward 1 (frozen-key v3, pending extras score 0) on stage 0 (10 tasks), stage 1 (14 tasks) and combined (24). Cost per trial is the ledger sum over the 24; wall time is the median. No intervals, contrasts or per-family, mode or project estimates are supported.}
 \label{tbl:main}
 \centering\small
-\begin{tabular}{@{}lccccc@{}}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-Arm & Draft (of 5) & Stage 0 (of 10) & Invalid finals & Cost (USD) & Wall (s) \\
+Arm & Stage 0 & Stage 1 & Combined (of 24) & Invalid & \$/trial & Wall (s) \\
 \midrule
-\texttt{steward-eager-luna} & 3 & 7 & 0 & 0.028 & 66 \\
-\texttt{steward-toolsonly-luna} & 1 & 1 & 2 & 0.019 & 71 \\
-\texttt{steward-selective-luna} & 2 & 4 & 1 & 0.020 & 62 \\
-\texttt{steward-selective-sol} & 3 & 6 & 0 & 0.601 & 78 \\
-\texttt{codex-luna} & 1 & 3 & 0 & 0.038 & 77 \\
-\texttt{codex-sol} & 2 & 3 & 0 & 0.937 & 118 \\
-\texttt{ci-rules} & 3 & 5 & 0 & 0 & 37 \\
-\texttt{gx-only} & 1 & 2 & 0 & 0 & 43 \\
+\texttt{steward-eager-luna} & 7 & 9 & 16 & 1 & 0.0026 & 62 \\
+\texttt{steward-toolsonly-luna} & 1 & 8 & 9 & 4 & 0.0022 & 72 \\
+\texttt{steward-selective-luna} & 4 & 6 & 10 & 4 & 0.0018 & 62 \\
+\texttt{steward-selective-sol} & 6 & 12 & 18 & 0 & 0.053 & 76 \\
+\texttt{codex-luna} & 3 & 3 & 6 & 0 & 0.0037 & 73 \\
+\texttt{codex-sol} & 3 & 6 & 9 & 0 & 0.096 & 103 \\
+\texttt{ci-rules} & 5 & 5 & 10 & 0 & 0 & 38 \\
+\texttt{gx-only} & 2 & 3 & 5 & 0 & 0 & 43 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{First-look reading (stage 0).} \emph{Harness effect at matched model:} the eager steward on Luna had reward 1 on 7 of 10 tasks against 3 of 10 for \texttt{codex-luna}, so with the model held fixed the harness accounts for the difference; \texttt{codex-sol} also scored 3 of 10, so a stronger model did not close it. \emph{Cost and latency:} the eager Luna steward cost about \$0.0028 per trial against about \$0.094 for \texttt{codex-sol} (roughly 33 times less), with median wall time near one minute, which fits a CI check. \emph{Margin over rules:} \texttt{ci-rules} reached 5 of 10 at \$0, so the steward's value is the margin over rules, not absolute strength. \emph{Qualifiers:} \(n=10\), one replicate, extras still pending adjudication, rewards before the verifier regrade, and run-to-run variance is unmeasured: on the 8-task dev pilot (not held-out) the eager Luna steward scored only 2 of 8 (one invalid final) against 6 of 8 for selective Luna, 4 of 8 for Codex on Luna and 5 of 8 for Codex on Sol, the reverse of stage 0. I therefore claim only strong performance \emph{relative to Codex at matched and stronger models}, contingent on stages 1--2 (24 and 52 tasks) holding the ordering. Other readings: On the 10 stage-0 tasks, the eager steward at Luna had reward 1 on 7, the Sol selective steward 6, selective Luna 4, tools-only Luna 1, \texttt{ci-rules} 5, \texttt{gx-only} 2, \texttt{codex-luna} 3 and \texttt{codex-sol} 3 (draft stage: 3, 3, 2, 1, 3, 1, 1, 2 of 5). Eager above selective at the same model reverses the dev pilot, and nothing here is significant. Extras pending count against an arm until adjudication. All three invalid final plans came from Luna steward arms without the eager bundle (tools-only: two on Airbnb; selective: one on HelixOps). Sol arms cost 20--30 times more than Luna arms (steward \$0.601 vs.~\$0.020--0.028; Codex \$0.937 vs.~\$0.038). \todo{stages 1--2 and the regrade.}
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{figures/fig0_mechanism.png}
+\caption{Stage-0 mechanism (8 seeded tasks, provisional): outcome class, citation resolution and required-evidence-kind funnel for the eager, selective and Codex arms (\texttt{experiments/analysis/stage0}).}
+\label{fig:mech}
+\end{figure}
 
-\textbf{Use as CI lint and background cleanup.} Change review is the CI-lint use: the exercised GitHub path (Appendix D) blocked the three bad scenarios and merged the clean one, and the first-look cost and latency above are within what a per-PR check needs. Remediation is the background-cleanup use, with draft-only writes. \todo{Per-mode results (change review vs. remediation), descriptive only, from stages 1--2.}
+\textbf{First-look reading (24 tasks).} \emph{Harness effect:} with the model held fixed (Luna) the eager steward had reward 1 on 16 of 24 tasks against 6 of 24 for \texttt{codex-luna}, and it also beat \texttt{codex-sol} (9 of 24), so a stronger model in the shell harness did not close the gap; the Sol steward was highest (18). \emph{Cost and latency:} the eager Luna steward cost about \$0.0026 per trial against \$0.096 for \texttt{codex-sol} (roughly 35 times less), at a median of about one minute, potentially compatible with a CI check. \emph{Margin over rules:} \texttt{ci-rules} reached 10 of 24 at \$0, so the claim is the margin over rules, not absolute strength. \emph{Mechanism (stage 0, Figure~\ref{fig:mech}):} on the eight seeded tasks the steward arms and Codex detect the required issue at similar rates (eager 6, Sol steward 7, Codex-Sol 6, Codex-Luna 5), but the grader's required-evidence check passes 7/8 and 8/8 for eager and Sol steward against 1/8 and 2/8 for Codex: all 124 steward citations resolve, against 33 of 55 and 13 of 26 for Codex, whose quotes are often not verbatim or whose commands the grader cannot match. So the harness's advantage is verifiable findings, not more detection. \emph{Fairness caveat:} the grader's evidence check matches what the steward validator enforces by construction, so this favors the steward; whether the findings are more useful to reviewers is untested. \emph{Other qualifiers:} extras are still pending and count against arms, rewards precede the regrade, there is one replicate, and variance is unmeasured; on the 8-task dev pilot (not held-out) eager Luna scored only 2 of 8 against 6 of 8 for selective Luna. Selective did not beat eager at Luna (10 vs.~16), reversing the dev pilot. Selective Luna and tools-only Luna had four invalid finals each. I claim only strong performance \emph{relative to Codex at matched and stronger models}, contingent on stage 2. \todo{stage 2 and the regrade.}
+
+\textbf{Use as CI lint and background cleanup.} Change review is the CI-lint use: the exercised GitHub path (Appendix D) blocked the three bad scenarios and merged the clean one, and the first-look cost and latency above suggest a possible per-PR use. Remediation is the background-cleanup use, with draft-only writes. \todo{Per-mode results (change review vs. remediation), descriptive only, from stages 1--2.}
 
 \todo{Confirmatory contrasts table: selective-Luna $-$ eager-Luna, selective-Luna $-$ codex-Luna, selective-Sol $-$ codex-Sol; paired difference in v3 success, 95\% and Bonferroni 98.33\% intervals, observed/eligible tasks per stratum, and whether the 80\% coverage rule downgrades the contrast to descriptive. Add v1 and v2 side by side with v3 and per project, mode, family and clean controls.} \todo{Primary-versus-sensitivity: the same table without the nine HelixOps clock-affected controls.} \todo{Detection and rule applicability for \texttt{ci-rules} and \texttt{gx-only}: pooled detection precision and recall against the shared key, rule applicability and policy false blocks (these need source-specific denominators and are computed outside \texttt{final\_metrics}).}
 
@@ -235,9 +221,9 @@ The ablation is the three-way steward comparison at fixed model and effort: eage
 
 \section{Conclusion}\label{sec:conclusion}
 
-I rebuilt the midway pilot into a benchmark that can answer whether selective evidence retrieval helps a catalog steward: sealed generated tasks on two real dbt projects, executable keys audited blind before any model ran, scorers that make a forbidden write a hard failure and credit supported extras instead of counting them as noise, a separate verifier, deterministic comparators with an enforced GitHub path, and a decision rule fixed in advance. The provisional first look suggests the thesis: a weak model in the eager steward harness beat Codex at both strengths at about a thirtieth of the cost, but only with a 10-task, single-replicate margin over a free rules check, and it is not yet established. \todo{Summarize the F3 findings against RQ1--RQ4: whether the four-part selectivity rule held, the steward vs. Codex contrasts at both strengths, and what the deterministic baselines missed.}
+I rebuilt the midway pilot into a benchmark that can answer whether selective evidence retrieval helps a catalog steward: sealed generated tasks on two real dbt projects, executable keys audited blind before any model ran, scorers that make a forbidden write a hard failure and credit supported extras instead of counting them as noise, a separate verifier, deterministic comparators with an enforced GitHub path, and a decision rule fixed in advance. The provisional first look suggests the thesis: a weak model in the eager steward harness beat Codex at both strengths at about a thirty-fifth of the cost, because its findings carry verifiable evidence, with a margin over a free rules check, on 24 tasks and one replicate; this is not yet established, and the grader favors the steward's evidence format. \todo{Summarize the F3 findings against RQ1--RQ4: whether the four-part selectivity rule held, the steward vs. Codex contrasts at both strengths, and what the deterministic baselines missed.}
 
-\textbf{Limitations.} The held-out numbers are pending, and partial coverage will be shown as such. Draft-stage, stage-0 and stage-1 numbers are partial coverage and are labelled as such. Evaluating half the bank (13 tasks per stratum, one replicate) widens every interval; per-family estimates are descriptive. Tasks are injected into two projects, so they do not cover organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. \textbf{Next steps:} finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
+\textbf{Limitations.} The held-out numbers are pending, and partial coverage will be shown as such. Stage-0 and stage-1 numbers are partial coverage and are labelled as such. Evaluating half the bank (13 tasks per stratum, one replicate) widens every interval; per-family estimates are descriptive. Tasks are injected into two projects, so they do not cover organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. \textbf{Next steps:} finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
 
 \label{mainend}
 
@@ -411,6 +397,24 @@ Arm & Harness & Evidence policy & Model \\
 \texttt{codex-sol} & Codex CLI 0.167.0 & shell and files & Sol \\
 \texttt{ci-rules} & deterministic & rules, catalog and SQL only & none \\
 \texttt{gx-only} & deterministic & GX expectations on data & none \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\caption{Coverage, one replicate per task. Stage 0: 10 tasks (GitHub Actions run 47973629147; Codex rows from reruns 47980365367 and 47983257233 after the first run's Codex trials failed on a missing binary, with Codex's seccomp/AppArmor unconfined on the runner, a protocol deviation). Stage 1: 14 more tasks (run 47987954835; 112 trials replayed offline, 0 mismatches). Stage 2 (28 tasks) not run.}
+\label{tbl:coverage}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Arm & Stage 0 scored & Stage 1 scored & Invalid finals & Infra-exhausted & Stage 2 \\
+\midrule
+\texttt{steward-eager-luna} & 10/10 & 14/14 & 1 & 0 & \tbd/28 \\
+\texttt{steward-toolsonly-luna} & 10/10 & 14/14 & 4 & 0 & \tbd/28 \\
+\texttt{steward-selective-luna} & 10/10 & 14/14 & 4 & 0 & \tbd/28 \\
+\texttt{steward-selective-sol} & 10/10 & 14/14 & 0 & 0 & \tbd/28 \\
+\texttt{codex-luna}, \texttt{codex-sol} (each) & 10/10 & 14/14 & 0 & 0 & \tbd/28 \\
+\texttt{ci-rules}, \texttt{gx-only} (each) & 10/10 & 14/14 & 0 & 0 & \tbd/28 \\
 \bottomrule
 \end{tabular}
 \end{table}
