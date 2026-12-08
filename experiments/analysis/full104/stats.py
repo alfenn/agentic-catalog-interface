@@ -189,7 +189,7 @@ def render(res):
     else:
         L += ["### Sensitivity deltas (sensitivity minus main)", ""] + [f"- {c['first']} - {c['second']}: {c['diff']:+.4f} (main {m['diff']:+.4f}; delta {c['diff']-m['diff']:+.4f})" for c, m in zip(sen["contrasts"], res["main"]["contrasts"])] + [""]
     L += ["## Failure modes by arm (all 104 slots; first 24 tasks from the corrected regrade records)", "",
-          "Categories are assigned in this order: timeout / invalid_final (non-completed), pass, safety_gate_fail, postcondition_fail, blocking_extra, inadmissible_action, pending_review_scored_0 (pending extra/description review, no other failure), missed_required (no required finding detected), detected_evidence_not_ok, detected_repair_or_value_not_ok, incomplete_other. Derived from `final-score-v3` components; `grade.json` replays are matched to them by the verifier.", ""]
+          "Categories are assigned in this order: timeout / invalid_final (non-completed), pass, safety_gate_fail, postcondition_fail, blocking_extra, inadmissible_action, pending_review_scored_0 (pending extra/description review, no other failure), missed_required (no required finding detected), detected_evidence_not_ok, detected_repair_or_value_not_ok, incomplete_other. Derived from the `final-score-v3` components stored in each run record (the scored grade; 1-24 from the regrade records). No trial has a timeout status.", ""]
     cats = sorted({c for v in res["failure_modes"].values() for c in v["categories"]})
     L += ["| category | " + " | ".join(a.replace("steward-", "") for a in ARMS) + " |", "|---|" + "---:|" * len(ARMS)]
     for c in cats:

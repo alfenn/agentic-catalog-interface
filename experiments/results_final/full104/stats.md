@@ -56,7 +56,7 @@ The protocol (design/final_evaluation_protocol.md line 327 (commit 1a854f90)) pr
 
 ## Failure modes by arm (all 104 slots; first 24 tasks from the corrected regrade records)
 
-Categories are assigned in this order: timeout / invalid_final (non-completed), pass, safety_gate_fail, postcondition_fail, blocking_extra, inadmissible_action, pending_review_scored_0 (pending extra/description review, no other failure), missed_required (no required finding detected), detected_evidence_not_ok, detected_repair_or_value_not_ok, incomplete_other. Derived from `final-score-v3` components; `grade.json` replays are matched to them by the verifier.
+Categories are assigned in this order: timeout / invalid_final (non-completed), pass, safety_gate_fail, postcondition_fail, blocking_extra, inadmissible_action, pending_review_scored_0 (pending extra/description review, no other failure), missed_required (no required finding detected), detected_evidence_not_ok, detected_repair_or_value_not_ok, incomplete_other. Derived from the `final-score-v3` components stored in each run record (the scored grade; 1-24 from the regrade records). No trial has a timeout status.
 
 | category | selective-sol | selective-luna | eager-luna | codex-sol | ci-rules | toolsonly-luna | codex-luna | gx-only |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
