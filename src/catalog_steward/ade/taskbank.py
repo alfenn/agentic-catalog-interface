@@ -762,7 +762,7 @@ def optional_findings(project: str, scope: Sequence[str], start_files: Mapping[s
         if len(parents) == 1 and nodes.get(parents[0], {}).get("config", {}).get("materialized") == "incremental":
             found.setdefault((uid, "sql_metadata_drift", "description"), "view_declared_incremental")
     return [{"issue_type": t, "asset": a, "field": f, "source": src,
-             **({"evidence_requirements": ["catalog_metadata", "dbt_model_sql", "dbt_manifest"]}
+             **({"evidence_requirements": ["catalog_metadata", "dbt_model_sql", "parsed_sql_facts", "dbt_manifest"]}
                 if src == "view_declared_incremental" else {})}
             for (a, t, f), src in sorted(found.items()) if (a, t, f) not in taken]
 

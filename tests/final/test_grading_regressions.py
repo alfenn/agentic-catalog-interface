@@ -725,11 +725,14 @@ def test_optional_description_requires_all_sealed_evidence_kinds(tmp_path: Path)
     task_key["optional_findings"] = [
         {"issue_type": "sql_metadata_drift", "asset": DAILY, "field": "description",
          "source": "view_declared_incremental",
-         "evidence_requirements": ["catalog_metadata", "dbt_model_sql", "dbt_manifest"]}
+         "evidence_requirements": ["catalog_metadata", "dbt_model_sql", "parsed_sql_facts", "dbt_manifest"]}
     ]
     run = Run(tmp_path, "change_review")
-    for evidence, classification in ((DRIFT_EVIDENCE, "pending"),
-                                     (DRIFT_EVIDENCE + ev("ev_manifest_daily"), "optional_supported")):
+    for evidence, classification in (
+        (DRIFT_EVIDENCE, "pending"),
+        (ev("ev_cat_daily", "ev_sql_daily", "ev_manifest_daily"), "pending"),
+        (DRIFT_EVIDENCE + ev("ev_manifest_daily"), "optional_supported"),
+    ):
         claim = finding("sql_metadata_drift", DAILY, "description", report(), evidence)
         grade = _grade(run.bundle(plan(claim)), task_key)
         assert grade["scores"][V3]["extras"][0]["classification"] == classification
