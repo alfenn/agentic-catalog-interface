@@ -14,6 +14,7 @@ args=(
   --bank "$BANK/helixops_saas/bank.json" --bank "$BANK/airbnb/bank.json"
   --runtime-sha 652a51f71e0a1abf702cdb60e053520cf4cb8618
   --verifier-id sha256:2e23053c043b4bf788a702cf9aee4c3ae30b1e58356aa46b6fbed4de7e9d2247
+  --verifier-mapping "$PACKAGE/verifier-mapping.json" --verifier-files "$PACKAGE/verifier-files.json"
   --out "$NEW_F2_RECEIPTS_DIRECTORY"
 )
 f2() {
