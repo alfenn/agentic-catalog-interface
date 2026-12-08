@@ -62,6 +62,34 @@ def test_budget_receipt_refuses_unknown_or_overspent(tmp_path):
     assert budget.reserve("b", "sol", .75)
     with pytest.raises(ValueError, match="did not settle"):
         f2.check_budget(path)
-    budget.settle("b", 1.81)
-    with pytest.raises(ValueError, match="2.030000"):
+    budget.settle("b", f2.DEV_CAP)
+    with pytest.raises(ValueError, match="did not settle within"):
         f2.check_budget(path)
+
+
+@pytest.mark.parametrize(("patch", "error"), [
+    ({}, None),
+    ({"usage": 140}, "admission blocked"),
+    ({"usage": "5"}, "not a verifiably capped key"),
+    ({"limit": None}, "not a verifiably capped key"),
+    ({"limit_reset": "daily"}, "expected the authorized"),
+    ({"limit_remaining": 0}, "admission blocked"),
+])
+def test_openrouter_guard_checks_the_key_and_only_returns_numeric_fields(monkeypatch, patch, error):
+    import io
+    from types import SimpleNamespace
+
+    payload = {"data": {"limit": 200, "limit_remaining": 195, "usage": 5, "label": "not public", **patch}}
+
+    def open_request(request, *, timeout):
+        assert request.full_url == "https://openrouter.ai/api/v1/key"
+        assert request.get_header("Authorization") == "Bearer fake"
+        assert timeout == 15
+        return io.BytesIO(json.dumps(payload).encode())
+
+    monkeypatch.setattr(f2, "build_opener", lambda *_: SimpleNamespace(open=open_request))
+    if error:
+        with pytest.raises(ValueError, match=error):
+            f2.key_snapshot("fake")
+    else:
+        assert f2.key_snapshot("fake") == {"limit": 200, "limit_remaining": 195, "usage": 5, "admission_stop_usd": 140}

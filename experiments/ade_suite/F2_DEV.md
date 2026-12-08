@@ -24,8 +24,8 @@ f2() {
 f2 plan
 # Only once Docker is assigned to the pilot:
 f2 deterministic
-# Only with operator approval and an independent upstream $2 cap:
-f2 steward --provider-cap-confirmed
+# Only with operator approval for the existing $200 OpenRouter key:
+f2 steward --use-verified-existing-key --host-dotenv "$PROJECT_DOTENV"
 f2 check
 ```
 
@@ -38,17 +38,6 @@ must score 1 without pending adjudication; empty plan scores 1 only on clean
 tasks and nop always scores 0. Required-description reviews must remain in
 the blind queue and cannot earn a reward before adjudication.
 
-The paid phase uses one shared SQLite admission ledger capped at $2, with
-reservations of $0.05 per Luna attempt and $0.75 per Sol attempt. Eight
-older (pre-taskbank-5) selective-Luna dev traces cost $0.015914 total; the
-largest trace repriced at the configured Sol rate ($2/M input, $10/M output)
-is $0.379068. This is a reserve estimate, not a measured Sol price or a
-whole-run limit. The pinned steward still checks its configured local
-preflight eligibility floor ($0.25 Luna, $5.00 Sol) without enabling any
-per-call abort. Admission, settlement, and unknown-spend stops use the shared
-$2 ledger instead. Because a settled run can cost more than its reservation,
-an independent provider-side budget is required; if it cannot be arranged,
-stop after the deterministic phase. `--provider-cap-confirmed` does not
-configure the provider and must not be used as an override.
+The paid phase uses one shared SQLite ledger that records actual per-trial spend. Per-run reserves are nominal ($0.01) and no trial is refused or truncated on cost; the total is bounded only by the key-level $140 admission stop below.
 
 The report never declares full F2 passed: live Codex remains disabled.
