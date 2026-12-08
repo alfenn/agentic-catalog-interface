@@ -25,3 +25,10 @@ All stage-0 rewards come from the verifier before the owner-evidence fix. They m
 | ci-rules, gx-only, empty-plan | 4 each (clean tasks only) |
 | steward-eager-luna | 2 (1 invalid final) |
 | nop | 0 (8 invalid finals) |
+
+## Stage 1 (tasks 11–24, `heldout_delta_11_24.json`)
+
+| Directory | GitHub run | Contents |
+|---|---|---|
+| `stage1_gha_47987954835/` | 47987954835 | All 8 arms on the 14 stage-1 tasks (Codex canary on `heldout_canary_11_24.json`, then the rest). 112 trials replayed offline with 0 mismatches. Ledger $2.1649. Pre-verifier-fix, so it must be regraded. |
+
