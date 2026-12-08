@@ -39,7 +39,14 @@ for tagname in $images; do
   assets+=("$work/$name")
 done
 
-tar -C "$inbound" -czf "$work/taskbank-packages.tar.gz" taskbank-5 taskbank-5-optional-sql-facts
+# macOS bsdtar would add AppleDouble "._*" entries that GNU tar extracts as real files on the runner.
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$inbound" -czf "$work/taskbank-packages.tar.gz" taskbank-5 taskbank-5-optional-sql-facts 2>/dev/null \
+  || COPYFILE_DISABLE=1 tar -C "$inbound" -czf "$work/taskbank-packages.tar.gz" taskbank-5 taskbank-5-optional-sql-facts
+python3 - "$work/taskbank-packages.tar.gz" <<'PY'
+import sys, tarfile
+bad = [m.name for m in tarfile.open(sys.argv[1]) if "/._" in m.name or m.name.startswith("._")]
+sys.exit(f"{len(bad)} AppleDouble entries, e.g. {bad[:2]}" if bad else 0)
+PY
 cp "$inbound/verifier-2e23053c.tar.gz" "$inbound/egress-proxy-2.tar.gz" "$inbound/verifier-image-id.txt" "$work/"
 assets+=("$work/taskbank-packages.tar.gz" "$work/verifier-2e23053c.tar.gz" "$work/egress-proxy-2.tar.gz"
          "$work/verifier-image-id.txt" "$work/ade-image-ids.txt")

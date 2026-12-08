@@ -40,6 +40,7 @@ runs:
         sudo mkdir -p /opt/heldout && sudo chown "$USER" /opt/heldout
         tar -xzf "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz" -C /opt/heldout
         rm -f "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz"
+        if find /opt/heldout -name '._*' | grep -q .; then echo "::error::AppleDouble files in the task bundle"; exit 1; fi
         ls /opt/heldout
     - name: Load and check Docker images
       if: inputs.images == 'true'

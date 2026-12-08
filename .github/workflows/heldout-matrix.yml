@@ -63,7 +63,7 @@ jobs:
         env:
           TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
           PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          ARMS: ${{ inputs.arms || 'oracle,empty-plan' }}
+          ARMS: ${{ inputs.arms || 'oracle,empty-plan,ci-rules' }}
           SHARDS: ${{ inputs.shards || '2' }}
           REPLICATES: ${{ inputs.replicates || '1' }}
           KEY_SPEND: ${{ inputs.key_spend_usd || '0' }}
@@ -119,7 +119,7 @@ jobs:
         env:
           TASK_LIST: ${{ inputs.task_list || 'experiments/ade_suite/taskbank/heldout_smoke1.json' }}
           PACKAGE: ${{ inputs.package || 'taskbank-5' }}
-          ARMS: ${{ inputs.arms || 'oracle,empty-plan' }}
+          ARMS: ${{ inputs.arms || 'oracle,empty-plan,ci-rules' }}
           SHARDS: ${{ inputs.shards || '2' }}
           REPLICATES: ${{ inputs.replicates || '1' }}
           DIGEST: ${{ needs.plan.outputs.digest }}
@@ -170,6 +170,7 @@ jobs:
           name: shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
+          include-hidden-files: true
 
   merge:
     needs: [plan, run]
@@ -211,3 +212,4 @@ jobs:
           name: heldout-combined
           path: ${{ runner.temp }}/combined
           if-no-files-found: error
+          include-hidden-files: true
