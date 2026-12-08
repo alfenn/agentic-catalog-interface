@@ -81,6 +81,12 @@ def fetch_runs(run_ids: list[int], destination: Path) -> list[dict]:
     return receipts
 
 
+def verify_source_digests(expected: dict, receipts: list[dict]) -> None:
+    actual = {str(receipt["run_id"]): receipt["digest"] for receipt in receipts}
+    if expected != actual:
+        raise Refusal("source artifact digests do not match the release manifest")
+
+
 def selected_records(source_roots: dict[int, Path], manifest: dict) -> list[dict]:
     if manifest.get("schema") != "historical-regrade-slots/1" or not isinstance(manifest.get("slots"), list):
         raise Refusal("expected historical-regrade-slots/1 manifest")
@@ -218,10 +224,15 @@ def main() -> int:
         root = Path(directory)
         receipts = fetch_runs(runs, root)
         roots = {run: root / str(run) for run in runs}
-        selected = selected_records(roots, json.loads(args.manifest.read_text()))
+        manifest = json.loads(args.manifest.read_text())
+        expected_artifacts = manifest.get("source_artifacts")
+        if expected_artifacts is not None:
+            verify_source_digests(expected_artifacts, receipts)
+        selected = selected_records(roots, manifest)
         report = process(selected, list(roots.values()), args.dataset, args.out)
         report.update({"source_receipts": receipts, "manifest_sha256": records.file_sha256(args.manifest),
-                       "corrected_verifier": VERIFIER})
+                       "corrected_verifier": VERIFIER, "release_tag": manifest.get("release_tag"),
+                       "release_manifest_sha256": manifest.get("release_manifest_sha256")})
         (args.out / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps(report["counts"], sort_keys=True))
         return int(report["counts"].get("rerun", 0) > 0)

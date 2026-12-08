@@ -1,5 +1,7 @@
 name: historical-regrade
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       source_runs:
@@ -15,20 +17,28 @@ permissions:
 
 jobs:
   regrade:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'heldout-verifier-'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref }}
+      - name: Validate the default-branch release manifest
+        id: release
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python3 experiments/ade_suite/gha/release_manifest.py
       - uses: ./.github/actions/heldout-setup
         with:
           github-token: ${{ github.token }}
-          bundle-tag: heldout-bundle-taskbank5-c4fix2-8a63d19f
+          bundle-tag: ${{ steps.release.outputs.bundle_tag || 'heldout-bundle-taskbank5-c4fix2-8a63d19f' }}
       - name: Verify corrected verifier asset and pin host grading runtime
         env:
           GH_TOKEN: ${{ github.token }}
-          BUNDLE_TAG: heldout-bundle-taskbank5-c4fix2-8a63d19f
+          BUNDLE_TAG: ${{ steps.release.outputs.bundle_tag || 'heldout-bundle-taskbank5-c4fix2-8a63d19f' }}
         run: |
           set -euo pipefail
           gha=experiments/ade_suite/gha
@@ -50,12 +60,17 @@ jobs:
       - name: Download verified sources and regrade selected slots offline
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUNS: ${{ inputs.source_runs }}
-          SLOT_MANIFEST: ${{ inputs.slot_manifest }}
+          SOURCE_RUNS: ${{ github.event_name == 'release' && steps.release.outputs.source_runs || inputs.source_runs }}
+          SLOT_MANIFEST: ${{ github.event_name == 'release' && steps.release.outputs.slot_manifest || inputs.slot_manifest }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           # Inputs are repository-relative; no external manifest or untrusted shell interpolation.
-          python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); assert not p.is_absolute() and ".." not in p.parts and p.is_file()' "$SLOT_MANIFEST"
+          if [ "$EVENT_NAME" = release ]; then
+            test "$SLOT_MANIFEST" = "$RUNNER_TEMP/release-regrade-slots.json"
+          else
+            python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); assert not p.is_absolute() and ".." not in p.parts and p.is_file()' "$SLOT_MANIFEST"
+          fi
           uv run --locked --group harbor --group gx python experiments/ade_suite/gha/historical_regrade.py \
             --source-runs "$SOURCE_RUNS" --manifest "$SLOT_MANIFEST" \
             --dataset /opt/heldout/taskbank-5/harbor/airbnb \
