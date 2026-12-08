@@ -276,11 +276,11 @@ class Launcher:
                 self.log({"event": "missing_disk", "slot": slot.name, "attempt": attempt})
                 rows.append({"status": "missing_disk", "attempt_started": False})
                 break
-            budget = self.budget if slot.condition.startswith("steward-") else None
+            budget = self.budget if slot.condition in records.MODEL_CONDITIONS else None
             attempt_id = None
             if budget is not None:
                 if self.reservation_usd is None:
-                    raise ValueError("the steward condition requires its measured reservation amount")
+                    raise ValueError("the paid condition requires its measured reservation amount")
                 revision, digest = _key_meta(Path(slot.task_dir))
                 attempt_id = records.run_id(records.run_key(
                     project=slot.project, task_id=slot.task_id, task_revision=revision, input_hash=digest,
@@ -364,12 +364,12 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
             if key.get("dev") is not True:
                 raise ValueError("non-dev task selected; held-out model jobs require --allow-held-out after all gates pass")
     reservation_usd = cap = None
-    if args.condition.startswith("steward-") and args.command == "run":
+    if args.condition in records.MODEL_CONDITIONS and args.command == "run":
         from catalog_steward.final_steward import load_final_config
         from catalog_steward.matrix_budget import MatrixBudget, key_headroom_usd
 
         if args.budget_projection is None or (args.budget_path is None and budget is None):
-            raise ValueError("scored steward runs require --budget-path and --budget-projection from dev preflight")
+            raise ValueError("scored model runs require --budget-path and --budget-projection from dev preflight")
         projection = json.loads(args.budget_projection.read_text(encoding="utf-8"))
         config = load_final_config()
         cap = config["budget"]["matrix_cap_usd"]
@@ -378,7 +378,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         planned = projection["planned_slots_by_arm"]
         if (projection.get("allowed") is not True or projection.get("cap_usd") != cap
                 or projection.get("headroom_usd") != headroom
-                or set(reserves) != set(planned) or set(reserves) != set(config["arms"])
+                or set(reserves) != set(planned) or set(reserves) != set(records.MODEL_CONDITIONS)
                 or any(type(amount) not in (int, float) or not math.isfinite(amount) or amount <= 0
                        for amount in reserves.values())
                 or any(type(count) is not int or count < 1 for count in planned.values())

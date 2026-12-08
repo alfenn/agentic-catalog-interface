@@ -486,12 +486,13 @@ def test_launch_interleaves_project_mode_strata(tmp_path):
         assert {(slot.project, slot.mode) for slot in slots[offset:offset + 4]} == strata
 
 
-def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, monkeypatch):
+@pytest.mark.parametrize("condition", ["steward-selective-luna", "codex-luna"])
+def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, monkeypatch, condition):
     from catalog_steward.matrix_budget import MatrixBudget
 
     monkeypatch.setattr(launch, "_key_meta", lambda _: ("r1", "a" * 64))
     slot = launch.Slot(
-        "airbnb", "t_000000000000", str(tmp_path), "steward-selective-luna", 1, 0,
+        "airbnb", "t_000000000000", str(tmp_path), condition, 1, 0,
     )
     database = tmp_path / "matrix.sqlite"
     first = launch.Launcher(tmp_path / "a", overlay=None, harbor="harbor", extra_args=[],
@@ -511,7 +512,8 @@ def test_concurrent_launchers_share_budget_and_do_not_retry_refusal(tmp_path, mo
     assert account["attempts"] == account["missing"] == 1
     assert account["failed"] == account["infra_exhausted"] == 0
     second = MatrixBudget(database, cap_usd=1)
-    assert not second.reserve("another-launch", slot.condition, .1)
+    other = "codex-luna" if condition.startswith("steward-") else "steward-selective-luna"
+    assert not second.reserve("another-launch", other, .1)
 
 
 def test_launcher_disk_stop_latches_and_counts_unstarted_slots(tmp_path, monkeypatch, capsys):

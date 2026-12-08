@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import sqlite3
 
+from catalog_steward.records import MODEL_CONDITIONS
 from catalog_steward.final_steward import load_final_config
 
 
@@ -136,8 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     config = load_final_config()
     try:
         paths = dict(entry.split("=", 1) for entry in args.preflight)
-        if len(paths) != len(args.preflight) or paths.keys() != config["arms"].keys():
-            raise ValueError("supply one --preflight ARM=PATH for each configured steward arm")
+        if len(paths) != len(args.preflight) or paths.keys() != set(MODEL_CONDITIONS):
+            raise ValueError("supply one --preflight ARM=PATH for each of the six paid arms")
         result = measured_budget(
             {arm: json.loads(Path(path).read_text(encoding="utf-8")) for arm, path in paths.items()},
             dict.fromkeys(paths, args.slots_per_arm),
