@@ -1,0 +1,50 @@
+name: heldout-setup
+description: Install uv and the locked harbor environment; fetch, verify and unpack the held-out bundle
+inputs:
+  images:
+    description: Also load the verifier, egress proxy and project images into Docker
+    default: "false"
+  github-token:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - name: Sync the locked environment
+      shell: bash
+      run: uv sync --locked --group harbor --group gx
+    - name: Free runner disk
+      if: inputs.images == 'true'
+      shell: bash
+      run: |
+        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+        df -h /
+    - name: Fetch and verify the bundle
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        IMAGES: ${{ inputs.images }}
+      run: |
+        set -euo pipefail
+        assets=(taskbank-packages.tar.gz)
+        if [ "$IMAGES" = true ]; then
+          assets+=(verifier-2e23053c.tar.gz egress-proxy-2.tar.gz verifier-image-id.txt ade-image-ids.txt)
+          export BUNDLE_TAG=${BUNDLE_TAG:-heldout-bundle-taskbank5}
+          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "${assets[@]}"
+          while read -r _ _ name; do
+            "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "$name"
+          done < "$RUNNER_TEMP/bundle/ade-image-ids.txt"
+        else
+          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "${assets[@]}"
+        fi
+        sudo mkdir -p /opt/heldout && sudo chown "$USER" /opt/heldout
+        tar -xzf "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz" -C /opt/heldout
+        rm -f "$RUNNER_TEMP/bundle/taskbank-packages.tar.gz"
+        if find /opt/heldout -name '._*' | grep -q .; then echo "::error::AppleDouble files in the task bundle"; exit 1; fi
+        ls /opt/heldout
+    - name: Load and check Docker images
+      if: inputs.images == 'true'
+      shell: bash
+      run: |
+        "$GITHUB_WORKSPACE/experiments/ade_suite/gha/load_images.sh" "$RUNNER_TEMP/bundle"
+        df -h /

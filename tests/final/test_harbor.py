@@ -469,6 +469,67 @@ def test_launch_plan_is_seeded_and_blocked(tmp_path):
     assert (row["planned"], row["completed"], row["failed"], row["infra_exhausted"], row["missing"], row["retries"]) == (12, 1, 1, 1, 9, 3)
 
 
+def _slot_roots(tmp_path, count):
+    for index in range(count):
+        task = tmp_path / f"t_{index:012d}"
+        (task / "environment/workspace").mkdir(parents=True)
+        (task / "task.toml").write_text("")
+        (task / "environment/workspace/task.json").write_text(
+            json.dumps({"project": "airbnb", "task_id": task.name, "mode": "remediation"})
+        )
+
+
+def test_launch_shards_partition_the_plan_deterministically(tmp_path):
+    _slot_roots(tmp_path, 7)
+    slots = launch.plan_slots(tmp_path, "empty-plan", 1)
+    parts = [launch.shard_slots(slots, f"{index}/3") for index in range(3)]
+    assert [len(part) for part in parts] == [3, 2, 2]
+    assert sorted(slot.order for part in parts for slot in part) == list(range(7))
+    assert parts[1] == launch.shard_slots(launch.plan_slots(tmp_path, "empty-plan", 1), "1/3")
+    shifted = launch.shard_slots(slots, "0/3", offset=1)
+    assert [slot.order for slot in shifted] == [2, 5]
+    for bad in ("3/3", "-1/3", "x", "1/0", "1"):
+        with pytest.raises(ValueError):
+            launch.parse_shard(bad)
+
+
+def test_sharded_model_run_divides_the_ledger_cap(tmp_path, monkeypatch):
+    import argparse
+
+    from catalog_steward.final_steward import load_final_config
+    from catalog_steward.matrix_budget import key_headroom_usd
+
+    _slot_roots(tmp_path / "ds", 4)
+    for task in (tmp_path / "ds").iterdir():
+        (task / "tests").mkdir()
+        (task / "tests/key.json").write_text(json.dumps({"dev": False}))
+    cap = load_final_config()["budget"]["matrix_cap_usd"]
+    headroom = key_headroom_usd(cap, 30)
+    arms = launch.records.MODEL_CONDITIONS
+    projection = tmp_path / "projection.json"
+    projection.write_text(json.dumps({
+        "allowed": True, "cap_usd": cap, "headroom_usd": headroom, "prior_key_spend_usd": 30,
+        "reserve_usd_by_arm": dict.fromkeys(arms, 0.01), "planned_slots_by_arm": dict.fromkeys(arms, 4)}))
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def stop(*args, **kwargs):
+        seen["budget"] = kwargs["budget"]
+        raise Stop
+
+    monkeypatch.setattr(launch, "Launcher", stop)
+    args = argparse.Namespace(
+        out=tmp_path / "out", condition="steward-selective-luna", command="run", dataset=[tmp_path / "ds"], replicates=1,
+        seed=launch.SEED, limit=0, task_list=None, allow_held_out=True, budget_path=tmp_path / "ledger.sqlite",
+        budget_projection=projection, shard="1/4", shard_offset=0, harbor="harbor", harbor_arg=None)
+    with pytest.raises(Stop):
+        launch.execute(args)
+    assert seen["budget"].cap == round(headroom / 4 * 1_000_000)
+    assert len(json.loads((tmp_path / "out/plan.json").read_text())["slots"]) == 1
+
+
 def test_launch_interleaves_project_mode_strata(tmp_path):
     roots = [tmp_path / name for name in ("helixops_saas", "airbnb")]
     strata = {(root.name, mode) for root in roots for mode in ("remediation", "change_review")}

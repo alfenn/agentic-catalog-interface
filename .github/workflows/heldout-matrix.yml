@@ -1,0 +1,213 @@
+# Held-out Harbor stages on free public ARM runners. Manual dispatch only; see experiments/ade_suite/gha/README.md.
+# Task packages, keys and results are public by decision. OPENROUTER_API_KEY is read only by the host launcher step.
+name: heldout-matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_list:
+        description: Task list JSON in the repo
+        default: experiments/ade_suite/taskbank/heldout_smoke1.json
+      package:
+        description: Task package inside the bundle
+        default: taskbank-5
+        type: choice
+        options: [taskbank-5, taskbank-5-optional-sql-facts]
+      arms:
+        description: Comma list of conditions
+        default: steward-eager-luna,steward-toolsonly-luna,steward-selective-luna,codex-luna,steward-selective-sol,codex-sol,ci-rules,gx-only
+      shards:
+        description: Number of shards (jobs); each shard gets cap/shards of the ledger headroom
+        default: "20"
+      concurrency:
+        description: Concurrent trials per runner
+        default: "2"
+      replicates:
+        description: Replicates per task and arm
+        default: "1"
+      key_spend_usd:
+        description: Provider-reported cumulative spend of the key before this run
+        default: "0"
+      cap_usd:
+        description: Matrix ceiling in USD (must equal the final config cap)
+        default: "150"
+      budget_projection:
+        description: Repo path to the approved matrix_budget projection JSON (required for model arms)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heldout-matrix
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      digest: ${{ steps.plan.outputs.digest }}
+      has_model: ${{ steps.plan.outputs.has_model }}
+      shard_cap: ${{ steps.plan.outputs.shard_cap }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/heldout-setup
+        with:
+          github-token: ${{ github.token }}
+      - name: Plan slots and shards
+        id: plan
+        env:
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          ARMS: ${{ inputs.arms }}
+          SHARDS: ${{ inputs.shards }}
+          REPLICATES: ${{ inputs.replicates }}
+          KEY_SPEND: ${{ inputs.key_spend_usd }}
+          CAP: ${{ inputs.cap_usd }}
+          PROJECTION: ${{ inputs.budget_projection }}
+        run: |
+          set -euo pipefail
+          data=/opt/heldout/$PACKAGE/harbor
+          uv run --locked --group harbor --group gx python experiments/ade_suite/gha/matrix.py plan \
+            --dataset "$data/airbnb" --dataset "$data/helixops_saas" --task-list "$TASK_LIST" \
+            --arms "$ARMS" --shards "$SHARDS" --replicates "$REPLICATES" --out plan.json | tee plan.out
+          has_model=false
+          for arm in ${ARMS//,/ }; do
+            case "$arm" in steward-*|codex-*) has_model=true ;; esac
+          done
+          shard_cap=0
+          if [ "$has_model" = true ]; then
+            [ -f "$PROJECTION" ] || { echo "::error::model arms need budget_projection (a repo path)"; exit 1; }
+            jq -e --argjson spend "$KEY_SPEND" --argjson cap "$CAP" \
+              '.allowed == true and .cap_usd == $cap and .prior_key_spend_usd == $spend' "$PROJECTION" >/dev/null \
+              || { echo "::error::projection is denied or disagrees with key_spend_usd/cap_usd"; exit 1; }
+            shard_cap=$(python3 -c "print(max(0, $CAP - $KEY_SPEND) / $SHARDS)")
+          fi
+          {
+            echo "digest=$(grep ^digest= plan.out | cut -d= -f2)"
+            echo "matrix=$(grep ^matrix= plan.out | cut -d= -f2-)"
+            echo "has_model=$has_model"
+            echo "shard_cap=$shard_cap"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Plan"
+            echo "digest \`$(grep ^digest= plan.out | cut -d= -f2)\`, $(grep ^slots= plan.out | cut -d= -f2) slots, $SHARDS shards, per-shard ledger cap \$$shard_cap"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: plan.json
+
+  run:
+    needs: plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/heldout-setup
+        with:
+          images: "true"
+          github-token: ${{ github.token }}
+      - name: Check the shard's plan matches the planned digest
+        env:
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          ARMS: ${{ inputs.arms }}
+          SHARDS: ${{ inputs.shards }}
+          REPLICATES: ${{ inputs.replicates }}
+          DIGEST: ${{ needs.plan.outputs.digest }}
+        run: |
+          data=/opt/heldout/$PACKAGE/harbor
+          uv run --locked --group harbor --group gx python experiments/ade_suite/gha/matrix.py plan \
+            --dataset "$data/airbnb" --dataset "$data/helixops_saas" --task-list "$TASK_LIST" \
+            --arms "$ARMS" --shards "$SHARDS" --replicates "$REPLICATES" --out "$RUNNER_TEMP/plan.json" | grep "^digest=$DIGEST\$"
+      - name: Launch (model-free arms)
+        if: needs.plan.outputs.has_model != 'true'
+        id: free
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
+          WORK: ${{ matrix.work }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          REPLICATES: ${{ inputs.replicates }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          OUT: ${{ runner.temp }}/shard
+        run: experiments/ade_suite/gha/run_shard.sh
+      - name: Launch (with model arms; the key lives only in this host process)
+        if: needs.plan.outputs.has_model == 'true'
+        id: model
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
+          WORK: ${{ matrix.work }}
+          TASK_LIST: ${{ inputs.task_list }}
+          PACKAGE: ${{ inputs.package }}
+          REPLICATES: ${{ inputs.replicates }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          BUDGET_PROJECTION: ${{ inputs.budget_projection }}
+          OUT: ${{ runner.temp }}/shard
+        run: |
+          echo "::add-mask::$OPENROUTER_API_KEY"
+          experiments/ade_suite/gha/run_shard.sh
+      - name: Secret scan before upload
+        if: always()
+        env:
+          SCAN_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          experiments/ade_suite/gha/scan_secrets.sh "$RUNNER_TEMP/shard" || { rm -rf "$RUNNER_TEMP/shard"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard
+          if-no-files-found: error
+          include-hidden-files: true
+
+  merge:
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/heldout-setup
+        with:
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{shard-*,plan}"
+          path: ${{ runner.temp }}/in
+      - name: Merge, replay offline, account
+        env:
+          PACKAGE: ${{ inputs.package }}
+          CAP: ${{ inputs.cap_usd }}
+          KEY_SPEND: ${{ inputs.key_spend_usd }}
+        run: |
+          set +e
+          uv run --locked --group harbor --group gx python experiments/ade_suite/gha/matrix.py merge \
+            --shards-dir "$RUNNER_TEMP/in" --plan "$RUNNER_TEMP/in/plan/plan.json" --out "$RUNNER_TEMP/combined/summary" \
+            --cap-usd "$CAP" --key-spend-usd "$KEY_SPEND" | tee "$RUNNER_TEMP/merge.md"
+          code=${PIPESTATUS[0]}
+          cat "$RUNNER_TEMP/merge.md" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/combined"
+          mv "$RUNNER_TEMP/in" "$RUNNER_TEMP/combined/shards"
+          exit "$code"
+      - name: Secret scan before upload
+        if: always()
+        env:
+          SCAN_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: experiments/ade_suite/gha/scan_secrets.sh "$RUNNER_TEMP/combined" || { rm -rf "$RUNNER_TEMP/combined"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: heldout-combined
+          path: ${{ runner.temp }}/combined
+          if-no-files-found: error
+          include-hidden-files: true
