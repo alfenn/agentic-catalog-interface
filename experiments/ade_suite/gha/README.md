@@ -28,7 +28,7 @@ Full matrix (needs the repo secret `OPENROUTER_API_KEY` and an approved `matrix_
 
 ```sh
 gh workflow run heldout-matrix.yml --ref <branch> \
-  -f task_list=experiments/ade_suite/taskbank/heldout_first10.json \
+  -f task_list=experiments/ade_suite/taskbank/heldout_smoke1.json \
   -f arms=steward-eager-luna,steward-toolsonly-luna,steward-selective-luna,codex-luna,steward-selective-sol,codex-sol,ci-rules,gx-only \
   -f shards=20 -f concurrency=2 -f replicates=1 \
   -f key_spend_usd=<provider-reported cumulative use> -f cap_usd=150 \
