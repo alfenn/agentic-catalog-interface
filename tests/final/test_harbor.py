@@ -444,6 +444,22 @@ def test_codex_write_attempts_from_events():
     assert codex.write_attempts(events[1:2], "change_review")[0]["decision"] == "deny"
 
 
+def test_codex_sandbox_namespace_failure_is_detected_and_classified_as_infra():
+    error = "bwrap: No permissions to create a new namespace, likely because the kernel does not allow non-privileged user namespaces."
+    broken = {"type": "item.completed", "item": {"type": "command_execution", "command": "ls", "exit_code": 1,
+                                                  "aggregated_output": error}}
+    fine = {"type": "item.completed", "item": {"type": "command_execution", "command": "ls", "exit_code": 0,
+                                                "aggregated_output": "project\n"}}
+    cat = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat note.txt", "exit_code": 0,
+                                               "aggregated_output": "mentions bwrap in prose"}}
+    assert codex.sandbox_failures([fine, cat]) == 0
+    assert codex.sandbox_failures([fine, broken, broken]) == 2
+    assert issubclass(codex.CodexSandboxUnavailable, RuntimeError)
+    from catalog_steward.harbor import agents
+
+    assert agents.HarnessAgent.classify(codex.CodexSandboxUnavailable("x")) == "infra_error"
+
+
 def test_egress_allowlist_matching():
     assert egress_proxy.allowed("chatgpt.com", ["chatgpt.com"])
     assert not egress_proxy.allowed("evil.chatgpt.com.example", ["chatgpt.com"])

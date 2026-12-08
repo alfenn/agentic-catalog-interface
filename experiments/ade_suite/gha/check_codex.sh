@@ -15,4 +15,13 @@ if [ $# -ge 1 ]; then
     printf '%s\n' "$out" | grep -qF "$want" || { echo "Codex not usable inside $1: $out" >&2; exit 1; }
   done
   echo "codex $version verified inside $1"
+  # Same container security as a trial (no extra privileges), same user, a command run through Codex's own bwrap sandbox.
+  box=$(docker run --rm --user agent --entrypoint sh -v "$pkg:/opt/codex:ro" "$1" -c \
+    'cd /workspace && export HOME=/home/agent CODEX_HOME=/home/agent/.codex-check && mkdir -p "$CODEX_HOME" &&
+     /opt/codex/bin/codex sandbox -- /bin/bash -c "echo SANDBOX_OK" 2>&1' || true)
+  if printf '%s\n' "$box" | grep -q 'bwrap: ' || ! printf '%s\n' "$box" | grep -qx SANDBOX_OK; then
+    echo "Codex sandbox (bwrap) cannot run commands inside $1: $box" >&2
+    exit 1
+  fi
+  echo "Codex bwrap sandbox runs commands inside $1"
 fi

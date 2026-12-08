@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -201,6 +202,21 @@ def parse_events(text: str) -> tuple[list[dict[str, Any]], int]:
         except json.JSONDecodeError:
             malformed += 1
     return events, malformed
+
+
+SANDBOX_ERROR = re.compile(r"bwrap: (No permissions to create a new namespace|Creating new namespace failed|setting up uid map)")
+
+
+class CodexSandboxUnavailable(RuntimeError):
+    """The Codex bwrap sandbox could not start, so no command ran: an infrastructure failure, never a score."""
+
+
+def sandbox_failures(events: list[dict[str, Any]]) -> int:
+    return sum(
+        1 for event in events
+        if event.get("type") == "item.completed" and (event.get("item") or {}).get("type") == "command_execution"
+        and SANDBOX_ERROR.search(str((event["item"]).get("aggregated_output") or ""))
+    )
 
 
 def token_usage(events: list[dict[str, Any]]) -> dict[str, int]:
