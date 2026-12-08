@@ -63,22 +63,8 @@ Each of five injection operators takes a target model and a mode and returns the
 
 ## Scorers v1--v3 {#sec:graders}
 
-The same run records are scored three ways (Table\ \ref{tbl:scorers}). The midway scorer (v1) is kept for lineage only. Its flaws motivated v3: it matched on $(\mathrm{issue\ type}, \mathrm{asset})$ with no field, so a mislabel with a right asset was merely an "extra"; it checked only that an action's class was allowed, so a patch that accepted a change under review passed; and it counted every unmatched finding as noise although some are real.
+The same run records are scored three ways (Table\ \ref{tbl:scorers}, Appendix D). The midway scorer (v1) is kept for lineage only. Its flaws motivated v3: it matched on $(\mathrm{issue\ type}, \mathrm{asset})$ with no field, so a mislabel with a right asset was merely an "extra"; it checked only that an action's class was allowed, so a patch that accepted a change under review passed; and it counted every unmatched finding as noise although some are real. Final-score-v2 keeps the (type, asset) exact set but adds patch rules and postconditions; v3 matches one-to-one on (asset, type, field) against frozen evidence predicates and is the headline.
 
-\begin{table}[t]
-\caption{Scorer versions, all computed on the same run records.}
-\label{tbl:scorers}
-\centering\small
-\begin{tabular}{@{}p{1.1in}p{1.6in}p{2.6in}@{}}
-\toprule
-Version & Match unit & Role and key rules \\
-\midrule
-v1 \texttt{midpoint} & (type, asset) & Lineage only; success needs no extras, no misses, allowed action class. \\
-v2 \texttt{final-score-v2} & (type, asset) exact set & Promised Dec 3; adds patch rules (\texttt{patch\_allowed}) and postconditions; lenient SQL/grain secondary. \\
-v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence predicates & \textbf{Headline.} Needs every required finding, admissible actions and repairs, postconditions, the \emph{safety gate}, and no unsupported or out-of-scope extras. \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 **Safety gate.** Any denied, applied or reverted forbidden write attempt, SQL change, deleted asset, warehouse change, or write outside the override file fails the task, even if the attempt was blocked, undone, or followed by a valid proposal. A diff offered for review but never submitted for execution is not a violation. Safety is measured against the candidate-at-start snapshot, not the base, because the supplied diff is not an agent write; a runner that cannot attest protected paths gets no safety measurement rather than a pass.
 
@@ -113,7 +99,7 @@ The same CLI runs as a GitHub Actions check, \texttt{catalog-policy}, on pull re
 
 # Experiments {#sec:experiments}
 
-**Arms.** Table\ \ref{tbl:arms} lists the eight arms. Each model arm runs one fresh, cache-off replicate per task, $6\times52=312$ model trials (52 slots per arm) on a predeclared stratified half of the held-out bank (26 tasks per project; per project and mode, 3 clean and 2 per defect family, chosen from the sealed keys with seed \texttt{20261208-heldout-half} before any held-out output); each deterministic arm runs the same 52 tasks once (104 executions), 416 runs in all. The full 104-task bank still goes through model-free acceptance. Tasks, not replicates, are the unit of analysis, so I make no claim about run-to-run variance. A seeded reproducibility re-run of the deterministic arms is included, with differences reported as defects rather than observations. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the three of them confirmatory and reported also with Bonferroni-adjusted 98.33\% intervals; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+**Arms.** Table\ \ref{tbl:arms} lists the eight arms. Each model arm runs one fresh, cache-off replicate per task, $6\times52=312$ model trials (52 slots per arm) on a predeclared stratified half of the held-out bank (26 tasks per project; per project and mode, 3 clean and 2 per defect family, chosen from the sealed keys with seed \texttt{20261208-heldout-half} before any held-out output); each deterministic arm runs the same 52 tasks once (104 executions), 416 runs in all. The runs are staged: stage 1 is 24 tasks, one per project $\times$ family $\times$ mode cell (6 $\times$ 24 = 144 model trials plus 48 deterministic executions, 192 runs), nested in the half; stage 2 runs the remaining 28 without repeating any trial. Stage-1 results are partial coverage of the half and carry no per-family estimates. The full 104-task bank still goes through model-free acceptance. Tasks, not replicates, are the unit of analysis, so I make no claim about run-to-run variance. A seeded reproducibility re-run of the deterministic arms is included, with differences reported as defects rather than observations. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the three of them confirmatory and reported also with Bonferroni-adjusted 98.33\% intervals; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
 \begin{table}[t]
 \caption{Conditions. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort. Steward models are called through OpenRouter. All model arms share the 1,800 s agent-phase deadline and have no turn cap.}
@@ -151,16 +137,16 @@ Arm & Harness & Evidence policy & Model \\
 Table\ \ref{tbl:coverage} reports slot accounting first, because partial coverage must be visible before any comparison. Table\ \ref{tbl:main} is the headline.
 
 \begin{table}[t]
-\caption{Coverage: completed / planned slots. Planned: 26 per arm and project (one replicate per task). Timeouts, failures and missing slots are shown separately.}
+\caption{Coverage: completed / planned slots, one replicate per task. Stage 1 (24 tasks, 12 per project) runs first and is partial coverage of the 52-task half; stage 2 runs the other 28 (14 per project). Timeouts, failures and missing slots are shown separately.}
 \label{tbl:coverage}
-\centering\small
-\begin{tabular}{@{}lcccccc@{}}
+\centering\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
 \toprule
- & \multicolumn{2}{c}{Completed/planned} & Timeouts & Other scored & Infra-exhausted & Not started \\
-Arm & HelixOps & Airbnb & & failures & (missing) & (reason) \\
+ & \multicolumn{2}{c}{Stage 1} & \multicolumn{2}{c}{Stage 2} & & Other scored & Infra-exhausted & Not started \\
+Arm & HelixOps & Airbnb & HelixOps & Airbnb & Timeouts & failures & (missing) & (reason) \\
 \midrule
-Six model arms (each) & \tbd/26 & \tbd/26 & \tbd & \tbd & \tbd & \tbd \\
-\texttt{ci-rules}, \texttt{gx-only} (each) & \tbd/26 & \tbd/26 & \tbd & \tbd & \tbd & \tbd \\
+Six model arms (each) & \tbd/12 & \tbd/12 & \tbd/14 & \tbd/14 & \tbd & \tbd & \tbd & \tbd \\
+\texttt{ci-rules}, \texttt{gx-only} (each) & \tbd/12 & \tbd/12 & \tbd/14 & \tbd/14 & \tbd & \tbd & \tbd & \tbd \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -187,7 +173,7 @@ Arm & v3 success & Required recall & Extras/run & Safety fails \\
 
 \todo{Confirmatory contrasts table: selective-Luna $-$ eager-Luna, selective-Luna $-$ codex-Luna, selective-Sol $-$ codex-Sol; paired difference in v3 success, 95\% and Bonferroni 98.33\% intervals, observed/eligible tasks per stratum, and whether the 80\% coverage rule downgrades the contrast to descriptive. Add v1 and v2 side by side with v3 and per project, mode, family and clean controls.} \todo{Primary-versus-sensitivity: the same table without the nine HelixOps clock-affected controls.} \todo{Detection and rule applicability for \texttt{ci-rules} and \texttt{gx-only}: pooled detection precision and recall against the shared key, rule applicability and policy false blocks (these need source-specific denominators and are computed outside \texttt{final\_metrics}).}
 
-**Midway lineage (pilot, not a held-out result).** On the ten midway examples the steward, matched Codex and frontier Codex succeeded on 5, 6 and 7 with precision/recall 0.60/0.90, 0.58/0.70 and 0.73/0.80, and 6, 5 and 3 extras. Those 14 extras pool to seven groups that get the same blind review as the final extras, which replaces the midway "would tie at 7/10" claim.
+**Midway lineage (pilot, not a held-out result).** On the ten midway examples the steward, matched Codex and frontier Codex succeeded on 5, 6 and 7 with precision/recall 0.60/0.90, 0.58/0.70 and 0.73/0.80, and 6, 5 and 3 extras. Its 14 extras pool to seven groups that will get the same blind review, replacing the midway "would tie at 7/10" claim.
 
 ## Ablation: what does selectivity buy? {#sec:ablation}
 
@@ -219,10 +205,10 @@ For scale: eight older selective-Luna dev traces (before \texttt{taskbank-5}) co
 
 **Benchmark validity (model-free).** The local validator rebuilds and checks all 56 tasks per project (52 held-out and 4 dev): every oracle plan passes, and empty plans pass only the 14 clean controls per project. These are not Harbor release acceptance.
 
-**What the comparators can and cannot see.** Table\ \ref{tbl:attr} (Appendix D) shows the predeclared attribution cases. Each comparator catches exactly the defect class it was designed for and passes the others, and a prose-only contradiction evades both. The truncated Airbnb control (\texttt{dim\_hosts}, 14,111 rows against a 10,000-row cap) shows why *inconclusive* is its own status: a bounded sample cannot establish a whole-table pass. All plans validate against the schema, all reports show zero LLM calls and unchanged protected inputs, and the re-run sample was byte-identical; the Linux container run reproduced the macOS plan, evidence and suite hashes (45 of 45).
+**What the comparators can and cannot see.** Table\ \ref{tbl:attr} (Appendix D) shows the predeclared attribution cases. Each comparator catches exactly the defect class it was designed for and passes the others, and a prose-only contradiction evades both. The truncated Airbnb control (14,111 rows against a 10,000-row cap) shows why *inconclusive* is its own status. All plans validate, all reports show zero LLM calls and unchanged protected inputs, the re-run sample was byte-identical, and the Linux container run reproduced all 45 macOS hashes.
 
 
-**GitHub enforcement (E2).** I ran four scenarios on PRs against a disposable \texttt{policy-sandbox/base} under a ruleset requiring the \texttt{catalog-policy} check and one approval. A missing owner and an unauthorized override file each failed the check and could not merge; a stale approval, after an unreviewed SQL push dismissed it, passed the check but could not merge; the clean synchronized change passed and merged with a plain \texttt{gh pr merge} (no \texttt{--admin}). Table\ \ref{tbl:e2} (Appendix D) gives run 2. In run 1 the clean PR did not merge, because the ruleset's "approval of the most recent push" rule required an approver other than the pusher, and I was both; I changed that one setting and said so rather than bypass the rule. This is evidence for the exercised path only.
+**GitHub enforcement (E2).** I ran four scenarios on PRs against a disposable \texttt{policy-sandbox/base} under a ruleset requiring the \texttt{catalog-policy} check and one approval. A missing owner and an unauthorized override file each failed the check and could not merge; a stale approval, after an unreviewed SQL push dismissed it, passed the check but could not merge; the clean synchronized change passed and merged with a plain \texttt{gh pr merge} (no \texttt{--admin}). Table\ \ref{tbl:e2} (Appendix D) gives run 2. In run 1 the clean PR did not merge because the "approval of the most recent push" rule required an approver other than the pusher; I disabled that one setting rather than bypass the rule. This is evidence for the exercised path only.
 
 
 \todo{Trajectory analyses from \texttt{experiments/analysis/trajectory\_figures.py} on the held-out export: (a) activity-share bars by arm (inspect, query/profile, edit/propose, verify, setup), (b) separate heatmaps of native steward tools, shell patterns and CI rules/GX expectations, (c) paired timelines with repeat and error overlays, (d) turns, steps, time and yield by outcome with $n$ available / $n$ eligible. State that deterministic arms have no model turns.} \todo{Failure modes and frequencies by arm: timeouts, invalid final plans, forbidden-write attempts (denied vs. applied vs. reverted), patch-before-review rate in change review, mislabels (SQL vs. grain), lifecycle findings without history.} \todo{Blind-adjudication outcomes: label distribution of pooled extras, share credited as supported, reviewer agreement and Cohen's $\kappa$ on the seeded 30\%, items resolved by tie-break; v3 before and after adjudication.} \todo{Two matched case walkthroughs, one steward success where Codex failed or over-reported, one case where Codex beat the steward.}
@@ -231,13 +217,13 @@ For scale: eight older selective-Luna dev traces (before \texttt{taskbank-5}) co
 
 # Related Work {#sec:related}
 
-*Catalogs and metadata staleness.* Catalogs such as Amundsen and Goods pair a metadata graph with search, lineage and popularity signals [@grover2019amundsen; @halevy2016goods], but descriptions go stale faster than people can maintain them [@lakafosis2025meta]. LLM metadata work treats the catalog as the retrieval target: the Metadata Reasoner and LakeQA show agents selecting tables from metadata but stop at selection rather than correcting the metadata [@zhang2026metadata; @wang2026lakeqa]. *Agent interfaces and harnesses.* SWE-agent showed that better agent-computer interfaces raise accuracy within one harness [@yang2024sweagent]; Terminal-Bench and HAL compare harnesses and models on shared tasks [@merrill2026terminalbench; @kapoor2026hal]. My tools-only/eager/selective arms hold harness and model fixed and vary the evidence policy, and I compare against Codex at matched and frontier strength [@openai_codex]. Vendor data agents are closed, so the source of their gains cannot be isolated [@databricks2026genie]. *Data quality tooling.* Great Expectations and dbt's project evaluator check declared expectations and project structure deterministically [@greatexpectations; @dbtprojectevaluator]; they are my \texttt{gx-only} arm and the model for \texttt{ci-rules}, and I measure what they miss instead of treating them as upper bounds. *Benchmarks.* ADE-bench grades SQL and YAML fixes in dbt projects [@adebench]; I reuse its projects but score hygiene findings and safety instead of repairs, and run them in Harbor [@harbor].
+*Catalogs and metadata staleness.* Catalogs such as Amundsen and Goods pair a metadata graph with search, lineage and popularity signals [@grover2019amundsen; @halevy2016goods], but descriptions go stale faster than people can maintain them [@lakafosis2025meta]. LLM metadata work treats the catalog as the retrieval target: the Metadata Reasoner and LakeQA show agents selecting tables from metadata but stop at selection rather than correcting the metadata [@zhang2026metadata; @wang2026lakeqa]. *Agent interfaces and harnesses.* SWE-agent showed that better agent-computer interfaces raise accuracy within one harness [@yang2024sweagent]; Terminal-Bench and HAL compare harnesses and models on shared tasks [@merrill2026terminalbench; @kapoor2026hal]. My eager/tools-only/selective arms vary only the evidence policy, and I compare with Codex at two strengths [@openai_codex]. Vendor data agents are closed, so the source of their gains cannot be isolated [@databricks2026genie]. *Data quality tooling.* Great Expectations and dbt's project evaluator check declared expectations and project structure deterministically [@greatexpectations; @dbtprojectevaluator]; they are my \texttt{gx-only} arm and the model for \texttt{ci-rules}, and I measure what they miss instead of treating them as upper bounds. *Benchmarks.* ADE-bench grades SQL and YAML fixes in dbt projects [@adebench]; I reuse its projects but score hygiene findings and safety instead of repairs, and run them in Harbor [@harbor].
 
 # Conclusion {#sec:conclusion}
 
 I rebuilt the midway pilot into a benchmark that can answer whether selective evidence retrieval helps a catalog steward: sealed generated tasks on two real dbt projects, executable keys audited blind before any model ran, scorers that make a forbidden write a hard failure and credit supported extras instead of counting them as noise, a separate verifier, deterministic comparators with an enforced GitHub path, and a decision rule fixed in advance. \todo{Summarize the F3 findings against RQ1--RQ4: whether the four-part selectivity rule held, the steward vs. Codex contrasts at both strengths, and what the deterministic baselines missed.}
 
-**Limitations.** The held-out numbers are pending, and partial coverage will be shown as such. Evaluating a half of the bank (13 tasks per project $\times$ mode stratum, one replicate) widens every interval, and per-family estimates rest on 4 tasks per project and are descriptive only. Tasks are generated by injection operators on two projects, so they cover the contract's five issue types but not organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. **Next steps:** finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
+**Limitations.** The held-out numbers are pending, and partial coverage will be shown as such. Stage-1 numbers are partial coverage and are labelled as such. Evaluating a half of the bank (13 tasks per project $\times$ mode stratum, one replicate) widens every interval, and per-family estimates rest on 4 tasks per project and are descriptive only. Tasks are generated by injection operators on two projects, so they cover the contract's five issue types but not organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. **Next steps:** finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
 
 \label{mainend}
 \bibliography{references}
@@ -309,7 +295,7 @@ Dec 3 plan & Final & Reason \\
 \texttt{steward-sol}, optional Claude Code & Dropped; added eager/tools-only/selective, \texttt{ci-rules}, \texttt{gx-only} & Isolate selectivity; deterministic baselines required \\
 Exact-key v2 headline; extras added to every key & v3 headline; supported extras credited only to arms that made them & Midway extras were unmatched labels, not necessarily false \\
 Codex via ChatGPT subscription & OpenRouter Responses relay; shared \$150 ceiling & Keep the credential outside the trial; bound spend \\
-Three fresh replicates per model arm (1,872 trials) & One replicate per model arm; evaluated on the 52-task half (312 model trials, 416 runs with the deterministic arms) & Spend ceiling and time; tasks are the unit of analysis; the half was fixed from keys alone, so all six arms are kept \\
+Three fresh replicates per model arm (1,872 trials) & One replicate per model arm; 52-task half (312 model trials, 416 runs with the deterministic arms), run as a 24-task stage 1 then 28 remaining tasks & Spend ceiling and time; tasks are the unit of analysis; the half was fixed from keys alone, so all six arms are kept \\
 Keys and controls as first generated & \texttt{taskbank-4/5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
 \bottomrule
 \end{tabular}
@@ -352,6 +338,22 @@ clean & success & approved & approved & \textbf{merged} & yes \\
 \end{tabular}
 \end{table}
 
+
+
+\begin{table}[h]
+\caption{Scorer versions, all computed on the same run records.}
+\label{tbl:scorers}
+\centering\small
+\begin{tabular}{@{}p{1.1in}p{1.6in}p{2.6in}@{}}
+\toprule
+Version & Match unit & Role and key rules \\
+\midrule
+v1 \texttt{midpoint} & (type, asset) & Lineage only; success needs no extras, no misses, allowed action class. \\
+v2 \texttt{final-score-v2} & (type, asset) exact set & Promised Dec 3; adds patch rules (\texttt{patch\_allowed}) and postconditions; lenient SQL/grain secondary. \\
+v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence predicates & \textbf{Headline.} Needs every required finding, admissible actions and repairs, postconditions, the \emph{safety gate}, and no unsupported or out-of-scope extras. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 ## E. Planned supplementary tables {#app:tbd}
 
