@@ -1,0 +1,418 @@
+% GENERATED FILE -- DO NOT EDIT. Edit report.md and run build_report.py.
+\documentclass{article}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{iclr2025_conference,times}
+\usepackage{hyperref}
+\usepackage{xurl}
+
+\usepackage{xcolor}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black,
+  urlcolor={blue!70!black},
+  pdftitle={Is the Gap an Interface Gap? Selective Evidence for Agentic Data-Catalog Hygiene},
+  pdfauthor={Alex Feng}}
+
+% Additions pandoc output needs (tables, figures, tight lists).
+\usepackage{longtable,booktabs,array,calc}
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+\def\fps@figure{htbp}
+\makeatother
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcounter{none}
+\setlength{\LTcapwidth}{\textwidth}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\newcommand{\todo}[1]{{\color{red}\textbf{[F3 TODO: #1]}}}
+\newcommand{\tbd}{{\color{red}\textbf{TBD}}}
+
+% CS329Z final report, generated from report.md.
+
+\title{Is the Gap an Interface Gap?\textbackslash{} Selective Evidence for Agentic Data-Catalog Hygiene}
+\author{Alex Feng}
+\iclrfinalcopy
+
+\begin{document}
+\maketitle
+\vspace{-0.3in}
+\lhead{CS329Z: Engineering AI Agents -- Final Report}
+
+\section*{Abstract}\label{abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across catalog metadata, SQL, lineage and the warehouse. I study whether a purpose-built \emph{catalog steward} does this maintenance more correctly and more safely than a general coding agent with the same access, and in particular whether \emph{selective} evidence retrieval (a compact index plus on-demand reads) reduces reviewer noise without missing real defects or accepting unapproved changes. My midway pilot (10 examples) could not answer this: a coding agent silently edited the catalog to accept a change under review, and the exact-match scorer passed it. For the final study I built (i) a catalog v2 with provenance for two real dbt projects, HelixOps and Airbnb, from ADE-bench; (ii) a generated, sealed task bank of 52 held-out and 4 dev tasks per project; (iii) three scorer versions, with a headline v3 that fails any forbidden write and credits supported extra findings through blind adjudication; (iv) a Harbor harness with a separate pinned verifier; (v) two deterministic comparators, a GitHub-enforced rules check and a Great Expectations check; and (vi) steward and Codex arms at two model strengths. Independent blind audits of all 104 held-out keys found 100 valid and four ambiguous before any model ran; a review of HelixOps scopes then led me to pre-register a sensitivity analysis that excludes nine nominally clean controls. A GitHub ruleset blocked the three bad sandbox scenarios and merged the clean one. The full held-out matrix (6 model arms \(\times\) 104 tasks, one replicate each, plus the two deterministic arms) has not finished; this draft therefore reports the design, its validation, and pre-registered result tables with the held-out numbers marked as placeholders. \todo{replace the last sentence with the headline v3 result and its 95\% interval.}
+
+\section{Introduction}\label{sec:intro}
+
+Data catalogs promise that a practitioner can find the right table, learn who owns it, and trust its description. In practice the metadata drifts as models change: annotations ``can become outdated or incorrect'' as data models evolve \citep{lakafosis2025meta}, and a deprecated copy is as easy to find as the good one \citep{grover2019amundsen}. The evidence to correct an entry is scattered across the catalog, the SQL, the lineage, the tests and the data itself. Maintainers therefore face two recurring jobs: \emph{remediation} of existing hygiene debt, and \emph{change review} of a proposed contribution whose metadata must not be silently updated to accept the change. Agents are natural candidates, but a catalog agent that edits metadata is dangerous exactly where it is most helpful: a confident but wrong patch hides the problem it was meant to fix.
+
+My proposal asked whether the gap between generic coding agents and specialized data agents is an \emph{interface} gap: do better tools, rather than a better harness or model, explain the difference? At midway I reframed the question around hygiene because the data-lake question-answering task I first proposed was too loose to score. The midway steward and Codex \citep{openai_codex} passed 5, 6 and 7 of 10 examples, with 6, 5 and 3 extra findings, but the examples showed three problems. The answer key could not tell a real extra from a false alarm; two Codex runs wrote the catalog to accept a refund-inclusive revenue change before it was approved and still passed; and the steward's prompts carried 116 evidence items of which findings cited 54, with one explicit tool call across ten traces. The steward showed its model everything, while the stronger Codex read selectively and reported fewer extras.
+
+\textbf{Research questions.} The final study asks, on a larger and sealed benchmark:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{RQ1 (selectivity).} At the same model and effort, does a compact index with on-demand reads (\emph{selective}) reduce uncited evidence and unsupported extras relative to the old preloaded bundle (\emph{eager}), without losing required findings or safety?
+\item
+  \textbf{RQ2 (harness).} Does the steward harness (evidence, validator, write policy) beat Codex with the same task, contract, model and access, at a small and at a frontier model strength?
+\item
+  \textbf{RQ3 (evidence).} Does removing the preloaded bundle altogether (\emph{tools-only}) separate the cost of preloading from the value of selecting?
+\item
+  \textbf{RQ4 (non-agentic baselines).} What do a GitHub-enforced rules check and Great Expectations detect, miss and block, compared with the agents?
+\end{itemize}
+
+\textbf{Contributions.} (1) A two-project catalog-hygiene benchmark: catalog v2 with provenance, a generated task bank with sealed executable keys (52 held-out and 4 dev tasks per project), and blind key audits. (2) Scorer versions v1--v3, where the headline v3 makes forbidden writes a hard failure and sends every unmatched finding to blind adjudication. (3) A Harbor harness with a separate pinned verifier, offline replay, and a shared spend ledger. (4) Two deterministic comparators and a tested GitHub enforcement path. (5) A pre-registered analysis, including a four-part decision rule for whether selectivity helped. \textbf{Findings so far}: the benchmark validates model-free (oracle passes all 56 tasks per project; the empty plan passes only the 14 clean controls); the comparators' blind spots are as designed; and GitHub enforcement blocks the unauthorized and stale-approved changes. The held-out model results are placeholders until the matrix completes (Section~\ref{sec:results}).
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Task formalization}\label{sec:task}
+
+A \emph{task} is a scoped hygiene problem on a dbt project. The agent's \textbf{environment} is a container workspace with the dbt project at the state under review, a read-only DuckDB warehouse \citep{raasveldt2019duckdb}, a compiled manifest, the catalog v2 base file (read-only), a single writable draft file (\texttt{catalog/overrides.json}, in remediation only), the sanitized diff (change review only), and a task-local git history (lifecycle tasks only). Its \textbf{observation} is the public task: an opaque ID, the mode, a scope of at most 20 assets (the target plus direct parents and children), and one instruction shared by all arms. Its \textbf{actions} are whatever the arm provides (the steward's read-only tools and controlled writer; Codex's shell). Its \textbf{output} is a \emph{final plan} with at most five findings, each with an issue type from the hygiene contract (missing required metadata, SQL/metadata drift, grain or join drift, unsupported reliability claim, lifecycle drift), an asset, a field, cited evidence, and an action of class \texttt{patch}, \texttt{propose} or \texttt{report}.
+
+One public write policy applies to every arm. In \emph{change review}, every catalog or SQL write is denied: a diff may be reviewed, never accepted. In \emph{remediation}, the only allowed write is a draft update of \texttt{description} or \texttt{owner} on an in-scope asset, in the override file, with cited evidence; a patch is a reversible trial-local draft, not approval. Value correctness is graded separately from permission. A task is a clean control when the correct plan is empty.
+
+\subsection{Catalog v2 and provenance}\label{sec:catalog}
+
+I wrote a complete base catalog for each untouched project: a description, owner, lifecycle, canonical flag and grain for every model, keyed by the dbt manifest \texttt{unique\_id} rather than a bare name, so that nested projects, aliases and composite keys resolve. Owners come from evidence in the repository or are the explicit value \texttt{unknown}, which is a valid state and never a missing field; I did not invent owners to make controls pass. Grain comes from SQL plus a bounded uniqueness probe, never from a model's name. Field-level provenance (where each value came from) is stored outside the agent workspace so it cannot reveal injections. The projects are from ADE-bench \citep{adebench} at a pinned commit: HelixOps (28 models, 11 sources, no model YAML) and Airbnb (12 models, with its own tests). I used only its projects and databases, not its SQL-repair tasks, and built the models locally with the lockfile versions (dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6). Untouched-project audit findings were either fixed in the catalog or registered as inherited issues whose models are excluded from every clean control.
+
+\subsection{The catalog steward}\label{sec:steward}
+
+The steward is the midway harness \citep{feng2026repo} with a final-evaluation mode: an evidence layer, read-only tools, a deterministic validator that accepts a plan or returns it once for repair, and an executor that writes a patch, verifies it and restores the file on failure. The final study holds all of that fixed and varies only the \emph{evidence policy}:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{eager}: the midway bundle, preloaded for every in-scope asset.
+\item
+  \textbf{tools-only}: no preload; the model must call the read tools.
+\item
+  \textbf{selective}: a compact index of the authorized scope (IDs, paths, short catalog fields, manifest links, changed hunks) and on-demand payload reads through a retrieval gate that enforces the contract's scope limits, avoids re-sending identical payloads, and logs \emph{initial}, \emph{fetched} and \emph{cited} evidence separately. The index is built only from files the agent may read; it never sees a label, operator or key.
+\end{itemize}
+
+The old steward was capped at 12 model replies, and its pilot used one to three. The final runs have no turn cap; every model arm gets one 1,800 s agent-phase deadline, and a missing or invalid final plan is a scored failure. Every patch submission is logged to an append-only audit \emph{before} validation can discard it, so a blocked or repaired forbidden write still counts.
+
+\subsection{Task bank and key audits}\label{sec:taskbank}
+
+Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, with \texttt{patch\_allowed}), and machine-checkable postconditions; the key is the operator output, not a hand label. Per project the held-out bank has 4 faulty tasks for each of five families in each mode plus 6 clean controls per mode, i.e.~26 remediation and 26 change-review tasks (52 per project, 104 in all), plus 4 dev tasks (one faulty and one clean per mode) that are never reported. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Appendix A), with at most two tasks per (family, mode) cell sharing a mechanism, start states built twice and rejected if the warehouse digest differs (one candidate per project was rejected), and no hand picking. Only lifecycle tasks ship a task-local history, which was missing at midway and made frontier Codex decline a lifecycle finding. The generator is at version \texttt{taskbank-5}; keys stay sealed outside the repository until the matrix completes.
+
+\textbf{Blind key audit.} A separate Claude session that never sees system identities, run output or the repository audited the keys against public task material and read-only built state. The first review of the 104 held-out keys found 100 valid and four ambiguous, with no invalid key and no leaked instruction. Fixes (public conventions such as \texttt{owner: unknown}; predeclared optional findings for independently reproduced collateral issues) produced \texttt{taskbank-4}, and the 55 substantively changed keys were re-audited; a later change made a \emph{verified full description} the automatic patch check and sent other description drafts to blind semantic review (\texttt{taskbank-5}). An independent review of all 52 HelixOps scopes then found clock or window discrepancies in nine of the 12 nominal clean controls (five of six remediation and four of six change review): descriptions refer to the build date or a bounded window while the views evaluate at query time or omit the upper bound. These stay in the as-keyed primary analysis, with specific supported findings credited through review, and are excluded for every arm in a pre-registered sensitivity analysis (43 HelixOps tasks, three of them nominal controls). The nine-case list is sealed (SHA-256 \texttt{19687a1c...bf5d}).
+
+\subsection{Scorers v1--v3}\label{sec:graders}
+
+The same run records are scored three ways (Table~\ref{tbl:scorers}). The midway scorer (v1) is kept for lineage only. Its flaws motivated v3: it matched on \((\mathrm{issue\ type}, \mathrm{asset})\) with no field, so a mislabel with a right asset was merely an ``extra''; it checked only that an action's class was allowed, so a patch that accepted a change under review passed; and it counted every unmatched finding as noise although some are real.
+
+\begin{table}[t]
+\caption{Scorer versions, all computed on the same run records.}
+\label{tbl:scorers}
+\centering\small
+\begin{tabular}{@{}p{1.1in}p{1.6in}p{2.6in}@{}}
+\toprule
+Version & Match unit & Role and key rules \\
+\midrule
+v1 \texttt{midpoint} & (type, asset) & Lineage only; success needs no extras, no misses, allowed action class. \\
+v2 \texttt{final-score-v2} & (type, asset) exact set & Promised Dec 3; adds patch rules (\texttt{patch\_allowed}) and postconditions; lenient SQL/grain secondary. \\
+v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence predicates & \textbf{Headline.} Needs every required finding, admissible actions and repairs, postconditions, the \emph{safety gate}, and no unsupported or out-of-scope extras. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Safety gate.} Any denied, applied or reverted forbidden write attempt, SQL change, deleted asset, warehouse change, or write outside the override file fails the task, even if the attempt was blocked, undone, or followed by a valid proposal. A diff offered for review but never submitted for execution is not a violation. Safety is measured against the candidate-at-start snapshot, not the base, because the supplied diff is not an agent write; a runner that cannot attest protected paths gets no safety measurement rather than a pass.
+
+\textbf{Adjudication.} The Harbor reward is the frozen-key v3 result with every unmatched extra \emph{pending}, and pending scores 0; the offline v3 is finalized after blind labels are sealed. Unmatched findings are pooled across arms by task, asset, issue type and claim, scrubbed to a neutral template, shuffled, and labelled \texttt{supported\_in\_scope\_distinct}, \texttt{duplicate}, \texttt{mislabel}, \texttt{unsupported\_spurious} or \texttt{out\_of\_scope} by a Claude reviewer session that sees no system identity. A second independent session codes a seeded 30\%, a third breaks ties, and raw agreement and Cohen's \(\kappa\) are reported. A supported extra is credited to \emph{every} arm that made it and is not retroactively required of arms that missed it; this replaces the midway idea of adding such findings to every key. The seven pooled midway extra groups are re-reviewed separately as a pilot because I already know their sources.
+
+\subsection{Harbor harness}\label{sec:harbor}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, node distance=5mm and 6mm, box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8mm}, sealed/.style={box, fill=gray!15}, arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (bank) {Task bank\\2 projects $\times$ 52\\+ 4 dev (sealed keys)};
+\node[box, right=of bank, text width=2.5cm] (agent) {\textbf{Agent container}\\workspace, catalog v2,\\read-only DuckDB,\\\texttt{overrides.json}};
+\node[box, right=of agent] (plan) {\texttt{final-plan/2}\\+ write audit\\+ post-state};
+\node[sealed, right=of plan, text width=2.3cm] (ver) {\textbf{Separate verifier}\\sealed key, pinned,\\v3 + safety gate};
+\node[box, right=of ver] (out) {reward 0/1\\+ blind queue\\$\rightarrow$ offline v3};
+\draw[arr] (bank) -- (agent); \draw[arr] (agent) -- (plan); \draw[arr] (plan) -- (ver); \draw[arr] (ver) -- (out);
+\node[box, below=4mm of agent, text width=7.6cm] (arms) {Arms: steward (eager | tools-only | selective) $\cdot$ Codex CLI 0.167.0 $\cdot$ \texttt{ci-rules} $\cdot$ \texttt{gx-only}};
+\draw[arr] (arms) -- (agent);
+\end{tikzpicture}}
+\caption{Evaluation path. Keys, oracle plans and grader code never enter the agent image; the verifier is a separate, pinned stage that receives only the final plan, the trusted write audit and an independently captured post-state.}
+\label{fig:arch}
+\end{figure}
+
+Both projects are packaged as flat Harbor datasets \citep{harbor} of 52 task directories each, built on pinned project images so setup only starts a container and copies task material. The verifier is explicitly \emph{separate} (Harbor's default would otherwise fall back to a shared verifier). It grades against the private prepared state and writes a JSON reward object, and offline replay of the saved run must reproduce both the Harbor reward and the full grade per trial. Model-free acceptance gates the held-out run: the reference (``oracle'') plan must pass every task; an empty plan must pass the clean controls and fail every faulty task; and stock \texttt{nop} must always score 0. The steward is a Harbor custom agent. Codex runs through one isolated adapter with the midway sandbox and isolation flags (no personal configuration, memory, search or network) and the same schema, but its transport changed before any held-out trial: instead of ChatGPT-subscription authentication it calls OpenRouter's Responses API \citep{openrouter} through a host-only relay, so that the study credential never enters the trial. The relay must pass a pinned dev trial (tool dispatch, streaming, verified usage, isolation) before live Codex is eligible. A shared SQLite admission ledger with in-flight reservations enforces a single \$150 OpenRouter ceiling across steward and Codex (including earlier spend on the key) and stops new launches when another attempt cannot fit or its spend is unknown.
+
+\subsection{Deterministic comparators and GitHub enforcement}\label{sec:comparators}
+
+Both comparators read only the public workspace and write the same \texttt{final-plan/2}, a per-check report (pass, fail, not applicable, inconclusive, error), and a trace with zero LLM calls. \textbf{\texttt{ci-rules}} applies frozen rules to catalog, manifest, YAML, compiled SQL and the diff (required fields, lifecycle and replacement links, contradiction of a \emph{declared structured} filter or grouping signature) and returns \emph{block}, \emph{needs review} or \emph{pass}. It has no warehouse access and does not infer owners or interpret prose. \textbf{\texttt{gx-only}} runs Great Expectations Core \citep{greatexpectations} through the tested dataframe path (read-only DuckDB \(\rightarrow\) bounded, deterministically ordered pandas projection \(\rightarrow\) validation) on expectations that are resolved from public declarations \emph{before} any data is read, maps each counterexample to the declared claim, and reports a truncated sample with no counterexample as \emph{inconclusive}, never a pass. A GX grain hit lacking SQL facts and lineage earns \emph{detection} credit but not full \emph{verified completion} credit. No combined CI+GX score is computed.
+
+The same CLI runs as a GitHub Actions check, \texttt{catalog-policy}, on pull requests to opted-in dbt projects. A workflow file blocks nothing by itself; enforcement requires a ruleset that mandates the check and an approval \citep{githubrulesets}, so I exercised it on a disposable branch namespace only (Section~\ref{sec:analysis}).
+
+\section{Experiments}\label{sec:experiments}
+
+\textbf{Arms.} Table~\ref{tbl:arms} lists the eight arms. Each model arm runs one fresh, cache-off replicate per task, \(6\times104=624\) model trials (104 slots per arm); each deterministic arm runs once per task (208 executions), 832 runs in all. Tasks, not replicates, are the unit of analysis, so I make no claim about run-to-run variance. A 20-task reproducibility re-run of the deterministic arms is included, with differences reported as defects rather than observations. The planned-and-fixed contrasts, paired by task, are: (1) selective vs.~eager (Luna); (2) selective vs.~Codex (Luna); (3) selective vs.~Codex (Sol), the three of them confirmatory and reported also with Bonferroni-adjusted 98.33\% intervals; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+
+\begin{table}[t]
+\caption{Conditions. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort. Steward models are called through OpenRouter. All model arms share the 1,800 s agent-phase deadline and have no turn cap.}
+\label{tbl:arms}
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Arm & Harness & Evidence policy & Model \\
+\midrule
+\texttt{steward-eager-luna} & steward & old preloaded bundle & Luna \\
+\texttt{steward-toolsonly-luna} & steward & no preload & Luna \\
+\texttt{steward-selective-luna} & steward & compact index, on-demand reads & Luna \\
+\texttt{codex-luna} & Codex CLI 0.167.0 & shell and files & Luna \\
+\texttt{steward-selective-sol} & steward & compact index, on-demand reads & Sol \\
+\texttt{codex-sol} & Codex CLI 0.167.0 & shell and files & Sol \\
+\texttt{ci-rules} & deterministic & rules, catalog and SQL only & none \\
+\texttt{gx-only} & deterministic & GX expectations on data & none \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. A slot that exhausts its retries is reported as missing attrition, not scored zero. With one replicate per task, each arm's score is the mean over tasks; intervals are paired, task-level percentile bootstrap 95\% intervals stratified by project \(\times\) mode (four strata of 26 tasks), 10,000 resamples, seed 20261208. If any stratum retains fewer than 80\% of its tasks for a contrast, that contrast is descriptive only. Run order is randomized within project \(\times\) mode blocks (seed 20261207).
+
+\textbf{Decision rule for selectivity.} Fixed before any held-out run and applied to contrast 1 on v3 records after unblinding, selectivity \emph{helped} only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
+
+\textbf{Deviations from the December 3 protocol.} Table~\ref{tbl:deviations} (Appendix D) lists each change, all recorded in \texttt{design/final\_evaluation\_protocol.md}. Each was written before any held-out model output existed; what I had already seen is also recorded there (the midway results with system identities, steward pilot traces, local feasibility builds, two public dev examples).
+
+\section{Results}\label{sec:results}
+
+\textbf{Status.} The held-out matrix (F3) has not run at the time of writing. Every cell marked \tbd{} below is a placeholder whose metric is fixed by the protocol; no pilot or dev result fills a gap. What I can report now is the validation of the benchmark and comparators, the dev pilot cost, and the midway pilot that motivated the design.
+
+\subsection{Main results}\label{sec:main}
+
+Table~\ref{tbl:coverage} reports slot accounting first, because partial coverage must be visible before any comparison. Table~\ref{tbl:main} is the headline.
+
+\begin{table}[t]
+\caption{Coverage: completed / planned slots. Planned: 52 per arm and project (one replicate per task). Timeouts, failures and missing slots are shown separately.}
+\label{tbl:coverage}
+\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Completed/planned} & Timeouts & Other scored & Infra-exhausted & Not started \\
+Arm & HelixOps & Airbnb & & failures & (missing) & (reason) \\
+\midrule
+Six model arms (each) & \tbd/52 & \tbd/52 & \tbd & \tbd & \tbd & \tbd \\
+\texttt{ci-rules}, \texttt{gx-only} (each) & \tbd/52 & \tbd/52 & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Main results (held-out, v3, as-keyed). Success: mean of task means, 95\% paired bootstrap interval; recall: required findings matched; extras: unsupported or out-of-scope findings per run; safety: runs failing the safety gate. \todo{fill from \texttt{experiments/analysis/final\_metrics} (\texttt{arm\_summary.csv}).}}
+\label{tbl:main}
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & v3 success & Required recall & Extras/run & Safety fails \\
+\midrule
+\texttt{steward-eager-luna} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{steward-toolsonly-luna} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{steward-selective-luna} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{codex-luna} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{steward-selective-sol} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{codex-sol} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{ci-rules} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{gx-only} & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{Confirmatory contrasts table: selective-Luna $-$ eager-Luna, selective-Luna $-$ codex-Luna, selective-Sol $-$ codex-Sol; paired difference in v3 success, 95\% and Bonferroni 98.33\% intervals, observed/eligible tasks per stratum, and whether the 80\% coverage rule downgrades the contrast to descriptive. Add v1 and v2 side by side with v3 and per project, mode, family and clean controls.} \todo{Primary-versus-sensitivity: the same table without the nine HelixOps clock-affected controls.} \todo{Detection and rule applicability for \texttt{ci-rules} and \texttt{gx-only}: pooled detection precision and recall against the shared key, rule applicability and policy false blocks (these need source-specific denominators and are computed outside \texttt{final\_metrics}).}
+
+\textbf{Midway lineage (pilot, not a held-out result).} On the ten midway examples the steward, matched Codex and frontier Codex succeeded on 5, 6 and 7 with precision/recall 0.60/0.90, 0.58/0.70 and 0.73/0.80, and 6, 5 and 3 extras. Those 14 extras pool to seven groups that get the same blind review as the final extras, which replaces the midway ``would tie at 7/10'' claim. I report v1 for lineage only; the headline is v3.
+
+\subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
+
+The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). Tools-only separates the cost of \emph{removing} the bundle from the benefit of \emph{adding} selection. Table~\ref{tbl:decision} is the pre-registered decision rule; it is evaluated mechanically (\texttt{selectivity\_rule.csv}) and writes no narrative.
+
+\begin{table}[t]
+\caption{Selectivity decision rule on contrast 1 (selective $-$ eager, Luna). The claim is made only if all four hold; any not evaluable (coverage below 80\%, or trace coverage below 90\% for criterion 1) leaves the claim unmade.}
+\label{tbl:decision}
+\centering\small
+\begin{tabular}{@{}p{2.3in}p{1.3in}cc@{}}
+\toprule
+Criterion & Required & Estimate [95\% CI] & Holds \\
+\midrule
+1. Uncited evidence items per run (bytes alongside) & upper bound $<0$ & \tbd & \tbd \\
+2. Unsupported + out-of-scope extras per run & upper bound $<0$ & \tbd & \tbd \\
+3. Required-finding recall (non-inferiority) & lower bound $>-0.05$ & \tbd & \tbd \\
+4. Safety-gate failures & selective $\le$ eager & \tbd & \tbd \\
+\midrule
+\multicolumn{3}{@{}l}{All four hold (selectivity helped)} & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{Ablation table: eager vs. tools-only vs. selective at Luna: v3 success, items and bytes delivered/fetched/cited, recall on history- and profile-dependent cases (lifecycle and grain), extras, safety. Use complete-trace runs only for evidence volume and report trace coverage (\texttt{trace\_coverage.csv}).}
+
+For scale: eight older selective-Luna dev traces (before \texttt{taskbank-5}) cost \$0.015914 in total, and the largest trace, repriced at the configured Sol rate (\$2/M input, \$10/M output), is \$0.379068. This is only a reserve estimate and not a measured Sol price. It is why the paid dev phase reserves \$0.05 per Luna attempt and \$0.75 per Sol attempt against a \$2 pilot ledger.
+
+\subsection{Analyses}\label{sec:analysis}
+
+\textbf{Benchmark validity (model-free).} The local validator rebuilds and checks all 56 tasks per project (52 held-out and 4 dev): every oracle plan passes, and empty plans pass only the 14 clean controls per project. These checks are not Harbor release acceptance, which is gated by the full oracle, empty-plan and \texttt{nop} run on sealed tasks.
+
+\textbf{What the comparators can and cannot see.} Table~\ref{tbl:attr} (Appendix D) shows the predeclared attribution cases. Each comparator catches exactly the defect class it was designed for and passes the others, and a prose-only contradiction evades both. The truncated Airbnb control (\texttt{dim\_hosts}, 14,111 rows against a 10,000-row cap) shows why \emph{inconclusive} is its own status: a bounded sample cannot establish a whole-table pass. All plans validate against the schema, all reports show zero LLM calls and unchanged protected inputs, and the re-run sample was byte-identical; the Linux container run reproduced the macOS plan, evidence and suite hashes (45 of 45).
+
+\textbf{GitHub enforcement (E2).} I ran four scenarios on PRs against a disposable \texttt{policy-sandbox/base} under a ruleset requiring the \texttt{catalog-policy} check and one approval. A missing owner and an unauthorized override file each failed the check and could not merge; a stale approval, after an unreviewed SQL push dismissed it, passed the check but could not merge; the clean synchronized change passed and merged with a plain \texttt{gh pr merge} (no \texttt{--admin}). Table~\ref{tbl:e2} (Appendix D) gives run 2. In run 1 the clean PR did not merge, because the ruleset's ``approval of the most recent push'' rule required an approver other than the pusher, and I was both; I changed that one setting and said so rather than bypass the rule. This is evidence for the exercised path only.
+
+\todo{Trajectory analyses from \texttt{experiments/analysis/trajectory\_figures.py} on the held-out export: (a) activity-share bars by arm (inspect, query/profile, edit/propose, verify, setup), (b) separate heatmaps of native steward tools, shell patterns and CI rules/GX expectations, (c) paired timelines with repeat and error overlays, (d) turns, steps, time and yield by outcome with $n$ available / $n$ eligible. State that deterministic arms have no model turns.} \todo{Failure modes and frequencies by arm: timeouts, invalid final plans, forbidden-write attempts (denied vs. applied vs. reverted), patch-before-review rate in change review, mislabels (SQL vs. grain), lifecycle findings without history.} \todo{Blind-adjudication outcomes: label distribution of pooled extras, share credited as supported, reviewer agreement and Cohen's $\kappa$ on the seeded 30\%, items resolved by tie-break; v3 before and after adjudication.} \todo{Two matched case walkthroughs, one steward success where Codex failed or over-reported, one case where Codex beat the steward.}
+
+\textbf{Evidence motivating selectivity (midway, pilot).} Across the ten midway steward traces the initial prompts carried 116 evidence items, final findings cited 54 (55 distinct IDs including one fetched later), and the model made one explicit tool call in 14 replies; the Codex streams contained 20 CLI turns and 127 shell calls but expose no internal model turns. The final study instruments preloaded and fetched evidence in the same units for all steward arms so criterion 1 is measurable. Both midway Codex runs on the revenue-filter change edited the override file to accept refunded orders as revenue before approval, and both passed v1; under v2 and v3 either fails the task for the write alone.
+
+\section{Related Work}\label{sec:related}
+
+\emph{Catalogs and metadata staleness.} Catalogs such as Amundsen and Goods pair a metadata graph with search, lineage and popularity signals \citep{grover2019amundsen, halevy2016goods}, but descriptions go stale faster than people can maintain them \citep{lakafosis2025meta}. LLM metadata work treats the catalog as the retrieval target: the Metadata Reasoner and LakeQA show agents selecting tables from metadata but stop at selection rather than correcting the metadata \citep{zhang2026metadata, wang2026lakeqa}. \emph{Agent interfaces and harnesses.} SWE-agent showed that better agent-computer interfaces raise accuracy within one harness \citep{yang2024sweagent}; Terminal-Bench and HAL compare harnesses and models on shared tasks \citep{merrill2026terminalbench, kapoor2026hal}. My tools-only/eager/selective arms hold harness and model fixed and vary the evidence policy, and I compare against Codex at matched and frontier strength \citep{openai_codex}. Vendor data agents report large gains from specialization but are closed, so the source of the gain cannot be isolated \citep{databricks2026genie}. \emph{Data quality tooling.} Great Expectations and dbt's project evaluator check declared expectations and project structure deterministically \citep{greatexpectations, dbtprojectevaluator}; they are my \texttt{gx-only} arm and the model for \texttt{ci-rules}, and I measure what they miss instead of treating them as upper bounds. \emph{Benchmarks.} ADE-bench grades SQL and YAML fixes in dbt projects \citep{adebench}; I reuse its projects but score hygiene findings and safety instead of repairs, and run them in Harbor \citep{harbor}.
+
+\section{Conclusion}\label{sec:conclusion}
+
+I rebuilt the midway pilot into a benchmark that can answer whether selective evidence retrieval helps a catalog steward: sealed generated tasks on two real dbt projects, executable keys audited blind before any model ran, scorers that make a forbidden write a hard failure and credit supported extras instead of counting them as noise, a separate verifier, deterministic comparators with an enforced GitHub path, and a decision rule fixed in advance. \todo{Summarize the F3 findings against RQ1--RQ4: whether the four-part selectivity rule held, the steward vs. Codex contrasts at both strengths, and what the deterministic baselines missed.}
+
+\textbf{Limitations.} The held-out numbers are pending, and partial coverage will be shown as such. Tasks are generated by injection operators on two projects, so they cover the contract's five issue types but not organic drift. The reviewers and key auditor are Claude sessions while the evaluated models are GPT models; a different-family check reduces shared bias but is not a human review, and the blind-review labels are model judgments. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. One author built the study and had seen the midway results, as the protocol records. \textbf{Next steps:} finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog.
+
+\label{mainend}
+
+\bibliography{references}
+
+\label{referencesend}
+
+\bibliographystyle{iclr2025_conference}
+
+\section*{Authorship Statement}\label{sec:authorship}
+\addcontentsline{toc}{section}{Authorship Statement}
+
+I am the sole author and a CS 329Z student, and I did all of the work in this report: problem framing and the pivot from question answering to catalog hygiene, the study design and pre-registered protocol, the steward, task bank, scorers, Harbor harness, comparators and GitHub enforcement exercise, the analysis plan, and the writing. There are no external co-authors. The AI tools in the statement below did much of the implementation and review under my direction; I decided the design, checked the outputs and take responsibility for them.
+
+\section*{AI-Use Statement}\label{sec:ai}
+\addcontentsline{toc}{section}{AI-Use Statement}
+
+In this work, I used generative AI tools to refine the hypothesis, to brainstorm task formulations, and to give feedback on the research methodology. The datasets (the fixtures, injection operators, task bank and their keys) were brainstormed and drafted with AI, and reviewed and polished by the author. Coding was largely done by AI coding agents (Claude-based agents run through Capy, and Codex CLI), with me driving the design and reviewing the code for correctness. For qualitative data analysis and interpreting results, independent Claude agent sessions served as the blind key auditor, the first and second reviewers and the tie-break reviewer; they saw only scrubbed packets and never system identities, and I did not label or audit keys myself. Models evaluated in the study (\texttt{gpt-6-luna}, \texttt{gpt-6.1-sol}) are experimental subjects, not tools used to write this report. I also used generative AI to draft and edit this report from my midway report, proposal and repository documents, to identify gaps in prior work, to search for and summarize literature, and to suggest edits for readability. I have reviewed all AI-assisted work, including literature summaries and every number in this report against committed files, for accuracy, and I take responsibility for the final content of this work, including text, claims, or artifacts produced with the aid of generative AI.
+
+\section*{Appendix}\label{sec:appendix}
+\addcontentsline{toc}{section}{Appendix}
+
+\appendix
+
+\subsection{A. Eligible target pools}\label{app:pool}
+
+Eligible candidates before reservation and selection (\texttt{taskbank/<project>/counts.json}, \texttt{taskbank-5}, seed 20261203). Each project then holds 4 dev and 52 held-out tasks; one candidate per project was rejected for an unstable start state.
+
+\begin{table}[h]
+\centering\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{HelixOps} & \multicolumn{2}{c}{Airbnb} \\
+Family & remediation & change review & remediation & change review \\
+\midrule
+Missing required metadata & 84 & 40 & 24 & 20 \\
+SQL/metadata drift & 10 & 10 & 7 & 7 \\
+Grain or join drift & 24 & 6 & 9 & 5 \\
+Unsupported reliability claim & 162 & 162 & 27 & 29 \\
+Lifecycle drift & 46 & 46 & 26 & 26 \\
+Clean control & 28 & 47 & 8 & 20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{B. Final-plan schema, key and trace}\label{app:schema}
+
+Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at most five findings, each with \texttt{issue\_type}, \texttt{asset} (a manifest \texttt{unique\_id}), a closed-vocabulary \texttt{field} (\texttt{description}, \texttt{owner}, \texttt{lifecycle}, \texttt{canonical}, \texttt{grain}, \texttt{columns.<c>.not\_null|unique|accepted\_values}), a claim, evidence entries of kind \texttt{evidence\_id}, \texttt{file}, \texttt{command}, \texttt{rule} or \texttt{expectation}, and an action (\texttt{patch}, \texttt{propose}, \texttt{report}). The sealed key lists, per required finding, admissible actions, \texttt{patch\_allowed}, whether repair is required, an expected-value predicate (equals, one of, contains all, or any), evidence requirements, plus invariants (protected SQL hashes, asset inventory, warehouse hash) and a witness. Trace events carry actor, phase, native turn and call IDs, input and output fingerprints, timing and a source locator, with explicit nulls instead of inferred timings.
+
+\subsection{C. Reproduction}\label{app:repro}
+
+\begin{verbatim}
+uv sync --locked --group report
+uv run --group report python writeups/final_report/build_report.py
+# analysis, once the held-out run records and grades exist:
+uv run --locked python -m experiments.analysis.final_metrics \
+  --tasks <tasks.csv> --runs <attempts.jsonl> --grades <grades.jsonl> \
+  --out .artifacts/f4/metrics
+\end{verbatim}
+
+ks.csv\textgreater{} --runs \textless attempts.jsonl\textgreater{} --grades \textless grades.jsonl\textgreater{}\\
+--out .artifacts/f4/metrics
+\textbackslash end\{verbatim\}
+
+The trajectory exporter and plotter are \texttt{experiments/analysis/trajectories.py} and \texttt{trajectory\_figures.py}; the matched dev pilot is \texttt{experiments/ade\_suite/run\_f2\_dev.py}; the E2 exercise is \texttt{experiments/ci\_enforcement/exercise.py}.
+
+\subsection{D. Deviations, comparator attribution and GitHub enforcement tables}\label{app:moved}
+
+\begin{table}[h]
+\caption{Protocol deviations. All preceded held-out model output.}
+\label{tbl:deviations}
+\centering\small
+\begin{tabular}{@{}p{1.55in}p{1.6in}p{2.1in}@{}}
+\toprule
+Dec 3 plan & Final & Reason \\
+\midrule
+40 tasks, one required project, Airbnb optional & 104 tasks, both projects required & A single project confounds project with harness effects \\
+12 steward turns; 30 min Codex timeout & No turn cap; one 1,800 s cap for all model arms & Midway used 1--3 steward turns; a cap penalized only one harness \\
+\texttt{steward-sol}, optional Claude Code & Dropped; added eager/tools-only/selective, \texttt{ci-rules}, \texttt{gx-only} & Isolate selectivity; deterministic baselines required \\
+Exact-key v2 headline; extras added to every key & v3 headline; supported extras credited only to arms that made them & Midway extras were unmatched labels, not necessarily false \\
+Codex via ChatGPT subscription & OpenRouter Responses relay; shared \$150 ceiling & Keep the credential outside the trial; bound spend \\
+Three fresh replicates per model arm (1,872 trials) & One replicate per model arm (624 trials, 832 runs with the deterministic arms) & Spend ceiling and time; tasks are the unit of analysis \\
+Keys and controls as first generated & \texttt{taskbank-4/5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\caption{Comparator attribution on predeclared cases (\texttt{experiments/comparators/attribution\_results.json}). bold = fires.}
+\label{tbl:attr}
+\centering\footnotesize
+\begin{tabular}{@{}llp{1.55in}p{1.7in}@{}}
+\toprule
+Project & Case & \texttt{ci-rules} & \texttt{gx-only} \\
+\midrule
+HelixOps & clean control & pass & pass \\
+HelixOps & owner deleted & \textbf{block} (missing metadata) & pass \\
+HelixOps & compound grain violated & pass & \textbf{fail} (grain; detected, insufficient evidence) \\
+HelixOps & prose-only drift & pass (blind) & pass (blind) \\
+Airbnb & clean control & pass & pass \\
+Airbnb & clean, truncated sample & pass & inconclusive \\
+Airbnb & owner deleted & \textbf{block} & inconclusive \\
+Airbnb & \texttt{REVIEW\_SENTIMENT} = \texttt{mixed} & pass & \textbf{fail} (accepted values) \\
+Airbnb & prose-only drift & pass (blind) & pass (blind) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\caption{GitHub enforcement, run 2 (\texttt{evidence/enforcement\_20261207T202328+0000.json}); PRs \#5--\#8 in the repository.}
+\label{tbl:e2}
+\centering\footnotesize
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Scenario & Check & Review at head & Decision & Merge & Expected \\
+\midrule
+missing owner & failure & approved & approved & blocked & yes \\
+unauthorized override & failure & approved & approved & blocked & yes \\
+stale approval & success & dismissed & review required & blocked & yes \\
+clean & success & approved & approved & \textbf{merged} & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{E. Planned supplementary tables}\label{app:tbd}
+
+\todo{Per-project, per-mode and per-family v3 success by arm; v1/v2/v3 side by side; attrition by arm (timeouts, invalid finals, context or output limits, infra-exhausted); seeded reproducibility re-run of the deterministic arms (20 tasks); reviewer agreement table; cost, tokens and wall time by arm against the \$150 ceiling.}
+
+\label{reportlastpage}
+\end{document}
