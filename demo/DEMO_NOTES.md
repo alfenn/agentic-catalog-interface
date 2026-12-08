@@ -9,7 +9,7 @@ latexmk -pdf -cd -quiet -interaction=nonstopmode demo/slides.tex
 latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
 ```
 
-**Staging.** The first run is stage 1: 24 tasks (12/project, one per project x family x mode cell; `heldout_first24.json`), 6 x 24 = 144 model trials + 48 deterministic = 192, nested inside the 52-task half (stage 2 = remaining 28). Stage-1 numbers are partial coverage of the half: say so on slides 11-13, give completed/planned, and show no per-family estimates.
+**Staging.** The first run is stage 0: 10 tasks (5/project, 5 per mode, covering clean plus all five families overall; `heldout_first10.json`), 6 x 10 = 60 model trials + 20 deterministic = 80. It is nested in stage 1 (24 tasks, `heldout_first24.json`: 144 + 48 = 192) and the 52-task half (stage 2 = remaining 28). Stage-0 numbers are a first-look partial coverage: say so on slides 11-13, give completed/planned, show no per-project, mode or family estimates and no confirmatory contrasts (slide 12's rule is not evaluable at this size).
 
 **Placeholders.** Anything shown as red `[TBD F3: ...]` (slides 11, 12, 13, backup) waits on the held-out F3 matrix, which had not run when this was drafted. Fill from `experiments/analysis/final_metrics` output (`arm_summary.csv`, `paired_estimates.csv`, `selectivity_rule.csv`, `coverage`). If F3 is partial, report completed/planned and label it partial; never fill from pilot or dev. Search `\todo` in `slides.tex`. Every other number is from a committed file (sources below).
 
@@ -23,7 +23,7 @@ latexmk -c -cd -quiet -e '$clean_ext="nav snm vrb"' demo/slides.tex
 | 1:30 | 4 Architecture | Walk left to right: trigger, evidence, plan, validate, act. Everything cited; steward only writes a draft override. |
 | 2:00 | 5 Why selective | Midway traces: 116 items shown, 54 cited, 1 tool call. Both Codex runs on the refund case rewrote the catalog and still passed. Three design decisions. |
 | 2:40 | 6 Midway pilot | 5/6/7 of 10; extras 6/5/3; call it a pilot (many extras are unmatched labels, one clean control disputed). |
-| 3:10 | 7 Benchmark | Two real dbt projects, 26 evaluated tasks each (a predeclared stratified half of a 52-task-per-project bank: per mode 3 clean + 2 per family), five defect families plus clean controls, eight arms, one replicate per model arm; stage 1 (24 tasks) runs first and is labeled partial: 312 model trials plus 104 deterministic executions (416 total). Success includes no forbidden write. |
+| 3:10 | 7 Benchmark | Two real dbt projects, 26 evaluated tasks each (a predeclared stratified half of a 52-task-per-project bank: per mode 3 clean + 2 per family), five defect families plus clean controls, eight arms, one replicate per model arm; stage 0 (10 tasks) runs first and is labeled a partial first look: 312 model trials plus 104 deterministic executions (416 total). Success includes no forbidden write. |
 | 3:50 | 8 **Live demo** | Run the `ci-rules` command (below), about 40 s including narration. Show `needs_review`, zero model calls. |
 | 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
 | 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
@@ -86,7 +86,7 @@ open demo/assets/steward_input_trace.html                              # midway 
 |---|---|
 | 5/6/7 of 10, extras 6/5/3, 9/6/1 etc. | `writeups/midway_report/figures/results_table.tex` |
 | 116 items, 54 cited, 1 tool call, Codex wrote catalog | `design/final_evaluation_protocol.md` (What had already been seen) |
-| 104-task bank; 52 evaluated (26/project), 6 x 52 = 312 model trials / 104 deterministic / 416 total (one replicate; Deviations 2026-12-08 and 2026-12-08 (later)); half list, seed `20261208-heldout-half` | `design/final_evaluation_protocol.md`, `experiments/ade_suite/taskbank/heldout_half.json`, `heldout_first24.json` (stage 1; Deviation "first-run stage of 24 tasks"), `experiments/ade_suite/taskbank/*/counts.json` |
+| 104-task bank; 52 evaluated (26/project), 6 x 52 = 312 model trials / 104 deterministic / 416 total (one replicate; Deviations 2026-12-08 and 2026-12-08 (later)); half list, seed `20261208-heldout-half` | `design/final_evaluation_protocol.md`, `experiments/ade_suite/taskbank/heldout_half.json`, `heldout_first24.json` (stage 1) and `heldout_first10.json` (stage 0; Deviations "first-run stage of 24 tasks", "ten-task stage 0"), `experiments/ade_suite/taskbank/*/counts.json` |
 | 28 / 12 models | `writeups/final_report/PLAN.md` |
 | Enforcement table | `experiments/ci_enforcement/README.md`, `evidence/enforcement_20261207T202328+0000.json` |
 | Comparator cases | `experiments/comparators/README.md` |
