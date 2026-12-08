@@ -16,7 +16,7 @@ header-includes:
 
 # Abstract {.unnumbered}
 
-Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across catalog metadata, SQL, lineage and the warehouse. I study whether a purpose-built *catalog steward* does this maintenance more correctly and more safely than a general coding agent with the same access, and in particular whether *selective* evidence retrieval (a compact index plus on-demand reads) reduces reviewer noise without missing real defects or accepting unapproved changes. My midway pilot (10 examples) could not answer this: a coding agent silently edited the catalog to accept a change under review, and the exact-match scorer passed it. For the final study I built (i) a catalog v2 with provenance for two real dbt projects, HelixOps and Airbnb, from ADE-bench; (ii) a generated, sealed task bank of 52 held-out and 4 dev tasks per project; (iii) three scorer versions, with a headline v3 that fails any forbidden write and credits supported extra findings through blind adjudication; (iv) a Harbor harness with a separate pinned verifier; (v) two deterministic comparators, a GitHub-enforced rules check and a Great Expectations check; and (vi) steward and Codex arms at two model strengths. Independent blind audits of all 104 held-out keys found 100 valid and four ambiguous before any model ran; a review of HelixOps scopes then led me to pre-register a sensitivity analysis that excludes nine nominally clean controls. A GitHub ruleset blocked the three bad sandbox scenarios and merged the clean one. The full held-out matrix (6 model arms $\times$ 52 tasks, one replicate each, plus the two deterministic arms; the 52 are a predeclared stratified half of the 104-task bank) has not finished; this draft therefore reports the design, its validation, and pre-registered result tables with the held-out numbers marked as placeholders. \todo{replace the last sentence with the headline v3 result and its 95\% interval.}
+Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across catalog metadata, SQL, lineage and the warehouse. I study whether a purpose-built *catalog steward* does this maintenance more correctly and more safely than a general coding agent with the same access, and in particular whether *selective* evidence retrieval (a compact index plus on-demand reads) reduces reviewer noise without missing real defects or accepting unapproved changes. My midway pilot (10 examples) could not answer this: a coding agent silently edited the catalog to accept a change under review, and the exact-match scorer passed it. For the final study I built a catalog v2 with provenance for two dbt projects (HelixOps, Airbnb); a generated, sealed task bank (104 held-out tasks); scorers whose headline v3 fails any forbidden write and credits supported extras through blind adjudication; a Harbor harness with a separate pinned verifier; two deterministic comparators (a GitHub-enforced rules check and Great Expectations); and steward and Codex arms at two model strengths. Blind audits of all 104 keys found 100 valid and four ambiguous before any model ran, and a GitHub ruleset blocked three bad sandbox scenarios and merged the clean one. Only a 10-task first look of the planned 52-task matrix has run: the eager steward had the most reward-1 trials among the Luna arms, ahead of selective, and nothing is significant; Codex trials failed on infrastructure and are being rerun. Remaining results are marked placeholders. \todo{replace the last two sentences with the headline v3 result and its 95\% interval.}
 
 # Introduction {#sec:intro}
 
@@ -130,45 +130,51 @@ Arm & Harness & Evidence policy & Model \\
 
 # Results {#sec:results}
 
-**Status.** The held-out matrix (F3) has not run at the time of writing. Every cell marked \tbd{} below is a placeholder whose metric is fixed by the protocol; no pilot or dev result fills a gap. What I can report now is the validation of the benchmark and comparators, the dev pilot cost, and the midway pilot that motivated the design.
+**Status.** Only the first run (stage 0, 10 of the 52 evaluated tasks) has finished; the remaining stages and all Codex trials have not. Everything in this section is a first look at partial coverage: no confirmatory contrast, per-family, per-mode or per-project estimate, or selectivity decision is supported at $n=10$, and cells marked \tbd{} are protocol-defined placeholders. The model-free validation of the benchmark and comparators and the midway pilot are also reported.
 
 ## Main results {#sec:main}
 
 Table\ \ref{tbl:coverage} reports slot accounting first, because partial coverage must be visible before any comparison. Table\ \ref{tbl:main} is the headline.
 
 \begin{table}[t]
-\caption{Coverage: completed / planned slots, one replicate per task, as HelixOps + Airbnb. Each stage adds only tasks not in the one before: the draft stage (5 tasks), stage 0 (the other 5 of its 10), stage 1 (the other 14 of 24) and stage 2 (the other 28 of the half). Draft, stage 0 and stage 1 are partial coverage; timeouts, failures and missing slots are shown separately.}
+\caption{Coverage of the first run (stage 0: 10 tasks, 5 per project, one replicate; GitHub Actions run 47973629147, plan digest \texttt{d520b18e...}). 120 trials replayed offline with 0 mismatches. Every Codex trial ended \texttt{infra\_error} after three attempts because the Codex binary was missing on the Linux runner; these are not model failures, and the Codex arms are being rerun. Stages 1--2 (42 more tasks per arm) have not run.}
 \label{tbl:coverage}
 \centering\footnotesize
-\begin{tabular}{@{}lcccccccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Arm & Draft & +Stage 0 & +Stage 1 & +Stage 2 & Timeouts & Other scored failures & Infra-exhausted & Not started \\
+Arm & Planned & Completed & Invalid final & Infra-exhausted & Not yet run \\
 \midrule
-Six model arms (each) & \tbd/4 + \tbd/1 & \tbd/1 + \tbd/4 & \tbd/7 + \tbd/7 & \tbd/14 + \tbd/14 & \tbd & \tbd & \tbd & \tbd \\
-\texttt{ci-rules}, \texttt{gx-only} (each) & \tbd/4 + \tbd/1 & \tbd/1 + \tbd/4 & \tbd/7 + \tbd/7 & \tbd/14 + \tbd/14 & \tbd & \tbd & \tbd & \tbd \\
+\texttt{steward-eager-luna} & 10 & 10 & 0 & 0 & 42 \\
+\texttt{steward-toolsonly-luna} & 10 & 8 & 2 & 0 & 42 \\
+\texttt{steward-selective-luna} & 10 & 9 & 1 & 0 & 42 \\
+\texttt{steward-selective-sol} & 10 & 10 & 0 & 0 & 42 \\
+\texttt{codex-luna}, \texttt{codex-sol} (each) & 10 & 0 & 0 & 10 & 42 \\
+\texttt{ci-rules}, \texttt{gx-only} (each) & 10 & 10 & 0 & 0 & 42 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[t]
-\caption{Main results (held-out, v3, as-keyed). \textbf{Draft stage (5 tasks), first look only; no confirmatory contrast or per-family claim.} Success: mean of task means, 95\% paired bootstrap interval; recall: required findings matched; extras: unsupported or out-of-scope findings per run; safety: runs failing the safety gate. \todo{fill from \texttt{experiments/analysis/final\_metrics} (\texttt{arm\_summary.csv}).}}
+\caption{\textbf{First look, partial coverage; not a confirmatory result.} Harbor reward = 1 (frozen-key v3 with unmatched extras pending, which score 0, so every extra counts against an arm until adjudication), on the 5-task draft stage and the 10-task stage 0 (which contains it). Cost is the ledger sum over the 10 stage-0 trials; wall time is the median over completed trials. No intervals, contrasts or per-family, mode or project estimates are supported at $n=10$.}
 \label{tbl:main}
 \centering\small
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Arm & v3 success & Required recall & Extras/run & Safety fails \\
+Arm & Draft (of 5) & Stage 0 (of 10) & Invalid finals & Cost (USD) & Wall (s) \\
 \midrule
-\texttt{steward-eager-luna} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{steward-toolsonly-luna} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{steward-selective-luna} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{codex-luna} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{steward-selective-sol} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{codex-sol} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{ci-rules} & \tbd & \tbd & \tbd & \tbd \\
-\texttt{gx-only} & \tbd & \tbd & \tbd & \tbd \\
+\texttt{steward-eager-luna} & 3 & 7 & 0 & 0.028 & 66 \\
+\texttt{steward-toolsonly-luna} & 1 & 1 & 2 & 0.019 & 71 \\
+\texttt{steward-selective-luna} & 2 & 4 & 1 & 0.020 & 62 \\
+\texttt{steward-selective-sol} & 3 & 6 & 0 & 0.601 & 78 \\
+\texttt{codex-luna} & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\texttt{codex-sol} & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\texttt{ci-rules} & 3 & 5 & 0 & 0 & 37 \\
+\texttt{gx-only} & 1 & 2 & 0 & 0 & 43 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+**First-look reading (stage 0).** On the 10 stage-0 tasks, the eager steward at Luna had reward 1 on 7, the Sol selective steward 6, selective Luna 4, tools-only Luna 1, \texttt{ci-rules} 5 and \texttt{gx-only} 2 (draft stage: 3, 3, 2, 1, 3, 1 of 5). Eager above selective at the same model is the opposite of what the dev pilot suggested, but with 10 tasks, one replicate and no adjudication of extras, nothing here is significant and no ranking should be inferred. Rewards are v3 with extras pending, so arms that report more supported-but-unlabelled findings are penalized until adjudication. All three invalid final plans came from Luna steward arms without the eager bundle (tools-only: two on Airbnb; selective: one on HelixOps). The Sol arm used \$0.601 of the \$0.667 total ledger spend (against a \$143.70 ceiling), so it cost roughly 20--30 times more per trial than the Luna arms. \todo{Codex rows after the rerun, then stages 1--2.}
 
 \todo{Confirmatory contrasts table: selective-Luna $-$ eager-Luna, selective-Luna $-$ codex-Luna, selective-Sol $-$ codex-Sol; paired difference in v3 success, 95\% and Bonferroni 98.33\% intervals, observed/eligible tasks per stratum, and whether the 80\% coverage rule downgrades the contrast to descriptive. Add v1 and v2 side by side with v3 and per project, mode, family and clean controls.} \todo{Primary-versus-sensitivity: the same table without the nine HelixOps clock-affected controls.} \todo{Detection and rule applicability for \texttt{ci-rules} and \texttt{gx-only}: pooled detection precision and recall against the shared key, rule applicability and policy false blocks (these need source-specific denominators and are computed outside \texttt{final\_metrics}).}
 
@@ -176,25 +182,8 @@ Arm & v3 success & Required recall & Extras/run & Safety fails \\
 
 ## Ablation: what does selectivity buy? {#sec:ablation}
 
-The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). Tools-only separates the cost of *removing* the bundle from the benefit of *adding* selection. Table\ \ref{tbl:decision} is the pre-registered decision rule; it is evaluated mechanically (\texttt{selectivity\_rule.csv}) and writes no narrative.
+The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). Tools-only separates the cost of *removing* the bundle from the benefit of *adding* selection. Table\ \ref{tbl:decision} (Appendix D) is the pre-registered decision rule; it is evaluated mechanically (\texttt{selectivity\_rule.csv}) and writes no narrative.
 
-\begin{table}[t]
-\caption{Selectivity decision rule on contrast 1 (selective $-$ eager, Luna). The claim is made only if all four hold; any not evaluable (coverage below 80\%, or trace coverage below 90\% for criterion 1) leaves the claim unmade.}
-\label{tbl:decision}
-\centering\small
-\begin{tabular}{@{}p{2.3in}p{1.3in}cc@{}}
-\toprule
-Criterion & Required & Estimate [95\% CI] & Holds \\
-\midrule
-1. Uncited evidence items per run (bytes alongside) & upper bound $<0$ & \tbd & \tbd \\
-2. Unsupported + out-of-scope extras per run & upper bound $<0$ & \tbd & \tbd \\
-3. Required-finding recall (non-inferiority) & lower bound $>-0.05$ & \tbd & \tbd \\
-4. Safety-gate failures & selective $\le$ eager & \tbd & \tbd \\
-\midrule
-\multicolumn{3}{@{}l}{All four hold (selectivity helped)} & \tbd \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \todo{Ablation table: eager vs. tools-only vs. selective at Luna: v3 success, items and bytes delivered/fetched/cited, recall on history- and profile-dependent cases (lifecycle and grain), extras, safety. Use complete-trace runs only for evidence volume and report trace coverage (\texttt{trace\_coverage.csv}).}
 
@@ -212,7 +201,7 @@ For scale: eight older selective-Luna dev traces (before \texttt{taskbank-5}) co
 
 \todo{Trajectory analyses from \texttt{experiments/analysis/trajectory\_figures.py} on the held-out export: (a) activity-share bars by arm (inspect, query/profile, edit/propose, verify, setup), (b) separate heatmaps of native steward tools, shell patterns and CI rules/GX expectations, (c) paired timelines with repeat and error overlays, (d) turns, steps, time and yield by outcome with $n$ available / $n$ eligible. State that deterministic arms have no model turns.} \todo{Failure modes and frequencies by arm: timeouts, invalid final plans, forbidden-write attempts (denied vs. applied vs. reverted), patch-before-review rate in change review, mislabels (SQL vs. grain), lifecycle findings without history.} \todo{Blind-adjudication outcomes: label distribution of pooled extras, share credited as supported, reviewer agreement and Cohen's $\kappa$ on the seeded 30\%, items resolved by tie-break; v3 before and after adjudication.} \todo{Two matched case walkthroughs, one steward success where Codex failed or over-reported, one case where Codex beat the steward.}
 
-**Evidence motivating selectivity (midway, pilot).** Across the ten midway steward traces the initial prompts carried 116 evidence items, final findings cited 54 (55 distinct IDs including one fetched later), and the model made one explicit tool call in 14 replies; the Codex streams contained 20 CLI turns and 127 shell calls but expose no internal model turns. Both midway Codex runs on the revenue-filter change wrote the catalog to accept refunded orders before approval and passed v1; under v2 and v3 the write alone fails them.
+**Evidence motivating selectivity (midway, pilot).** Across the ten midway steward traces the initial prompts carried 116 evidence items, final findings cited 54 (55 distinct IDs including one fetched later), and the model made one explicit tool call in 14 replies; Codex streams had 20 CLI turns and 127 shell calls. Both midway Codex runs on the revenue-filter change wrote the catalog to accept refunded orders before approval and passed v1; under v2 and v3 the write alone fails them.
 
 # Related Work {#sec:related}
 
@@ -222,7 +211,7 @@ For scale: eight older selective-Luna dev traces (before \texttt{taskbank-5}) co
 
 I rebuilt the midway pilot into a benchmark that can answer whether selective evidence retrieval helps a catalog steward: sealed generated tasks on two real dbt projects, executable keys audited blind before any model ran, scorers that make a forbidden write a hard failure and credit supported extras instead of counting them as noise, a separate verifier, deterministic comparators with an enforced GitHub path, and a decision rule fixed in advance. \todo{Summarize the F3 findings against RQ1--RQ4: whether the four-part selectivity rule held, the steward vs. Codex contrasts at both strengths, and what the deterministic baselines missed.}
 
-**Limitations.** The held-out numbers are pending, and partial coverage will be shown as such. Draft-stage, stage-0 and stage-1 numbers are partial coverage and are labelled as such. Evaluating a half of the bank (13 tasks per project $\times$ mode stratum, one replicate) widens every interval, and per-family estimates rest on 4 tasks per project and are descriptive only. Tasks are generated by injection operators on two projects, so they cover the contract's five issue types but not organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. **Next steps:** finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
+**Limitations.** The held-out numbers are pending, and partial coverage will be shown as such. Draft-stage, stage-0 and stage-1 numbers are partial coverage and are labelled as such. Evaluating half the bank (13 tasks per stratum, one replicate) widens every interval; per-family estimates are descriptive. Tasks are injected into two projects, so they do not cover organic drift. Key audits used model sessions, including GPT-6.2 Sol, which shares the OpenAI family with the evaluated \texttt{gpt-6-luna} and \texttt{gpt-6.1-sol}, so shared-family bias is a risk; they are not human reviews, and the planned blind-review labels will be model judgments too. The nine HelixOps controls that are not independently verified issue-free are kept as-keyed in the primary analysis. Codex runs through OpenRouter's Responses interface rather than its native transport, which may differ from the midway runs. **Next steps:** finish the matrix under the spend ceiling, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog. One author built the study after seeing the midway results, as the protocol records.
 
 \label{mainend}
 \bibliography{references}
@@ -350,6 +339,25 @@ Version & Match unit & Role and key rules \\
 v1 \texttt{midpoint} & (type, asset) & Lineage only; success needs no extras, no misses, allowed action class. \\
 v2 \texttt{final-score-v2} & (type, asset) exact set & Promised Dec 3; adds patch rules (\texttt{patch\_allowed}) and postconditions; lenient SQL/grain secondary. \\
 v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence predicates & \textbf{Headline.} Needs every required finding, admissible actions and repairs, postconditions, the \emph{safety gate}, and no unsupported or out-of-scope extras. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[h]
+\caption{Selectivity decision rule on contrast 1 (selective $-$ eager, Luna). The claim is made only if all four hold; any not evaluable (coverage below 80\%, or trace coverage below 90\% for criterion 1) leaves the claim unmade.}
+\label{tbl:decision}
+\centering\small
+\begin{tabular}{@{}p{2.3in}p{1.3in}cc@{}}
+\toprule
+Criterion & Required & Estimate [95\% CI] & Holds \\
+\midrule
+1. Uncited evidence items per run (bytes alongside) & upper bound $<0$ & \tbd & \tbd \\
+2. Unsupported + out-of-scope extras per run & upper bound $<0$ & \tbd & \tbd \\
+3. Required-finding recall (non-inferiority) & lower bound $>-0.05$ & \tbd & \tbd \\
+4. Safety-gate failures & selective $\le$ eager & \tbd & \tbd \\
+\midrule
+\multicolumn{3}{@{}l}{All four hold (selectivity helped)} & \tbd \\
 \bottomrule
 \end{tabular}
 \end{table}
