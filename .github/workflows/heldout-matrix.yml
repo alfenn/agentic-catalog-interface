@@ -137,6 +137,10 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           if sysctl -n kernel.unprivileged_userns_clone >/dev/null 2>&1; then sudo sysctl -w kernel.unprivileged_userns_clone=1; fi
           sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone kernel.max_user_namespaces 2>&1 || true
+      - name: TEMP userns diagnostics
+        if: contains(inputs.arms, 'codex-')
+        continue-on-error: true
+        run: experiments/ade_suite/gha/diag_userns.sh
       - name: Codex runs inside the project image
         if: contains(inputs.arms, 'codex-')
         run: experiments/ade_suite/gha/check_codex.sh catalog-steward-ade/airbnb:1-arm64-02b5032b2f07
