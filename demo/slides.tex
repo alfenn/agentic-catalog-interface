@@ -234,13 +234,14 @@
   \centering\footnotesize
   \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
     \toprule
-    Arm & pass, 5-task draft & pass, 10 tasks & invalid finals & mean cost / run & mean model calls \\
+    Arm & pass, 5-task draft & pass, 10 tasks & invalid finals & mean cost / run & mean steward calls \\
     \midrule
     steward-eager-luna & 3/5 & 7/10 & 0 & \$0.0028 & 1.7 \\
     steward-selective-luna & 2/5 & 4/10 & 1 & \$0.0020 & 6.9 \\
     steward-toolsonly-luna & 1/5 & 1/10 & 2 & \$0.0019 & 9.2 \\
     steward-selective-sol & 3/5 & 6/10 & 0 & \$0.0601 & 17.6 \\
-    codex-luna, codex-sol & \multicolumn{2}{c}{\textcolor{bad}{\textbf{TBD}: infra error, rerun pending}} & -- & -- & -- \\
+    codex-luna & 1/5 & 3/10 & 0 & \$0.0038 & -- \\
+    codex-sol & 2/5 & 3/10 & 0 & \$0.0937 & -- \\
     ci-rules (no model) & 3/5 & 5/10 & -- & \$0 & -- \\
     gx-only (no model) & 1/5 & 2/10 & -- & \$0 & -- \\
     \bottomrule
@@ -248,7 +249,7 @@
   \vspace{0.6em}
 
   \begin{keybox}\raggedright\footnotesize
-  \textbf{First look only, not a result.} Pass = Harbor reward 1 under v3 with unmatched extras still pending (pending scores 0), before blind adjudication. 10 tasks, one run each: nothing here is significant, and no per-family claims or contrasts. Eager $>$ selective here \textbf{reverses} the dev pilot. Codex failed to start (binary missing on the runner), not on the model. [\todo{full 52-task matrix}]
+  \textbf{First look only, not a result.} Pass = Harbor reward 1 under v3 with unmatched extras still pending (pending scores 0), before blind adjudication. 10 tasks, one run each: nothing here is significant, and no per-family claims or contrasts. Eager $>$ selective here \textbf{reverses} the dev pilot. All 20 Codex runs completed (rerun after an earlier runner failure; run unconfined on the runner to match the laptop, a protocol deviation). Rewards are provisional until the verifier owner-evidence regrade and C4. [\todo{full 52-task matrix}]
   \end{keybox}
 \end{frame}
 
@@ -274,7 +275,7 @@
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
     \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
-    \item \textbf{Done:} first look at 10 of 52 tasks (steward and deterministic arms complete, 120 trials replayed offline with 0 mismatches, \$0.667 spent). \textbf{Pending:} Codex rerun, adjudication, the remaining 42 tasks \todo{coverage as completed over planned}.
+    \item \textbf{Done:} first look at 10 of 52 tasks (all arms complete, 120 trials replayed offline with 0 mismatches, \$0.667 spent). \textbf{Pending:} verifier regrade, adjudication, the remaining 42 tasks \todo{coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
