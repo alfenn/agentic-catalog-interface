@@ -17,6 +17,7 @@ current tree; if only ``grade_fp`` differs the result must be regraded offline f
 current verifier; any other mismatch, or a record without fingerprints, means a rerun.
 
     python -m catalog_steward.fingerprints check --results <dir...> --dataset <harbor root...>
+    python -m catalog_steward.fingerprints regrade --results <dir...> --dataset <root...> --out <dir>
     python -m catalog_steward.fingerprints show --task-dir <task> --condition <arm>
 """
 
@@ -291,6 +292,74 @@ def check(results: Iterable[Path], datasets: Iterable[Path], root: Path = REPO_R
     return {"slots": slots, "problems": problems, "counts": counts}
 
 
+def regrade_record(record: Mapping[str, Any], task_dir: Path, current: Mapping[str, str]) -> dict[str, Any]:
+    """Grade a stored trial again with the current verifier, entirely offline, and return the new run record.
+
+    The bundle's own file hashes must still hold, but the key is the task's current one (its change is
+    usually why we regrade). The agent-side fingerprints carry over; only ``grade_fp`` is renewed.
+    """
+    from catalog_steward.harbor import paths
+    from catalog_steward.harbor.grade import grade_bundle
+    from catalog_steward.harbor.replay import ReplayError, build_run_record
+
+    trial = Path((record.get("diagnostics") or {}).get("trial_dir") or "")
+    bundle = trial / "verifier" / paths.BUNDLE_NAME
+    if not bundle.is_dir():
+        raise ReplayError(f"{record['run_id']}: stored trial {trial} has no verifier bundle to regrade")
+    inputs = json.loads((bundle / "inputs.json").read_text(encoding="utf-8")) if (bundle / "inputs.json").is_file() else {}
+    for relative, digest in (inputs.get("files") or {}).items():
+        target = bundle / relative
+        if not target.is_file() or records.file_sha256(target) != digest:
+            raise ReplayError(f"{record['run_id']}: bundle file {relative} changed since grading")
+    key = json.loads((task_dir / "tests/key.json").read_text(encoding="utf-8"))
+    grade = grade_bundle(bundle, key)
+    old = of_record(record) or {}
+    new = build_run_record(trial, condition=record["run_key"]["condition"], replicate=record["run_key"]["replicate"],
+                           attempt=1, accepted=True, retry_of=record.get("retry_of"), regrade=grade,
+                           extra_versions={**old, "grade_fp": current["grade_fp"]})
+    new["versions"]["git_sha"] = record["versions"]["git_sha"]
+    new["run_id"] = records.sha256_of({"run_key": new["run_key"], "regraded_from": record["run_id"],
+                                       "grade_fp": current["grade_fp"]})[:16]
+    for field in ("model", "effort", "limits", "usage", "started_at", "ended_at", "agent_seconds"):
+        if record.get(field) is not None:
+            new[field] = record[field]
+    new["diagnostics"]["regraded_from"] = record["run_id"]
+    new["diagnostics"]["regrade"] = {"from_grade_fp": old.get("grade_fp"), "to_grade_fp": current["grade_fp"],
+                                     "from_status": record["status"], "from_reward": record["reward"]}
+    return new
+
+
+def regrade(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Path = REPO_ROOT) -> dict[str, Any]:
+    """Regrade every slot whose only staleness is the verifier; write new records and a diff report."""
+    index = task_index(datasets)
+    report = check(results, datasets, root)
+    out = Path(out)
+    (out / "records").mkdir(parents=True, exist_ok=True)
+    by_run = {record["run_id"]: record for _, record in load_accepted(results)}
+    changes: list[dict[str, Any]] = []
+    for slot in report["slots"]:
+        if slot["action"] != "regrade":
+            continue
+        record = by_run[slot["run_ids"][0]]
+        task_dir = index[slot["project"], slot["task_id"]]
+        label = {k: slot[k] for k in ("condition", "replicate", "project", "task_id")}
+        try:
+            current = {"grade_fp": grade_fp(task_dir, root)}
+            new = regrade_record(record, task_dir, current)
+        except Exception as exc:
+            changes.append({**label, "run_id": record["run_id"], "error": f"{type(exc).__name__}: {exc}"})
+            continue
+        (out / "records" / f"{new['run_id']}.json").write_text(json.dumps(new, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        changes.append({**label, "run_id": record["run_id"], "new_run_id": new["run_id"],
+                        "status": [record["status"], new["status"]], "reward": [record["reward"], new["reward"]],
+                        "changed": (record["status"], record["reward"]) != (new["status"], new["reward"])})
+    summary = {"regraded": sum("new_run_id" in c for c in changes), "changed": sum(bool(c.get("changed")) for c in changes),
+               "failed": sum("error" in c for c in changes), "skipped": {k: v for k, v in report["counts"].items() if k != "regrade"},
+               "problems": report["problems"], "changes": changes}
+    (out / "regrade_report.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -298,6 +367,10 @@ def main(argv: list[str] | None = None) -> int:
     checking.add_argument("--results", type=Path, nargs="+", required=True, help="launcher output directories")
     checking.add_argument("--dataset", type=Path, nargs="+", required=True, help="current Harbor dataset roots")
     checking.add_argument("--json", action="store_true")
+    regrading = sub.add_parser("regrade", help="regrade stale-verifier results offline into --out")
+    regrading.add_argument("--results", type=Path, nargs="+", required=True)
+    regrading.add_argument("--dataset", type=Path, nargs="+", required=True)
+    regrading.add_argument("--out", type=Path, required=True)
     showing = sub.add_parser("show", help="print the current fingerprints for one task and arm")
     showing.add_argument("--task-dir", type=Path, required=True)
     showing.add_argument("--condition", required=True)
@@ -305,6 +378,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "show":
         print(json.dumps(compute(args.task_dir, args.condition), indent=2, sort_keys=True))
         return 0
+    if args.command == "regrade":
+        summary = regrade(args.results, args.dataset, args.out)
+        for change in summary["changes"]:
+            where = f"{change['condition']} r{change['replicate']} {change['project']}/{change['task_id']}"
+            if "error" in change:
+                print(f"FAILED   {where}: {change['error']}")
+            else:
+                (a, b), (x, y) = change["status"], change["reward"]
+                print(f"{'CHANGED ' if change['changed'] else 'same    '} {where}: {a}/{x} -> {b}/{y}")
+        print(f"regraded={summary['regraded']} changed={summary['changed']} failed={summary['failed']}")
+        for problem in summary["problems"]:
+            print(f"MIXED: {problem}", file=sys.stderr)
+        return 1 if summary["failed"] else 0
     report = check(args.results, args.dataset)
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
