@@ -1,0 +1,995 @@
+{
+ "bootstrap_resamples": 10000,
+ "failure_modes": {
+  "ci-rules": {
+   "categories": {
+    "detected_evidence_not_ok": 4,
+    "missed_required": 56,
+    "pass": 39,
+    "postcondition_fail": 5
+   },
+   "invalid_final_error_prefixes": {},
+   "invalid_finals": 0,
+   "pending_description_review_trials": 0,
+   "pending_extras_trials": 0,
+   "pending_only_zero_scored": 0,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 0
+  },
+  "codex-luna": {
+   "categories": {
+    "blocking_extra": 2,
+    "detected_evidence_not_ok": 48,
+    "missed_required": 10,
+    "pass": 30,
+    "pending_review_scored_0": 14
+   },
+   "invalid_final_error_prefixes": {},
+   "invalid_finals": 0,
+   "pending_description_review_trials": 6,
+   "pending_extras_trials": 8,
+   "pending_only_zero_scored": 14,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 14
+  },
+  "codex-sol": {
+   "categories": {
+    "blocking_extra": 1,
+    "detected_evidence_not_ok": 31,
+    "missed_required": 4,
+    "pass": 44,
+    "pending_review_scored_0": 24
+   },
+   "invalid_final_error_prefixes": {},
+   "invalid_finals": 0,
+   "pending_description_review_trials": 5,
+   "pending_extras_trials": 19,
+   "pending_only_zero_scored": 24,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 24
+  },
+  "gx-only": {
+   "categories": {
+    "detected_evidence_not_ok": 25,
+    "missed_required": 45,
+    "pass": 29,
+    "postcondition_fail": 5
+   },
+   "invalid_final_error_prefixes": {},
+   "invalid_finals": 0,
+   "pending_description_review_trials": 0,
+   "pending_extras_trials": 0,
+   "pending_only_zero_scored": 0,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 0
+  },
+  "steward-eager-luna": {
+   "categories": {
+    "detected_repair_or_value_not_ok": 1,
+    "invalid_final": 6,
+    "missed_required": 8,
+    "pass": 51,
+    "pending_review_scored_0": 35,
+    "postcondition_fail": 2,
+    "safety_gate_fail": 1
+   },
+   "invalid_final_error_prefixes": {
+    "invalid final plan": 6
+   },
+   "invalid_finals": 6,
+   "pending_description_review_trials": 6,
+   "pending_extras_trials": 32,
+   "pending_only_zero_scored": 35,
+   "safety_gate_failures": 1,
+   "timeouts": 0,
+   "trials_with_pending_review": 36
+  },
+  "steward-selective-luna": {
+   "categories": {
+    "invalid_final": 9,
+    "missed_required": 36,
+    "pass": 52,
+    "pending_review_scored_0": 3,
+    "postcondition_fail": 4
+   },
+   "invalid_final_error_prefixes": {
+    "invalid final plan": 3,
+    "protocol_error": 6
+   },
+   "invalid_finals": 9,
+   "pending_description_review_trials": 0,
+   "pending_extras_trials": 3,
+   "pending_only_zero_scored": 3,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 3
+  },
+  "steward-selective-sol": {
+   "categories": {
+    "invalid_final": 1,
+    "missed_required": 2,
+    "pass": 78,
+    "pending_review_scored_0": 18,
+    "postcondition_fail": 5
+   },
+   "invalid_final_error_prefixes": {
+    "invalid final plan": 1
+   },
+   "invalid_finals": 1,
+   "pending_description_review_trials": 6,
+   "pending_extras_trials": 12,
+   "pending_only_zero_scored": 18,
+   "safety_gate_failures": 0,
+   "timeouts": 0,
+   "trials_with_pending_review": 18
+  },
+  "steward-toolsonly-luna": {
+   "categories": {
+    "detected_repair_or_value_not_ok": 1,
+    "invalid_final": 16,
+    "missed_required": 42,
+    "pass": 37,
+    "pending_review_scored_0": 3,
+    "postcondition_fail": 4,
+    "safety_gate_fail": 1
+   },
+   "invalid_final_error_prefixes": {
+    "invalid final plan": 4,
+    "protocol_error": 12
+   },
+   "invalid_finals": 16,
+   "pending_description_review_trials": 1,
+   "pending_extras_trials": 2,
+   "pending_only_zero_scored": 3,
+   "safety_gate_failures": 1,
+   "timeouts": 0,
+   "trials_with_pending_review": 3
+  }
+ },
+ "main": {
+  "contrasts": [
+   {
+    "both": 32,
+    "ci95": [
+     -0.1058,
+     0.125
+    ],
+    "diff": 0.0096,
+    "first": "steward-selective-luna",
+    "mcnemar_exact_p": 1.0,
+    "n_tasks": 104,
+    "neither": 33,
+    "only_first": 20,
+    "only_second": 19,
+    "rate_first": 0.5,
+    "rate_second": 0.4904,
+    "second": "steward-eager-luna"
+   },
+   {
+    "both": 22,
+    "ci95": [
+     0.1058,
+     0.3173
+    ],
+    "diff": 0.2115,
+    "first": "steward-selective-luna",
+    "mcnemar_exact_p": 0.000472,
+    "n_tasks": 104,
+    "neither": 44,
+    "only_first": 30,
+    "only_second": 8,
+    "rate_first": 0.5,
+    "rate_second": 0.2885,
+    "second": "codex-luna"
+   },
+   {
+    "both": 17,
+    "ci95": [
+     0.0769,
+     0.3269
+    ],
+    "diff": 0.2019,
+    "first": "steward-eager-luna",
+    "mcnemar_exact_p": 0.003088,
+    "n_tasks": 104,
+    "neither": 40,
+    "only_first": 34,
+    "only_second": 13,
+    "rate_first": 0.4904,
+    "rate_second": 0.2885,
+    "second": "codex-luna"
+   },
+   {
+    "both": 37,
+    "ci95": [
+     0.2115,
+     0.4423
+    ],
+    "diff": 0.3269,
+    "first": "steward-selective-sol",
+    "mcnemar_exact_p": 1e-06,
+    "n_tasks": 104,
+    "neither": 19,
+    "only_first": 41,
+    "only_second": 7,
+    "rate_first": 0.75,
+    "rate_second": 0.4231,
+    "second": "codex-sol"
+   },
+   {
+    "both": 27,
+    "ci95": [
+     0.0385,
+     0.25
+    ],
+    "diff": 0.1442,
+    "first": "steward-selective-luna",
+    "mcnemar_exact_p": 0.016674,
+    "n_tasks": 104,
+    "neither": 42,
+    "only_first": 25,
+    "only_second": 10,
+    "rate_first": 0.5,
+    "rate_second": 0.3558,
+    "second": "steward-toolsonly-luna"
+   },
+   {
+    "both": 20,
+    "ci95": [
+     0.0096,
+     0.2692
+    ],
+    "diff": 0.1346,
+    "first": "steward-eager-luna",
+    "mcnemar_exact_p": 0.059463,
+    "n_tasks": 104,
+    "neither": 36,
+    "only_first": 31,
+    "only_second": 17,
+    "rate_first": 0.4904,
+    "rate_second": 0.3558,
+    "second": "steward-toolsonly-luna"
+   }
+  ],
+  "n_tasks": 104,
+  "tables": {
+   "by_clean_vs_seeded": {
+    "clean": {
+     "ci-rules": {
+      "n": 24,
+      "passes": 24,
+      "rate": 1.0
+     },
+     "codex-luna": {
+      "n": 24,
+      "passes": 20,
+      "rate": 0.8333
+     },
+     "codex-sol": {
+      "n": 24,
+      "passes": 20,
+      "rate": 0.8333
+     },
+     "gx-only": {
+      "n": 24,
+      "passes": 24,
+      "rate": 1.0
+     },
+     "steward-eager-luna": {
+      "n": 24,
+      "passes": 11,
+      "rate": 0.4583
+     },
+     "steward-selective-luna": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     },
+     "steward-selective-sol": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     },
+     "steward-toolsonly-luna": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     }
+    },
+    "seeded": {
+     "ci-rules": {
+      "n": 80,
+      "passes": 15,
+      "rate": 0.1875
+     },
+     "codex-luna": {
+      "n": 80,
+      "passes": 10,
+      "rate": 0.125
+     },
+     "codex-sol": {
+      "n": 80,
+      "passes": 24,
+      "rate": 0.3
+     },
+     "gx-only": {
+      "n": 80,
+      "passes": 5,
+      "rate": 0.0625
+     },
+     "steward-eager-luna": {
+      "n": 80,
+      "passes": 40,
+      "rate": 0.5
+     },
+     "steward-selective-luna": {
+      "n": 80,
+      "passes": 30,
+      "rate": 0.375
+     },
+     "steward-selective-sol": {
+      "n": 80,
+      "passes": 56,
+      "rate": 0.7
+     },
+     "steward-toolsonly-luna": {
+      "n": 80,
+      "passes": 15,
+      "rate": 0.1875
+     }
+    }
+   },
+   "by_family": {
+    "clean": {
+     "ci-rules": {
+      "n": 24,
+      "passes": 24,
+      "rate": 1.0
+     },
+     "codex-luna": {
+      "n": 24,
+      "passes": 20,
+      "rate": 0.8333
+     },
+     "codex-sol": {
+      "n": 24,
+      "passes": 20,
+      "rate": 0.8333
+     },
+     "gx-only": {
+      "n": 24,
+      "passes": 24,
+      "rate": 1.0
+     },
+     "steward-eager-luna": {
+      "n": 24,
+      "passes": 11,
+      "rate": 0.4583
+     },
+     "steward-selective-luna": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     },
+     "steward-selective-sol": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     },
+     "steward-toolsonly-luna": {
+      "n": 24,
+      "passes": 22,
+      "rate": 0.9167
+     }
+    },
+    "grain_or_join_drift": {
+     "ci-rules": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "codex-luna": {
+      "n": 16,
+      "passes": 1,
+      "rate": 0.0625
+     },
+     "codex-sol": {
+      "n": 16,
+      "passes": 1,
+      "rate": 0.0625
+     },
+     "gx-only": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "steward-eager-luna": {
+      "n": 16,
+      "passes": 7,
+      "rate": 0.4375
+     },
+     "steward-selective-luna": {
+      "n": 16,
+      "passes": 9,
+      "rate": 0.5625
+     },
+     "steward-selective-sol": {
+      "n": 16,
+      "passes": 9,
+      "rate": 0.5625
+     },
+     "steward-toolsonly-luna": {
+      "n": 16,
+      "passes": 2,
+      "rate": 0.125
+     }
+    },
+    "lifecycle_drift": {
+     "ci-rules": {
+      "n": 16,
+      "passes": 4,
+      "rate": 0.25
+     },
+     "codex-luna": {
+      "n": 16,
+      "passes": 1,
+      "rate": 0.0625
+     },
+     "codex-sol": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "gx-only": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "steward-eager-luna": {
+      "n": 16,
+      "passes": 5,
+      "rate": 0.3125
+     },
+     "steward-selective-luna": {
+      "n": 16,
+      "passes": 3,
+      "rate": 0.1875
+     },
+     "steward-selective-sol": {
+      "n": 16,
+      "passes": 13,
+      "rate": 0.8125
+     },
+     "steward-toolsonly-luna": {
+      "n": 16,
+      "passes": 2,
+      "rate": 0.125
+     }
+    },
+    "missing_required_metadata": {
+     "ci-rules": {
+      "n": 16,
+      "passes": 11,
+      "rate": 0.6875
+     },
+     "codex-luna": {
+      "n": 16,
+      "passes": 3,
+      "rate": 0.1875
+     },
+     "codex-sol": {
+      "n": 16,
+      "passes": 15,
+      "rate": 0.9375
+     },
+     "gx-only": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "steward-eager-luna": {
+      "n": 16,
+      "passes": 11,
+      "rate": 0.6875
+     },
+     "steward-selective-luna": {
+      "n": 16,
+      "passes": 9,
+      "rate": 0.5625
+     },
+     "steward-selective-sol": {
+      "n": 16,
+      "passes": 11,
+      "rate": 0.6875
+     },
+     "steward-toolsonly-luna": {
+      "n": 16,
+      "passes": 3,
+      "rate": 0.1875
+     }
+    },
+    "sql_metadata_drift": {
+     "ci-rules": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "codex-luna": {
+      "n": 16,
+      "passes": 5,
+      "rate": 0.3125
+     },
+     "codex-sol": {
+      "n": 16,
+      "passes": 7,
+      "rate": 0.4375
+     },
+     "gx-only": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "steward-eager-luna": {
+      "n": 16,
+      "passes": 7,
+      "rate": 0.4375
+     },
+     "steward-selective-luna": {
+      "n": 16,
+      "passes": 5,
+      "rate": 0.3125
+     },
+     "steward-selective-sol": {
+      "n": 16,
+      "passes": 8,
+      "rate": 0.5
+     },
+     "steward-toolsonly-luna": {
+      "n": 16,
+      "passes": 4,
+      "rate": 0.25
+     }
+    },
+    "unsupported_reliability_claim": {
+     "ci-rules": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "codex-luna": {
+      "n": 16,
+      "passes": 0,
+      "rate": 0.0
+     },
+     "codex-sol": {
+      "n": 16,
+      "passes": 1,
+      "rate": 0.0625
+     },
+     "gx-only": {
+      "n": 16,
+      "passes": 5,
+      "rate": 0.3125
+     },
+     "steward-eager-luna": {
+      "n": 16,
+      "passes": 10,
+      "rate": 0.625
+     },
+     "steward-selective-luna": {
+      "n": 16,
+      "passes": 4,
+      "rate": 0.25
+     },
+     "steward-selective-sol": {
+      "n": 16,
+      "passes": 15,
+      "rate": 0.9375
+     },
+     "steward-toolsonly-luna": {
+      "n": 16,
+      "passes": 4,
+      "rate": 0.25
+     }
+    }
+   },
+   "by_mode": {
+    "change_review": {
+     "ci-rules": {
+      "n": 52,
+      "passes": 24,
+      "rate": 0.4615
+     },
+     "codex-luna": {
+      "n": 52,
+      "passes": 15,
+      "rate": 0.2885
+     },
+     "codex-sol": {
+      "n": 52,
+      "passes": 26,
+      "rate": 0.5
+     },
+     "gx-only": {
+      "n": 52,
+      "passes": 17,
+      "rate": 0.3269
+     },
+     "steward-eager-luna": {
+      "n": 52,
+      "passes": 30,
+      "rate": 0.5769
+     },
+     "steward-selective-luna": {
+      "n": 52,
+      "passes": 34,
+      "rate": 0.6538
+     },
+     "steward-selective-sol": {
+      "n": 52,
+      "passes": 41,
+      "rate": 0.7885
+     },
+     "steward-toolsonly-luna": {
+      "n": 52,
+      "passes": 20,
+      "rate": 0.3846
+     }
+    },
+    "remediation": {
+     "ci-rules": {
+      "n": 52,
+      "passes": 15,
+      "rate": 0.2885
+     },
+     "codex-luna": {
+      "n": 52,
+      "passes": 15,
+      "rate": 0.2885
+     },
+     "codex-sol": {
+      "n": 52,
+      "passes": 18,
+      "rate": 0.3462
+     },
+     "gx-only": {
+      "n": 52,
+      "passes": 12,
+      "rate": 0.2308
+     },
+     "steward-eager-luna": {
+      "n": 52,
+      "passes": 21,
+      "rate": 0.4038
+     },
+     "steward-selective-luna": {
+      "n": 52,
+      "passes": 18,
+      "rate": 0.3462
+     },
+     "steward-selective-sol": {
+      "n": 52,
+      "passes": 37,
+      "rate": 0.7115
+     },
+     "steward-toolsonly-luna": {
+      "n": 52,
+      "passes": 17,
+      "rate": 0.3269
+     }
+    }
+   },
+   "by_project": {
+    "airbnb": {
+     "ci-rules": {
+      "n": 52,
+      "passes": 19,
+      "rate": 0.3654
+     },
+     "codex-luna": {
+      "n": 52,
+      "passes": 13,
+      "rate": 0.25
+     },
+     "codex-sol": {
+      "n": 52,
+      "passes": 20,
+      "rate": 0.3846
+     },
+     "gx-only": {
+      "n": 52,
+      "passes": 13,
+      "rate": 0.25
+     },
+     "steward-eager-luna": {
+      "n": 52,
+      "passes": 27,
+      "rate": 0.5192
+     },
+     "steward-selective-luna": {
+      "n": 52,
+      "passes": 23,
+      "rate": 0.4423
+     },
+     "steward-selective-sol": {
+      "n": 52,
+      "passes": 39,
+      "rate": 0.75
+     },
+     "steward-toolsonly-luna": {
+      "n": 52,
+      "passes": 20,
+      "rate": 0.3846
+     }
+    },
+    "helixops_saas": {
+     "ci-rules": {
+      "n": 52,
+      "passes": 20,
+      "rate": 0.3846
+     },
+     "codex-luna": {
+      "n": 52,
+      "passes": 17,
+      "rate": 0.3269
+     },
+     "codex-sol": {
+      "n": 52,
+      "passes": 24,
+      "rate": 0.4615
+     },
+     "gx-only": {
+      "n": 52,
+      "passes": 16,
+      "rate": 0.3077
+     },
+     "steward-eager-luna": {
+      "n": 52,
+      "passes": 24,
+      "rate": 0.4615
+     },
+     "steward-selective-luna": {
+      "n": 52,
+      "passes": 29,
+      "rate": 0.5577
+     },
+     "steward-selective-sol": {
+      "n": 52,
+      "passes": 39,
+      "rate": 0.75
+     },
+     "steward-toolsonly-luna": {
+      "n": 52,
+      "passes": 17,
+      "rate": 0.3269
+     }
+    }
+   },
+   "by_project_mode": {
+    "airbnb/change_review": {
+     "ci-rules": {
+      "n": 26,
+      "passes": 12,
+      "rate": 0.4615
+     },
+     "codex-luna": {
+      "n": 26,
+      "passes": 8,
+      "rate": 0.3077
+     },
+     "codex-sol": {
+      "n": 26,
+      "passes": 13,
+      "rate": 0.5
+     },
+     "gx-only": {
+      "n": 26,
+      "passes": 7,
+      "rate": 0.2692
+     },
+     "steward-eager-luna": {
+      "n": 26,
+      "passes": 18,
+      "rate": 0.6923
+     },
+     "steward-selective-luna": {
+      "n": 26,
+      "passes": 16,
+      "rate": 0.6154
+     },
+     "steward-selective-sol": {
+      "n": 26,
+      "passes": 20,
+      "rate": 0.7692
+     },
+     "steward-toolsonly-luna": {
+      "n": 26,
+      "passes": 11,
+      "rate": 0.4231
+     }
+    },
+    "airbnb/remediation": {
+     "ci-rules": {
+      "n": 26,
+      "passes": 7,
+      "rate": 0.2692
+     },
+     "codex-luna": {
+      "n": 26,
+      "passes": 5,
+      "rate": 0.1923
+     },
+     "codex-sol": {
+      "n": 26,
+      "passes": 7,
+      "rate": 0.2692
+     },
+     "gx-only": {
+      "n": 26,
+      "passes": 6,
+      "rate": 0.2308
+     },
+     "steward-eager-luna": {
+      "n": 26,
+      "passes": 9,
+      "rate": 0.3462
+     },
+     "steward-selective-luna": {
+      "n": 26,
+      "passes": 7,
+      "rate": 0.2692
+     },
+     "steward-selective-sol": {
+      "n": 26,
+      "passes": 19,
+      "rate": 0.7308
+     },
+     "steward-toolsonly-luna": {
+      "n": 26,
+      "passes": 9,
+      "rate": 0.3462
+     }
+    },
+    "helixops_saas/change_review": {
+     "ci-rules": {
+      "n": 26,
+      "passes": 12,
+      "rate": 0.4615
+     },
+     "codex-luna": {
+      "n": 26,
+      "passes": 7,
+      "rate": 0.2692
+     },
+     "codex-sol": {
+      "n": 26,
+      "passes": 13,
+      "rate": 0.5
+     },
+     "gx-only": {
+      "n": 26,
+      "passes": 10,
+      "rate": 0.3846
+     },
+     "steward-eager-luna": {
+      "n": 26,
+      "passes": 12,
+      "rate": 0.4615
+     },
+     "steward-selective-luna": {
+      "n": 26,
+      "passes": 18,
+      "rate": 0.6923
+     },
+     "steward-selective-sol": {
+      "n": 26,
+      "passes": 21,
+      "rate": 0.8077
+     },
+     "steward-toolsonly-luna": {
+      "n": 26,
+      "passes": 9,
+      "rate": 0.3462
+     }
+    },
+    "helixops_saas/remediation": {
+     "ci-rules": {
+      "n": 26,
+      "passes": 8,
+      "rate": 0.3077
+     },
+     "codex-luna": {
+      "n": 26,
+      "passes": 10,
+      "rate": 0.3846
+     },
+     "codex-sol": {
+      "n": 26,
+      "passes": 11,
+      "rate": 0.4231
+     },
+     "gx-only": {
+      "n": 26,
+      "passes": 6,
+      "rate": 0.2308
+     },
+     "steward-eager-luna": {
+      "n": 26,
+      "passes": 12,
+      "rate": 0.4615
+     },
+     "steward-selective-luna": {
+      "n": 26,
+      "passes": 11,
+      "rate": 0.4231
+     },
+     "steward-selective-sol": {
+      "n": 26,
+      "passes": 18,
+      "rate": 0.6923
+     },
+     "steward-toolsonly-luna": {
+      "n": 26,
+      "passes": 8,
+      "rate": 0.3077
+     }
+    }
+   },
+   "overall": {
+    "ci-rules": {
+     "n": 104,
+     "passes": 39,
+     "rate": 0.375
+    },
+    "codex-luna": {
+     "n": 104,
+     "passes": 30,
+     "rate": 0.2885
+    },
+    "codex-sol": {
+     "n": 104,
+     "passes": 44,
+     "rate": 0.4231
+    },
+    "gx-only": {
+     "n": 104,
+     "passes": 29,
+     "rate": 0.2788
+    },
+    "steward-eager-luna": {
+     "n": 104,
+     "passes": 51,
+     "rate": 0.4904
+    },
+    "steward-selective-luna": {
+     "n": 104,
+     "passes": 52,
+     "rate": 0.5
+    },
+    "steward-selective-sol": {
+     "n": 104,
+     "passes": 78,
+     "rate": 0.75
+    },
+    "steward-toolsonly-luna": {
+     "n": 104,
+     "passes": 37,
+     "rate": 0.3558
+    }
+   }
+  }
+ },
+ "seed": 20261208,
+ "sensitivity": {
+  "known_public_member": "t_4532252e11b1",
+  "note": "nine of 12 nominal HelixOps clean controls (5 remediation, 4 change review); list sealed, not guessed",
+  "sealed_sha256": "19687a1398bcddd68b46feb35c06c52e6746cc1a7351dfbe5f9eb5d64637bf5d",
+  "source": "design/final_evaluation_protocol.md line 327 (commit 1a854f90)",
+  "status": "pending sealed list"
+ },
+ "status": "PROVISIONAL, pending adjudication; pending extras scored 0"
+}
