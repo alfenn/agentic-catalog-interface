@@ -1,0 +1,20 @@
+--- a/models/agg/monthly_agg_reviews.sql
++++ b/models/agg/monthly_agg_reviews.sql
+@@ -7,7 +7,7 @@
+ 	)
+ }}
+ 
+-WITH review_cte AS (
++WITH review_rows AS (
+ 	SELECT *
+ 	FROM {{ref('fct_reviews')}}
+ )
+@@ -21,7 +21,7 @@
+ 	{{dbt_utils.generate_surrogate_key(['CAST(EXTRACT(MONTH FROM REVIEW_DATE) AS TEXT)',
+ 							   'CAST(EXTRACT(YEAR FROM REVIEW_DATE) AS TEXT)',
+ 							   'REVIEW_SENTIMENT'])}} AS DATE_SENTIMENT_ID
+-FROM review_cte
++FROM review_rows
+ 
+ {% if is_incremental() %}
+ WHERE

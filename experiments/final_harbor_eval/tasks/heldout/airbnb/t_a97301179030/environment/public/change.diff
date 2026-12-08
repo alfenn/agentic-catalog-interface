@@ -1,0 +1,32 @@
+--- a/models/agg/monthly_agg_reviews.sql
++++ b/models/agg/monthly_agg_reviews.sql
+@@ -8,13 +8,14 @@
+ }}
+ 
+ WITH review_cte AS (
+-	SELECT *
+-	FROM {{ref('fct_reviews')}}
+-)
+-
+-SELECT
++	SELECT r.*, l.ROOM_TYPE
++	FROM {{ref('fct_reviews')}} r
++	LEFT JOIN {{ref('dim_listings')}} l
++		ON r.LISTING_ID = l.LISTING_ID
++)SELECT
+ 	COUNT(*) AS REVIEW_TOTALS,
+-	REVIEW_SENTIMENT,
++		REVIEW_SENTIMENT,
++	ROOM_TYPE,
+ 	STRFTIME('%m-%Y', REVIEW_DATE) AS MONTH_YEAR,
+ 	EXTRACT(MONTH FROM REVIEW_DATE) AS MONTH,
+ 	EXTRACT(YEAR FROM REVIEW_DATE) AS YEAR,
+@@ -31,7 +32,7 @@
+ 
+ GROUP BY
+ 	REVIEW_SENTIMENT,
+-	MONTH_YEAR,
++	ROOM_TYPE,MONTH_YEAR,
+ 	MONTH,
+ 	YEAR,
+ 	DATE_SENTIMENT_ID

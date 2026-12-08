@@ -1,0 +1,27 @@
+--- a/models/dim/dim_hosts.sql
++++ b/models/dim/dim_hosts.sql
+@@ -10,15 +10,21 @@
+ WITH src_hosts_cte AS (
+ 	SELECT *
+ 	FROM {{ref('src_hosts')}}
+-)
++),
+ 
+-SELECT
++listings_cte AS (
++	SELECT HOST_ID AS LISTING_HOST_ID, LISTING_ID
++	FROM {{ref('src_listings')}}
++)SELECT
+ 	HOST_ID ,
+ 	COALESCE(HOST_NAME,'anonymous') AS HOST_NAME ,
+ 	IS_SUPERHOST ,
+ 	CREATED_AT ,
+-	UPDATED_AT
++	UPDATED_AT ,
++	LISTING_ID
+ FROM
+ 	src_hosts_cte
++LEFT JOIN listings_cte
++	ON src_hosts_cte.HOST_ID = listings_cte.LISTING_HOST_ID
+ 
+ 	

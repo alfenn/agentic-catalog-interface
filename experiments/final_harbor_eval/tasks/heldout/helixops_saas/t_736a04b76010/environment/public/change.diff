@@ -1,0 +1,32 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -154,6 +154,15 @@
+             "unique": true
+           },
+           "description": null
++        },
++        "region": {
++          "description": null,
++          "claims": {
++            "accepted_values": [
++              "EMEA",
++              "NA"
++            ]
++          }
+         }
+       },
+       "description": "One row per user_id: users from stg_users left-joined to their account's attributes from stg_accounts, with days_since_last_login measured to the build date. Test users are included.",
+--- /dev/null
++++ b/models/intermediate/_int_account_users.yml
+@@ -0,0 +1,11 @@
++version: 2
++models:
++- name: int_account_users
++  columns:
++  - name: region
++    data_tests:
++    - accepted_values:
++        arguments:
++          values:
++          - EMEA
++          - NA

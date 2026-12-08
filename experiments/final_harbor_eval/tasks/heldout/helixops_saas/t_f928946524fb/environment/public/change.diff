@@ -1,0 +1,11 @@
+--- a/models/intermediate/int_workspace_daily_metrics.sql
++++ b/models/intermediate/int_workspace_daily_metrics.sql
+@@ -2,7 +2,7 @@
+     select * from {{ ref('stg_workspace_usage_daily') }}
+ ),
+ workspaces as (
+-    select * from {{ ref('stg_workspaces') }}
++    select * from {{ ref('int_workspace_roster') }}
+ ),
+ accounts as (
+     select * from {{ ref('stg_accounts') }}

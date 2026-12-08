@@ -1,0 +1,14 @@
+--- a/models/fact/fct_reviews.sql
++++ b/models/fact/fct_reviews.sql
+@@ -13,10 +13,9 @@
+ 
+ SELECT * 
+ FROM src_reviews_cte
+-WHERE REVIEW_TEXT IS NOT NULL
+ 
+ {% if is_incremental() %}
+-	AND REVIEW_DATE > (SELECT MAX(REVIEW_DATE)
++	WHERE REVIEW_DATE > (SELECT MAX(REVIEW_DATE)
+ 					   FROM {{ this}}
+ 					   )
+ {% endif %}

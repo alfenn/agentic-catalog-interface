@@ -1,0 +1,14 @@
+--- a/models/staging/stg_users.sql
++++ b/models/staging/stg_users.sql
+@@ -1,4 +1,4 @@
+-with src as (
++with source_rows as (
+     select * from {{ source('helixops_saas', 'raw_users') }}
+ )
+ select
+@@ -21,4 +21,4 @@
+         else false
+     end as is_active_user,
+     trim(legacy_user_num) as legacy_user_num
+-from src
++from source_rows

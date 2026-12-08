@@ -1,0 +1,22 @@
+--- a/models/agg/daily_agg_reviews.sql
++++ b/models/agg/daily_agg_reviews.sql
+@@ -15,8 +15,8 @@
+ SELECT
+ 	COUNT(*) AS REVIEW_TOTALS ,
+ 	REVIEW_SENTIMENT ,
+-	REVIEW_DATE::DATE AS REVIEW_DATE ,
+-	{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID
++	LISTING_ID ,
++	REVIEW_DATE::DATE AS REVIEW_DATE ,{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID
+ FROM review_cte
+ 
+ {% if is_incremental() %}
+@@ -28,7 +28,7 @@
+ GROUP BY
+ 	REVIEW_DATE,
+ 	REVIEW_SENTIMENT,
+-	DATE_SENTIMENT_ID
++	LISTING_ID,DATE_SENTIMENT_ID
+ ORDER BY
+ 	REVIEW_DATE DESC,
+ 	REVIEW_SENTIMENT

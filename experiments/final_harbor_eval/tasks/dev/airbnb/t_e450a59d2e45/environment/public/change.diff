@@ -1,0 +1,22 @@
+--- a/catalog/catalog.json
++++ b/catalog/catalog.json
+@@ -36,7 +36,7 @@
+           "description": "The total count of reviews for a specific sentiment on a given date."
+         }
+       },
+-      "description": "This model aggregates the total number of reviews and their sentiment for each day. It is an incremental model that processes new data daily.\nA surrogate key is generated based on the review sentiment and review date to ensure uniqueness. The model only processes reviews from the current date when running incrementally.",
++      "description": "It is an incremental model that processes new data daily. A surrogate key is generated based on the review sentiment and review date to ensure uniqueness. The model only processes reviews from the current date when running incrementally. REVIEW_TOTALS counts distinct listings reviewed for each date and sentiment.",
+       "grain": [
+         "DATE_SENTIMENT_ID"
+       ],
+--- a/models/agg/daily_agg_reviews.sql
++++ b/models/agg/daily_agg_reviews.sql
+@@ -13,7 +13,7 @@
+ )
+ 
+ SELECT
+-	COUNT(*) AS REVIEW_TOTALS ,
++	COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,
+ 	REVIEW_SENTIMENT ,
+ 	REVIEW_DATE::DATE AS REVIEW_DATE ,
+ 	{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID

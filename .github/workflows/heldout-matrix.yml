@@ -1,4 +1,4 @@
-# Held-out Harbor stages on free public ARM runners. Manual dispatch only; see experiments/ade_suite/gha/README.md.
+# Held-out Harbor stages on free public ARM runners. See experiments/final_harbor_eval/README.md.
 # Task packages, keys and results are public by decision. OPENROUTER_API_KEY is read only by the host launcher step.
 name: heldout-matrix
 
@@ -72,9 +72,9 @@ jobs:
           codex: ${{ contains(inputs.arms, 'codex-') }}
       - name: Provider key usage
         id: usage
+        if: contains(inputs.arms, 'steward-') || contains(inputs.arms, 'codex-')
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          ARMS: ${{ inputs.arms }}
           KEY_SPEND: ${{ inputs.key_spend_usd }}
         run: |
           set -euo pipefail
@@ -82,10 +82,8 @@ jobs:
           usage=$(curl -fsS https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_API_KEY" | jq -r '.data.usage')
           echo "provider-reported key usage: $usage USD"
           echo "### Provider-reported key usage: \$$usage (key_spend_usd input: \$$KEY_SPEND)" >> "$GITHUB_STEP_SUMMARY"
-          if echo "$ARMS" | grep -Eq '(steward|codex)-'; then
-            python3 -c "import sys; sys.exit(0 if float('$usage') <= float('$KEY_SPEND') + 1e-9 else 1)" \
-              || { echo "::error::key usage \$$usage exceeds key_spend_usd \$$KEY_SPEND; rebuild the projection"; exit 1; }
-          fi
+          python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) <= float(sys.argv[2]) + 1e-9 else 1)' "$usage" "$KEY_SPEND" \
+            || { echo "::error::key usage \$$usage exceeds key_spend_usd \$$KEY_SPEND; rebuild the projection"; exit 1; }
       - name: Plan slots and shards
         id: plan
         env:
