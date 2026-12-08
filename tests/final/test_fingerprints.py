@@ -196,3 +196,82 @@ def test_launcher_runs_unfingerprinted_slots(tmp_path, monkeypatch):
     instance, calls = launcher(tmp_path, monkeypatch, write(tmp_path / "old", record(task, None)))
     instance.run_slot(slot_for(task))
     assert len(calls) == 1
+
+
+def make_trial(root: Path, task: Path, reward=1) -> Path:
+    trial = root / "jobs/j/trial__x"
+    (trial / "verifier/bundle").mkdir(parents=True)
+    (trial / "agent").mkdir()
+    (trial / "verifier/bundle/plan.json").write_text("{}")
+    (trial / "verifier/bundle/inputs.json").write_text(json.dumps({"files": {"plan.json": records.file_sha256(trial / "verifier/bundle/plan.json")}}))
+    (trial / "verifier/grade.json").write_text(json.dumps({"status": "completed", "reward": reward, "scores": {}, "grader": "old"}))
+    (trial / "config.json").write_text(json.dumps({"task": {"path": str(task)}}))
+    (trial / "result.json").write_text(json.dumps({"verifier_result": {"rewards": {"reward": reward}}}))
+    return trial
+
+
+def stored(tmp_path, task, trial, **kw):
+    rec = record(task, current(task), **kw)
+    rec["diagnostics"] = {"trial_dir": str(trial)}
+    rec["run_key"].update(study="s", task_revision="1")
+    return rec
+
+
+@pytest.fixture
+def regrader(monkeypatch):
+    from catalog_steward.harbor import grade
+
+    seen = []
+
+    def fake(bundle, key):
+        seen.append(key)
+        return {"status": "completed", "reward": key.get("reward", 1), "scores": {}, "grader": "new", "components": None}
+
+    monkeypatch.setattr(grade, "grade_bundle", fake)
+    return seen
+
+
+def run_regrade(tmp_path, capsys):
+    code = fingerprints.main(["regrade", "--results", str(tmp_path / "old"), "--dataset", str(tmp_path / "ds"),
+                              "--out", str(tmp_path / "new")])
+    return code, capsys.readouterr().out
+
+
+def test_regrade_writes_linked_record_with_current_grade_fp_and_diff(tmp_path, capsys, regrader):
+    task = make_task(tmp_path / "ds")
+    trial = make_trial(tmp_path / "old", task, reward=1)
+    old = stored(tmp_path, task, trial)
+    write(tmp_path / "old", old)
+    (task / "tests/key.json").write_text('{"reward": 0}')
+    code, out = run_regrade(tmp_path, capsys)
+    assert code == 0 and "CHANGED" in out and "regraded=1 changed=1 failed=0" in out
+    assert regrader == [{"reward": 0}]
+    (path,) = (tmp_path / "new/records").glob("*.json")
+    new = json.loads(path.read_text())
+    assert new["reward"] == 0 and new["run_id"] != old["run_id"] and new["accepted"]
+    assert new["diagnostics"]["regraded_from"] == old["run_id"]
+    assert records.validation_errors("run_record", new) == []
+    now = current(task)
+    assert new["versions"]["grade_fp"] == now["grade_fp"] != old["versions"]["grade_fp"]
+    assert new["versions"]["task_fp"] == old["versions"]["task_fp"] and new["versions"]["agent_fp"] == old["versions"]["agent_fp"]
+    report = json.loads((tmp_path / "new/regrade_report.json").read_text())
+    assert report["changed"] == 1 and report["changes"][0]["reward"] == [1, 0]
+    assert fingerprints.decide(fingerprints.of_record(new), now)[0] == "reuse"
+
+
+def test_regrade_leaves_reusable_and_rerun_slots_alone(tmp_path, capsys, regrader):
+    task = make_task(tmp_path / "ds")
+    trial = make_trial(tmp_path / "old", task)
+    write(tmp_path / "old", stored(tmp_path, task, trial))
+    code, out = run_regrade(tmp_path, capsys)
+    assert code == 0 and "regraded=0" in out and not list((tmp_path / "new/records").glob("*.json"))
+
+
+def test_regrade_reports_failure_when_the_bundle_is_gone_or_tampered(tmp_path, capsys, regrader):
+    task = make_task(tmp_path / "ds")
+    trial = make_trial(tmp_path / "old", task)
+    write(tmp_path / "old", stored(tmp_path, task, trial))
+    (trial / "verifier/bundle/plan.json").write_text("tampered")
+    (task / "tests/key.json").write_text('{"reward": 0}')
+    code, out = run_regrade(tmp_path, capsys)
+    assert code == 1 and "FAILED" in out and "changed since grading" in out

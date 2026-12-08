@@ -148,6 +148,7 @@ def build_run_record(
     accepted: bool | None = None,
     retry_of: str | None = None,
     extra_versions: dict[str, str | None] | None = None,
+    regrade: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run record for one trial from Harbor's result plus the trusted harness and verifier outputs."""
 
@@ -157,13 +158,13 @@ def build_run_record(
     harness = _json(trial_dir / paths.TRUSTED_DIRNAME / paths.HARNESS_NAME)
     if harness is None:
         harness = _json(trial_dir / "agent" / paths.TRUSTED_DIRNAME / paths.HARNESS_NAME)
-    grade = _json(trial_dir / "verifier" / paths.GRADE_NAME)
+    grade = regrade if regrade is not None else _json(trial_dir / "verifier" / paths.GRADE_NAME)
     status, error = classify(result, harness, grade)
     reward: int | None
     if status == "infra_error":
         reward = None
     elif status == "completed":
-        reward = trial_reward(result)
+        reward = grade["reward"] if regrade is not None else trial_reward(result)
     else:
         reward = 0
     task_dir = task_dir_of(trial_dir)
