@@ -815,9 +815,8 @@ def score_v3(
                     "detected", "action_admissible", "repair_ok", "evidence_ok"))
                 status["detected"] = status["value_ok"] = status["complete"] = False
                 if eligible:
-                    value = action.get("value")
-                    subject = ["replacement", value] if isinstance(value, str) else ["claim", _norm_ws(raw["claim"]).lower()]
-                    cid = records.sha256_of(["required-description", task_id, req["req_id"], subject])[:16]
+                    cid = claim_id(task_id, req["asset"], raw["issue_type"], raw["field"],
+                                   canonical_json([raw["claim"], action]))
                     label = adjudications.get(cid)
                     if label is not None and label not in LABELS:
                         raise ValueError(f"unknown adjudication label {label!r} for claim {cid}")
@@ -826,9 +825,7 @@ def score_v3(
                     if label is None:
                         details = {"applied_value": action["value"]} if patch else {}
                         review = _claim_for_review(cid, task_id, finding, "description text needs semantic review",
-                                                   req_id=req["req_id"], asset=req["asset"],
-                                                   issue_type=req["issue_type"], field=req["field"],
-                                                   action=action, **details)
+                                                   req_id=req["req_id"], action=action, **details)
             evaluated.append((status, finding, review))
         evaluated.sort(key=lambda pair: (not pair[0]["complete"], pair[2] is None,
                                          not pair[0]["detected"], pair[1]["index"]))
@@ -936,7 +933,7 @@ def _claim_for_review(cid: str, task_id: str, finding: Mapping[str, Any], reason
     return {
         "claim_id": cid, "task_id": task_id, "asset": finding["asset_id"] or raw["asset"],
         "asset_resolved": finding["asset_id"] is not None, "issue_type": raw["issue_type"],
-        "field": raw["field"], "claim": raw["claim"], "reason": reason, "finding_index": finding["index"],
+        "field": raw["field"], "claim": raw["claim"], "reason": reason,
         "citations": [
             {"kind": cite.get("kind"), "ref": cite.get("ref"), "fact": cite.get("fact"), "status": res["status"]}
             for cite, res in zip(raw["evidence"], finding["citations"])

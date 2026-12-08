@@ -116,11 +116,13 @@ class Claim:
     exhibits: tuple[Exhibit, ...] = ()
     task_context: Mapping[str, Any] = field(default_factory=dict)
     grading_claim_id: str | None = None
-    description_review: bool = False
+    description_group: str | None = None
     replacement: str | None = None
 
     @property
     def group_key(self) -> tuple[str, ...]:
+        if self.description_group is not None:
+            return (self.task_id, "required-description", self.description_group)
         key = (self.task_id, normalize_asset(self.asset), self.issue_type, self.field or "")
         return (*key, self.grading_claim_id) if self.grading_claim_id is not None else key
 
@@ -137,13 +139,16 @@ class Claim:
 
 
 def claim_from_grade(
-    item: Mapping[str, Any], *, run_id: str, condition: str, replicate: int, exhibits: Iterable[Exhibit],
+    item: Mapping[str, Any], *, run_id: str, condition: str, replicate: int, finding_index: int,
+    exhibits: Iterable[Exhibit],
 ) -> Claim:
     """Adapt a v3 queue item and independently resolved, provenance-free exhibits."""
     description = "req_id" in item
     value = item["action"].get("value") if description else None
     if "applied_value" in item and (not isinstance(value, str) or item["applied_value"] != value):
         raise ReviewError("applied description does not match the queued replacement")
+    subject = ["replacement", value] if isinstance(value, str) else ["claim", " ".join(item["claim"].split()).lower()]
+    description_group = sha256_of([item["req_id"], subject]) if description else None
     refs = {cite["ref"] for cite in item["citations"] if cite["kind"] == "evidence_id" and cite.get("ref")}
     refs.update((run_id, condition, item["task_id"], item["claim_id"]))
     identities = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(ref) for ref in sorted(refs, key=lambda ref: (-len(ref), ref)))
@@ -154,10 +159,10 @@ def claim_from_grade(
 
     return Claim(
         task_id=item["task_id"], run_id=run_id, condition=condition, replicate=replicate,
-        finding_index=item["finding_index"], asset=item["asset"], issue_type=item["issue_type"],
+        finding_index=finding_index, asset=item["asset"], issue_type=item["issue_type"],
         field=item["field"], claim=redact(item["claim"]),
         exhibits=tuple(Exhibit(exhibit.kind, redact(exhibit.source), redact(exhibit.content)) for exhibit in exhibits),
-        grading_claim_id=item["claim_id"], description_review=description,
+        grading_claim_id=item["claim_id"], description_group=description_group,
         replacement=redact(value) if isinstance(value, str) else None,
     )
 
@@ -220,7 +225,11 @@ def _neutral_item(alias: str, key: tuple[str, ...], members: Sequence[Claim]) ->
             clean = scrub_exhibit(exhibit)
             exhibits.setdefault(sha256_of(clean.to_dict()), clean)
     ordered = sorted(exhibits.values(), key=lambda item: (item.kind != "file", item.source, sha256_of(item.content)))
-    _, asset, issue_type, field_name = key[:4]
+    description_review = members[0].description_group is not None
+    asset, issue_type, field_name = (
+        min((normalize_asset(member.asset), member.issue_type, member.field or "") for member in members)
+        if description_review else key[1:4]
+    )
     descriptions = sorted({_scrub_ids(member.replacement) for member in members if member.replacement is not None})
     ordered.extend(Exhibit("replacement_description", "description", value) for value in descriptions)
     return {
@@ -230,7 +239,7 @@ def _neutral_item(alias: str, key: tuple[str, ...], members: Sequence[Claim]) ->
         "field": field_name or None,
         "claims": claims,
         "exhibits": [exhibit.to_dict() for exhibit in ordered],
-        **({"description_review": True} if any(member.description_review for member in members) else {}),
+        **({"description_review": True} if description_review else {}),
     }
 
 
@@ -383,17 +392,19 @@ def propagate(reverse_map: Mapping[str, Any], final_labels: Mapping[str, str]) -
     return {run: sorted(labels, key=lambda label: label["finding_index"]) for run, labels in per_run.items()}
 
 
-def grading_adjudications(reverse_map: Mapping[str, Any], final_labels: Mapping[str, str]) -> dict[str, str]:
-    """Produce the sealed claim_id -> label JSON consumed by grading --adjudications."""
+def grading_adjudications(reverse_map: Mapping[str, Any], final_labels: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    """Produce each run's claim_id -> label JSON consumed by grading --adjudications."""
     items = reverse_map["items"]
     validate_labels(final_labels, items)
-    result: dict[str, str] = {}
+    result: dict[str, dict[str, str]] = {}
     for item_id, entry in items.items():
         label = GRADING_LABELS[final_labels[item_id]]
         for member in entry["members"]:
             cid = member.get("claim_id")
-            if cid is not None and result.setdefault(cid, label) != label:
-                raise ReviewError(f"conflicting decisions for grading claim {cid}")
+            if cid is not None:
+                run = member["run_id"]
+                if result.setdefault(run, {}).setdefault(cid, label) != label:
+                    raise ReviewError(f"conflicting decisions for grading claim {cid} within run {run}")
     return result
 
 
@@ -620,7 +631,7 @@ def main(argv: list[str] | None = None) -> int:
         "per_run": propagate(reverse_map, final),
     }
     if decisions := grading_adjudications(reverse_map, final):
-        payload["grading_adjudications"] = decisions
+        payload["grading_adjudications_by_run"] = decisions
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"labels_sha256": payload["labels_sha256"], "runs": len(payload["per_run"])}))

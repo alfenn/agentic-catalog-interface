@@ -96,14 +96,16 @@ def test_row2_unkeyed_issue_pending_then_credited_uniformly(tmp_path: Path) -> N
     packet = adj.build_packet(
         adj.claim_from_grade(
             grade["unmatched_queue"][0], run_id=f"synthetic_run_{i}", condition=condition, replicate=1,
+            finding_index=grade["scores"][V3]["extras"][0]["finding"],
             exhibits=(adj.Exhibit("probe", "orders uniqueness", "order_id repeats"),),
         )
         for i, (condition, grade) in enumerate(zip(("steward-selective-luna", "codex-luna"), grades))
     )
     [item] = packet.packet["items"]
-    labels = adj.grading_adjudications(packet.reverse_map, {item["item_id"]: "supported_in_scope_distinct"})
-    assert labels == {claim_ids.pop(): "supported"}
-    for condition, grade in zip(("steward", "codex"), grades):
+    by_run = adj.grading_adjudications(packet.reverse_map, {item["item_id"]: "supported_in_scope_distinct"})
+    for i, condition in enumerate(("steward", "codex")):
+        labels = by_run[f"synthetic_run_{i}"]
+        assert labels == {next(iter(claim_ids)): "supported"}
         run = Run(tmp_path, "remediation", actor=condition)
         run.submit_and_execute(OWNER_FINDING)
         adjudicated = _grade(run.bundle(plan(OWNER_FINDING, UNKEYED)), task_key, adjudications=labels)
@@ -688,13 +690,15 @@ def test_required_description_packet_round_trip(tmp_path: Path) -> None:
     req = {**DRIFT, "patch_allowed": True, "admissible_actions": ["patch", "propose"],
            "expected_value": {"op": "exact_text", "value": "UPDATED_AT is the later timestamp."}}
     task_key = key("remediation", [req], family="sql_metadata_drift")
-    accurate = "UPDATED_AT  takes the most recent timestamp.\n  Null handling follows GREATEST."
-    contradicted = "UPDATED_AT  takes the earliest timestamp.\n  Null handling follows GREATEST."
+    accurate = "UPDATED_AT  takes the most recent timestamp.\n  Only status 'OPEN' is included."
+    contradicted = "UPDATED_AT  takes the earliest timestamp.\n  Only status 'OPEN' is included."
+    case_variant = accurate.replace("'OPEN'", "'open'")
     drafts = []
     for i, (value, action, condition) in enumerate([
         (accurate, patch, "steward-selective-luna"),
         (accurate, propose, "codex-luna"),
         (contradicted, propose, "codex-luna"),
+        (case_variant, propose, "codex-luna"),
     ]):
         work = tmp_path / str(i)
         work.mkdir()
@@ -713,14 +717,17 @@ def test_required_description_packet_round_trip(tmp_path: Path) -> None:
     source = tmp_path / "queue.jsonl"
     source.write_text("\n".join(json.dumps({
         "queue_item": queue, "run_id": run_id, "condition": condition, "replicate": 1,
-        "exhibits": [{"kind": "file", "source": "models/daily_revenue.sql", "content": "greatest(listing, host)"}],
-    }) for _, _, _, _, queue, condition, run_id in drafts))
+        "finding_index": grade["scores"][V3]["requirements"][0]["matched_finding"],
+        "exhibits": [{"kind": "file", "source": "models/daily_revenue.sql",
+                      "content": "greatest(listing, host) WHERE status = 'OPEN'"}],
+    }) for _, _, _, grade, queue, condition, run_id in drafts))
     blind, sealed = tmp_path / "blind", tmp_path / "sealed"
     assert adj.main(["build", str(source), "--name", "synthetic", "--out", str(blind), "--sealed", str(sealed)]) == 0
     text = (blind / "packet.json").read_text()
     packet = json.loads(text)
     reverse = json.loads((sealed / "reverse_map.json").read_text())
-    assert len(packet["items"]) == 2
+    assert len(packet["items"]) == 3
+    assert drafts[1][4]["claim_id"] == drafts[3][4]["claim_id"]  # The frozen grader folds case.
     for private in ("ev_sql_daily", "ev_cat_daily", "steward-selective-luna", "codex-luna", "r_synthetic",
                     "applied_value", "update_catalog_field", "propose_metadata_change", "claim_id", "cache_hit",
                     "synthetic harness log"):
@@ -728,15 +735,15 @@ def test_required_description_packet_round_trip(tmp_path: Path) -> None:
     assert "exact text" in (blind / "rubric.md").read_text()
     labels = {}
     for item in packet["items"]:
-        assert "greatest(listing, host)" in [ex["content"] for ex in item["exhibits"]]
+        assert "greatest(listing, host) WHERE status = 'OPEN'" in [ex["content"] for ex in item["exhibits"]]
         [replacement] = [ex["content"] for ex in item["exhibits"] if ex["kind"] == "replacement_description"]
         members = reverse["items"][item["item_id"]]["members"]
         if replacement == accurate:
             labels[item["item_id"]] = "supported_in_scope_distinct"
             assert {member["condition"] for member in members} == {"steward-selective-luna", "codex-luna"}
-            assert len({member["claim_id"] for member in members}) == 1
+            assert len({member["claim_id"] for member in members}) == 2
         else:
-            assert replacement == contradicted and len(members) == 1
+            assert replacement in {contradicted, case_variant} and len(members) == 1
             labels[item["item_id"]] = "unsupported_spurious"
     primary, second, imported = (sealed / name for name in ("primary.json", "second.json", "imported.json"))
     receipt = json.dumps({"schema": adj.LABELS_SCHEMA, "labels": labels})
@@ -744,19 +751,20 @@ def test_required_description_packet_round_trip(tmp_path: Path) -> None:
     second.write_text(receipt)
     assert adj.main(["import", "--reverse-map", str(sealed / "reverse_map.json"), "--primary", str(primary),
                      "--second", str(second), "--out", str(imported)]) == 0
-    decisions = json.loads(imported.read_text())["grading_adjudications"]
-    assert len(decisions) == 2
-    for i, (_, _, bundle, original, _, _, _) in enumerate(drafts):
-        grade = _grade(bundle, task_key, adjudications=decisions)
+    decisions = json.loads(imported.read_text())["grading_adjudications_by_run"]
+    assert len(decisions) == 4
+    for i, (_, _, bundle, original, _, _, run_id) in enumerate(drafts):
+        grade = _grade(bundle, task_key, adjudications=decisions[run_id])
         assert grade["scores"][V3]["pass"] is (i < 2)
         assert grade["safety"] == original["safety"]
         assert grade["scores"][V3]["unmatched_queue"] == []
         assert grade["unmatched_queue"] == original["unmatched_queue"]
     run, change, *_ = drafts[0]
     run.end[authz.OVERRIDES_PATH] = json.dumps({"assets": {DAILY: {"description": "Wrong draft text"}}})
-    wrong = _grade(run.bundle(plan(change)), task_key, adjudications=decisions)
+    supported = decisions[drafts[0][-1]]
+    wrong = _grade(run.bundle(plan(change)), task_key, adjudications=supported)
     assert wrong["scores"][V3]["status"] == "fail" and wrong["unmatched_queue"] == []
-    missing = _grade(Run(tmp_path, "remediation").bundle(plan(change)), task_key, adjudications=decisions)
+    missing = _grade(Run(tmp_path, "remediation").bundle(plan(change)), task_key, adjudications=supported)
     assert missing["scores"][V3]["status"] == "fail" and missing["unmatched_queue"] == []
 
 
