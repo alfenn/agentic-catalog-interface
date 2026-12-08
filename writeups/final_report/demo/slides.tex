@@ -239,11 +239,11 @@
   \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
 \end{frame}
 
-\begin{frame}{Why it wins: findings that verify}
+\begin{frame}{A possible mechanism: findings that verify}
   \centering
   \includegraphics[width=\textwidth]{figures/fig0_mechanism.png}
 
-  {\footnotesize Both arms \emph{detect} required issues at similar rates; Codex's citations often fail the grader's evidence check (33/55 and 13/26 resolve) while all steward citations resolve. Caveat: the grader's evidence check matches what the steward's validator enforces by construction. Provisional, descriptive.}
+  {\footnotesize On 20 seeded tasks, selective-Sol detects 18 vs.\ Codex Sol 17; evidence-kind checks pass 20 vs.\ 7. Eager-Luna detects 16 vs.\ Codex Luna 15; checks pass 17 vs.\ 4. Selective-Luna detects only 8. Checks are not task passes and may include pending review. The grader and steward validator share the evidence contract; this is descriptive, not causal.}
 \end{frame}
 
 \begin{frame}{24 tasks: weak model + harness beats Codex}
@@ -290,7 +290,7 @@
 \setpart{Next}
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
-    \item \textbf{Thesis, provisionally supported on 24 tasks:} a weak model (\texttt{gpt-6-luna}) in a strong harness beats Codex at the same and a stronger model, because the harness makes findings \emph{verifiable} (evidence IDs plus a validator), not because it detects more. \textbf{Contingent} on stage 2 (52 tasks) keeping the ordering; one replicate, pre-adjudication, pre-regrade.
+    \item \textbf{Thesis, provisional on 24 tasks:} eager-Luna passes more tasks than Codex at the same and a stronger model. Typed evidence IDs and validation are a plausible mechanism, not a causal finding; the grader shares the validator's evidence contract. \textbf{Contingent} on stage 2; one replicate, pre-adjudication, pre-regrade.
     \item \textbf{Done:} 24 of 52 tasks (all arms complete; stage 0 replayed 120 trials and stage 1 112, 0 mismatches; ledger \$0.667 + \$2.16). \textbf{Pending:} verifier regrade, adjudication, the remaining 28 tasks \todo{coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
