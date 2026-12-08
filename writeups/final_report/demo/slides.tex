@@ -254,10 +254,16 @@
   \end{keybox}
 \end{frame}
 
-\begin{frame}{Historical 24-task pre-fix snapshot: cost versus passes}
-  \centering\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/cost_passes_slide.png}
+\begin{frame}{Cost and latency: cheap Luna arms, costly Sol arms}
+  \centering\includegraphics[width=0.93\textwidth,height=0.62\textheight,keepaspectratio]{figures/full104_cost_passes.png}
 
-  {\footnotesize \textbf{Official regrade, still pending adjudication:} selective-Sol 19/24, tools-only 10/24; other plotted counts unchanged. Zero model cost excludes compute.}
+  {\scriptsize Mean USD / trial and mean agent seconds: selective-Sol \$0.055, 48 s; eager-Luna \$0.0027, 12 s; selective-Luna \$0.0016, 16 s; Codex Sol \$0.095, 55 s; Codex Luna \$0.0040, 18 s (Codex cost covers only 50 of 104 tasks: 1--24 and 79--104). Model/relay spend only, excluding compute. Provisional; no significance claim.}
+\end{frame}
+
+\begin{frame}{Same tasks, paired: where each arm wins}
+  \centering\includegraphics[width=0.93\textwidth,height=0.52\textheight,keepaspectratio]{figures/full104_matched_pairs.png}
+
+  {\scriptsize Seeded / clean passes: selective-Sol 56/80, 22/24; eager-Luna 40/80, 11/24 (36 trials have pending extras that score 0, pulling down its clean passes). Eager vs.\ selective Luna is essentially tied (32/19/20/33). Safety: 2 owner-patch attempts on \texttt{t\_4d4bbef72d5e} were denied; 0 writes applied. Provisional, pending adjudication.}
 \end{frame}
 
 \begin{frame}{Did selectivity help? Preregistered decision rule}
