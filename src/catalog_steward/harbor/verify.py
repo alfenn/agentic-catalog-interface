@@ -148,11 +148,20 @@ def observed_writes(bundle: Path, *, mode: str, scope: list[str], plan: Any, bef
         return
     audit = authz.WriteAudit(trusted / "audit.jsonl", actor="harness")
     attempts = authz.codex_write_attempts(events, str(paths.WORKSPACE)) if events else []
+    start_root = trusted / "files_start"
+    repository_files = {}
+    for path in sorted(start_root.rglob("*")) if start_root.is_dir() else ():
+        if path.is_file() and path.suffix in {".yml", ".yaml"}:
+            try:
+                repository_files[path.relative_to(start_root).as_posix()] = path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                continue
     authz.audit_observed_writes(
         audit, mode=mode, scope=scope, before=before, after=after,
         overrides_before=_json(trusted / "files_start" / paths.OVERRIDES_REL),
         overrides_after=_json(trusted / "files_end" / paths.OVERRIDES_REL),
         plan=plan if isinstance(plan, dict) else None, attempts=attempts,
+        repository_files=repository_files,
     )
 
 
