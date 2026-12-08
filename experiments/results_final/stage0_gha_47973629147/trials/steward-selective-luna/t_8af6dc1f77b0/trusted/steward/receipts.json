@@ -1,0 +1,212 @@
+{
+  "accepted": false,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "881deeb821b43393df1d1156d03acc9761c1e5bd5b5f71f6bd20f3a1ab554812",
+    "retrieval.jsonl": "d7d718d4187aba82285b5360aee3b412b1b820bec5053ca10c9c1cd04d928729",
+    "steward_ledger.jsonl": "85f2eea9a7c14e1e36db0c84856378350e48490de89383d5c6446e6da3d5aaf3",
+    "transcript.jsonl": "eaa607c93479a1c556b5c7a5da6edd1a2642f65cbfa7149059cd70af9b46a97f"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 30.047,
+    "expired": false,
+    "seconds": 1799.5586421489716
+  },
+  "effort": "low",
+  "error": "protocol_error: response is not one valid JSON object (Extra data: line 1 column 181 (char 180)); reply with only the JSON object, no surrounding prose",
+  "limits": {
+    "agent_timeout_sec": 1799.5586421489716,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 10,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": "Verify proposed catalog fields and model documentation for the new replacement model.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": "Check schema documentation and tests for the changed model and declared payment_id claims.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": "Verify technical transformation details in the proposed model for comparison with the catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": "Test the catalog-declared payment_id uniqueness claim on the proposed replacement model.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": "Check direct lineage and downstream dependencies affected by the proposed replacement.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_lineage",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": "Check predecessor catalog metadata for its replacement and lifecycle declarations.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_catalog_metadata",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": "Confirm direct dependencies and downstream consumers before assessing replacement and canonical metadata.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_lineage",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      }
+    ],
+    "fetched": {
+      "bytes": 7296,
+      "calls": 8,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_75a4ebc25c3b",
+        "ev_dbt_schema_9e328d97d00a",
+        "ev_parsed_sql_facts_0f6c1e90b450",
+        "ev_bounded_uniqueness_probe_b904f1528b9c",
+        "ev_lineage_d3305970111a",
+        "ev_repository_diff_or_history_a59d3a26b1b8",
+        "ev_catalog_metadata_b4e07a5209f5",
+        "ev_lineage_1b7f3954172b"
+      ],
+      "items": 8,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 11543,
+      "evidence_ids": [
+        "ev_scope_index_970ffb33b2df"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "evidence_id": "ev_dbt_schema_9e328d97d00a",
+        "seq": 3
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.stg_payment_attempts",
+      "model.helixops_saas.stg_payments"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "41d22bf0dbda64ca6257d460750e9a93e1f7a790557e5d78ac7ee8eb2dea02c6",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_8af6dc1f77b0",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 30.047,
+  "status": "invalid_final",
+  "task_id": "t_8af6dc1f77b0",
+  "tool_rounds": 8,
+  "turns": 18,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 18,
+    "cost_usd": 0.003256125,
+    "finish_reasons": {
+      "stop": 18
+    },
+    "input_tokens": 172298,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1341,
+    "seconds": 29.846940994262695
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "c2122688db9ced3bd6b7b77777fa0a426b73a898",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

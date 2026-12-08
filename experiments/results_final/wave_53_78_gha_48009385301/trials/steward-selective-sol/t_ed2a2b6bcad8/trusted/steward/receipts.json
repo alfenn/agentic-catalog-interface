@@ -1,0 +1,218 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "b69916e6d1dabf223b01ac3cc37a77c77d05419c3e559aeabc6e13628cfc3a78",
+    "plan.json": "6e949abbfd5bca064797569053408d2cf11afcf208a23b8e8da029baaf8def48",
+    "retrieval.jsonl": "3eba665d69df43d47e7ad7ca5281183877409e8068c6b9f837cae18d6312451e",
+    "steward_ledger.jsonl": "1c2327c8a04ed5ec35ed8cac41cb053e928dbfbce41d834a37d5c73a8c58af4b",
+    "transcript.jsonl": "b139fdfc24b6f217024c2e70ed583cfe7608738eed3bc5c8060bbf1773690c14"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 24.597,
+    "expired": false,
+    "seconds": 1799.5549368858337
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5549368858337,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 7696,
+      "evidence_ids": [
+        "ev_bounded_data_profile_2ad61946e8e4",
+        "ev_catalog_metadata_f2523e110a47",
+        "ev_dbt_manifest_4f7666c52ad7",
+        "ev_dbt_schema_019f985fa1f7",
+        "ev_repository_diff_or_history_1ef048a29ec6"
+      ],
+      "from_fetched": [
+        "ev_bounded_data_profile_2ad61946e8e4",
+        "ev_catalog_metadata_f2523e110a47",
+        "ev_dbt_manifest_4f7666c52ad7",
+        "ev_dbt_schema_019f985fa1f7",
+        "ev_repository_diff_or_history_1ef048a29ec6"
+      ],
+      "from_initial": [],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Inspect newly declared resolved_month not-null test and key documentation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check SQL facts underlying key and new resolved_month claim.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Validate declared ticket_id key with full aggregate rather than sample.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Test added not-null claim against the full resolved relation.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Verify catalog claim newly added for resolved_month.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Obtain manifest evidence required to assess unsupported reliability claim.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Verify exact proposed additions before recommending review without weakening tests.",
+        "scope_relation": null,
+        "seq": 8,
+        "tool": "get_change_diff",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 10296,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_019f985fa1f7",
+        "ev_parsed_sql_facts_7086d1100681",
+        "ev_bounded_uniqueness_probe_18784e34ec85",
+        "ev_bounded_data_profile_2ad61946e8e4",
+        "ev_catalog_metadata_f2523e110a47",
+        "ev_dbt_manifest_4f7666c52ad7",
+        "ev_repository_diff_or_history_1ef048a29ec6"
+      ],
+      "items": 7,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 7615,
+      "evidence_ids": [
+        "ev_scope_index_fb07c4a9df32"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_360"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "8d0e05099a4b6ff6f760fcc42624783dd29a63be84563149f3b64a6053f45530",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ed2a2b6bcad8",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 24.596,
+  "status": "completed",
+  "task_id": "t_ed2a2b6bcad8",
+  "tool_rounds": 7,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0309877,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 64913,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 941,
+    "seconds": 24.36828589439392
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

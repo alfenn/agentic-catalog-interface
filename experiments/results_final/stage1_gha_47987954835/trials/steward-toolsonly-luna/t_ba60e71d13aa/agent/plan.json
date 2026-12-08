@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose restoring the catalog owner to data-platform for review, consistent with the repository's dbt schema and manifest evidence; no change is applied in change_review mode.",
+        "value": "data-platform"
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The proposed catalog change replaces the existing owner value data-platform with null, leaving required owner metadata empty and conflicting with dbt schema and manifest metadata, both of which name data-platform.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog diff changes stg_accounts owner from data-platform to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_92ea11f18803"
+        },
+        {
+          "fact": "Catalog metadata reports owner null and identifies the asset as model.helixops_saas.stg_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3528dac0d622"
+        },
+        {
+          "fact": "The dbt schema config meta.owner is data-platform for stg_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd67aef2f36d"
+        },
+        {
+          "fact": "The dbt manifest node for model.helixops_saas.stg_accounts has meta.owner data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef1a4a5e03f0"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change clears the stg_accounts catalog owner even though dbt schema and manifest evidence name data-platform as owner. Propose reverting the owner change for review; no writes applied.",
+  "unresolved_questions": []
+}

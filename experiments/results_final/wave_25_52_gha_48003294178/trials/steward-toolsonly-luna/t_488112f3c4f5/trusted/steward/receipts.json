@@ -1,0 +1,254 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "4288128242ef5a81b169246a782003bac9f929eabc511c7d88ae9086247b9e53",
+    "plan.json": "3d7906196f55a2cdd33f5d5d63e95f4ecbb8addd91bf97f12a07ca27a8b587a2",
+    "retrieval.jsonl": "9ab577e0f575130741fbeb3de70302111efe7de5828d7c79c7289173fb05dadf",
+    "steward_ledger.jsonl": "39f68856e0017c676dffde613419035cc45ceb91db962e5e5833b64bea76798f",
+    "transcript.jsonl": "7bb27734853ef9e3bdd3bc2813562f85e6be42f6c878e61f225992225ef95289"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 38.313,
+    "expired": false,
+    "seconds": 1799.587812423706
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.587812423706,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Inspect proposed change to identify catalog hygiene issues in the in-scope assets.",
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": "Check required catalog fields and descriptions for the scoped model.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": "Check required catalog fields and descriptions for the scoped model.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_users",
+        "reason": "Check catalog metadata and description for the changed scoped model.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": "Verify documented model/column descriptions and tests against catalog metadata.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": "Verify model documentation and tests for this scoped asset.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_users",
+        "reason": "Verify dbt documentation and declared tests for the changed scoped model.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": "Verify the model exists in the dbt manifest and inspect its manifest metadata.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": "Verify the model exists in the dbt manifest and inspect its metadata.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_users",
+        "reason": "Verify the changed model's manifest description and node identity.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check repository history for model ownership evidence and context for the proposed change.",
+        "scope_relation": null,
+        "seq": 12,
+        "tool": "read_history",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 16964,
+      "calls": 13,
+      "duplicates_suppressed": 0,
+      "errors": 2,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_56ef38e31862",
+        "ev_catalog_metadata_6123d751f382",
+        "ev_catalog_metadata_b18e701a00a0",
+        "ev_catalog_metadata_6e78c1ea2170",
+        "ev_dbt_schema_da34e2a2b548",
+        "ev_dbt_schema_2772d71f13fb",
+        "ev_dbt_schema_208806b5eda9",
+        "ev_dbt_manifest_ef83d00484e7",
+        "ev_dbt_manifest_4d8937009234",
+        "ev_dbt_manifest_82a2f5ad58d2",
+        "ev_repository_diff_or_history_e24a23b75b19"
+      ],
+      "items": 11,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "evidence_id": "ev_dbt_schema_da34e2a2b548",
+        "seq": 5
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "evidence_id": "ev_dbt_schema_2772d71f13fb",
+        "seq": 6
+      },
+      {
+        "asset": "model.helixops_saas.stg_users",
+        "evidence_id": "ev_dbt_schema_208806b5eda9",
+        "seq": 7
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 12
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_users",
+      "model.helixops_saas.int_workspace_roster",
+      "model.helixops_saas.stg_users"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "8cc13ff2db734bcbc5a1041beb98acfa708643bd338270b0a0d11267ee8d717b",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_488112f3c4f5",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 38.312,
+  "status": "completed",
+  "task_id": "t_488112f3c4f5",
+  "tool_rounds": 13,
+  "turns": 15,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.0029674049999999998,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 101045,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2446,
+    "seconds": 38.17844772338867
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

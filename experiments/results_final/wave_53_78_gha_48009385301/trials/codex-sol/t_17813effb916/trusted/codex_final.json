@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one description error and wrote a verified correction to project/catalog/overrides.json as a trial-local draft requiring review. No other supported issues found.",
+  "unresolved_questions": [
+    "Repository history could not be assessed because .git is empty."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_support_sla",
+      "field": "description",
+      "claim": "Unresolved ticket age is described as using the build date, but the view evaluates now() at query time.",
+      "impact": "low",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The original description says \"ticket age in days (to the build date for unresolved tickets)\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql",
+          "fact": "The unresolved branch uses \"else date_diff('day', cast(t.opened_at as date), cast(now() as date))\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/dbt_project.yml",
+          "fact": "Intermediate models are views: \"intermediate:\n      +materialized: view\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json,duckdb,sqlglot\nfrom sqlglot import exp\np='project/target/compiled/helixops_saas/models/intermediate/int_support_sla.sql'\ntree=sqlglot.parse_one(open(p).read(),read='duckdb')\nfor item in tree.expressions:\n if item.alias == 'ticket_age_days':\n  print('parsed_ticket_age_days:',item.sql(dialect='duckdb'))\nprint('parsed_joins:', '; '.join(j.sql(dialect='duckdb') for j in tree.args['joins']))\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"WITH s AS (SELECT resolved_at, opened_at, ticket_age_days FROM main.int_support_sla LIMIT 10000) SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_at IS NULL) AS unresolved_rows, count(*) FILTER (WHERE ticket_age_days IS DISTINCT FROM date_diff('day', CAST(opened_at AS DATE), COALESCE(CAST(resolved_at AS DATE), current_date))) AS age_mismatches FROM s\"\nprint('bounded_age_profile:',json.dumps(dict(zip([d[0] for d in c.execute(q).description],c.fetchone()))))\nPY",
+          "fact": "Parsed SQL includes \"ELSE DATE_DIFF('DAY', CAST(t.opened_at AS DATE), CAST(NOW() AS DATE)) END AS ticket_age_days\". The bounded warehouse check returned \"{\"sampled_rows\": 320, \"unresolved_rows\": 43, \"age_mismatches\": 0}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The saved draft corrects the phrase to \"ticket age in days (to the query date for unresolved tickets)\"."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the query date for unresolved tickets), and opened and resolved months.",
+        "rationale": "Verified the replacement against SQL, view materialization, parsed expressions, and bounded warehouse results. Wrote only the permitted description override; review remains required."
+      }
+    }
+  ]
+}

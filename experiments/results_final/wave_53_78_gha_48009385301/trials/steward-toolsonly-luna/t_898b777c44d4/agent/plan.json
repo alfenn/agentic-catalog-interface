@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Do not approve the proposed uniqueness assertion as-is. Review the intended reliability claim and its supporting data/model assumptions; no catalog or SQL write is applied in change_review."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog claim and dbt unique test assert that CREATED_AT is unique, but the full profile of src_hosts finds duplicate values, so the assertion is unsupported and the test would fail.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed diff adds a CREATED_AT catalog claim of unique=true and a dbt unique test.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f0443d9ef815"
+        },
+        {
+          "fact": "The dbt schema declares a unique test on CREATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_11f86bc512b6"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and records CREATED_AT as the declared primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_fe086d420d89"
+        },
+        {
+          "fact": "A full profile scanned 14,111 rows and found 2 duplicate CREATED_AT values (4 duplicate rows); uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_ffe02ec2050a"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-impact reliability issue found in the proposed src_hosts change: CREATED_AT is declared unique, but a full relation profile shows duplicates. No changes have been applied; request review before approving the proposed test and catalog claim.",
+  "unresolved_questions": []
+}

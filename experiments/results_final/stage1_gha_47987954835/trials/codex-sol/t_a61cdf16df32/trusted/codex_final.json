@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported catalog description issue. No files changed; correction proposed for review.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_hosts",
+      "field": "description",
+      "claim": "The catalog promises an 'anonymous' fallback for missing host names, but the proposed SQL passes HOST_NAME through unchanged, preserving nulls.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states: \"Incremental model keyed on HOST_ID. Hosts without a name are labelled 'anonymous' in HOST_NAME.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The removed expression is \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\"; its replacement selects HOST_NAME directly."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql",
+          "fact": "The model specifies \"unique_key=\"HOST_ID\"\" and reads \"FROM {{ref('src_hosts')}}\" while selecting \"HOST_NAME ,\" directly."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport sqlglot\nq=sqlglot.parse_one(Path('project/target/compiled/airbnb/models/dim/dim_hosts.sql').read_text(),read='duckdb')\nprint('projections:', ', '.join(e.sql() for e in q.expressions))\nprint('coalesce_count:', len(list(q.find_all(sqlglot.exp.Coalesce))))\nPY",
+          "fact": "Parsed compiled SQL reports \"projections: HOST_ID, HOST_NAME, IS_SUPERHOST, CREATED_AT, UPDATED_AT\" and \"coalesce_count: 0\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Incremental model keyed on HOST_ID. Selects HOST_ID, HOST_NAME, IS_SUPERHOST, CREATED_AT and UPDATED_AT from src_hosts without replacing null HOST_NAME values.",
+        "rationale": "Align the description with the proposed SQL. This proposal requires review and has not been applied."
+      }
+    }
+  ]
+}

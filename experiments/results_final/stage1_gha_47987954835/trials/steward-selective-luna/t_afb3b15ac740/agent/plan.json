@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the catalog grain to ticket_id for review. Grain changes are not eligible for remediation patches under the write policy.",
+        "value": [
+          "ticket_id"
+        ]
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog declares opened_by_user_id as the grain, but this column is not unique in the full relation. The SQL selects directly from the raw ticket source without aggregation or joins, while ticket_id is unique and non-null in the full relation. Propose ticket_id as the grain for review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is opened_by_user_id; description states one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0da0b2ff06bb"
+        },
+        {
+          "fact": "Defining SQL selects from raw_support_tickets and projects ticket_id and opened_by_user_id without aggregation or joins.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "Parsed SQL facts show no joins, aggregations, groupings, or distinct operation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_dcd36d9aaf15"
+        },
+        {
+          "fact": "Full relation probe found 45 duplicate opened_by_user_id groups across 320 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d2c3e8a46c81"
+        },
+        {
+          "fact": "Full relation probe found ticket_id unique and non-null across 320 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_942918c86c32"
+        },
+        {
+          "fact": "int_support_sla is a direct downstream model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_72f17ece6169"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One catalog grain mismatch is supported by SQL and full-relation uniqueness evidence. Propose correcting the grain metadata for review; no catalog write is applied.",
+  "unresolved_questions": [
+    "The dbt schema documentation file for stg_support_tickets is absent and no schema tests were returned; confirm the intended grain and maintain dbt tests through normal review."
+  ]
+}

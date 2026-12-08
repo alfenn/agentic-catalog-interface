@@ -1,0 +1,94 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review the join\u2019s intended grain and downstream impact; do not update the catalog grain automatically because the SQL change has not been approved and the result may require a reviewed SQL or metadata decision.",
+        "value": [
+          "LISTING_ID",
+          "REVIEWED_LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The model\u2019s LISTING_ID grain is contradicted by the new join to reviews: a listing with multiple reviews produces multiple output rows, while the catalog claims one row per LISTING_ID. This also affects the downstream dim_listings_hosts dependency.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"+reviews_cte AS (\\n+\tSELECT LISTING_ID AS REVIEWED_LISTING_ID, REVIEW_DATE\\n+\tFROM {{ref('src_reviews')}}\\n+)SELECT\" and \"+LEFT JOIN reviews_cte\\n+\tON src_listings_cte.LISTING_ID = reviews_cte.REVIEWED_LISTING_ID\" show the added join.",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"FROM listings_cte\\nLEFT JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\" shows dim_listings_hosts depends on dim_listings.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "\"model.airbnb.dim_listings\" depends on \"model.airbnb.src_listings\" and \"model.airbnb.src_reviews\"; \"model.airbnb.dim_listings_hosts\" depends on \"model.airbnb.dim_listings\" and \"model.airbnb.dim_hosts\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "\"description\": \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\", \"grain\": [\"LISTING_ID\"]",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"[(413538, 17499)]\" for rows and distinct listing IDs; \"[(14245, 14245, 683)]\" for review rows, reviewed listings, and maximum reviews per listing.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True); c.execute(\"SET TimeZone='UTC'\")\\nfor q in [\"SELECT count(*) AS rows, count(distinct LISTING_ID) AS listings FROM main.dim_listings\", \"SELECT count(*) AS review_rows, count(distinct LISTING_ID) AS reviewed_listings, max(n) AS max_reviews_per_listing FROM (SELECT LISTING_ID, count(*) n FROM main.src_reviews GROUP BY 1)\", \"SELECT LISTING_ID, count(*) n FROM main.src_reviews GROUP BY 1 HAVING count(*) > 1 ORDER BY n DESC LIMIT 5\"]:\\n print(q); print(c.execute(q).fetchall())\\nPY"
+        },
+        {
+          "fact": "\"[(34294913, 683), (28299765, 664), (292864, 642), (517425, 620), (652366, 596)]\" shows multiple reviews for individual listings.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True); c.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute(\"SELECT LISTING_ID, count(*) n FROM main.src_reviews GROUP BY 1 HAVING count(*) > 1 ORDER BY n DESC LIMIT 5\").fetchall())\\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Review and update the model description after the SQL and intended grain are resolved; the evidence does not establish a verified full replacement description.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is no longer accurate: the changed SQL adds REVIEW_DATE as LAST_REVIEW_DATE and joins reviews, so the existing description omits changed behavior and still asserts one row per listing despite the observed multiplicity.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"description\": \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"+\treviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE\" and \"+LEFT JOIN reviews_cte\\n+\tON src_listings_cte.LISTING_ID = reviews_cte.REVIEWED_LISTING_ID\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"reviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE\\nFROM src_listings_cte\\nLEFT JOIN reviews_cte\\n\\tON src_listings_cte.LISTING_ID = reviews_cte.REVIEWED_LISTING_ID\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "\"[(413538, 17499)]\" shows the built model has more rows than distinct listing IDs.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True); c.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute(\"SELECT count(*) AS rows, count(distinct LISTING_ID) AS listings FROM main.dim_listings\").fetchall())\\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed change and found two supported catalog hygiene issues for dim_listings. No files were changed.",
+  "unresolved_questions": []
+}

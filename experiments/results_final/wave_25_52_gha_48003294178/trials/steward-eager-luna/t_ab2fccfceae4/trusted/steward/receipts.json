@@ -1,0 +1,225 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-luna",
+  "artifacts": {
+    "evidence.json": "4bd96749bc5f9152c60407d185b19daa10f804c2f9f83419e476bd7216cd13ce",
+    "plan.json": "1d5ff750439504c8cb704be7dae7ab19fb6b18aa131bda5109049218f2ae3edf",
+    "retrieval.jsonl": "79ef79c5a603f91073ba95a5eae348d91d35e99e771d0aaa2d9a1a48faa07c75",
+    "steward_ledger.jsonl": "ee0adadc3c0c1cc0b76ee41a9bf6f6d8f106e3bacba45380db5cb5683af8cda6",
+    "transcript.jsonl": "e54a107064a39d4f0d67809bb1801c5637047d83d989014cf4025bdf46427349"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 12.706,
+    "expired": false,
+    "seconds": 1798.5458076000214
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.dim_listings",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.5458076000214,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5124,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_0253b6f6c4c0",
+        "ev_catalog_metadata_5d4a14b8abad",
+        "ev_dbt_model_sql_2d51ef2f4942",
+        "ev_lineage_7bec579ffcca",
+        "ev_parsed_sql_facts_3ab2dbacc537"
+      ],
+      "from_fetched": [
+        "ev_bounded_uniqueness_probe_0253b6f6c4c0",
+        "ev_lineage_7bec579ffcca"
+      ],
+      "from_initial": [
+        "ev_catalog_metadata_5d4a14b8abad",
+        "ev_dbt_model_sql_2d51ef2f4942",
+        "ev_parsed_sql_facts_3ab2dbacc537"
+      ],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Check whether the proposed reviews join preserves the cataloged one-row-per-listing key.",
+        "scope_relation": "in_scope",
+        "seq": 23,
+        "tool": "probe_key",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Required lineage evidence for assessing the proposed review join's effect on dim_listings grain.",
+        "scope_relation": "in_scope",
+        "seq": 24,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 2048,
+      "calls": 2,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_0253b6f6c4c0",
+        "ev_lineage_7bec579ffcca"
+      ],
+      "items": 2,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 36250,
+      "evidence_ids": [
+        "ev_catalog_metadata_5d4a14b8abad",
+        "ev_dbt_schema_418728065207",
+        "ev_dbt_model_sql_2d51ef2f4942",
+        "ev_parsed_sql_facts_3ab2dbacc537",
+        "ev_dbt_manifest_f42b3185b523",
+        "ev_lineage_3d4aed573ce6",
+        "ev_bounded_data_profile_d81f079a0cf2",
+        "ev_catalog_metadata_7363c59a25c7",
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_dbt_model_sql_a43c5aa80cc2",
+        "ev_parsed_sql_facts_0a04e5c4fa79",
+        "ev_dbt_manifest_c2152d0bd008",
+        "ev_lineage_622873d1a115",
+        "ev_bounded_data_profile_385bc41f2284",
+        "ev_catalog_metadata_2b84dbd8888c",
+        "ev_dbt_schema_603cf3bc73a3",
+        "ev_dbt_model_sql_c35b64cda802",
+        "ev_parsed_sql_facts_fdf5075625be",
+        "ev_dbt_manifest_da249e049b0e",
+        "ev_lineage_aa9ecadf4832",
+        "ev_bounded_data_profile_09c0b4b9c98a",
+        "ev_repository_diff_or_history_85c64e76362d"
+      ],
+      "items": 22
+    },
+    "missing": [
+      {
+        "asset": "model.airbnb.src_listings",
+        "evidence_id": "ev_dbt_schema_603cf3bc73a3",
+        "seq": 16
+      }
+    ],
+    "truncations": [
+      {
+        "evidence_id": "ev_bounded_data_profile_d81f079a0cf2",
+        "seq": 7,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      },
+      {
+        "evidence_id": "ev_bounded_data_profile_385bc41f2284",
+        "seq": 14,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      },
+      {
+        "evidence_id": "ev_bounded_data_profile_09c0b4b9c98a",
+        "seq": 21,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      }
+    ],
+    "visible_scope": [
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts",
+      "model.airbnb.src_listings"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-luna",
+    "input_hash": "6ce7ade64b111a00a513bba6aac3189dea6b25b2cd13b48817107e99eb52bc1b",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ab2fccfceae4",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 12.706,
+  "status": "completed",
+  "task_id": "t_ab2fccfceae4",
+  "tool_rounds": 2,
+  "turns": 5,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 5,
+    "cost_usd": 0.00300718,
+    "finish_reasons": {
+      "stop": 5
+    },
+    "input_tokens": 81488,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1362,
+    "seconds": 11.67586898803711
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

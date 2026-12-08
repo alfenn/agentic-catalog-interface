@@ -1,0 +1,343 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "255c603760df69fc7583f9691864d11c658cc5b9051d539dff9e5d2aee55de23",
+    "plan.json": "913039e633fd02ca922bc8cd7deb331c8273c1f584da4f392646dee509379805",
+    "retrieval.jsonl": "75104357a7859b782bbc6ecf5806e77046a2dcdfe08d89b013b7ca36d36c3a69",
+    "steward_ledger.jsonl": "f3bc307372e5fb65faeaa7d4806f8ed3e6903776e9690bbadc843f08c1e6e403",
+    "transcript.jsonl": "20de864a3d38890767474c3b48f012d9f400bacb88636e57cf7de0c3bbbeff3e"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 50.297,
+    "expired": false,
+    "seconds": 1799.5834798812866
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5834798812866,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3439,
+      "evidence_ids": [
+        "ev_catalog_metadata_8606b8e72164",
+        "ev_dbt_model_sql_330adbdaa2cb",
+        "ev_parsed_sql_facts_a59cb0848382"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_8606b8e72164",
+        "ev_dbt_model_sql_330adbdaa2cb",
+        "ev_parsed_sql_facts_a59cb0848382"
+      ],
+      "from_initial": [],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Inspect declared account key and column tests.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Check grouping and joins behind declared account grain.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Validate declared account uniqueness on the resolved relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Validate catalog not-null claim for account_id.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Inspect tests supporting declared usage_id claims.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Inspect join structure supporting declared usage grain.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Validate declared usage_id uniqueness.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Validate declared usage_id not-null claim.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.fct_daily_account_usage",
+        "reason": "Inspect tests for declared account-date grain.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_daily_account_usage",
+        "reason": "Inspect join and grouping supporting account-date grain.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_daily_account_usage",
+        "reason": "Validate declared composite grain against warehouse.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "reason": "Inspect tests for account-date grain.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "reason": "Inspect grouping and aggregate semantics for account-date grain.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "reason": "Validate account-date grain across the resolved relation.",
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "reason": "Verify catalog description after SQL facts show SUM rather than claimed highest active-user count.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "reason": "Verify complete SQL to support an accurate replacement description.",
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Resolve truncated description and compare with inspected SQL facts.",
+        "scope_relation": "in_scope",
+        "seq": 19,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_daily_account_usage",
+        "reason": "Resolve index-truncated description to compare with grain and SQL facts already inspected.",
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Resolve truncated description against inspected join facts and key validation.",
+        "scope_relation": "in_scope",
+        "seq": 21,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 17941,
+      "calls": 20,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_dbt_schema_cf702857bbb9",
+        "ev_parsed_sql_facts_ddf4eef16cf3",
+        "ev_bounded_uniqueness_probe_ce5048df634c",
+        "ev_bounded_data_profile_2860449a2505",
+        "ev_dbt_schema_141ec767ddd8",
+        "ev_parsed_sql_facts_32e21ee9d1a6",
+        "ev_bounded_uniqueness_probe_47f7135fe600",
+        "ev_bounded_data_profile_3677ec16db7c",
+        "ev_dbt_schema_d70d54acc83d",
+        "ev_parsed_sql_facts_168376b25cde",
+        "ev_bounded_uniqueness_probe_80ff2a0736a3",
+        "ev_dbt_schema_b716ecec8c4f",
+        "ev_parsed_sql_facts_a59cb0848382",
+        "ev_bounded_uniqueness_probe_00b8a020976d",
+        "ev_catalog_metadata_8606b8e72164",
+        "ev_dbt_model_sql_330adbdaa2cb",
+        "ev_catalog_metadata_04404ae65d82",
+        "ev_catalog_metadata_5af979bfb1f0",
+        "ev_catalog_metadata_9fdf104b422a"
+      ],
+      "items": 19,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 8315,
+      "evidence_ids": [
+        "ev_scope_index_9d684b0600aa"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "evidence_id": "ev_dbt_schema_cf702857bbb9",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "evidence_id": "ev_dbt_schema_141ec767ddd8",
+        "seq": 6
+      },
+      {
+        "asset": "model.helixops_saas.fct_daily_account_usage",
+        "evidence_id": "ev_dbt_schema_d70d54acc83d",
+        "seq": 10
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "evidence_id": "ev_dbt_schema_b716ecec8c4f",
+        "seq": 13
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_daily_account_usage",
+      "model.helixops_saas.int_account_daily_usage",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_workspace_daily_metrics"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "c24ec32a5e67e2f678a8d3d849099eab6e891f4adc11f3c5ba2ef44c2feb7ce7",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_149a90612aae",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 50.297,
+  "status": "completed",
+  "task_id": "t_149a90612aae",
+  "tool_rounds": 20,
+  "turns": 21,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 21,
+    "cost_usd": 0.06024379999999999,
+    "finish_reasons": {
+      "stop": 21
+    },
+    "input_tokens": 213121,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1672,
+    "seconds": 49.72899508476257
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

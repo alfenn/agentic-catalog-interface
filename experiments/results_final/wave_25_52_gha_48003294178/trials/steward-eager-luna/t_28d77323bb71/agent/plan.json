@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "This exact replacement is supported by the dbt schema and manifest and is an allowed description-field draft in remediation; it is not an applied catalog write.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is null, while the dbt schema and manifest provide a verified model description. Populate the catalog description with that exact text.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for model.airbnb.dim_listings has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b392632e8db"
+        },
+        {
+          "fact": "dbt schema documents the listing dimension, its MINIMUM_NIGHTS transformation, price conversion, and LISTING_ID incremental key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b65dbd5070cf"
+        },
+        {
+          "fact": "Manifest description contains the same documented model behavior.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_35c63ae5ca59"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found; the verified model description can be repaired as a trial-local draft. No owner change is proposed without repository evidence naming an owner.",
+  "unresolved_questions": [
+    "The evidence provided does not establish whether repository materials name an owner for model.airbnb.dim_listings; retain owner as unknown unless repository evidence supports a change."
+  ]
+}

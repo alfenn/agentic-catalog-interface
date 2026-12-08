@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the explicitly documented owner by revising the proposed catalog change. This is a review proposal only.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The effective catalog owner is null, although the dbt schema and manifest explicitly name host-experience.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_hosts entry contains \"\"owner\": null\". No catalog overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The src_hosts model declares \"owner: host-experience\" under config.meta.",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "The src_hosts node retains \"\"meta\": {\"owner\": \"host-experience\"}\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The proposed removal is shown by \"-      \"owner\": \"host-experience\",\" and \"+      \"owner\": null,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed change removes src_hosts ownership despite explicit repository evidence. No files were changed.",
+  "unresolved_questions": []
+}

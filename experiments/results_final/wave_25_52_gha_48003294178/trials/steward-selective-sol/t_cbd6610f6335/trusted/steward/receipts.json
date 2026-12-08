@@ -1,0 +1,354 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "7d2ad02c8ea15c69435be7a4f4d8329da005e95d3ff9faf5980d3997953eabd7",
+    "plan.json": "1261c10156af18e5ce0d52af46d5bf93bedb3a364325df4ffba4283f4d504c92",
+    "retrieval.jsonl": "a14276a7a7b740fcacc2853432d7c568eac8d781ff6458d85b3e7aa94d1aafa1",
+    "steward_ledger.jsonl": "2890013448635294ef38fe6db62485129cd8d75509a3c684be7dff42dcf832c3",
+    "transcript.jsonl": "fc7980c1376ce34c30afe1478f25bf6c28e5ca679d6155c88e0b261bd8ebb2a8"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 65.249,
+    "expired": false,
+    "seconds": 1799.5521178245544
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5521178245544,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 6223,
+      "evidence_ids": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8df58065bab8"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8df58065bab8"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Inspect lifecycle flag and full catalog claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check declared ticket key tests.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check joins affecting declared ticket grain.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Verify declared ticket uniqueness with full aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Assess deprecated model usage and replacement relationships.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_lineage",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": null,
+        "reason": "Check prior lifecycle state and repository ownership or replacement decisions.",
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "read_history",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Read declared account-key tests.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Check SQL grouping and joins supporting account grain.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Verify account grain and non-null key over full relation.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Read declared ticket-key tests.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Inspect joins supporting ticket grain.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify ticket uniqueness and non-nullness over full relation.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_360",
+        "reason": "Check declared account-key tests.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_360",
+        "reason": "Inspect joins and aggregation for declared account grain.",
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_360",
+        "reason": "Verify account-key uniqueness and nullness over full relation.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check enabled state and lifecycle metadata against catalog deprecation.",
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Resolve truncated description to compare with inspected SQL facts.",
+        "scope_relation": "in_scope",
+        "seq": 19,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Resolve truncated model description for catalog accuracy check.",
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Get scoped lifecycle history for deprecated support fact and prior-state availability.",
+        "scope_relation": null,
+        "seq": 21,
+        "tool": "read_history",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_360",
+        "reason": "Resolve full description and confirm catalog claim values.",
+        "scope_relation": "in_scope",
+        "seq": 22,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 27439,
+      "calls": 21,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_schema_50a66772337f",
+        "ev_parsed_sql_facts_7086d1100681",
+        "ev_bounded_uniqueness_probe_18784e34ec85",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8842fa60c703",
+        "ev_dbt_schema_2fd58b77d00c",
+        "ev_parsed_sql_facts_031f9474270f",
+        "ev_bounded_uniqueness_probe_8e6c6bc957aa",
+        "ev_dbt_schema_0455b9081005",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_bounded_uniqueness_probe_1a6ff61118df",
+        "ev_dbt_schema_8a28e79dafea",
+        "ev_parsed_sql_facts_cfa39dfcbc17",
+        "ev_bounded_uniqueness_probe_f4a2f97a7c83",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_catalog_metadata_1220123575e0",
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_repository_diff_or_history_8df58065bab8",
+        "ev_catalog_metadata_a50b0c654062"
+      ],
+      "items": 20,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 9916,
+      "evidence_ids": [
+        "ev_scope_index_8d235382c7a5"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "evidence_id": "ev_dbt_schema_50a66772337f",
+        "seq": 3
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "evidence_id": "ev_dbt_schema_2fd58b77d00c",
+        "seq": 8
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 11
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_360",
+        "evidence_id": "ev_dbt_schema_8a28e79dafea",
+        "seq": 14
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_360"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "1aa911d69c7a01d5771b57ceaf30b1928cd72c51e7b934dab83641c64a69b6a9",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_cbd6610f6335",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 65.249,
+  "status": "completed",
+  "task_id": "t_cbd6610f6335",
+  "tool_rounds": 21,
+  "turns": 22,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 22,
+    "cost_usd": 0.07601790000000001,
+    "finish_reasons": {
+      "stop": 22
+    },
+    "input_tokens": 255445,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 2036,
+    "seconds": 64.78983497619629
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

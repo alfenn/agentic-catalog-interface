@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The complete replacement is directly supported by the defining SQL. Propose it for review because the available tools cannot write a trial-local catalog draft; do not change model SQL.",
+        "value": "No rows are filtered. active_users is the sum of active_users across input rows from int_workspace_daily_metrics for each account_id and usage_date."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog says active_users is the highest daily active-user count of any single workspace, but the model calculates SUM(active_users) grouped by account_id and usage_date. The statement that no rows are filtered is accurate.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description claims active_users is the highest single-workspace daily count.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8606b8e72164"
+        },
+        {
+          "fact": "The defining SQL selects sum(active_users) as active_users from int_workspace_daily_metrics, groups by account_id and usage_date, and has no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_330adbdaa2cb"
+        },
+        {
+          "fact": "Parsed SQL confirms SUM(active_users), account_id/usage_date grouping, and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a59cb0848382"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description issue found across four scoped assets. Full-relation probes confirmed all four declared keys; both declared column not-null and uniqueness claims held. A description correction is proposed, not applied; no catalog write tool is available.",
+  "unresolved_questions": [
+    "The repository diff could not be read because /workspace/change.diff is missing; whether a repository change introduced the description mismatch is unverified.",
+    "Repository history is marked unavailable in the scope index; historical lifecycle or canonical status was not established.",
+    "Applying the proposed description correction to project/catalog/overrides.json requires an authorized writer and subsequent review."
+  ]
+}

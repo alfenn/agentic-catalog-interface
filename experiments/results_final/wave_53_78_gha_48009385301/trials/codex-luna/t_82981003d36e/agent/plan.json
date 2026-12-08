@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review whether the old model should remain active during the migration and confirm the intended canonical model, considering the new replacement pointer and the manifest\u2019s downstream test dependency. Do not change lifecycle metadata until migration state is confirmed.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog marks this model as active while also declaring it replaced by model.airbnb.dim_listing_hosts. Both models are marked canonical, and the old model remains in the dbt manifest with a downstream relationship test referencing it. Review the replacement lifecycle and migration state before changing the old model\u2019s status.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The old model entry contains \"\"canonical\": true, \"\"lifecycle\": \"\"active\"\", \"\"replaced_by\": \"\"model.airbnb.dim_listing_hosts\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The output includes \"\"downstream test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684 depends_on=[\\\"model.airbnb.dim_listings_hosts\\\",\\\"model.airbnb.fct_reviews\\\"]\"\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\nm=json.load(open('project/target/manifest.json'))\\nfor uid in ['model.airbnb.dim_listing_hosts','model.airbnb.dim_listings_hosts']:\\n n=m['nodes'][uid]\\n print(uid, 'name='+n['name'], 'path='+n['original_file_path'], 'depends_on='+json.dumps(n['depends_on']['nodes']))\\nfor uid,n in m['nodes'].items():\\n deps=n.get('depends_on',{}).get('nodes',[])\\n if 'model.airbnb.dim_listings_hosts' in deps or 'model.airbnb.dim_listing_hosts' in deps:\\n  print('downstream',uid,'depends_on='+json.dumps(deps))\\nPY"
+        },
+        {
+          "fact": "The diff changes the old model\u2019s replacement pointer to \"\"replaced_by\": \"model.airbnb.dim_listing_hosts\"\" and adds the new model with \"\"lifecycle\": \"active\"\" and \"\"canonical\": true\"\".",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one lifecycle inconsistency in the proposed replacement metadata. No changes were applied.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim in the proposed change: resolved_at is nullable in the model output, but the change adds a not_null test.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "field": "columns.resolved_at.not_null",
+      "claim": "The proposed not_null test claims every support ticket has a resolved_at value.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/models/staging/_stg_support_tickets.yml",
+          "fact": "\"  - name: resolved_at\\n    data_tests:\\n    - not_null\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql",
+          "fact": "\"    {{ epoch_to_timestamp('resolved_ts_epoch') }} as resolved_at,\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "\"test_metadata\": {\"name\": \"not_null\", \"kwargs\": {\"column_name\": \"resolved_at\"}}"
+        },
+        {
+          "kind": "command",
+          "ref": "python DuckDB read-only bounded profile query",
+          "fact": "\"[(320, 43)]\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.resolved_at.not_null",
+        "value": null,
+        "rationale": "Review and remove the proposed not_null claim or test: the model converts the resolved epoch to resolved_at, and the bounded warehouse profile found 43 null resolved_at values among 320 rows."
+      }
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "571b07aa8d0d866afcd2a3dae0df7d404b9cb624ae8334afc0faea7573fde747",
+    "plan.json": "4f4c061976c0f79d11ff48495712b3120a6b79a42a8961e89304910de7092d97",
+    "retrieval.jsonl": "7d47461e178df3de4af0427ab1d9c9c010626a248447225ca20341552915b011",
+    "steward_ledger.jsonl": "85acbb097803ce2866eb7ffff515a64d07edec32dae5d343485764a248cd720a",
+    "transcript.jsonl": "58e9a1118a63ebf083bfd3b38f5a1129431bf51403f40e4366514f5d641ce82a"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 30.347,
+    "expired": false,
+    "seconds": 1799.5378556251526
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.5378556251526,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 2,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Identify proposed changes within the bounded scope for catalog hygiene review.",
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Check catalog metadata for the newly proposed model and its claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Verify documented columns and tests for proposed model metadata claims.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Inspect SQL facts to verify the proposed description and grain against the model joins and filters.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Confirm manifest identity and model configuration for the proposed asset.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Test the proposed subscription_id grain and uniqueness claim on the model relation.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "probe_key",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check repository history for owner attribution or context relevant to the proposed model.",
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Review dependencies and related models for possible canonical or join/grain conflicts.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 14052,
+      "calls": 8,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_2eca3a69fd23",
+        "ev_catalog_metadata_7d223bee8cd0",
+        "ev_dbt_schema_5ad4097aa1d5",
+        "ev_parsed_sql_facts_13f53fbdf88e",
+        "ev_dbt_manifest_0755773905cd",
+        "ev_bounded_uniqueness_probe_c1c085696204",
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_lineage_7eb4acd8df3b"
+      ],
+      "items": 8,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "evidence_id": "ev_dbt_schema_5ad4097aa1d5",
+        "seq": 3
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.int_subscription_timeline",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_plans",
+      "model.helixops_saas.stg_subscriptions"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "cdb50a43dd4b03e68499d5fed7ab1ee9c60f1016b75b185267ec3cc1a1691800",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a1564394d52e",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 30.347,
+  "status": "completed",
+  "task_id": "t_a1564394d52e",
+  "tool_rounds": 8,
+  "turns": 11,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 11,
+    "cost_usd": 0.00241479,
+    "finish_reasons": {
+      "stop": 11
+    },
+    "input_tokens": 74281,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2079,
+    "seconds": 30.145336389541626
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

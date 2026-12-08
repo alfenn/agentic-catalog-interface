@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and repaired its description in the trial-local override draft. Review is still required.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, so historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.dim_listings",
+      "field": "description",
+      "claim": "The catalog model description was null despite an accurate description in the dbt schema and manifest.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The entry for \"model.airbnb.dim_listings\" contains \"\"description\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The complete documented replacement is \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model description exactly matches the schema: \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "SQL supports the correction through \"materialized=\"incremental\"\", \"unique_key=\"LISTING_ID\"\", \"WHEN MINIMUM_NIGHTS = 0 THEN 1\", and \"REPLACE(PRICE_STR,'$','')::NUMERIC AS PRICE\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The saved draft contains \"model.airbnb.dim_listings\" with the description beginning \"Listing dimension with one row per LISTING_ID from src_listings;\"; its complete value was verified against the schema and manifest."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.",
+        "rationale": "Wrote the exact verified schema description to project/catalog/overrides.json. This trial-local draft requires review."
+      }
+    }
+  ]
+}

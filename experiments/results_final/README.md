@@ -1,16 +1,19 @@
 # Held-out results
 
-[Raw model trajectories](trajectories/README.md) are committed as JSONL, with source-run and SHA-256 provenance in the archive manifest. Complete trial bundles remain GitHub Actions artifacts.
+Each completed run below has its own folder with the run summaries, matrix plan, and accepted trial files, including raw model trajectories. Open `trials/<arm>/<task>/trajectory.jsonl` for the original transcript. Each run folder links to its full GitHub Actions artifact, which also contains snapshots, replay inputs, infrastructure logs, and superseded attempts.
 
 | Directory | GitHub run | Contents |
 |---|---|---|
-| `stage0_gha_47973629147/` | 47973629147 | Steward and deterministic arms on `heldout_first10.json`. Its Codex rows are infra_error (Codex binary missing) and are superseded. |
-| `stage0_gha_codex_47980365367/` | 47980365367 | Codex arms on `heldout_first10.json`, canary first. `t_33e43a00a706__codex-luna__r1` (stream disconnect, scored invalid_final before the classification fix) is superseded. |
-| `stage0_gha_codex_47983257233/` | 47983257233 | Rerun of `t_33e43a00a706__codex-luna__r1`. |
+| [Stage 0, steward and rules](stage0_gha_47973629147/) | 47973629147 | First 10 tasks. Its Codex attempts failed on infrastructure and are superseded. |
+| [Stage 0, Codex](stage0_gha_codex_47980365367/) | 47980365367 | First 10 tasks, canary first. The disconnected Luna trial on `t_33e43a00a706` is superseded. |
+| [Stage 0, Codex replacement](stage0_gha_codex_47983257233/) | 47983257233 | Rerun of `t_33e43a00a706__codex-luna__r1`. |
+| [Stage 1](stage1_gha_47987954835/) | 47987954835 | Tasks 11–24, all eight arms. |
+| [Wave 25–52](wave_25_52_gha_48003294178/) | 48003294178 | 28 new tasks, all eight arms, corrected verifier. |
+| [Wave 53–78](wave_53_78_gha_48009385301/) | 48009385301 | 26 new tasks, all eight arms, corrected verifier. |
 
 Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap namespaces). See the protocol Deviations.
 
-All stage-0 rewards come from the verifier before the owner-evidence fix. They must be regraded with `python -m catalog_steward.fingerprints regrade` once the fixed verifier lands, and they stay provisional until then.
+The original grades for the first 24 tasks are preserved in their run folders. See the [fingerprint-linked regrade summary](c4-verifier-fix/fingerprint-regrade-summary.json) for the corrected scores.
 
 ## Dev pilot (F2, 8 dev tasks; not held-out)
 

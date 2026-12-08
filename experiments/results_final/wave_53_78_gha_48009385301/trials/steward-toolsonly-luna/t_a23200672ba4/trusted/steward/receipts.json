@@ -1,0 +1,214 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "04977af20b060f217d339fcde947aba46368e94476a72516efc004ccae35ea51",
+    "plan.json": "beedb975ba227b7e295251a85a5b8b6f15e59fe62b331d6867a6d7c7db98c0f9",
+    "retrieval.jsonl": "1b845b4f45366912b5deaf149a2142d3c4b3a6f24bef1e972f4d094936aeba68",
+    "steward_ledger.jsonl": "4d54a45cec5968ac26441748622667363caa2f9bba4e37873b74a37a8d30b48f",
+    "transcript.jsonl": "b6c7a5b6e66894903e5592280e545af1995f479f999ac4e5c164213ab7cd0c97"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 24.268,
+    "expired": false,
+    "seconds": 1798.5914516448975
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1798.5914516448975,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 3,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Review proposed catalog state for required metadata and verify against dbt definition.",
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Check schema docs and configured tests supporting catalog claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Verify the review model's actual transformation and filtering for catalog description accuracy.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Review proposed catalog state and required metadata for the second in-scope model.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Check schema tests documenting monthly aggregate claims.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Verify monthly aggregation, grouping, and incremental behavior against the catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Confirm manifest identity, model description, and declared dbt metadata for hygiene review.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Confirm manifest identity and declared metadata for the monthly aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 15659,
+      "calls": 9,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_bdc769559681",
+        "ev_dbt_schema_9dd9d08c056f",
+        "ev_dbt_model_sql_645141c39f54",
+        "ev_catalog_metadata_15142de3689b",
+        "ev_dbt_schema_9b2774c5a3d2",
+        "ev_dbt_model_sql_4054f5e8529b",
+        "ev_repository_diff_or_history_2b703747e836",
+        "ev_dbt_manifest_eda29a590f70",
+        "ev_dbt_manifest_a84ec3b87285"
+      ],
+      "items": 9,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.fct_reviews",
+      "model.airbnb.monthly_agg_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "cc9bc9b371cdee93094813926de8176e025a378c845059fe99e0bc1ecb83a82f",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a23200672ba4",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 24.268,
+  "status": "completed",
+  "task_id": "t_a23200672ba4",
+  "tool_rounds": 9,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.00212107,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 86059,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1139,
+    "seconds": 24.12569260597229
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

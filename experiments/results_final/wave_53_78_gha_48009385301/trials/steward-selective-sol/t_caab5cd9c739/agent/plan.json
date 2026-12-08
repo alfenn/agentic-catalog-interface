@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align structured grain with the existing description, SQL and verified composite key. Grain writes are not permitted in remediation, so this proposal requires review and has not been applied.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "Catalog grain [account_id] contradicts both its description and the warehouse: all 81 accounts have 30 rows each. The tuple [account_id, usage_date] is unique and non-null across all 2,430 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Structured grain is [account_id], while the description states one row per account_id and usage_date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c3d0171c8272"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "SQL preserves usage_date from daily account usage and left joins account attributes using account_id without collapsing dates.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2dfa055d1e06"
+        },
+        {
+          "fact": "Parsed SQL confirms the account_id join, usage_date output, and absence of final aggregation or distinct.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_168376b25cde"
+        },
+        {
+          "fact": "Full scan found 81 duplicate account_id groups across 2,430 rows; each account has 30 rows. Counterexample listing is truncated to 20 groups, but aggregate results are not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3ebc168278cd"
+        },
+        {
+          "fact": "Full scan establishes 2,430 distinct account_id/usage_date tuples, with no duplicates or null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_80ff2a0736a3"
+        },
+        {
+          "fact": "Direct upstream models are dim_accounts and int_account_daily_usage; mart_account_360 is the direct downstream consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: the daily usage fact declares an account-only grain, but SQL and full-relation probes establish account/date grain. Propose correction for review; no writes were applied. Other declared keys and account_id reliability claims passed full-relation checks.",
+  "unresolved_questions": [
+    "No dbt schema documentation or declared tests were returned for any scoped model. Warehouse checks validate the current relations, not ongoing enforcement.",
+    "Repository history is marked unavailable in the scope index; no lifecycle conclusion was drawn. No rename or conflicting-canonical trigger was present."
+  ]
+}

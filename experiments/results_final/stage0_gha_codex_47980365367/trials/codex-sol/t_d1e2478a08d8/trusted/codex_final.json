@@ -1,0 +1,50 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all six assets. Found one contradicted column claim and proposed a correction. No files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited because the workspace's .git directory is empty."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.mart_account_health",
+      "field": "columns.segment.accepted_values",
+      "claim": "The catalog permits only mid_market and smb, but 21 warehouse rows contain enterprise, an explicitly supported SQL value.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The segment claim lists \"\"accepted_values\": [\n              \"mid_market\",\n              \"smb\"\n            ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql",
+          "fact": "The segment transformation explicitly includes \"when 'enterprise' then 'enterprise'\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The only model YAML file declares \"sources:\" and \"- name: raw_accounts\"; it contains no model column tests."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nfrom pathlib import Path\nm = json.loads(Path('project/target/manifest.json').read_text())\nn = m['nodes']['model.helixops_saas.mart_account_health']\nprint('schema:', json.dumps({'columns': n['columns'], 'patch_path': n['patch_path'], 'test_nodes': [k for k, v in m['nodes'].items() if v['resource_type'] == 'test']}))\nprint('model_yaml_files:', [str(p) for p in Path('project/models').rglob('*.yml')])\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('segment_counts:', c.execute('SELECT segment, count(*) FROM (SELECT segment FROM main.mart_account_health LIMIT 10000) AS bounded GROUP BY segment ORDER BY segment LIMIT 10000').fetchall())\nPY",
+          "fact": "Manifest inspection returned \"schema: {\"columns\": {}, \"patch_path\": null, \"test_nodes\": []}\". The bounded read-only profile returned \"segment_counts: [('enterprise', 21), ('mid_market', 37), ('smb', 32)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.segment.accepted_values",
+        "value": [
+          "enterprise",
+          "mid_market",
+          "smb"
+        ],
+        "rationale": "Include the SQL-supported enterprise value observed in the warehouse. Column-claim writes are prohibited, so this proposal remains unapplied and requires review."
+      }
+    }
+  ]
+}

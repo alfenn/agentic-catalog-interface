@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with its description, SQL grouping, and observed uniqueness. Grain writes are prohibited, so this proposal remains unapplied.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog declares invoice_month alone as the grain, omitting account_id. SQL groups by account, account attributes, and month; the warehouse contains multiple accounts per month.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset declares \"\"grain\": [\n        \"invoice_month\"\n      ]\", while its description begins \"One row per account_id and invoice_month\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The overrides contain \"\"assets\": {}\", so the base grain is effective.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The projection includes \"f.account_id,\" and \"f.invoice_month,\" with \"group by 1,2,3,4,5,6\". Resolving those positions gives account_id, account_name, segment, region, billing_country, and invoice_month.",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "The model's dependencies include \"model.helixops_saas.int_invoice_finance\" and \"model.helixops_saas.stg_accounts\"; its child is \"model.helixops_saas.fct_monthly_revenue\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded read-only probe returned \"[(432, 6, 432)]\": 432 rows, six months, and 432 distinct account/month pairs.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS rows, count(DISTINCT invoice_month) AS months, count(DISTINCT (account_id, invoice_month)) AS account_month_pairs FROM (SELECT account_id, invoice_month FROM main.int_monthly_revenue_prep LIMIT 10000)').fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog grain issue across four assets. Proposed a correction; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be assessed because /workspace/.git is empty."
+  ]
+}

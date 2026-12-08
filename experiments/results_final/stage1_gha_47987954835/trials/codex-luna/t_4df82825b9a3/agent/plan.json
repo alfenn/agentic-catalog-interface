@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed SQL includes 'past_due' in the open_invoice_count CASE predicate. Update the description to reflect that behavior if the SQL change is approved.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past-due invoices are also counted separately."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog says open_invoice_count counts only invoices with status 'open', but the proposed SQL also counts 'past_due' invoices in that measure.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts only invoices whose status is 'open'; past-due invoices are counted separately.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "\"-    sum(case when f.invoice_status = 'open' then 1 else 0 end) as open_invoice_count,\n+    sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed change. One supported catalog description drift needs review; no files were changed.",
+  "unresolved_questions": []
+}

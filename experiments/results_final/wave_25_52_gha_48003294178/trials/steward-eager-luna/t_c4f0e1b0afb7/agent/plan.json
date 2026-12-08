@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This technical description follows the model's SQL directly and is proposed for review; change_review does not permit applying catalog writes.",
+        "value": "Counts workspace roster rows per workspace_id, including total rows, rows with role = 'admin', and rows where is_current_membership is true."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The catalog description is null and the dbt model has no substantive description. The SQL groups the workspace roster by workspace_id and calculates total rows, admin-role rows, and current-membership rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this model has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ff36231777dd"
+        },
+        {
+          "fact": "The dbt schema entry documents owner metadata but no description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd88ff7450e4"
+        },
+        {
+          "fact": "The manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_8e5a0b631a5e"
+        },
+        {
+          "fact": "SQL groups roster rows by workspace_id and computes total, admin-role, and current-membership counts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e260fd953108"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized documentation issue is supported for the in-scope member-count model. Propose a description for review; no catalog or SQL changes are applied.",
+  "unresolved_questions": []
+}

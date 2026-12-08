@@ -1,0 +1,208 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "515fd3198573eb0ed42801c3ba852525800095020b03e0bb47a4e31584c5e143",
+    "plan.json": "15ed613d50713278901ea56284d2e93e240934add138bdf5693776a30af14d53",
+    "retrieval.jsonl": "543f47ae51bf3c35d241a973d006988a480fa9d18b84823ddfd84c9c9a1c0283",
+    "steward_ledger.jsonl": "1a38a07f0fee59787a49d9f2a61148cc2a13373bfc4888e3e7da0e648b1dd4ec",
+    "transcript.jsonl": "a93381122b791a66b8107e0a1208b4f214da9f1f99af4fdac99374be8a76c84f"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 23.026,
+    "expired": false,
+    "seconds": 1798.5642910003662
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1798.5642910003662,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Inspect declared tests for changed model and HOST_ID uniqueness claim.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Verify current projection and incremental predicates against changed description.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Validate declared HOST_ID key using full aggregate and bounded counterexamples.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Read complete metadata to check the changed description against current SQL.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Verify HOST_NAME projection and incremental configuration directly from defining SQL.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Confirm exact proposed SQL and catalog changes and identify any additional affected metadata.",
+        "scope_relation": null,
+        "seq": 7,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Check direct neighbors for downstream impact of changed host-name null handling.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Inspect full downstream description for claims affected by changed host-name handling; index description was truncated.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 7458,
+      "calls": 8,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_8ff163e71eee",
+        "ev_parsed_sql_facts_5c7b57c6e731",
+        "ev_bounded_uniqueness_probe_5937f85a4db8",
+        "ev_catalog_metadata_3b3c11193a42",
+        "ev_dbt_model_sql_ab10c56d94a6",
+        "ev_repository_diff_or_history_777c518926e3",
+        "ev_lineage_4df0d1057416",
+        "ev_catalog_metadata_7363c59a25c7"
+      ],
+      "items": 8,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 5054,
+      "evidence_ids": [
+        "ev_scope_index_32cb2f95c5e3"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings_hosts",
+      "model.airbnb.src_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "b2782a369c09ec3db636933ad762ec1940169a9847174979466730f38e1cd617",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_734cb1c97419",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 23.026,
+  "status": "completed",
+  "task_id": "t_734cb1c97419",
+  "tool_rounds": 8,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.0247253,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 69495,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 623,
+    "seconds": 22.841789722442627
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "c2122688db9ced3bd6b7b77777fa0a426b73a898",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

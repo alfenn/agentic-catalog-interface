@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Deterministic rule violation; ci-rules reports and never writes.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "CI-META-002: catalog owner is None",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "CI-META-002 fail: catalog owner is None",
+          "kind": "rule",
+          "ref": "ev_ci_rule_3ce09d20c65d"
+        },
+        {
+          "fact": "catalog_metadata consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_75fbb7e86dcc"
+        },
+        {
+          "fact": "dbt_schema consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_524a7f583646"
+        },
+        {
+          "fact": "dbt_manifest consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_7f05b7bd87bf"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "ci-rules gate: block. 1 finding(s) from structured metadata rules. Unstructured semantics and data claims are outside rule coverage (CI-COV-001).",
+  "unresolved_questions": []
+}

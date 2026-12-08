@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review all writes are denied; propose restoring the repository-supported owner value for review.",
+        "value": "data-platform"
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The proposed catalog change removes the previously named owner, leaving owner null. The dbt schema and manifest identify data-platform as the owner, so the proposed null owner is inconsistent with repository evidence.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed diff changes stg_accounts owner from data-platform to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_92ea11f18803"
+        },
+        {
+          "fact": "The model schema declares meta.owner as data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd67aef2f36d"
+        },
+        {
+          "fact": "The manifest node for stg_accounts also contains meta.owner data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef1a4a5e03f0"
+        },
+        {
+          "fact": "The proposed catalog metadata has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3528dac0d622"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized one confirmed catalog hygiene issue in the proposed change. Other in-scope metadata is supported by the supplied evidence; no unsupported owner or description repairs are proposed.",
+  "unresolved_questions": []
+}

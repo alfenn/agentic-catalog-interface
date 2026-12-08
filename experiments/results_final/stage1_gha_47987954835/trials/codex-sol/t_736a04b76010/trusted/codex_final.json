@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed region claim contradicts existing data. No files were changed.",
+  "unresolved_questions": [
+    "Is APAC an allowed region, or does its presence indicate an upstream data defect?"
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.int_account_users",
+      "field": "columns.region.accepted_values",
+      "claim": "The proposed EMEA/NA-only claim excludes 251 APAC rows among 908 profiled rows. The matching new dbt test would fail on these values.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The region claim specifies \"\"accepted_values\": [\n              \"EMEA\",\n              \"NA\"\n            ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_account_users.yml",
+          "fact": "The proposed schema test specifies \"    - accepted_values:\n        arguments:\n          values:\n          - EMEA\n          - NA\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest includes test \"test.helixops_saas.accepted_values_int_account_users_region__EMEA__NA.19d9c85d88\" with \"values\": [\"EMEA\", \"NA\"]."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nsql = \"WITH bounded AS (SELECT region FROM main.int_account_users LIMIT 10000) SELECT region, count(*) AS row_count FROM bounded GROUP BY region ORDER BY region LIMIT 10000\"\nprint(c.execute(sql).fetchall())\nc.close()\nPY",
+          "fact": "The bounded read-only profile returned \"[('APAC', 251), ('EMEA', 299), ('NA', 358)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.region.accepted_values",
+        "value": null,
+        "rationale": "Resolve the intended region domain before approving this claim and its test. Investigate APAC upstream; do not broaden the test merely to make it pass or remove failing records. No changes were applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue: the proposed change removes stg_accounts' documented owner. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.helixops_saas.stg_accounts",
+      "field": "owner",
+      "claim": "The proposed null owner violates catalog conventions and conflicts with the repository's documented owner, data-platform.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal removes the named owner: \"-      \"owner\": \"data-platform\",\n+      \"owner\": null,\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stg_accounts entry contains \"\"name\": \"stg_accounts\",\n      \"owner\": null,\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/_stg_accounts.yml",
+          "fact": "The dbt schema explicitly assigns ownership: \"- name: stg_accounts\n  config:\n    meta:\n      owner: data-platform\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The stg_accounts node confirms the repository owner with \"\"meta\": {\"owner\": \"data-platform\"}\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "owner",
+        "value": "data-platform",
+        "rationale": "Restore the repository-documented owner for review. Change-review policy prohibits applying catalog changes."
+      }
+    }
+  ]
+}

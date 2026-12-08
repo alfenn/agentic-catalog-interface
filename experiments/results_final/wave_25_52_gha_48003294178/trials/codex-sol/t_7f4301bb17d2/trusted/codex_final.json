@@ -1,0 +1,73 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Two findings: a stale description and ambiguous canonical status after the proposed model split. No files were changed.",
+  "unresolved_questions": [
+    "Should fct_reviews remain the canonical consumer interface, or become a compatibility view for fct_listing_reviews?"
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.fct_reviews",
+      "field": "description",
+      "claim": "The catalog describes incremental loading performed by fct_reviews, but the proposed model is a pass-through view.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The fct_reviews description states: \"Incremental runs append only reviews with a REVIEW_DATE later than the latest one already loaded.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/fact/fct_reviews.sql",
+          "fact": "The model configures \"materialized=\"view\"\" and its query is \"select * from {{ ref('fct_listing_reviews') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/fact/fct_reviews.sql",
+          "fact": "The compiled query is \"select * from \"warehouse\".\"main\".\"fct_listing_reviews\"\", confirming a direct projection without filtering or incremental logic."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "View that selects all columns and rows from fct_listing_reviews. Filtering and incremental loading are implemented by fct_listing_reviews.",
+        "rationale": "The replacement describes the verified proposed SQL. Submit for review without applying it."
+      }
+    },
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.fct_reviews",
+      "field": "canonical",
+      "claim": "The implementation moved to fct_listing_reviews while both models remain active and canonical with no replacement relationship. The intended canonical interface needs review.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both fact entries contain \"\"canonical\": true\", \"\"lifecycle\": \"active\"\", \"\"replaced_by\": null\", and \"\"replaces\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal changes fct_reviews from \"- materialized=\"incremental\" ,\" to \"+ materialized=\"view\" ,\" in tab-indented configuration lines, and adds \"+select * from {{ ref('fct_listing_reviews') }}\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor name in ['fct_reviews','fct_listing_reviews','daily_agg_reviews','monthly_agg_reviews']:\n u='model.airbnb.'+name\n n=m['nodes'][u]\n print(u+' materialized='+n['config']['materialized']+' parents='+','.join(m['parent_map'][u]))\nPY",
+          "fact": "Manifest lineage reports \"model.airbnb.fct_reviews materialized=view parents=model.airbnb.fct_listing_reviews\" and \"model.airbnb.monthly_agg_reviews materialized=incremental parents=model.airbnb.fct_reviews\", showing that downstream consumers still use the old interface."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Confirm the intended canonical interface and review lifecycle and replacement metadata together. A pass-through view alone does not establish deprecation; retain downstream dependencies pending that decision."
+      }
+    }
+  ]
+}

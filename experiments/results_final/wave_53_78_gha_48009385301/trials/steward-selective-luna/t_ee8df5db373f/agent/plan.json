@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether the intended change is to include soft-deleted workspaces and, if so, determine an evidence-supported replacement description. No catalog or SQL change is applied."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog description says soft-deleted workspaces are excluded, but the proposed change removes the soft-delete predicate and the model SQL and parsed SQL facts show no remaining filter. The description may no longer accurately describe the proposed model behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description explicitly states that soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "Proposed diff removes the soft_delete_ind WHERE predicate.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_27957398b4f7"
+        },
+        {
+          "fact": "Defining model SQL ends after FROM src, with no soft-delete filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Parsed SQL facts for the changed model report no final filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog-description drift issue in the proposed stg_workspaces change; request review rather than applying a catalog or SQL write.",
+  "unresolved_questions": [
+    "Does the intended model behavior now include soft-deleted workspaces? A verified replacement description is unavailable, so none is proposed."
+  ]
+}

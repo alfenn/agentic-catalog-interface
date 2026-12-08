@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review the proposed uniqueness test and catalog claim against the duplicate counterexamples. Do not apply a catalog or SQL change in change_review."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The proposed catalog claim and dbt test assert LISTING_NAME is unique, but the bounded profile reports 174 duplicates among 10,000 sampled rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims LISTING_NAME is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f4743d57ec78"
+        },
+        {
+          "fact": "The proposed dbt schema declares a unique test on LISTING_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7b32c0e1bece"
+        },
+        {
+          "fact": "Manifest identifies the in-scope model as model.airbnb.src_listings and includes LISTING_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b1c5af2a64fa"
+        },
+        {
+          "fact": "The bounded profile reports 174 duplicate LISTING_NAME values among 10,000 sampled rows; the profile is truncated at the sample limit.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_09c0b4b9c98a"
+        }
+      ],
+      "field": "columns.LISTING_NAME.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One proposed uniqueness claim is contradicted by the available bounded profile; request review rather than applying changes.",
+  "unresolved_questions": [
+    "The bounded profile is limited to 10,000 rows, so uniqueness across the full relation has not been established; review the available counterexamples and decide whether the claim and test should be removed or otherwise revised."
+  ]
+}

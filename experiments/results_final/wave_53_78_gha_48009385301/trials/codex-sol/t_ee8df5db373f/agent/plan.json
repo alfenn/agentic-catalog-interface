@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL is approved, update the description to reflect its verified filtering behavior. This is a review-only proposal and has not been applied.",
+        "value": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. No rows are filtered; soft-deleted workspaces are included."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL removes that filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description includes \"Soft-deleted workspaces are excluded.\" No catalog overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposal deletes \"-where coalesce({{ bool_from_text('soft_delete_ind') }}, false) = false\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The model reads \"select * from {{ source('helixops_saas', 'raw_workspaces') }}\" and ends with \"from src\", without a filter.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "Parsed compiled SQL reports \"WHERE clauses: 0\" and \"soft_delete_ind references: 0\", confirming that soft-delete status does not restrict output.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom sqlglot import exp\np='project/target/compiled/helixops_saas/models/staging/stg_workspaces.sql'\nt=sqlglot.parse_one(open(p).read(), read='duckdb')\nprint('WHERE clauses:', len(list(t.find_all(exp.Where))))\nprint('soft_delete_ind references:', sum(c.name == 'soft_delete_ind' for c in t.find_all(exp.Column)))\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog description mismatch. Proposed a correction for review; no files or warehouse data were changed.",
+  "unresolved_questions": []
+}

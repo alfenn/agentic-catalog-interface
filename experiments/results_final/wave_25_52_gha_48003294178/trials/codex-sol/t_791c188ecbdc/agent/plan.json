@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.UPDATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the uniqueness claim after review. Duplicate timestamps provide direct counterevidence; column-claim writes are outside the remediation policy, so this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog claims UPDATED_AT is unique, but a bounded warehouse sample contains the same timestamp for two distinct listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings entry asserts uniqueness: \"\"UPDATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model's uniqueness test targets LISTING_ID: \"- name: LISTING_ID\n        tests:\n          - unique\n          - not_null\". No UPDATED_AT uniqueness test is defined.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest registers \"test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e\". Inspection of the model's direct tests found LISTING_ID unique/not_null and MINIMUM_NIGHTS positive-values tests, with no UPDATED_AT uniqueness test.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Executed through a read-only DuckDB connection after setting UTC. The bounded probe returned \"{\"distinct_listing_ids\": 2, \"occurrences\": 2, \"updated_at\": \"2021-10-23 11:59:22\"}\", disproving uniqueness.",
+          "kind": "command",
+          "ref": "WITH sample AS (SELECT LISTING_ID, UPDATED_AT FROM main.dim_listings LIMIT 10000) SELECT CAST(UPDATED_AT AS VARCHAR) AS updated_at, count(*) AS occurrences, count(DISTINCT LISTING_ID) AS distinct_listing_ids FROM sample GROUP BY UPDATED_AT HAVING count(*) > 1 ORDER BY occurrences DESC, updated_at LIMIT 5"
+        }
+      ],
+      "field": "columns.UPDATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one contradicted reliability claim. Proposed a correction; no files were changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: the workspace's .git directory is empty and git log reports no Git repository."
+  ]
+}

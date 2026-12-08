@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain updates are not permitted as direct patches; propose the supported correction for review.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "Catalog grain lists only invoice_month, while SQL groups by account_id and invoice_month. A full-relation probe found the tuple unique; propose correcting the catalog grain to [account_id, invoice_month].",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain currently contains only invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_025271408b22"
+        },
+        {
+          "fact": "SQL groups by account_id and invoice_month, along with account attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d233cb7bb503"
+        },
+        {
+          "fact": "Parsed SQL facts list account_id and invoice_month among final grouping columns.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_4ce73ed20a5c"
+        },
+        {
+          "fact": "Lineage identifies int_invoice_finance and stg_accounts as upstream dependencies and fct_monthly_revenue as downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_15250c3ee6b4"
+        },
+        {
+          "fact": "Full-relation probe scanned 432 rows; account_id/invoice_month has zero duplicate key groups and zero null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_26b408259695"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported grain metadata discrepancy found. Model SQL groups by account and invoice month, and the full-relation probe establishes uniqueness for that pair. Propose a catalog grain correction for review.",
+  "unresolved_questions": []
+}

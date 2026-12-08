@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review, writes are denied. Propose review of removing the unsupported CREATED_AT uniqueness claim and test, and correcting any corresponding primary-key metadata if confirmed; the sampled duplicate directly contradicts uniqueness, but the profile is bounded."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed unique test and catalog uniqueness claim for CREATED_AT are unsupported: the bounded profile records a duplicate in its 10,000-row sample.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed dbt schema declares a unique test on CREATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_11f86bc512b6"
+        },
+        {
+          "fact": "The manifest records CREATED_AT as the model primary key, while the model config's unique_key is HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_fe086d420d89"
+        },
+        {
+          "fact": "The bounded profile sampled 10,000 rows and reports 9,999 distinct CREATED_AT values and one duplicate; the sample is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_660899e44315"
+        },
+        {
+          "fact": "The proposed catalog metadata claims CREATED_AT is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bb0efdd56679"
+        },
+        {
+          "fact": "The proposed repository diff adds the CREATED_AT unique catalog claim and dbt test.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f0443d9ef815"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed CREATED_AT uniqueness assertion for src_hosts is contradicted by duplicate values in the bounded profile; propose review rather than applying changes.",
+  "unresolved_questions": [
+    "The bounded profile is a truncated sample, not a full-relation uniqueness check; confirm the intended key from authoritative repository or data-contract evidence before changing key metadata."
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "accepted": false,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "713ff3997febdd4fcc50a93156e3eaaefa19b30900bb4ee7dc05c1fdefb0f58d",
+    "retrieval.jsonl": "faae208e54f54b1c7093947f3eb480bbd01da39ed6d6d82c7b99380ef5546d59",
+    "steward_ledger.jsonl": "8a8e9c336afc0d403caec713770df783d7a5375a7ccfe7006443482d90c9fe77",
+    "transcript.jsonl": "fb9253b6d780eec10e46353c38a3eac11716d618e76764a8202930e89fca4537"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 24.319,
+    "expired": false,
+    "seconds": 1798.6077301502228
+  },
+  "effort": "low",
+  "error": "invalid final plan: finding lifecycle_drift lacks required evidence kinds: ['dbt_manifest', 'lineage', 'repository_diff_or_history']",
+  "limits": {
+    "agent_timeout_sec": 1798.6077301502228,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Verify proposed lifecycle, canonical and replacement metadata for the reported concern.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      }
+    ],
+    "fetched": {
+      "bytes": 2785,
+      "calls": 1,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_3da80ce43e9b"
+      ],
+      "items": 1,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 21709,
+      "evidence_ids": [
+        "ev_scope_index_8e7c25198f60"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listing_hosts",
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "87e75486c929b4e27d2fefec73c28ba34c22288db6577dcb528a3a631d58bf3a",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_82981003d36e",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 24.318,
+  "status": "invalid_final",
+  "task_id": "t_82981003d36e",
+  "tool_rounds": 1,
+  "turns": 4,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 4,
+    "cost_usd": 0.0025378450000000004,
+    "finish_reasons": {
+      "stop": 4
+    },
+    "input_tokens": 44201,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2387,
+    "seconds": 24.215712308883667
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

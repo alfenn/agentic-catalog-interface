@@ -1,0 +1,145 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Change review denies catalog writes. Propose a description review because the existing description is stale relative to the proposed model; do not guess replacement wording beyond verified behavior."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog description is present, but the proposed model is now a view selecting from fct_listing_reviews; its existing description still describes the prior incremental filtering and loading behavior. Review and update the description to match the proposed model without adding unsupported business meaning.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states incremental append behavior and filtering of REVIEW_TEXT, which does not describe the proposed view definition.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The schema documents fct_reviews columns and tests but does not provide a model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_9dd9d08c056f"
+        },
+        {
+          "fact": "Proposed fct_reviews SQL selects all rows from fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_836c951ce974"
+        },
+        {
+          "fact": "Manifest identifies fct_reviews as a view and records its definition as selecting from fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1a995075c034"
+        },
+        {
+          "fact": "Proposed diff changes fct_reviews from the incremental filtering model to a view over fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_7e17499292b4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review of the documentation gap; avoid presenting inferred business meaning as verified description text."
+      },
+      "asset": "model.airbnb.fct_listing_reviews",
+      "claim": "The catalog includes a description, but the dbt schema has no documentation entry for this model and the manifest description is empty. Consider adding dbt documentation and reconciling catalog documentation with the model definition.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata contains a model description for fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e7a29b85578d"
+        },
+        {
+          "fact": "Schema evidence reports the model documentation as absent and no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cd5073bd9adc"
+        },
+        {
+          "fact": "Manifest description is empty and patch_path is null for fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_7f0fe3e33556"
+        },
+        {
+          "fact": "Model SQL filters out rows with null REVIEW_TEXT and incrementally selects later REVIEW_DATE values.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_4be1f4f6a935"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; report for review because no repository evidence identifies one."
+      },
+      "asset": "model.airbnb.fct_listing_reviews",
+      "claim": "The catalog owner is recorded as unknown. No evidence names a repository owner, so review this metadata without inferring an owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown for fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e7a29b85578d"
+        },
+        {
+          "fact": "Schema documentation for fct_listing_reviews is absent.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cd5073bd9adc"
+        },
+        {
+          "fact": "Manifest metadata contains no named owner for fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_7f0fe3e33556"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; report for review because no repository evidence identifies one."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog owner is recorded as unknown. No supplied repository evidence identifies an owner for this model; review the metadata without guessing a person or team.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown for fct_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "Schema evidence documents fct_reviews columns and tests but names no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_9dd9d08c056f"
+        },
+        {
+          "fact": "Manifest metadata contains no named owner for fct_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1a995075c034"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized supported catalog hygiene findings for the proposed change. All actions are proposals or reports for review; none are applied.",
+  "unresolved_questions": [
+    "Who, if anyone, is the repository-supported owner for fct_listing_reviews and fct_reviews?",
+    "What exact description should replace the stale fct_reviews description while remaining limited to verified behavior?"
+  ]
+}

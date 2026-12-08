@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Review adding negative to align the catalog with documented sentiments and observed data. Column-claim writes are prohibited; this proposal is not applied. Confirm the intended domain rather than removing records or weakening tests.",
+        "value": [
+          "neutral",
+          "positive",
+          "negative"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog restricts REVIEW_SENTIMENT to neutral and positive, but a full-relation profile found 2,835 negative rows among 10,005 rows. The catalog claim is contradicted by current warehouse data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "REVIEW_SENTIMENT accepted_values contains only neutral and positive.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "The column documentation explicitly includes negative sentiment; no model tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest documents positive, neutral, and negative sentiments and defines the aggregation over fct_reviews without a sentiment restriction.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "The untruncated full-relation profile scanned 10,005 rows and found 2,835 negative rows violating the catalog accepted-values claim.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_43a03ebbd616"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped assets. Found one supported catalog issue: daily_agg_reviews excludes an observed sentiment from its accepted-values claim. Proposed review only; no writes were performed. Full-relation probes supported the daily key and the checked fct_reviews column claims.",
+  "unresolved_questions": [
+    "Does the responsible reviewer approve neutral, positive, and negative as the intended daily_agg_reviews sentiment domain? Documentation and observed data support this proposed correction, but business approval was not available.",
+    "Repository history was marked unavailable in the scope index. No rename, duplicate, or conflicting-canonical trigger was present, so no lifecycle conclusion was drawn.",
+    "The fct_reviews LISTING_ID profile truncated duplicate examples only; its full-relation scan and zero-null count were not truncated. No uniqueness claim was inferred for that column."
+  ]
+}

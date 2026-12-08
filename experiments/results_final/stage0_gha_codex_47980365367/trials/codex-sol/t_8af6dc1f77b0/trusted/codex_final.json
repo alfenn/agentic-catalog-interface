@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one replacement-consistency issue. All actions are proposals; no files were changed.",
+  "unresolved_questions": [
+    "Is stg_payment_attempts a planned replacement or the approved canonical model, and when should its consumers migrate?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.stg_payment_attempts",
+      "field": "canonical",
+      "claim": "The proposed replacement is marked canonical while the identical predecessor remains active and canonical and still supplies int_invoice_finance. This leaves catalog users with two authoritative models and an unresolved migration state.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both payment model entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\"; the new model declares \"\"replaces\": \"model.helixops_saas.stg_payments\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal adds \"+      \"unique_id\": \"model.helixops_saas.stg_payment_attempts\",\" and changes the predecessor to \"+      \"replaced_by\": \"model.helixops_saas.stg_payment_attempts\",\" without migrating downstream SQL."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_invoice_finance.sql",
+          "fact": "The downstream payments CTE still reads \"select * from {{ ref('stg_payments') }}\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor name in ['stg_payments','stg_payment_attempts','int_invoice_finance']:\n u='model.helixops_saas.'+name;n=m['nodes'][u]\n print(json.dumps({'asset':u,'enabled':n['config']['enabled'],'materialized':n['config']['materialized'],'parents':m['parent_map'][u],'children':m['child_map'][u]},sort_keys=True))\nPY",
+          "fact": "Manifest output shows \"\"children\": [\"model.helixops_saas.int_invoice_finance\"], \"enabled\": true\" for stg_payments and \"\"asset\": \"model.helixops_saas.stg_payment_attempts\", \"children\": [], \"enabled\": true\" for its proposed replacement."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "canonical",
+        "value": false,
+        "rationale": "Propose keeping stg_payment_attempts noncanonical until reviewers approve the canonical transition and reconcile the replacement links with the live lineage. Consumer migration and lifecycle changes require separate review."
+      }
+    }
+  ]
+}

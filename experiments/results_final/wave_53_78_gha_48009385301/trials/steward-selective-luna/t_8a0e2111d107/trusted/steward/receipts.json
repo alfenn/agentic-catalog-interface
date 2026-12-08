@@ -1,0 +1,207 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "471641f97fc3e22ceb89e46e71aa0685dc39e003461dbeef5e31f448ae300f4a",
+    "plan.json": "4b417d08aa84984d9975b03ab48de8e08d524bb1ea161e10d8fcdabb9c74eab0",
+    "retrieval.jsonl": "a1b91341660a8b5a67d4c39585ad8a60b07401447647e7dc671c664e881135f5",
+    "steward_ledger.jsonl": "75dfe63ef7a4572c0b314269cb670d6262711fafc9af90b1ae09f0ba6a6a8731",
+    "transcript.jsonl": "10d9a4a91c55abd5d4ae0de697a6c306511d88eedda37026366e731a0da14d69"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 16.249,
+    "expired": false,
+    "seconds": 1799.52312374115
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.52312374115,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 11907,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_0274a5e1d7b2",
+        "ev_dbt_model_sql_903b0e409a20",
+        "ev_lineage_4d827ff039ba",
+        "ev_parsed_sql_facts_388f72ce4d7a",
+        "ev_scope_index_aaf99c5f55e9"
+      ],
+      "from_fetched": [
+        "ev_bounded_uniqueness_probe_0274a5e1d7b2",
+        "ev_dbt_model_sql_903b0e409a20",
+        "ev_lineage_4d827ff039ba",
+        "ev_parsed_sql_facts_388f72ce4d7a"
+      ],
+      "from_initial": [
+        "ev_scope_index_aaf99c5f55e9"
+      ],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check declared ticket key tests and model documentation for the changed billing join.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Inspect parsed sources, joins and grouping affected by the proposed source change.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Verify the exact defining SQL for the changed billing relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Test the declared ticket_id key after the changed billing source join.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check direct upstream and downstream impact of the changed billing join and observed ticket duplication.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 5627,
+      "calls": 5,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_50a66772337f",
+        "ev_parsed_sql_facts_388f72ce4d7a",
+        "ev_dbt_model_sql_903b0e409a20",
+        "ev_bounded_uniqueness_probe_0274a5e1d7b2",
+        "ev_lineage_4d827ff039ba"
+      ],
+      "items": 5,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 6532,
+      "evidence_ids": [
+        "ev_scope_index_aaf99c5f55e9"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "evidence_id": "ev_dbt_schema_50a66772337f",
+        "seq": 2
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_360"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "f5baf42f30e7297d78d4d856c597ca6137446e9b2e8e83f362b4636f327b1d23",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_8a0e2111d107",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 16.248,
+  "status": "completed",
+  "task_id": "t_8a0e2111d107",
+  "tool_rounds": 5,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.001669175,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 52202,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1184,
+    "seconds": 16.067831993103027
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

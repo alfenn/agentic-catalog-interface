@@ -1,0 +1,83 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended output grain before approving this change. If one row per account remains the contract, review the expanded revenue selection. If multiple months are intentional, review the output identifiers, documented grain, and account_id uniqueness claim together.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The proposed revenue join multiplies account rows, contradicting the catalog's account_id grain and account_id uniqueness claim. The bounded profile contains 248 rows for 90 accounts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change replaces \"-    where rn = 1\" with \"+    where rn <= 3\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The SQL ranks revenue within each account using \"row_number() over (partition by account_id order by invoice_month desc) as rn\", retains \"where rn <= 3\", and joins using \"left join latest_revenue lr using (account_id)\". Consequently, multiple selected months can match one account.",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The manifest records the model's revenue dependency as \"model.helixops_saas.fct_monthly_revenue\", consistent with the revenue lineage in the source SQL.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The mart_account_health entry declares \"grain\": [\n        \"account_id\"\n      ] and its account_id claims include \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The bounded read-only probe returned \"[(248, 90)]\" for rows and distinct accounts, with duplicate examples \"[('A1001', 3), ('A1002', 3), ('A1004', 3)]\".",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH s AS (SELECT account_id FROM main.mart_account_health LIMIT 10000) SELECT count(*) AS rows, count(DISTINCT account_id) AS accounts FROM s\").description); print(c.fetchall()); print(c.execute(\"WITH s AS (SELECT account_id FROM main.mart_account_health LIMIT 10000) SELECT account_id, count(*) AS rows_per_account FROM s GROUP BY account_id HAVING count(*) > 1 ORDER BY account_id LIMIT 3\").fetchall())'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL. Adopt it only if reviewers approve the multiple-month behavior; otherwise retain the existing description once the implementation satisfies it.",
+        "value": "Mart table from dim_accounts with billing, engagement and support (open and SLA-breached ticket counts), left-joined on account_id to up to three most recent invoice-month rows from fct_monthly_revenue. Accounts can repeat once per selected revenue row; accounts without revenue are retained. The latest_month_* revenue columns contain each selected month's amounts. account_health_score is 100 minus 25 for a past-due invoice, minus 15 for three or more open tickets (5 for one or two), minus 20 when avg_active_users_7d is 0 (10 when below 3), and minus 40 for churned accounts."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The description still promises one row per account with latest-month revenue, but the proposed SQL retains up to three revenue months and exposes each selected month's amounts through latest_month_* columns.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description begins \"Mart table with one row per account_id from dim_accounts with billing, engagement, support (open and SLA-breached ticket counts) and latest-month revenue\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The revenue CTE retains \"where rn <= 3\" after ranking by \"partition by account_id order by invoice_month desc\". The output still projects \"lr.recurring_revenue_usd as latest_month_recurring_revenue_usd\" and \"lr.total_revenue_usd as latest_month_total_revenue_usd\".",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The account-preserving join is \"left join latest_revenue lr using (account_id)\". The score retains \"100\", \"then 25 else 0\", \"then 15\", \"then 5\", \"then 20\", \"then 10\", and \"then 40 else 0\" deductions.",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found two issues caused by the expanded revenue join in mart_account_health. All actions are proposals; no files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is mart_account_health intended to retain one row per account or expose up to three recent revenue months per account?"
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "declared grain ['LISTING_ID'] has 9996 row(s) in duplicated key tuples in a bounded projection of 10000 rows of a 413538-row relation (truncated at the row cap).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(LISTING_ID): 9996 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_17198955fa01"
+        },
+        {
+          "fact": "declared claim model.airbnb.dim_listings.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c3b04d2fb97"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "declared grain ['LISTING_HOST_ID'] has 9842 row(s) in duplicated key tuples in a bounded projection of 10000 rows of a 413538-row relation (truncated at the row cap).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(LISTING_HOST_ID): 9842 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_ea805029cd61"
+        },
+        {
+          "fact": "declared claim model.airbnb.dim_listings_hosts.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_055a0e689b8b"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "declared unique LISTING_ID has 9996 duplicated row(s) in a bounded projection of 10000 rows of a 413538-row relation (truncated at the row cap).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(LISTING_ID): 9996 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_c2ee521506e3"
+        },
+        {
+          "fact": "declared claim model.airbnb.dim_listings.columns.LISTING_ID.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c3b04d2fb97"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_ef79e7fb4149"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e76dc3e92f31"
+        }
+      ],
+      "field": "columns.LISTING_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest, bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "declared unique LISTING_HOST_ID has 9842 duplicated row(s) in a bounded projection of 10000 rows of a 413538-row relation (truncated at the row cap).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(LISTING_HOST_ID): 9842 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_9f7f516b9b62"
+        },
+        {
+          "fact": "declared claim model.airbnb.dim_listings_hosts.columns.LISTING_HOST_ID.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_055a0e689b8b"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 9 declared expectation(s) on 3 asset(s); 4 failed, 0 passed, 5 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "5 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

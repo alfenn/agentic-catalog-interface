@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Do not approve the region claim as written. Request confirmation of the authoritative region domain and reconcile the catalog assertion, proposed test, and observed APAC records before approval. Do not remove records or weaken the test merely to make it pass."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The proposed catalog claim and dbt accepted-values test restrict region to EMEA and NA, but a full-relation profile found 251 APAC rows among 908 rows. The proposed claim is contradicted by current data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog asserts region accepted_values of EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2e6016258298"
+        },
+        {
+          "fact": "The proposed region accepted_values test allows only EMEA and NA and has ERROR severity.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_649b155a4a55"
+        },
+        {
+          "fact": "The manifest resolves this model to int_account_users and includes region in its schema patch and output.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_854173fd708f"
+        },
+        {
+          "fact": "An untruncated full-relation profile scanned 908 rows and found 251 region values of APAC, violating the proposed domain.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_6588bb043d49"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue in the proposed change: the new region domain claim excludes 251 existing rows. The declared user_id key passed a full-relation uniqueness probe. No changes were applied.",
+  "unresolved_questions": [
+    "Is APAC an authorized region or a data defect? No authoritative business-domain specification was supplied; observed values alone do not establish the intended contract."
+  ]
+}

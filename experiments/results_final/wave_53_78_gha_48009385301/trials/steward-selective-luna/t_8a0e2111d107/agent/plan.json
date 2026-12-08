@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the changed billing relation/join and its intended account-level row selection. Do not automatically change join logic or weaken the declared grain; determine the correct source semantics and validate uniqueness before approval."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The proposed join to int_subscription_history on account_id violates the declared one-row-per-ticket_id grain: a full uniqueness probe found 48 duplicate ticket_id groups (96 duplicate rows), consistent with fanout from the billing relation. The direct downstream mart_account_360 is potentially affected.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Defining SQL uses int_subscription_history to provide billing fields and left joins it to SLA rows using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed SQL confirms int_subscription_history as billing source and account_id as the left join key; output includes ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "Full 368-row probe found 48 duplicate ticket_id groups, 96 duplicate rows, and did not establish uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        },
+        {
+          "fact": "Scope index declares catalog grain [ticket_id] for this asset and identifies mart_account_360 as a direct downstream child.",
+          "kind": "evidence_id",
+          "ref": "ev_scope_index_aaf99c5f55e9"
+        },
+        {
+          "fact": "Direct downstream lineage includes model.helixops_saas.mart_account_360.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4d827ff039ba"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority, evidence-supported join-grain issue: the proposed billing source yields duplicate ticket_id rows. Propose correction for review; no changes applied.",
+  "unresolved_questions": [
+    "What is the intended billing record per account for ticket enrichment, and should the prior int_account_billing_snapshot source be retained or should int_subscription_history be reduced to an explicitly selected account-level record? The available evidence does not establish the correct business selection.",
+    "The scoped schema read for fct_support_tickets returned present=false with no declared dbt tests; confirm whether schema documentation/tests exist elsewhere before treating catalog key claims as dbt-tested."
+  ]
+}

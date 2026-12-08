@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim in the proposed change. No files or warehouse data were modified.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "field": "columns.resolved_at.not_null",
+      "claim": "The proposed non-null guarantee contradicts the data: 43 of 320 tickets have null resolved_at values, and all 43 are flagged open. The new dbt test would fail against these records.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal adds the catalog guarantee: \"+        \"resolved_at\": {\n+          \"description\": null,\n+          \"claims\": {\n+            \"not_null\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/_stg_support_tickets.yml",
+          "fact": "The schema adds an unconditional test: \"  - name: resolved_at\n    data_tests:\n    - not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest registers the test as \"test.helixops_saas.not_null_stg_support_tickets_resolved_at.0a04e09cff\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql",
+          "fact": "The SQL explicitly represents unresolved tickets: \"case when {{ epoch_to_timestamp('resolved_ts_epoch') }} is null then true else false end as is_open_ticket\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq='SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_at IS NULL) AS null_resolved_at, count(*) FILTER (WHERE resolved_at IS NULL AND is_open_ticket) AS null_resolved_at_open_tickets FROM (SELECT resolved_at, is_open_ticket FROM main.stg_support_tickets LIMIT 10000) AS sample'\nr=c.execute(q)\nprint(json.dumps(dict(zip([d[0] for d in r.description],r.fetchone()))))\nPY",
+          "fact": "The bounded read-only profile returned \"{\"sampled_rows\": 320, \"null_resolved_at\": 43, \"null_resolved_at_open_tickets\": 43}\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.resolved_at.not_null",
+        "value": false,
+        "rationale": "Propose withdrawing the non-null guarantee and request review of the newly added test against the intended unresolved-ticket contract. Preserve the records; any test change requires review and justification beyond making it pass. This proposal has not been applied."
+      }
+    }
+  ]
+}

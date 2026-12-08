@@ -1,0 +1,206 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "5c1f2422fd4b8dbf3552a7332e357e25c94dd053aeca8f2eff392e33d19d3c80",
+    "plan.json": "2dfe94ef4774d19fa85201b588ad80e15dd6f97ecb0138aaa7e7b337e80d1a7b",
+    "retrieval.jsonl": "03cba69ee45d73be2459e05bf3bcc0217647dee1e8b0a80a021a261dea9269eb",
+    "steward_ledger.jsonl": "54c5d9c0ce431e8a5a7c8b922424ec275141e312d99ec02f3dfa092db0317dc5",
+    "transcript.jsonl": "6dd2bd9a11e814fe7366125d35acf66d4c37ca40869dca86ab43d22523903c6c"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 26.588,
+    "expired": false,
+    "seconds": 1797.7731430530548
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.dim_listings",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1797.7731430530548,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 2788,
+      "evidence_ids": [
+        "ev_catalog_metadata_26cc7ebd093c",
+        "ev_dbt_model_sql_fbd0949f7864",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_repository_diff_or_history_ca52568a60c3"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_26cc7ebd093c",
+        "ev_dbt_model_sql_fbd0949f7864",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_repository_diff_or_history_ca52568a60c3"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Verify description against changed minimum-nights transformation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Check documented transformation and declared LISTING_ID tests.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Verify current projection and key-affecting operations.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": null,
+        "reason": "Verify exact proposed transformation removal and scope of changed files.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Confirm MINIMUM_NIGHTS is passed through rather than recoded.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": "Validate explicitly declared LISTING_ID uniqueness with full aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      }
+    ],
+    "fetched": {
+      "bytes": 4522,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_26cc7ebd093c",
+        "ev_dbt_schema_418728065207",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_repository_diff_or_history_ca52568a60c3",
+        "ev_dbt_model_sql_fbd0949f7864",
+        "ev_bounded_uniqueness_probe_5809ac89f025"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 5136,
+      "evidence_ids": [
+        "ev_scope_index_a2878b40311b"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts",
+      "model.airbnb.src_listings"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "1cb0da6d1589ef7cdd4273daea5b181a4bfb41f531ae4bbe453efeb4713d0a21",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_160a8cf10eca",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 26.588,
+  "status": "completed",
+  "task_id": "t_160a8cf10eca",
+  "tool_rounds": 6,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0256282,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 54370,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1056,
+    "seconds": 26.408328771591187
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

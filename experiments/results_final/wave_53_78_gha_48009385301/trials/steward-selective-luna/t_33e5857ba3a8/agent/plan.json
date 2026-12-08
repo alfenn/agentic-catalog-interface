@@ -1,0 +1,38 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Repository dbt metadata supports host-experience, while the proposed catalog state has no owner. Propose restoring the value for review; change_review does not permit catalog writes.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog change sets owner to null despite dbt schema and manifest metadata naming 'host-experience' as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Merged catalog metadata for model.airbnb.src_hosts has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8a5047a31f33"
+        },
+        {
+          "fact": "The dbt schema config for model.airbnb.src_hosts specifies meta.owner as host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4084e78a2fb5"
+        },
+        {
+          "fact": "The manifest node identifies model.airbnb.src_hosts and specifies meta.owner as host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e804e351062b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change removes the owner value supported by dbt repository metadata, leaving src_hosts owner null. Propose restoring the value for review; no changes are applied.",
+  "unresolved_questions": []
+}

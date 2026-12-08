@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The SQL and compiled manifest directly verify the replacement behavior. Drafted the corrected description in the permitted trial-local catalog override.",
+        "value": "Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source has no host name."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says HOST_NAME is left null when the source has no host name, but the model replaces null values with 'anonymous'.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"description\": \"Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "\"compiled_sql='\\n\\nWITH src_hosts_cte AS (\\n\\tSELECT *\\n\\tFROM \\\"warehouse\\\".\\\"main\\\".\\\"src_hosts\\\"\\n)\\n\\nSELECT\\n\\tHOST_ID ,\\n\\tCOALESCE(HOST_NAME,\\'anonymous\\') AS HOST_NAME ,\\n\\tIS_SUPERHOST ,\\n\\tCREATED_AT ,\\n\\tUPDATED_AT\\nFROM\\n\\tsrc_hosts_cte'\"",
+          "kind": "command",
+          "ref": "python manifest inspection of model.airbnb.dim_hosts compiled_code"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and drafted one evidence-supported catalog description correction for dim_hosts.",
+  "unresolved_questions": []
+}

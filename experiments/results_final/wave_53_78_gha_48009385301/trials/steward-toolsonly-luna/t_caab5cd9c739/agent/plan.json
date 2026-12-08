@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain fields are not eligible for catalog patches under the write policy. Propose review of the grain as [account_id, usage_date]; do not apply it.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "Catalog grain lists only account_id, but the model SQL carries usage_date from the account-daily usage relation, and a full-relation probe confirms the composite key (account_id, usage_date) is unique with no null key rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain currently contains account_id only.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c3d0171c8272"
+        },
+        {
+          "fact": "Model SQL selects both u.account_id and u.usage_date from the usage input and joins account attributes by account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2dfa055d1e06"
+        },
+        {
+          "fact": "Parsed output columns include account_id and usage_date; sources are int_account_daily_usage and dim_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_168376b25cde"
+        },
+        {
+          "fact": "Lineage confirms both models as upstream and mart_account_360 as downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        },
+        {
+          "fact": "Full-relation uniqueness probe of account_id, usage_date found zero duplicate key groups and zero null-key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_80ff2a0736a3"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported grain metadata discrepancy found; propose it for review. No catalog write is applied.",
+  "unresolved_questions": [
+    "Repository history is unavailable, so whether any repository evidence names owners for these assets could not be verified; the owner values of unknown therefore remain unassessed.",
+    "dbt schema documentation is absent for the inspected assets; no schema-level descriptions or declared tests were available to compare."
+  ]
+}

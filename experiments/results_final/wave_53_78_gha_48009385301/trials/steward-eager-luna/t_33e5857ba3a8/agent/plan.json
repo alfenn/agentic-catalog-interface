@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to restore the repository-declared owner; change-review policy prohibits applying catalog writes.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog state has a null owner, while the dbt schema and manifest declare owner host-experience. Propose restoring that declared owner for review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for src_hosts reports owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8a5047a31f33"
+        },
+        {
+          "fact": "The dbt schema config declares owner host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4084e78a2fb5"
+        },
+        {
+          "fact": "The dbt manifest config meta declares owner host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e804e351062b"
+        },
+        {
+          "fact": "The proposed diff changes src_hosts owner from host-experience to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_6dc065c86604"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized catalog hygiene issue: the proposed change removes a repository-declared owner from src_hosts. No catalog or SQL changes were applied.",
+  "unresolved_questions": []
+}

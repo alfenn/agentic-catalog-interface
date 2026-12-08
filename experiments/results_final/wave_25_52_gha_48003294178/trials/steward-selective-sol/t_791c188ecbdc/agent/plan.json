@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.UPDATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the disproven catalog claim after review. Column-claim writes are prohibited in remediation; do not alter records or weaken existing tests.",
+        "value": false
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares UPDATED_AT unique, but the warehouse contains two duplicated timestamp values, each occurring twice, across 17,499 rows. LISTING_ID, not UPDATED_AT, is the tested model key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog explicitly sets columns.UPDATED_AT.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bf5da78c1f4b"
+        },
+        {
+          "fact": "The schema declares uniqueness and not-null tests on LISTING_ID; no UPDATED_AT uniqueness test is declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "The manifest identifies LISTING_ID as the model's primary key and incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_6e1ca7ee4928"
+        },
+        {
+          "fact": "An untruncated full-relation profile scanned 17,499 rows and found 17,497 distinct UPDATED_AT values: 2021-10-23 11:59:22 and 2021-11-08 20:44:08 each occur twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_2c27d084555b"
+        },
+        {
+          "fact": "The full UPDATED_AT key probe independently reports two duplicate groups and a violated uniqueness verdict.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_949cb3b30325"
+        }
+      ],
+      "field": "columns.UPDATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited the three scoped assets. Found one unsupported catalog uniqueness claim. Full-relation probes confirmed the declared listing and listing-host keys and their not-null claims. No writes were performed; column-claim changes require review.",
+  "unresolved_questions": []
+}

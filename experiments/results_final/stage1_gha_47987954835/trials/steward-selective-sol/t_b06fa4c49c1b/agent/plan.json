@@ -1,0 +1,63 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing HOST_ID with the configured, currently verified surrogate key. Grain writes are prohibited; this is a proposal only. Preserve SQL and existing reliability claims.",
+        "value": [
+          "LISTING_HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID as the grain, but 1,445 HOST_ID groups contain multiple rows across 17,499 rows. The model joins listings to hosts and configures LISTING_HOST_ID as its incremental key; that key is unique and non-null in the current full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_defc17f6be99"
+        },
+        {
+          "fact": "Schema documents LISTING_HOST_ID as the listing-host surrogate key; no tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "SQL left-joins listings to hosts on HOST_ID and configures LISTING_HOST_ID as unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms the left join with no aggregation or DISTINCT and unique_key LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "Direct inputs are dim_listings and dim_hosts; no downstream dbt models were returned within one hop.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "Full scan found 14,111 distinct HOST_ID values in 17,499 rows and 1,445 duplicate groups. HOST_ID 108025548 occurs 75 times. Counterexamples are truncated to 20, but aggregate scan results are complete.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_7929b8245cfa"
+        },
+        {
+          "fact": "Full scan establishes LISTING_HOST_ID uniqueness across all 17,499 rows, with no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3b4ef1b8dab2"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain issue. Full-relation checks upheld the declared column uniqueness and not-null claims across all three assets. Propose a grain correction for review; no writes were made.",
+  "unresolved_questions": [
+    "Repository history is marked unavailable in the supplied scope index; historical lifecycle transitions were not verified, and no lifecycle finding is asserted."
+  ]
+}

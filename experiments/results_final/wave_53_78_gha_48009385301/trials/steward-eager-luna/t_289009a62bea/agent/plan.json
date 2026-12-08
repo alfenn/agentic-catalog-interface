@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review of the catalog uniqueness claim or addition of an appropriate full-relation test; do not treat the bounded sample as proof of global uniqueness."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog claims LISTING_HOST_ID is unique, but the dbt schema declares no tests for this model and the available profile establishes uniqueness only in a bounded sample, not across the full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims LISTING_HOST_ID is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f1b956f50596"
+        },
+        {
+          "fact": "The schema lists no declared tests for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "The manifest shows LISTING_HOST_ID as the incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e44a90587c83"
+        },
+        {
+          "fact": "The profile shows no duplicate LISTING_HOST_ID values among 10,000 sampled rows, but the profile is truncated and at the sample limit.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_83e4c1c85d08"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized issue: the catalog asserts uniqueness for LISTING_HOST_ID, but the model has no corresponding dbt test and the available profile covers only a bounded sample. The proposed SQL and catalog description consistently reflect the inner join; no further supported hygiene issue was identified.",
+  "unresolved_questions": [
+    "Does LISTING_HOST_ID remain unique across the full relation? The available profile is bounded, and no dbt uniqueness test is declared."
+  ]
+}

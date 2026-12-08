@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Use the accepted unknown placeholder because the repository names no owner. This proposal requires review and has not been applied.",
+        "value": "unknown"
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The new model has a null owner. No repository evidence identifies an owner; null still violates the catalog convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model entry contains \"\"name\": \"dim_listing_prices\"\" and \"\"owner\": null\". No overrides file is present.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dimension schema documents \"  - name: dim_hosts\", \"  - name: dim_listings\", and \"  - name: dim_listings_hosts\"; it provides no entry or owner for dim_listing_prices.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The dim_listing_prices node contains \"\"columns\": {}, \"meta\": {}, \"group\": null\" and \"\"patch_path\": null\", providing no owner attribution.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one required-metadata issue. Proposed a correction for review; no files were changed.",
+  "unresolved_questions": []
+}

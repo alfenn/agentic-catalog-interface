@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Lifecycle updates are not permitted by the remediation write policy; request review to reconcile the catalog lifecycle with current manifest status and downstream use."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks src_hosts deprecated, but the manifest still defines it as an enabled model and lineage shows dim_hosts depends on it. Review whether this asset should remain deprecated or whether its active use/status needs to be reconciled.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog marks src_hosts deprecated.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9613dead8063"
+        },
+        {
+          "fact": "Manifest contains src_hosts as an enabled model materialized as a table.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "dim_hosts is a downstream model of src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aae1c2ff5f52"
+        },
+        {
+          "fact": "Repository history records a commit titled \u2018Deprecate src_hosts\u2019.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_52f733c8977f"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One lifecycle inconsistency warrants review; other supplied catalog claims are supported by the available evidence.",
+  "unresolved_questions": [
+    "Should src_hosts remain classified as deprecated while it is enabled and referenced by dim_hosts?"
+  ]
+}

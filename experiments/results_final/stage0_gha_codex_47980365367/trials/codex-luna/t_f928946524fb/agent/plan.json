@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the proposed workspace join before approval. The bounded warehouse probe shows 5,400 usage rows match multiple roster rows, with up to 11 memberships per workspace; this can multiply usage metrics and downstream sums. Confirm the intended cardinality and restore or otherwise address the one-row-per-usage_id expectation.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The proposed join to int_workspace_roster can produce multiple output rows per usage_id, contrary to the catalog\u2019s one-row-per-usage_id description and the downstream usage aggregation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says: \"One row per usage_id (one workspace on one usage date) from stg_workspace_usage_daily, with workspace attributes from stg_workspaces and the workspace's account attributes from stg_accounts through left joins. No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed model reads the roster as its workspace relation: \"workspaces as (\\n    select * from {{ ref('int_workspace_roster') }}\\n)\" and joins it with \"left join workspaces w using (workspace_id)\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_daily_metrics.sql"
+        },
+        {
+          "fact": "The roster selects \"m.membership_id,\\n    m.workspace_id\" from memberships, so its rows are membership-grain; it joins each membership to workspaces using \"left join workspaces w on m.workspace_id = w.workspace_id\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_roster.sql"
+        },
+        {
+          "fact": "The bounded probe output is \"[(5490, 5490, 5400, 11)]\" for usage rows, distinct usage IDs, usage IDs with multiple roster matches, and maximum memberships; roster totals are \"[(1071, 198)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True)\\nc.execute(\"SET TimeZone='UTC'\")\\nq=\"\"\"select count(*) as usage_rows, count(distinct u.usage_id) as usage_ids, count(*) filter (where r.memberships > 1) as usage_ids_with_multiple_roster_matches, max(r.memberships) as max_memberships\\nfrom stg_workspace_usage_daily u\\nleft join (select workspace_id, count(*) memberships from int_workspace_roster group by workspace_id) r using (workspace_id)\"\"\"\\nprint(c.execute(q).fetchall())\\nprint(c.execute(\"select count(*) as roster_rows, count(distinct workspace_id) as workspaces from int_workspace_roster\").fetchall())\\nPY"
+        },
+        {
+          "fact": "Manifest lineage output for int_workspace_daily_metrics shows dependencies \"['model.helixops_saas.stg_workspace_usage_daily', 'model.helixops_saas.int_workspace_roster', 'model.helixops_saas.stg_accounts']\"; the roster depends on stg_workspace_memberships, stg_users, stg_workspaces, and stg_accounts. The manifest confirms the proposed dependency path through the membership-based model.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\nm=json.load(open('project/target/manifest.json'))\\nfor uid in ['model.helixops_saas.int_workspace_daily_metrics','model.helixops_saas.int_workspace_roster','model.helixops_saas.stg_workspace_usage_daily','model.helixops_saas.stg_workspaces']:\\n n=m['nodes'][uid]\\n print(uid, 'depends_on=', n['depends_on']['nodes'], 'description=',repr(n.get('description')))\\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported join-grain issue: the proposed join can multiply usage rows by workspace membership count, inflating downstream account usage aggregates. No files were changed.",
+  "unresolved_questions": []
+}

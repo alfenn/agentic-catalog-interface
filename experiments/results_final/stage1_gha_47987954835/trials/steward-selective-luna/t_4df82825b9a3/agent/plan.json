@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose this verified wording correction for review to match the proposed SQL. Catalog writes are denied in change_review, so this proposal is not applied.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past-due invoices are also counted separately."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog description says open_invoice_count counts only invoices with status 'open', but the proposed SQL counts both 'open' and 'past_due'. Past-due invoices are also counted separately, so the description is inaccurate.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says open_invoice_count counts only invoices whose status is 'open' and that past-due invoices are counted separately.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d8dfed616a8"
+        },
+        {
+          "fact": "Defining model SQL counts open_invoice_count using invoice_status IN ('open', 'past_due') and separately counts past_due_invoice_count where invoice_status = 'past_due'.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_1fd3900a6bc1"
+        },
+        {
+          "fact": "Parsed SQL facts confirm the changed open_invoice_count aggregation and separate past_due_invoice_count aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fff3c8c9789f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed SQL change makes the int_monthly_revenue_prep description stale. Propose a verified description correction for review; no changes applied.",
+  "unresolved_questions": [
+    "The dbt schema documentation is absent for int_monthly_revenue_prep; the supported description drift finding relies on catalog metadata and defining model SQL."
+  ]
+}

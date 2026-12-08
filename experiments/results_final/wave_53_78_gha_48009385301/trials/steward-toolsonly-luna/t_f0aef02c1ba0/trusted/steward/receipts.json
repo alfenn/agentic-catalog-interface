@@ -1,0 +1,252 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "18be1413c8cb54bb640b363016c02fba13a6ba24204db9f3e5c8a5bbc1887181",
+    "plan.json": "5c1186eadcca2c92b121e882380c9d9d321c9432f5fb3f413347bea494ab98ed",
+    "retrieval.jsonl": "29c28592ee4a9a86e9700065b5fae3327adb2adf251f0cfc2297deda32450c0f",
+    "steward_ledger.jsonl": "e1a6e74decf068b49b6a054251f25aa2754b9a2bb1c67b48a08b4d43332240cc",
+    "transcript.jsonl": "9ee02525ada381cbabb93016a42433bef5937e36d0b07fdca9a3f5810a565c9d"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 35.495,
+    "expired": false,
+    "seconds": 1799.5416972637177
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.5416972637177,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 4,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": "Audit in-scope catalog metadata.",
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_customer_health",
+        "reason": "Audit in-scope catalog metadata.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 9,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Verify manifest identity and lifecycle history.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Confirm downstream dependency status for renamed legacy model.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_customer_health",
+        "reason": "Check current model SQL against catalog description for renamed model.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_customer_health",
+        "reason": "Verify current model documentation and manifest description.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 14008,
+      "calls": 13,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_catalog_metadata_f8a2c8a9d486",
+        "ev_catalog_metadata_e3983b460aaf",
+        "ev_catalog_metadata_1220123575e0",
+        "ev_catalog_metadata_04404ae65d82",
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_catalog_metadata_edba34072c0d",
+        "ev_catalog_metadata_5e9ba0c11ce5",
+        "ev_repository_diff_or_history_ff7fcc4859fd",
+        "ev_dbt_manifest_7a95c8edee21",
+        "ev_lineage_c3c7eb8e9e0e",
+        "ev_dbt_model_sql_76ed22c8918e",
+        "ev_dbt_schema_f939cc822c2e"
+      ],
+      "items": 12,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.mart_customer_health",
+        "evidence_id": "ev_dbt_schema_f939cc822c2e",
+        "seq": 13
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.dim_accounts",
+      "model.helixops_saas.fct_monthly_revenue",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_health",
+      "model.helixops_saas.mart_customer_health"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "71c5568d8588cca77d17e3852674ecf5d8d13b6885453dcef30be09dabe088a6",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_f0aef02c1ba0",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 35.494,
+  "status": "completed",
+  "task_id": "t_f0aef02c1ba0",
+  "tool_rounds": 13,
+  "turns": 18,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 18,
+    "cost_usd": 0.002777835,
+    "finish_reasons": {
+      "stop": 18
+    },
+    "input_tokens": 124062,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1782,
+    "seconds": 35.34991121292114
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

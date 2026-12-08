@@ -1,0 +1,37 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to remove the unsupported resolved_at not-null test and catalog claim. The test and catalog assertion are contradicted by observed data; no write is permitted in change_review."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed schema test and catalog claim assert resolved_at is not null, but the full relation profile found 43 nulls among 320 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dbt schema declares a not_null test on resolved_at.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7e8f175821d2"
+        },
+        {
+          "fact": "The manifest identifies the scoped model and resolved_at output column; compiled SQL derives resolved_at from resolved_ts_epoch, with null-preserving logic.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a8715255e908"
+        },
+        {
+          "fact": "Full relation profile found 43 nulls among 320 rows and verdict not_null: violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_05235cca72eb"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported reliability issue: the proposed resolved_at not-null test and catalog claim are contradicted by the full relation profile. Propose removing the unsupported test and claim for review; no changes are applied.",
+  "unresolved_questions": []
+}

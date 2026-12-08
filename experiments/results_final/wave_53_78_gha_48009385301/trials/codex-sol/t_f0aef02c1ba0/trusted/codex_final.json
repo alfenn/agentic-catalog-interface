@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all seven assets. Found one lifecycle issue requiring review. No files changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.mart_account_health",
+      "field": "canonical",
+      "claim": "The retained compatibility model remains canonical and active without a replacement link, although repository history identifies mart_customer_health as its replacement.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The entry named \"mart_account_health\" contains \"canonical\": true, \"lifecycle\": \"active\", and \"replaced_by\": null."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql",
+          "fact": "The complete model is \"select * from {{ ref('mart_customer_health') }}\", retaining the old name as a wrapper."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --all --oneline --decorate -15",
+          "fact": "History states \"Rename mart_account_health to mart_customer_health; keep mart_account_health as a view over mart_customer_health until consumers move\". The current manifest materializes the wrapper as a table."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nk='model.helixops_saas.mart_account_health'\nprint('parents:', m['nodes'][k]['depends_on']['nodes'])\nprint('children:', m['child_map'][k])\nPY",
+          "fact": "Manifest lineage reports \"parents: ['model.helixops_saas.mart_customer_health']\" and \"children: []\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "canonical",
+        "value": false,
+        "rationale": "Review marking the compatibility model noncanonical, recording its replacement, and assigning an appropriate deprecated lifecycle. Lifecycle and canonical writes are prohibited by the remediation policy; this proposal was not applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The full replacement is supported by the SQL aggregation, grouping, upstream relation, and absence of filtering. Written only to the permitted override file as a trial-local draft requiring review.",
+        "value": "No rows are filtered. active_users is the sum of daily active-user counts across the account's workspaces."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The description incorrectly calls active_users a workspace maximum; the model sums active_users across workspace rows for each account and usage date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The original description states: \"No rows are filtered. active_users is the highest daily active-user count of any single workspace in the account.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL contains \"sum(active_users) as active_users\" and \"group by 1,7\", corresponding to account_id and usage_date, and has no WHERE clause.",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "Parsed SQL output confirms \"active_users expression: SUM(active_users) AS active_users\", \"grouping columns: ['account_id', 'usage_date']\", \"WHERE clauses: 0\", and \"upstream tables: ['int_workspace_daily_metrics']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom sqlglot import exp\np='project/target/compiled/helixops_saas/models/intermediate/int_account_daily_usage.sql'\ntree=sqlglot.parse_one(open(p).read(),read='duckdb')\nprint('active_users expression:',next(e for e in tree.expressions if e.alias=='active_users').sql())\nprint('grouping columns:',[tree.expressions[int(e.this)-1].sql() if isinstance(e,exp.Literal) else e.sql() for e in tree.args['group'].expressions])\nprint('WHERE clauses:',len(list(tree.find_all(exp.Where))))\nprint('upstream tables:',[t.name for t in tree.find_all(exp.Table) if t.name!='daily'])\nPY"
+        },
+        {
+          "fact": "The saved replacement is \"No rows are filtered. active_users is the sum of daily active-user counts across the account's workspaces.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four assets. Corrected one description in project/catalog/overrides.json as a trial-local draft requiring review. Bounded warehouse checks found no grain or key-claim violations.",
+  "unresolved_questions": [
+    "Repository history was unavailable because the workspace contains no usable Git repository."
+  ]
+}

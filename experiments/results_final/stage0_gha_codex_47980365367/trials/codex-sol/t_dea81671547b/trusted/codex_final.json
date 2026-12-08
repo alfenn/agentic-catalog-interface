@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and repaired its description in project/catalog/overrides.json as a trial-local draft requiring review.",
+  "unresolved_questions": [
+    "Git history is unavailable in this workspace, so historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "description",
+      "claim": "The catalog incorrectly says MINIMUM_NIGHTS is copied unchanged and can be zero; the model converts zero to one.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stale description reads \"Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is copied unchanged from the source listing, so it can be 0.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The model config contains \"materialized=\"incremental\"\" and \"unique_key=\"LISTING_ID\"\"; its transformation contains \"WHEN MINIMUM_NIGHTS = 0 THEN 1\" and \"ELSE MINIMUM_NIGHTS\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'from pathlib import Path; import sqlglot; from sqlglot import exp; print(sqlglot.parse_one(Path(\"project/target/compiled/airbnb/models/dim/dim_listings.sql\").read_text(), read=\"duckdb\").find(exp.Case).sql(dialect=\"duckdb\"))'",
+          "fact": "Parsing the compiled SQL returned \"CASE WHEN MINIMUM_NIGHTS = 0 THEN 1 ELSE MINIMUM_NIGHTS END\", verifying the correction."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The draft replacement is \"Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS values of 0 are changed to 1; other values are copied unchanged from the source listing.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS values of 0 are changed to 1; other values are copied unchanged from the source listing.",
+        "rationale": "Wrote and validated the permitted description override. The full replacement matches the model configuration and parsed transformation; the draft still requires review."
+      }
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the changed join before approval and establish whether one row per usage_id remains the intended contract. If so, propose a join-source or cardinality correction and add a usage_id uniqueness regression test. Do not merely relabel the grain or weaken the uniqueness claim to accommodate fanout; no SQL or catalog change is applied."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The proposed workspace_id join does not preserve the declared one-row-per-usage_id grain. A full probe found 29,250 rows, 5,490 distinct usage_id values, and 5,400 duplicate key groups; usage_id UD11311 appears 11 times. This also contradicts the catalog's usage_id uniqueness claim and exposes the direct downstream account aggregation to repeated usage rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain [usage_id] and usage_id unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_141ec767ddd8"
+        },
+        {
+          "fact": "The model joins the roster-backed workspaces CTE using workspace_id and selects usage measures without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed SQL confirms the roster source, left join on workspace_id, and absence of DISTINCT or grouping.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "Full usage_id probe reports violated uniqueness: 29,250 rows, 5,490 distinct keys, 5,400 duplicate groups, and no null keys. Counterexamples are truncated, not the aggregate scan.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        },
+        {
+          "fact": "Lineage identifies the roster as a direct upstream source and model.helixops_saas.int_account_daily_usage as the direct downstream model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_c8cdc39887d0"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "After deciding the intended join and grain, review a description that accurately names the approved source and verified row grain. Do not finalize replacement wording while the cardinality issue remains unresolved."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The description still says workspace attributes come from stg_workspaces and promises one row per usage_id, while the proposed SQL reads int_workspace_roster and the output contains repeated usage_id values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly names stg_workspaces and states one row per usage_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "The workspaces CTE now reads int_workspace_roster.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed sources confirm int_workspace_roster, with left joins and no row filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "The proposed diff replaces stg_workspaces with int_workspace_roster in this model.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e909c242db13"
+        },
+        {
+          "fact": "The full output probe contradicts the description's one-row-per-usage_id statement.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported issues in the proposed change: the changed join violates the declared usage_id grain, and the model description is stale. All actions are proposals for review; no writes were applied. Full key aggregates were available; counterexample lists were truncated to 20 examples.",
+  "unresolved_questions": [
+    "Is the roster source intentional, and must model.helixops_saas.int_workspace_daily_metrics continue to preserve one row per usage_id? The intended business grain is not established by the available technical evidence.",
+    "The exact downstream metric distortion has not been quantified; direct downstream SQL uses counts and sums over the affected model."
+  ]
+}

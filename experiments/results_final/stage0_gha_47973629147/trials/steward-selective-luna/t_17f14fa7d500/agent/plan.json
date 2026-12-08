@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to establish whether repository evidence names an owner. Do not guess or write an owner value."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, a documentation issue; inspected repository evidence does not establish a named owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for dim_accounts has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6f187b70e409"
+        },
+        {
+          "fact": "The dbt schema documentation is absent for dim_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest node identifies model.helixops_saas.dim_accounts; its description is empty and its metadata contains no owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: dim_accounts has a null catalog owner. The dbt schema file is absent and the manifest contains no description or owner metadata. No repository-backed owner is established, so request review rather than assign an owner.",
+  "unresolved_questions": [
+    "Does repository evidence outside the inspected manifest name an owner for dim_accounts?"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Applied one verified owner repair as a trial-local draft requiring review. No other supported issues found; bounded warehouse probes found no null or duplicate grain keys.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this snapshot, so historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "field": "owner",
+      "claim": "The catalog owner is null despite a repository-defined owner.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The int_monthly_revenue_prep entry contains \"\"owner\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_monthly_revenue_prep.yml",
+          "fact": "The model schema declares \"- name: int_monthly_revenue_prep\" and \"owner: product-analytics\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model node's config.meta and meta contain \"\"owner\": \"product-analytics\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The draft override for \"model.helixops_saas.int_monthly_revenue_prep\" now contains \"\"owner\": \"product-analytics\"\"."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "owner",
+        "value": "product-analytics",
+        "rationale": "Wrote the repository-verified owner to the permitted draft override and validated it against the manifest. Review is still required."
+      }
+    }
+  ]
+}

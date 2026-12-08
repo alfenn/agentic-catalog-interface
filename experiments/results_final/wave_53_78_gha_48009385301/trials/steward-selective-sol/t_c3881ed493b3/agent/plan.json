@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Confirm the intended metric before approval. If distinct listing count is intentional, update the catalog model description and corresponding dbt model and REVIEW_TOTALS documentation to describe COUNT(DISTINCT LISTING_ID), not review-row count. Otherwise, request a revision to the proposed SQL. Neither option is applied."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog description says REVIEW_TOTALS counts review rows, but the proposed SQL computes COUNT(DISTINCT LISTING_ID). The dbt model and REVIEW_TOTALS descriptions also continue to describe a review count.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description explicitly says REVIEW_TOTALS counts reviews, one per review row; the column description calls it the total count of reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_05d2a47381c4"
+        },
+        {
+          "fact": "The dbt model and REVIEW_TOTALS documentation describe total reviews rather than distinct listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The proposed SQL defines REVIEW_TOTALS as COUNT(DISTINCT LISTING_ID).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b49a0a7769e6"
+        },
+        {
+          "fact": "Parsed SQL confirms the final aggregation is COUNT(DISTINCT LISTING_ID).",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_80f044bea8d2"
+        },
+        {
+          "fact": "The proposed diff replaces COUNT(*) with COUNT(DISTINCT LISTING_ID) without changing documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_52112483aef5"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue in the proposed change: REVIEW_TOTALS changes from review-row count to distinct listing count without corresponding documentation updates. The declared DATE_SENTIMENT_ID key passed a full-relation uniqueness probe. No changes were applied.",
+  "unresolved_questions": [
+    "Is the intended REVIEW_TOTALS metric a count of review rows or a count of distinct non-null LISTING_ID values? The proposed diff establishes the technical change but does not establish business intent."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm and document whether the payment model is a distinct canonical interface or an intended successor before approving its canonical designation. Do not infer deprecation, change dependencies, or remove either asset."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The proposal introduces an active canonical payment model that directly projects an existing active canonical invoice-finance model. Their payment interfaces overlap, but the available evidence does not establish whether separate canonical roles or a replacement relationship is intended.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "The new payment model is active and canonical, with neither replaces nor replaced_by populated.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_905a9eeba264"
+        },
+        {
+          "fact": "The scoped index identifies both the proposed payment model and its invoice-finance source as active and canonical.",
+          "kind": "evidence_id",
+          "ref": "ev_scope_index_8abdb57db083"
+        },
+        {
+          "fact": "The payment model selects invoice identifiers and payment outcomes directly from model.helixops_saas.int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b7a8a4967a10"
+        },
+        {
+          "fact": "The new model has the invoice-finance model as its direct upstream dependency and no downstream models.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_0bae26e1095b"
+        },
+        {
+          "fact": "The proposed change adds the payment model and its canonical catalog entry without documenting a replacement relationship.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5c0e7b427665"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One canonical-role ambiguity warrants review before approval. Both models' invoice_id keys passed full-relation probes across 432 rows with no duplicates or null keys. No changes were applied.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable, so prior canonical-role decisions and replacement intent could not be verified.",
+    "Are the two models intentionally canonical for different interfaces, or should the proposed model carry a different canonical designation or an explicit replacement relationship?"
+  ]
+}

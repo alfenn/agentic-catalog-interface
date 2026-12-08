@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The replacement directly reflects the verified aggregation and no-filter behavior. A description update is an allowed trial-local draft in remediation and still requires review.",
+        "value": "No rows are filtered. active_users is the sum of workspace active_users across each account and usage_date."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog says active_users is the highest daily count from any single workspace, but the model calculates it as SUM(active_users) grouped by account_id and usage_date. The existing description is therefore inaccurate.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states active_users is the highest daily active-user count of any single workspace in the account.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8606b8e72164"
+        },
+        {
+          "fact": "Defining SQL computes SUM(active_users) and groups by account_id and usage_date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_330adbdaa2cb"
+        },
+        {
+          "fact": "Parsed SQL facts confirm SUM(active_users) in the final aggregation and grouping by account_id and usage_date.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a59cb0848382"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog-to-SQL description mismatch. Proposed a precise description correction; no write was applied.",
+  "unresolved_questions": []
+}

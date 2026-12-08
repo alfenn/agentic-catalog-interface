@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and add this SQL-grounded description to the catalog and dbt model documentation. It describes row-count semantics without assuming distinct users or current-only membership counts. No change is applied in change_review.",
+        "value": "One row per workspace_id present in int_workspace_roster. member_count counts all roster rows; admin_count counts rows where role = 'admin'; current_member_count counts rows where is_current_membership is true. No membership-status filter is applied."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The new model has a null catalog description, no schema description, and an empty manifest description, contrary to the required model-description convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ff36231777dd"
+        },
+        {
+          "fact": "The schema entry supplies owner metadata but no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd88ff7450e4"
+        },
+        {
+          "fact": "The manifest identifies the model and contains an empty description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_8e5a0b631a5e"
+        },
+        {
+          "fact": "SQL groups roster rows by workspace_id, counts all rows, and conditionally sums admin-role and current-membership rows.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e260fd953108"
+        },
+        {
+          "fact": "Parsed SQL confirms workspace_id grouping, the three count expressions, and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_1c7c90ca27a5"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue in the proposed change. Full-relation probes found no violations of the declared workspace or membership keys. All actions are proposals; no writes were applied.",
+  "unresolved_questions": []
+}

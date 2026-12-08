@@ -1,0 +1,61 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "declared grain ['ticket_id'] has 96 row(s) in duplicated key tuples in a bounded projection of 368 rows of a 368-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(ticket_id): 96 unexpected of 368 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_98701b54f885"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.fct_support_tickets.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_47e5f43ddb47"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest, bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "declared unique ticket_id has 96 duplicated row(s) in a bounded projection of 368 rows of a 368-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(ticket_id): 96 unexpected of 368 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_dd7e2aa2e0cc"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.fct_support_tickets.columns.ticket_id.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_47e5f43ddb47"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 12 declared expectation(s) on 4 asset(s); 2 failed, 10 passed, 0 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": []
+}

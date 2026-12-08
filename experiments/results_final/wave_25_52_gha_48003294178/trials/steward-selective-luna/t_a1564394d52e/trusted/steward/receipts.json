@@ -1,0 +1,208 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "96c3028b46810b292e5321e80312ccccca317e131b61b96dc032357f1899400e",
+    "plan.json": "4cd818014bdc8554abdfd10ee5fc654321180da06171e08baad576b0736010a8",
+    "retrieval.jsonl": "33621f1e670106206c5029365696af2c56ecafdc170573369a4d1061ee0658d9",
+    "steward_ledger.jsonl": "854edda393cf02d65457db3ba52b96fb25062d84eb0c7d265d1b65d70f70bf80",
+    "transcript.jsonl": "b436cc9b9d2c760c3563da51d1e3885ae89b7d8828dcbaffb0a8693535bcc3ac"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 16.036,
+    "expired": false,
+    "seconds": 1799.3452892303467
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.3452892303467,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 2,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Verify proposed catalog metadata for changed model.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Check declared tests and documentation for changed key claims.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Inspect parsed joins and grouping for changed model.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Validate proposed unique subscription_id claim against resolved model output.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Check direct dependencies and downstream impact of the new model.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Compare existing canonical model metadata with newly added timeline model.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check prior catalog state for canonical and lifecycle context.",
+        "scope_relation": null,
+        "seq": 8,
+        "tool": "read_history",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 5704,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_7d223bee8cd0",
+        "ev_dbt_schema_5ad4097aa1d5",
+        "ev_parsed_sql_facts_13f53fbdf88e",
+        "ev_bounded_uniqueness_probe_c1c085696204",
+        "ev_lineage_ea4b37edb1ef",
+        "ev_catalog_metadata_9d98b728eb47",
+        "ev_repository_diff_or_history_95e349d47dfc"
+      ],
+      "items": 7,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 14604,
+      "evidence_ids": [
+        "ev_scope_index_08962f46a323"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "evidence_id": "ev_dbt_schema_5ad4097aa1d5",
+        "seq": 3
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.int_subscription_timeline",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_plans",
+      "model.helixops_saas.stg_subscriptions"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "cdb50a43dd4b03e68499d5fed7ab1ee9c60f1016b75b185267ec3cc1a1691800",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a1564394d52e",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 16.035,
+  "status": "completed",
+  "task_id": "t_a1564394d52e",
+  "tool_rounds": 7,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.00250997,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 98057,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1425,
+    "seconds": 15.828720569610596
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

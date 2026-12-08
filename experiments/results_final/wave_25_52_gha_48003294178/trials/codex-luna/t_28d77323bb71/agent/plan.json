@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Applied the exact dbt schema description, corroborated by the manifest and model SQL, as a trial-local catalog override.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is null, although dbt defines an accurate description for the model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"name\": \"dim_listings\",\n      \"description\": null,",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "description: \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "\"description\":\"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "command",
+          "ref": "python manifest node description extraction"
+        },
+        {
+          "fact": "WHEN MINIMUM_NIGHTS = 0 THEN 1\n\t\tELSE MINIMUM_NIGHTS\n\tEND AS MINIMUM_NIGHTS ,\n\tHOST_ID ,\n\tROOM_TYPE ,\n\tREPLACE(PRICE_STR,'$','')::NUMERIC AS PRICE",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and patched one missing model description using the verified dbt description. The override is a trial-local draft and requires review.",
+  "unresolved_questions": []
+}

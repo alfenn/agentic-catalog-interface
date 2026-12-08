@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add a dbt uniqueness test or remove the catalog claim; the bounded sample does not establish uniqueness for the full relation."
+      },
+      "asset": "model.airbnb.dim_listing_hosts",
+      "claim": "The catalog claims LISTING_HOST_ID is unique, but the model has no declared dbt tests and the available profile covers only a truncated 10,000-row sample; full-relation uniqueness is not established.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims LISTING_HOST_ID is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d70c327b4fb0"
+        },
+        {
+          "fact": "The schema lookup reports the model is absent and has no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4e34fecc97b8"
+        },
+        {
+          "fact": "The manifest identifies the model and its LISTING_HOST_ID unique_key configuration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b001009eee28"
+        },
+        {
+          "fact": "The sample profile shows no LISTING_HOST_ID duplicates in 10,000 rows, but the profile is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b9170d0f22f0"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add a dbt not-null test or remove the catalog claim; the bounded sample does not establish non-nullness for the full relation."
+      },
+      "asset": "model.airbnb.dim_listing_hosts",
+      "claim": "The catalog claims LISTING_HOST_ID is not null, but the model has no declared dbt tests and the available profile covers only a truncated 10,000-row sample; full-relation non-nullness is not established.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims LISTING_HOST_ID is not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d70c327b4fb0"
+        },
+        {
+          "fact": "The schema lookup reports the model is absent and has no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4e34fecc97b8"
+        },
+        {
+          "fact": "The manifest identifies the model and its LISTING_HOST_ID unique_key configuration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b001009eee28"
+        },
+        {
+          "fact": "The sample profile shows no LISTING_HOST_ID nulls in 10,000 rows, but the profile is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b9170d0f22f0"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two catalog reliability claims on the proposed replacement model need review. No changes have been applied.",
+  "unresolved_questions": [
+    "Should full-relation uniqueness and not-null tests be added for LISTING_HOST_ID, or should the catalog reliability claims be removed?"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The catalog\u2019s two-value claim conflicts with the observed distinct count. The available profile does not reveal the third value or support an accurate replacement list, so request review rather than editing the claim."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog claims REVIEW_SENTIMENT accepts only neutral and positive, while a bounded profile reports three distinct values in the model. The available evidence does not identify the third value or establish the complete accepted set.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset lists REVIEW_SENTIMENT accepted_values as [neutral, positive].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "The dbt schema documents REVIEW_SENTIMENT but declares no tests for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.daily_agg_reviews and its REVIEW_SENTIMENT column.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "The bounded profile for this asset reports three distinct REVIEW_SENTIMENT values among 10,000 sampled rows; the sample is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_6d1417f0333d"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized catalog claim needs review: the daily aggregate\u2019s accepted-values claim lists two sentiment values, but its bounded profile reports three distinct values. The third value is not identified by the available evidence.",
+  "unresolved_questions": [
+    "What is the third REVIEW_SENTIMENT value observed in the bounded profile, and what accepted-values set is intended for model.airbnb.daily_agg_reviews?"
+  ]
+}

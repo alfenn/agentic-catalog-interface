@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Deterministic rule violation; ci-rules reports and never writes.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "CI-META-002: catalog owner is None",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "CI-META-002 fail: catalog owner is None",
+          "kind": "rule",
+          "ref": "ev_ci_rule_a40deefada5c"
+        },
+        {
+          "fact": "catalog_metadata consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6065f6e8deaa"
+        },
+        {
+          "fact": "dbt_schema consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e6b8a277594"
+        },
+        {
+          "fact": "dbt_manifest consulted by CI-META-002",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_274c6a8b2700"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "ci-rules gate: block. 1 finding(s) from structured metadata rules. Unstructured semantics and data claims are outside rule coverage (CI-COV-001).",
+  "unresolved_questions": []
+}

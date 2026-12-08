@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Confirm whether REVIEW_TOTALS is intended to count review rows or distinct listings. Do not rewrite the business description or change SQL until the intended measure is established."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The proposed SQL changes REVIEW_TOTALS to COUNT(DISTINCT LISTING_ID), but catalog metadata describes it as the total count of reviews for a sentiment and date. This may make the description inaccurate; confirm the intended measure before updating metadata or SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says REVIEW_TOTALS counts reviews, one per review row, for each date and sentiment, and its column description says it is the total count of reviews for a specific sentiment on a given date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_05d2a47381c4"
+        },
+        {
+          "fact": "The defining model SQL uses COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b49a0a7769e6"
+        },
+        {
+          "fact": "Parsed SQL facts confirm COUNT(DISTINCT LISTING_ID) is the final aggregation, grouped by review date and sentiment.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_80f044bea8d2"
+        },
+        {
+          "fact": "The proposed diff replaces COUNT(*) with COUNT(DISTINCT LISTING_ID).",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_52112483aef5"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported SQL-to-catalog mismatch is present in the proposed change. REVIEW_TOTALS now uses COUNT(DISTINCT LISTING_ID), while the catalog describes a count of reviews. The intended measure is not established by the available evidence, so request review rather than changing SQL or asserting a replacement business meaning.",
+  "unresolved_questions": [
+    "Is REVIEW_TOTALS intended to count review rows or distinct listings for each date and sentiment?",
+    "No tool evidence results for model.airbnb.fct_reviews were returned, so its independent catalog hygiene could not be assessed."
+  ]
+}

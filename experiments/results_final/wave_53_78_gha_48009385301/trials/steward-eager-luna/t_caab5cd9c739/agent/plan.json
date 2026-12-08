@@ -1,0 +1,151 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the missing dbt documentation; the existing catalog description is supported and no catalog repair is established."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The dbt schema documentation is absent and the manifest description is empty. The catalog description is present and supported by the model SQL; report the dbt documentation gap without changing the catalog description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description documents the account row and added workspace and user counts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8a2c8a9d486"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        },
+        {
+          "fact": "SQL selects accounts and left joins workspace and user rollups on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_8f5af4651403"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the documentation and grain discrepancy; do not write the catalog grain, which is not patchable under the policy."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The dbt schema documentation is absent and the manifest description is empty. The catalog description exists, but its stated account-and-date grain conflicts with the catalog grain, which lists account_id only; do not change grain without further validation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states one row per account_id and usage_date, while catalog grain lists account_id only.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c3d0171c8272"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "SQL selects usage_date and passes through rows from int_account_daily_usage.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2dfa055d1e06"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the absent dbt documentation; the catalog description is supported and no catalog change is established."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The dbt schema documentation is absent and the manifest description is empty. The catalog description is present and supported by SQL grouping by account_id and usage_date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states one row per account_id and usage_date and describes aggregated metrics.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_89b0ef799a44"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b716ecec8c4f"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_34ec4547d43b"
+        },
+        {
+          "fact": "SQL groups by account_id and usage_date and computes aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_330adbdaa2cb"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the absent dbt documentation; the catalog description is supported and no catalog change is warranted."
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "The dbt schema documentation is absent and the manifest description is empty. The catalog description is supported by the SQL, which starts from accounts and left joins billing, latest revenue, latest usage, engagement, and support rollup.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states one row per account_id and summarizes included account, billing, engagement, revenue, usage, and support data.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a50b0c654062"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8a28e79dafea"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_2f8c0fd699c5"
+        },
+        {
+          "fact": "SQL joins account data with billing, latest revenue, latest usage, engagement, and support rollup.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9641687c0413"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "All four scoped models lack dbt schema documentation and have empty manifest descriptions, despite having catalog descriptions. The fct_daily_account_usage catalog grain also conflicts with its stated grain, but this plan does not assert or propose a grain change without the required bounded uniqueness evidence. No named owner evidence was available.",
+  "unresolved_questions": [
+    "Does repository evidence outside task-local history name an owner for any scoped asset? The available history read found no task-local history.",
+    "Should the empty dbt model descriptions be documented in dbt schema files?",
+    "Should fct_daily_account_usage catalog grain be updated to include usage_date? A bounded uniqueness probe was not included in the available evidence, so this remains unverified."
+  ]
+}

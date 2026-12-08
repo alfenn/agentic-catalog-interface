@@ -1,0 +1,199 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "8460fa2ddb15a3e8b1f50b625ec33c3331a3fc26dd0625ce16612c92ee2a488b",
+    "plan.json": "7d570ec6e1f76032f84e534afb81bbeebc9bc5be586719ba4f2bc0ae06e353df",
+    "retrieval.jsonl": "1f2e8811aa5d3551cd5f81a4a33011e658905ed616cb867b93d9f1b334867261",
+    "steward_ledger.jsonl": "7397b9effaf7535f4578953edaf6018a677df01b22dab57e77adcce7602da6a8",
+    "transcript.jsonl": "b36572d20e0e540d2db30bddbb9f6d247f45f8ea60766e1c0927c274d3e201b5"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 21.564,
+    "expired": false,
+    "seconds": 1799.0893959999084
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.0893959999084,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Check declared tests for changed join and catalog key claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Verify join semantics and key generation after proposed change.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Test declared surrogate-key uniqueness on the resolved relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Compare full catalog description with changed SQL predicate.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Inspect defining SQL for join, incremental behavior, and surrogate-key support.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Check direct parents and consumers for changed-join fanout and downstream impact.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Verify complete proposed predicate and metadata changes for the scoped review.",
+        "scope_relation": null,
+        "seq": 8,
+        "tool": "get_change_diff",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 9466,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_parsed_sql_facts_b0c70682ab04",
+        "ev_bounded_uniqueness_probe_3b4ef1b8dab2",
+        "ev_catalog_metadata_f1b956f50596",
+        "ev_dbt_model_sql_9cce230992d5",
+        "ev_lineage_622873d1a115",
+        "ev_repository_diff_or_history_7aed6265c0a1"
+      ],
+      "items": 7,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 5857,
+      "evidence_ids": [
+        "ev_scope_index_701647846da9"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "9161fa531204562d28b14d6564356fd1f5846d618b11441f72c11bfec1492e5f",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_289009a62bea",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 21.564,
+  "status": "completed",
+  "task_id": "t_289009a62bea",
+  "tool_rounds": 7,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0255932,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 61336,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 655,
+    "seconds": 21.433990716934204
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

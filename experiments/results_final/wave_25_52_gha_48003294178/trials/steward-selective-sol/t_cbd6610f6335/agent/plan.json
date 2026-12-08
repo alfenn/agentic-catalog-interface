@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm whether continued downstream use is an approved deprecation transition, and document the intended replacement or retirement decision. Preserve the existing lifecycle pending review; do not delete the model or redirect dependencies automatically."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The catalog marks this model deprecated without a replacement link, but dbt still enables it and mart_account_360 directly consumes it. Repository history records an intentional deprecation; this warrants migration-status review, not automatic reactivation or removal.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Lifecycle is deprecated; replaced_by is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7770315464c1"
+        },
+        {
+          "fact": "The model is enabled and materialized as a table; deprecation_date is null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a95d9715c6b3"
+        },
+        {
+          "fact": "mart_account_360 directly depends on this model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_8fa3fc29105a"
+        },
+        {
+          "fact": "Commit a15e6eb records 'Deprecate fct_support_tickets' as a catalog change; the returned history contains no prior field values or migration rationale.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_8df58065bab8"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One lifecycle concern requires review. Full-relation probes confirmed the declared keys are unique and non-null for all four scoped assets. No changes were applied.",
+  "unresolved_questions": [
+    "What replacement or retirement plan was intended by commit a15e6eb, and is continued use by mart_account_360 approved? History exposed commit summaries but not prior catalog field values; get_change_diff failed because /workspace/change.diff was unavailable."
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the catalog claim and accepted-values test to include archived; the model SQL and bounded warehouse profile show that archived is a valid emitted value. This is a proposal only because catalog and SQL writes are denied in change_review.",
+        "value": [
+          "active",
+          "archived"
+        ]
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed accepted-values claim allows only active, but the model can emit archived values as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claim is \"\\\"accepted_values\\\": [\\n              \\\"active\\\"\\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed test allows only active: \"values:\\n          - active\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_roster.yml"
+        },
+        {
+          "fact": "The source model maps archived, arch, and disabled statuses to archived: \"when lower(trim(ws_stat_cd)) in ('arch', 'archived', 'disabled') then 'archived'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "The roster selects the workspace status directly: \"w.workspace_status\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_roster.sql"
+        },
+        {
+          "fact": "The bounded profile returned \"[('active', 975), ('archived', 96)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\ncon=duckdb.connect('warehouse.duckdb', read_only=True)\\ncon.execute(\"SET TimeZone='UTC'\")\\nprint(con.execute(\"select workspace_status, count(*) from int_workspace_roster group by 1 order by 1\").fetchall())\\nPY"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed workspace_status accepted-values claim. No files were changed; this is change_review mode.",
+  "unresolved_questions": []
+}

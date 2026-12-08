@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the description with the proposed SQL. This replacement is proposed for review only; change_review prohibits applying it.",
+        "value": "Staging view of raw_plans with one row per plan_id. Parses list price, included seats, workspace cap and plan rank from text, and derives billing_cycle (annual or monthly) from the billing cadence and plan_family (starter, growth, otherwise enterprise) from the plan name. No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The description says deprecated plans are excluded, but the proposed SQL removes that filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states: \"Plans flagged as deprecated are excluded.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change removes the predicate: \"-where coalesce({{ bool_from_text('deprecated_flag') }}, false) = false\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The source CTE reads \"select * from {{ source('helixops_saas', 'raw_plans') }}\" and the final query ends with \"from src\", without a filter.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_plans.sql"
+        },
+        {
+          "fact": "SQL parsing returned \"{\"parse_error\": false, \"outer_where\": null, \"source_cte_where\": null}\". The bounded uniqueness check returned \"bounded_plan_profile: (4, 4)\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nfrom pathlib import Path\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nsql = Path('project/target/compiled/helixops_saas/models/staging/stg_plans.sql').read_text()\np = json.loads(c.execute('SELECT json_serialize_sql(?)', [sql]).fetchone()[0])\nn = p['statements'][0]['node']\nprint(json.dumps({'parse_error': p['error'], 'outer_where': n['where_clause'], 'source_cte_where': n['cte_map']['map'][0]['value']['query']['node']['where_clause']}))\nprint('bounded_plan_profile:', c.execute('SELECT count(*), count(DISTINCT plan_id) FROM (SELECT plan_id FROM main.stg_plans LIMIT 10000)').fetchone())\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found. Proposed a description correction; no files were changed.",
+  "unresolved_questions": []
+}

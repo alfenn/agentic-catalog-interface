@@ -1,0 +1,301 @@
+{
+  "accepted": false,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "f864e2585a1dc62f89c95ba9af7f678854946370127addf81eb118f29cffae44",
+    "retrieval.jsonl": "880dfad6608e2a61304edbf68c9f4a301cf1c55b36d09d153b933644fdcd912a",
+    "steward_ledger.jsonl": "564dea27bda2bd5864b9c1394623a423a5bfa7b543037928a77ee1f161926078",
+    "transcript.jsonl": "f389b6ef18512a0b71d859e13b5afbac569761fca680d9e402e45f92d9cd6eb7"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 67.837,
+    "expired": false,
+    "seconds": 1799.5738055706024
+  },
+  "effort": "medium",
+  "error": "invalid final plan: evidence ev_repository_diff_or_history_f750b755b172 does not concern asset model.helixops_saas.int_subscription_timeline",
+  "limits": {
+    "agent_timeout_sec": 1799.5738055706024,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Inspect complete proposed rename/addition and prior-state context.",
+        "scope_relation": null,
+        "seq": 2,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Check newly added canonical/lifecycle metadata and description.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Compare existing model canonical status and description with proposed duplicate.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Establish whether timeline is intended as a rename or independent canonical model.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Verify declared key tests for new joined model.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Validate join behavior and description against parsed SQL.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Compare new model definition to the existing history model.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Check whether existing history SQL duplicates the proposed timeline.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Confirm proposed model identity and dependencies for lifecycle review.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Establish explicit usage and shared upstream dependencies for duplicate-canonical review.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Check existing consumers before proposing canonical/lifecycle clarification.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Test declared subscription key on proposed joined model.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Inspect declared tests before validating existing subscription key.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Validate existing join structure and absence of changed predicates.",
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Validate existing declared key; avoid inferring grain from matching names.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "reason": "Validate new catalog not-null and unique column claims.",
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Complete triggered validation of existing catalog column claims.",
+        "scope_relation": "in_scope",
+        "seq": 18,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      }
+    ],
+    "fetched": {
+      "bytes": 22271,
+      "calls": 17,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_2eca3a69fd23",
+        "ev_catalog_metadata_7d223bee8cd0",
+        "ev_catalog_metadata_9d98b728eb47",
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_dbt_schema_5ad4097aa1d5",
+        "ev_parsed_sql_facts_13f53fbdf88e",
+        "ev_dbt_model_sql_3fb1d8bf2df7",
+        "ev_dbt_model_sql_e9e6da68f3ab",
+        "ev_dbt_manifest_0755773905cd",
+        "ev_lineage_ea4b37edb1ef",
+        "ev_lineage_e462f2808a1d",
+        "ev_bounded_uniqueness_probe_c1c085696204",
+        "ev_dbt_schema_abbf51929aa3",
+        "ev_parsed_sql_facts_a4ebca1de3d6",
+        "ev_bounded_uniqueness_probe_ee47fd233136",
+        "ev_bounded_data_profile_7d3c9233236e",
+        "ev_bounded_data_profile_b9b170e55fec"
+      ],
+      "items": 17,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 14604,
+      "evidence_ids": [
+        "ev_scope_index_08962f46a323"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_subscription_timeline",
+        "evidence_id": "ev_dbt_schema_5ad4097aa1d5",
+        "seq": 6
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "evidence_id": "ev_dbt_schema_abbf51929aa3",
+        "seq": 14
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.int_subscription_timeline",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_plans",
+      "model.helixops_saas.stg_subscriptions"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "cdb50a43dd4b03e68499d5fed7ab1ee9c60f1016b75b185267ec3cc1a1691800",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a1564394d52e",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 67.837,
+  "status": "invalid_final",
+  "task_id": "t_a1564394d52e",
+  "tool_rounds": 17,
+  "turns": 19,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 19,
+    "cost_usd": 0.08318110000000001,
+    "finish_reasons": {
+      "stop": 19
+    },
+    "input_tokens": 242408,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 2774,
+    "seconds": 67.43789029121399
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

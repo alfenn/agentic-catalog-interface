@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Request review to identify an owner, if one can be supported by repository evidence. Do not invent an owner or apply a catalog write during change review.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The proposed catalog entry has a null owner, which is a documentation issue even if the repository names no owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed entry contains \"unique_id\": \"model.airbnb.dim_listing_prices\" and \"owner\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Observed output: \"\" (no matching schema definition for dim_listing_prices).",
+          "kind": "command",
+          "ref": "rg -n 'dim_listing_prices' project/models/dim/dim.yml project/models/schema.yml"
+        },
+        {
+          "fact": "Observed output: \"{\\\"unique_id\\\":\\\"model.airbnb.dim_listing_prices\\\",\\\"description\\\":\\\"\\\",\\\"original_file_path\\\":\\\"models/dim/dim_listing_prices.sql\\\"}\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\np=json.load(open('project/target/manifest.json'))\nn=p['nodes']['model.airbnb.dim_listing_prices']\nprint(json.dumps({k:n.get(k) for k in ('unique_id','description','original_file_path')},separators=(',',':')))\nPY"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "request_review",
+        "rationale": "Hold approval of the new reliability assertion pending review of the intended resolved_at contract and the 43 nulls. Reconcile the proposed catalog assertion and test with that verified contract; do not remove records, alter model SQL, or weaken the test merely to make it pass. No changes are applied."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed unconditional not-null claim and ERROR-severity dbt test are contradicted by 43 null resolved_at values among 320 rows. Existing SQL explicitly handles missing resolved timestamps by flagging tickets as open and leaving resolution_minutes null.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog declares resolved_at not_null=true while documenting tickets without resolved times.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4a4d9d514cee"
+        },
+        {
+          "fact": "The proposed schema declares an unconditional resolved_at not_null test with ERROR severity.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7e8f175821d2"
+        },
+        {
+          "fact": "The manifest resolves this model to the staging view and contains null-preserving resolved_at conversion and open-ticket handling.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a8715255e908"
+        },
+        {
+          "fact": "A full-relation profile scanned 320 rows and found 43 null resolved_at values; the not-null verdict is violated and results are not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_05235cca72eb"
+        },
+        {
+          "fact": "SQL sets is_open_ticket=true when the resolved timestamp is null and resolution_minutes=null in that case.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue in the proposed change: the new resolved_at not-null claim and test contradict the current data. The staging ticket_id key passed a full-relation probe. No writes were applied; the unchanged intermediate model was not independently audited under the selective evidence policy.",
+  "unresolved_questions": [
+    "Does the intended contract permit unresolved tickets with null resolved_at, as the existing SQL and catalog description accommodate, or is a separately approved upstream completeness requirement intended? Repository evidence reviewed does not establish a new requirement."
+  ]
+}

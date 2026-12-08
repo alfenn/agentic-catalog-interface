@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to identify an owner from repository evidence or use the accepted unknown value if none is named. Do not write catalog metadata in change_review."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The catalog owner is null. No evidence naming an owner is available, so this metadata should be reviewed rather than guessed.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for model.airbnb.dim_host_listing_counts has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b66a278839b9"
+        },
+        {
+          "fact": "The dbt schema lookup reports present false and no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2b2c42a62d43"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.dim_host_listing_counts as an enabled model with an empty description and no patch path.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_767bdc5ebe55"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed catalog entry for model.airbnb.dim_host_listing_counts has a null owner, a required-metadata issue. No repository evidence identifying an owner was provided; request review rather than infer one. The schema file is absent and the manifest contains no declared model description.",
+  "unresolved_questions": [
+    "No repository evidence identifying an owner was returned.",
+    "The dbt schema documentation file is absent; declared schema metadata for this model could not be inspected."
+  ]
+}

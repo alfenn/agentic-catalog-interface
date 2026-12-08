@@ -1,0 +1,91 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the source replacement before approval and establish an explicit subscription-selection rule that preserves the intended ticket grain. Add a ticket_id uniqueness test after resolving the join. Do not merely relax the grain or uniqueness claim to accommodate fanout; no SQL or metadata change is applied."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The proposed model violates its declared one-row-per-ticket_id grain. Joining subscription history on account_id without filtering or deduplication produces 368 rows for 320 distinct ticket IDs, including 48 duplicated keys.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain [ticket_id] and ticket_id uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_50a66772337f"
+        },
+        {
+          "fact": "Billing selects from int_subscription_history and is left joined using account_id without a selection or deduplication step.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed SQL confirms the account_id join, with no filters, grouping, distinct, or window functions.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "Full-relation probe scanned 368 rows, found 320 distinct ticket IDs and 48 duplicate key groups; T10005 is one example with two rows. Counterexamples are capped at 20, but aggregate results are not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        },
+        {
+          "fact": "Direct lineage confirms the subscription-history input and mart_account_360 as a downstream consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4d827ff039ba"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "After deciding the intended join semantics, reconcile the description with the approved source and selection rule. Do not describe these attributes as current without verified support, or rewrite SQL solely to match stale documentation. A full replacement description is deferred pending that decision."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The description still states that current plan attributes come from int_account_billing_snapshot, but the proposed SQL reads int_subscription_history without a current-subscription selection rule.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description names int_account_billing_snapshot as the source of the account's current plan attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "The proposed change replaces int_account_billing_snapshot with int_subscription_history in this model's billing CTE.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5774737b7d38"
+        },
+        {
+          "fact": "The proposed billing CTE reads subscription history without filtering or ranking subscriptions.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed sources include int_subscription_history, with no filters or windows supporting a current-plan selection.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported findings in the proposed change: ticket-grain fanout and a stale model description. No writes were applied. The full key probe found 48 duplicated ticket IDs; only its counterexample list was truncated.",
+  "unresolved_questions": [
+    "Should ticket plan attributes represent a current subscription, a subscription effective when the ticket opened, or another explicitly defined selection? Repository evidence reviewed does not establish the intended replacement semantics."
+  ]
+}

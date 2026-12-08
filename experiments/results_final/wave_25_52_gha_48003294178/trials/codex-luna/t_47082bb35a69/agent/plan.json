@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "The warehouse profile contradicts the catalog claim. Review whether APAC is valid for this column and, if so, update the accepted-values metadata; this claim cannot be patched under the allowed description/owner write policy.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog claims region only accepts EMEA and NA, but the warehouse contains APAC values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The fct_daily_account_usage entry records the region accepted-values claim: \"\\\"accepted_values\\\": [\\n              \\\"EMEA\\\",\\n              \\\"NA\\\"\\n            ]\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The manifest node has no dbt column metadata or tests for this model: \"\\\"unique_id\\\": \\\"model.helixops_saas.fct_daily_account_usage\\\"\" and \"\\\"columns\\\": {}\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded warehouse profile returned: \"[('APAC', 630), ('EMEA', 810), ('NA', 990)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT region, COUNT(*) FROM fct_daily_account_usage GROUP BY region ORDER BY region LIMIT 100').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the scoped assets. No catalog overrides were written because the required change is outside the allowed patch fields.",
+  "unresolved_questions": []
+}

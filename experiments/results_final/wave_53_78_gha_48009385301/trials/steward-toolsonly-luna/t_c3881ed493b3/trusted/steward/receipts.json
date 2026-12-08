@@ -1,0 +1,211 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "f3000aa85bb3e985d794db8668dd11f0e9af3147523b9e93ffdd6d736baf541a",
+    "plan.json": "953b4a16b3c7af63734328dd5cc75f6361aa7a2febf4c7325e84f50c34c64333",
+    "retrieval.jsonl": "3a568764e9fdaca98d9f31156d1bea9e59d11cda28cd2c9b75bde7f1855f620a",
+    "steward_ledger.jsonl": "fbfb424ebf47f21507cfdbc2cc9afa9fcd6a852f855f5e1d804cccd0c7249f15",
+    "transcript.jsonl": "d2f1384b3661e3490c69c0a93374a3c78eda9c471e75285667e740f7bed3af56"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 28.073,
+    "expired": false,
+    "seconds": 1798.5516834259033
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.daily_agg_reviews",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.5516834259033,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 3,
+  "repair_used": true,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 4030,
+      "evidence_ids": [
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_model_sql_b49a0a7769e6",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_repository_diff_or_history_52112483aef5"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_model_sql_b49a0a7769e6",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_repository_diff_or_history_52112483aef5"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Review catalog metadata for proposed-change hygiene",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Verify dbt documentation and tests against catalog claims",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Verify manifest identity and model configuration",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Confirm aggregate SQL expression and grouping for drift assessment",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Confirm catalog definition of REVIEW_TOTALS and model description",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Retrieve defining SQL as required evidence for the SQL-to-catalog drift finding",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_model_sql",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 10535,
+      "calls": 7,
+      "duplicates_suppressed": 1,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_52112483aef5",
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_schema_d54952d19133",
+        "ev_dbt_manifest_3932611183fa",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_dbt_model_sql_b49a0a7769e6"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.daily_agg_reviews",
+      "model.airbnb.fct_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "773d7ade9903d9b3bb396b8f515fd408641f7521a69c1d29f4bf1a78eba94d09",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c3881ed493b3",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 28.073,
+  "status": "completed",
+  "task_id": "t_c3881ed493b3",
+  "tool_rounds": 7,
+  "turns": 12,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 12,
+    "cost_usd": 0.00297422,
+    "finish_reasons": {
+      "stop": 12
+    },
+    "input_tokens": 82339,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2946,
+    "seconds": 27.91823148727417
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

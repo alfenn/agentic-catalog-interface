@@ -1,0 +1,133 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approval, decide whether to preserve the host-level contract or intentionally introduce another grain. Review the listing join and incremental key together; retain existing tests rather than weakening them. Do not assert a replacement key without verification."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed listing join violates the declared HOST_ID grain and unique test. The full probe found 1,445 duplicate HOST_ID groups among 17,499 rows; HOST_ID 108025548 occurs 75 times. SQL still configures HOST_ID as the incremental unique_key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain HOST_ID and HOST_ID uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "HOST_ID has unique and not_null tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8ff163e71eee"
+        },
+        {
+          "fact": "SQL adds LISTING_ID through a left join on host ID while retaining incremental unique_key HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "The listing join has no aggregation or DISTINCT to preserve one row per host.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        },
+        {
+          "fact": "Direct lineage includes src_listings upstream and dim_listings_hosts downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_606e750e8223"
+        },
+        {
+          "fact": "Full probe found 1,445 duplicate key groups; the counterexample list is truncated, not the aggregate.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2528787968c8"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Require downstream key validation before approving the upstream change. Review restoration of one-row-per-key behavior and addition of a uniqueness regression test; do not automatically change joins, weaken claims, or deduplicate records."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The downstream host-ID join does not preserve the declared LISTING_HOST_ID grain. The full probe found 4,833 duplicate key groups among 52,799 rows, with individual keys repeated 75 times.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain LISTING_HOST_ID and claims that column is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "Schema documents a surrogate key for the listing/host combination but declares no tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "Model joins dim_hosts on HOST_ID and generates LISTING_HOST_ID from listing ID and host ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms the host-ID left join without aggregation or DISTINCT and incremental key LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "dim_hosts is a direct upstream dependency.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "Full relation probe found 4,833 duplicate LISTING_HOST_ID groups; only counterexamples were truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1a3813bad06f"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Resolve the intended grain first. If the listing-enriched design is approved, review a description that explicitly documents both sources, the host-ID left join, and possible multiple rows per host. If host grain is restored, retain the supported host-grain description. No replacement text is applied."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The description promises one row per HOST_ID sourced from src_hosts, but the proposed SQL also joins src_listings and projects LISTING_ID without preserving host uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description states one row per HOST_ID from src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "Proposed SQL adds a left join to listing records and outputs LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "Parsed sources include src_hosts and src_listings, with no grouping or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings: the proposed host-to-listings join violates the host grain, propagates duplicate keys downstream, and makes the host description inaccurate. All actions are proposals for review; no changes were applied. Both key probes scanned full relations; only their counterexample lists were truncated.",
+  "unresolved_questions": [
+    "Is dim_hosts intended to remain one row per HOST_ID, or is the listing-enriched grain intentional? No approved replacement grain or incremental key was supplied.",
+    "The intended contract must be resolved before finalizing replacement description text and downstream remediation."
+  ]
+}

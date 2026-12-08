@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing HOST_ID with the configured listing-host surrogate key. SQL and the bounded probe support this candidate; grain writes are prohibited, so no override was applied.",
+        "value": [
+          "LISTING_HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID as the grain, but multiple listing rows share a host. Treating HOST_ID as unique could cause incorrect joins or aggregations.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings_hosts entry declares \"\"grain\": [\n        \"HOST_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL generates a listing-host key: \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The model's dependency lineage includes \"\"nodes\": [\"model.airbnb.dim_listings\", \"model.airbnb.dim_hosts\"]\", and its configuration specifies \"\"unique_key\": \"LISTING_HOST_ID\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Parsed SQL reports \"parsed_join=LEFT JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID\" and \"group_by=None\"; rows are not aggregated to host grain.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport sqlglot\nfrom sqlglot import exp\np=Path('project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql')\ns=sqlglot.parse_one(p.read_text(),read='duckdb')\nprint('parsed_join=' + s.args['joins'][0].sql(dialect='duckdb'))\nfor e in s.expressions:\n if e.alias_or_name in ['LISTING_ID','HOST_ID','LISTING_HOST_ID']:\n  print('parsed_projection=' + e.sql(dialect='duckdb'))\nprint('group_by=' + str(s.args.get('group')))\nPY"
+        },
+        {
+          "fact": "The bounded read-only probe returned \"{'sampled_rows': 10000, 'distinct_hosts': 8765, 'distinct_listings': 10000, 'distinct_listing_host_keys': 10000}\". Repeated hosts disprove the declared grain.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq='SELECT count(*) AS sampled_rows, count(DISTINCT HOST_ID) AS distinct_hosts, count(DISTINCT LISTING_ID) AS distinct_listings, count(DISTINCT LISTING_HOST_ID) AS distinct_listing_host_keys FROM (SELECT HOST_ID, LISTING_ID, LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) AS bounded_sample'\nr=c.execute(q)\nprint(dict(zip([x[0] for x in r.description],r.fetchone())))\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain issue. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: .git is empty and git reports no repository.",
+    "Confirm the intended grain before adopting LISTING_HOST_ID; sample uniqueness does not establish warehouse-wide uniqueness."
+  ]
+}

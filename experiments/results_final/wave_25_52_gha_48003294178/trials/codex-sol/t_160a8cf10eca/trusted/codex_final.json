@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one catalog description drift introduced by the proposed SQL change. Proposed a correction for review; no files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "description",
+      "claim": "The catalog says source MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed SQL passes MINIMUM_NIGHTS through unchanged.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog description states \"Incremental model keyed on LISTING_ID. A minimum-nights value of 0 in the source is recoded to 1.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed change removes \"WHEN MINIMUM_NIGHTS = 0 THEN 1\" and replaces the CASE expression with a direct column projection."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The SQL configures \"materialized=\"incremental\"\" and \"unique_key=\"LISTING_ID\"\", reads \"FROM {{ref('src_listings')}}\", and directly selects \"MINIMUM_NIGHTS ,\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom sqlglot import exp\np='project/target/compiled/airbnb/models/dim/dim_listings.sql'\na=sqlglot.parse_one(open(p).read(),read='duckdb')\nprint('projection=' + next(e.sql() for e in a.expressions if e.alias_or_name=='MINIMUM_NIGHTS'))\nprint('case_count=' + str(len(list(a.find_all(exp.Case)))))\nprint('tables=' + ', '.join(t.sql() for t in a.find_all(exp.Table)))\nPY",
+          "fact": "Parsing the compiled SQL produced \"projection=MINIMUM_NIGHTS\" and \"case_count=0\", confirming the column is projected without the documented conversion."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is passed through unchanged from src_listings.",
+        "rationale": "This replacement matches the proposed SQL. Review it alongside the unapproved change; change_review permits proposals only."
+      }
+    }
+  ]
+}

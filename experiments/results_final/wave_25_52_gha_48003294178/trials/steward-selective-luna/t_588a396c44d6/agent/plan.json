@@ -1,0 +1,56 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain changes are not eligible for an applied patch. Propose review of the catalog grain against the SQL grouping and the account-level grain stated in the description; do not change SQL automatically.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "Catalog grain is recorded as invoice_month only, but SQL groups by account_id, account_name, segment, region, billing_country, and invoice_month. A full warehouse probe also found six duplicate invoice_month groups across 432 rows. The catalog description's stated account_id and invoice_month grain is consistent with the SQL's grouping dimensions, though the SQL groups on additional account attributes as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [invoice_month], while its description says one row per account_id and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_025271408b22"
+        },
+        {
+          "fact": "Model SQL groups by account_id, account_name, segment, region, billing_country, and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d233cb7bb503"
+        },
+        {
+          "fact": "Parsed SQL confirms the final grouping columns and output columns.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_4ce73ed20a5c"
+        },
+        {
+          "fact": "Full probe of invoice_month found six duplicate key groups and did not establish uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0e9632bdab63"
+        },
+        {
+          "fact": "The model feeds fct_monthly_revenue and depends on int_invoice_finance and stg_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_15250c3ee6b4"
+        },
+        {
+          "fact": "No dbt schema documentation or tests were present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1c62e6c161a0"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog grain discrepancy found. Other scoped assets were not investigated because no trigger-specific evidence was returned for them.",
+  "unresolved_questions": []
+}

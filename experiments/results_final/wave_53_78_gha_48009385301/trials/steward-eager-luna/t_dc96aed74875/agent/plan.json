@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "In remediation, a description update is allowed and the exact replacement is directly supported by the model's dbt schema and manifest; stage it as a trial-local catalog draft requiring review.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null, while the dbt schema and manifest provide a description. The catalog can use that verified text: Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for stg_subscriptions has a null description.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b60f90da2be"
+        },
+        {
+          "fact": "The dbt schema provides the replacement description text verbatim.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_99e36fb3b436"
+        },
+        {
+          "fact": "The manifest contains the same model description as the dbt schema.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5524961e7560"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog documentation gap: stg_subscriptions has a verified dbt description, but its catalog description is null. Propose the verified text for review; no other supported hygiene issue is established from the supplied evidence.",
+  "unresolved_questions": []
+}

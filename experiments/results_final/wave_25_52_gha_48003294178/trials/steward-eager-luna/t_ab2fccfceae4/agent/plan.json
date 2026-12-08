@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The join conflicts with the documented grain. Request review of the proposed SQL; do not apply SQL or catalog writes under change_review policy."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The added LEFT JOIN to src_reviews expands dim_listings beyond its cataloged one-row-per-LISTING_ID grain; a full uniqueness probe found 12,153 duplicate key groups across 413,538 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog records grain [LISTING_ID] and describes one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d4a14b8abad"
+        },
+        {
+          "fact": "The proposed model left joins reviews_cte to listings on LISTING_ID = REVIEWED_LISTING_ID without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2d51ef2f4942"
+        },
+        {
+          "fact": "Parsed facts identify the final left join, sources src_listings and src_reviews, and output LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_3ab2dbacc537"
+        },
+        {
+          "fact": "Manifest lineage confirms src_reviews is an upstream dependency of dim_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_7bec579ffcca"
+        },
+        {
+          "fact": "Full probe reports 12,153 duplicate LISTING_ID groups, 408,192 duplicate rows, and a violated uniqueness verdict.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0253b6f6c4c0"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed reviews join breaks the dim_listings one-row-per-LISTING_ID contract because a listing can match many review rows. Propose review rather than changing SQL or catalog metadata in change_review. No other supported hygiene finding is identified in the supplied evidence.",
+  "unresolved_questions": [
+    "Should review data be reduced to one row per listing before joining, and what supported rule should select or aggregate review dates? The supplied evidence does not establish the intended rule."
+  ]
+}

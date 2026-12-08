@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "This is change review, so SQL and catalog writes are denied. Ask reviewers to determine whether one row per HOST_ID remains intended or whether the model and downstream consumers require a different grain; do not automatically change join logic."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The changed LEFT JOIN to listings matches on HOST_ID and outputs LISTING_ID while retaining HOST_ID as the unique key. A full uniqueness probe finds 1,445 duplicate HOST_ID groups and 4,833 duplicate rows, conflicting with the declared HOST_ID grain and dbt uniqueness test. The model has a direct downstream dependent.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Defining SQL adds a listings CTE and LEFT JOIN on host ID, selects LISTING_ID, and configures HOST_ID as unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "Parsed SQL facts confirm the LEFT JOIN, output columns including LISTING_ID, and HOST_ID unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        },
+        {
+          "fact": "The dbt schema declares unique and not_null tests on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8ff163e71eee"
+        },
+        {
+          "fact": "Full probe found 1,445 duplicate HOST_ID groups and 4,833 duplicate rows; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2528787968c8"
+        },
+        {
+          "fact": "Lineage shows model.airbnb.dim_listings_hosts directly depends on dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_606e750e8223"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The changed dim_hosts join multiplies host rows, violating the declared HOST_ID uniqueness and grain. Propose review of intended grain and join/model design; do not modify SQL or catalog metadata automatically.",
+  "unresolved_questions": [
+    "The evidence establishes that HOST_ID uniqueness is violated but does not establish the intended replacement grain or an appropriate SQL repair."
+  ]
+}

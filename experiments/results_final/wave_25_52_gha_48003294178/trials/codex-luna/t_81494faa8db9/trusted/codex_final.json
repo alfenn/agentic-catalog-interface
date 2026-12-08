@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. Proposed a review; no catalog override was written because grain changes are not permitted in remediation mode.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "grain",
+      "claim": "The catalog declares HOST_ID as the grain, while the model is keyed and tested by LISTING_ID.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_listings entry declares \"grain\": [\"HOST_ID\"]."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The SQL config contains \"unique_key=\"LISTING_ID\"\" and selects \"LISTING_ID ,\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The dim_listings schema tests include \"- name: LISTING_ID\" followed by \"- unique\" and \"- not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest records \"depends_on\": {\"macros\": [], \"nodes\": [\"model.airbnb.src_listings\"]} for model.airbnb.dim_listings."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table in ['dim_listings','dim_listings_hosts','src_listings']:\n    q=f'''SELECT COUNT(*) AS rows, COUNT(DISTINCT LISTING_ID) AS distinct_listing_id, COUNT(DISTINCT HOST_ID) AS distinct_host_id, COUNT(*) FILTER (WHERE LISTING_ID IS NULL) AS null_listing_id FROM main.\"{table}\"'''\n    print(table, c.execute(q).fetchall())\nPY",
+          "fact": "The bounded profile output for dim_listings is \"dim_listings [(17499, 17499, 14111, 0)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "LISTING_ID"
+        ],
+        "rationale": "Request review to align the catalog grain with the model's unique key, schema tests, and observed bounded uniqueness profile."
+      }
+    }
+  ]
+}

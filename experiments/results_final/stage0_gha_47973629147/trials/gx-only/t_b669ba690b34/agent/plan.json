@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "declared accepted_values on REVIEW_SENTIMENT has 1 distinct value(s) outside ['neutral', 'positive'] in a bounded projection of 3 distinct values of a 10005-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeInSet(REVIEW_SENTIMENT): 1 unexpected of 3 (distinct projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_data_profile_9250076a1066"
+        },
+        {
+          "fact": "declared claim model.airbnb.daily_agg_reviews.columns.REVIEW_SENTIMENT.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6529bc56effb"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 6 declared expectation(s) on 2 asset(s); 1 failed, 1 passed, 4 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "4 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

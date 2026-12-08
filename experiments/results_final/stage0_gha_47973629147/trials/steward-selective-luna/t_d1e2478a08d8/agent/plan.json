@@ -1,0 +1,10 @@
+{
+  "findings": [],
+  "schema": "final-plan/2",
+  "summary": "No hygiene findings are reported: the available evidence is insufficient to establish a supported issue under the required evidence contracts. The full uniqueness probe for dim_accounts.account_id holds, while several targeted schema reads returned no dbt schema documentation or tests.",
+  "unresolved_questions": [
+    "Schema reads for dim_accounts, int_account_billing_snapshot, and int_account_engagement returned present=false; schema reads for mart_account_health returned no declared tests. Are these models intentionally undocumented in dbt schema files?",
+    "The account_id uniqueness claim for int_account_billing_snapshot and other catalog column claims were not fully investigated with the required manifest and warehouse profile/probe evidence.",
+    "The scope index reports catalog descriptions as truncated. Full catalog metadata and manifest evidence were not retrieved, so description accuracy and required-field completeness could not be assessed."
+  ]
+}

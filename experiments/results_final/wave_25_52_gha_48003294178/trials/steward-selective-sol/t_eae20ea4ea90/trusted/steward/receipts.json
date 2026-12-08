@@ -1,0 +1,235 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "c23b3f5acde4bcbe5f7c4f464583525dabcd4ac5428adcd004d9eb0792a1f213",
+    "plan.json": "8d3fe3ec322980720508f90b65087b12f07cedb717db1336938eeecfc1bd0c4f",
+    "retrieval.jsonl": "42dadebcea5bd7179c8c94d966fadbe055af2564ccf8d183fc80830261f7a977",
+    "steward_ledger.jsonl": "f91e93750c6101358846ab451ed86d96f625ffa7f252fb612c75a01d27e2b242",
+    "transcript.jsonl": "66366894367b43d48fea74a4bc069729dda4966e64a802543192c95f4c49fd93"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 26.867,
+    "expired": false,
+    "seconds": 1799.3304781913757
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.mart_account_health",
+      "class": "propose",
+      "outcome": "not_a_write"
+    },
+    {
+      "asset": "model.helixops_saas.mart_account_health",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.3304781913757,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 10578,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_1d11fe3793b6",
+        "ev_catalog_metadata_14af68da776a",
+        "ev_dbt_model_sql_2945ebfcdbac",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_lineage_4f15b63fcb75",
+        "ev_parsed_sql_facts_92f79edb3fb5",
+        "ev_repository_diff_or_history_8f3fa8aed89d"
+      ],
+      "from_fetched": [
+        "ev_bounded_uniqueness_probe_1d11fe3793b6",
+        "ev_catalog_metadata_14af68da776a",
+        "ev_dbt_model_sql_2945ebfcdbac",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_lineage_4f15b63fcb75",
+        "ev_parsed_sql_facts_92f79edb3fb5",
+        "ev_repository_diff_or_history_8f3fa8aed89d"
+      ],
+      "from_initial": [],
+      "items": 7
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Read full description and grain claims affected by changed revenue ranking.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Check declared key tests for changed join cardinality.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Establish changed ranking predicate and revenue join keys.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": null,
+        "reason": "Verify proposed predicate change and its prior state.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Verify full SQL and projected revenue fields supporting drift.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Test declared account grain after revenue ranking expands to three rows.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Identify direct fanout inputs and any downstream exposure.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 10578,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_14af68da776a",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_parsed_sql_facts_92f79edb3fb5",
+        "ev_repository_diff_or_history_8f3fa8aed89d",
+        "ev_dbt_model_sql_2945ebfcdbac",
+        "ev_bounded_uniqueness_probe_1d11fe3793b6",
+        "ev_lineage_4f15b63fcb75"
+      ],
+      "items": 7,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 9601,
+      "evidence_ids": [
+        "ev_scope_index_cc7cc5dbc2da"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "evidence_id": "ev_dbt_schema_83cf80be042c",
+        "seq": 3
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.dim_accounts",
+      "model.helixops_saas.fct_monthly_revenue",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_health"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "d680cb0b90e7fb7ca0b9bf05250f1b73ad99d9a0a1de2227f2e97200cc39aa44",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_eae20ea4ea90",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 26.867,
+  "status": "completed",
+  "task_id": "t_eae20ea4ea90",
+  "tool_rounds": 7,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0367989,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 70981,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1280,
+    "seconds": 26.67989683151245
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

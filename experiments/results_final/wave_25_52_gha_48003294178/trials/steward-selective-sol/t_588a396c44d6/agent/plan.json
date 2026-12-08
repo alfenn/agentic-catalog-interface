@@ -1,0 +1,62 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the structured grain with the existing description, SQL and current warehouse evidence. Grain writes are not permitted in remediation; submit this correction for review without changing SQL or data.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog declares invoice_month alone as the grain, contradicting its account-month description and the SQL grouping. All six month values repeat across 432 rows; the account_id/invoice_month tuple is unique and non-null across the full current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Structured grain is [invoice_month], while the description states one row per account_id and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_025271408b22"
+        },
+        {
+          "fact": "No model schema documentation or declared tests were found.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1c62e6c161a0"
+        },
+        {
+          "fact": "SQL groups by account_id, account attributes and invoice_month after a left join to accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d233cb7bb503"
+        },
+        {
+          "fact": "Parsed grouping includes account_id and invoice_month, not invoice_month alone.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_4ce73ed20a5c"
+        },
+        {
+          "fact": "Full scan found six duplicate month groups across 432 rows, with 65\u201380 rows per month.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0e9632bdab63"
+        },
+        {
+          "fact": "Full scan found 432 distinct account_id/invoice_month tuples across 432 rows, with no duplicates or null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_26b408259695"
+        },
+        {
+          "fact": "Direct lineage identifies invoice-finance and account inputs and the downstream monthly-revenue fact model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_15250c3ee6b4"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog grain issue found. Full-relation probes confirmed the other declared keys and column reliability claims. No writes were applied; grain changes require review.",
+  "unresolved_questions": []
+}

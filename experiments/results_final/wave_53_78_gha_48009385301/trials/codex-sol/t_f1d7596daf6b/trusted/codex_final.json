@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all five assets. Found one contradicted uniqueness claim and proposed review. No files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: git log returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "field": "columns.full_name.unique",
+      "claim": "The catalog claims full_name is unique, but 1,071 non-null warehouse values contain only 673 distinct names.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The roster column entry contains \"\"full_name\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The only model-directory schema YAML declares sources, beginning \"version: 2\n\nsources:\"; it defines no roster column tests."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); k=\"model.helixops_saas.int_workspace_roster\"; n=m[\"nodes\"][k]; print(\"columns:\",n[\"columns\"]); print(\"patch_path:\",n[\"patch_path\"]); print(\"tests:\",[v[\"unique_id\"] for v in m[\"nodes\"].values() if v[\"resource_type\"]==\"test\" and k in v.get(\"depends_on\",{}).get(\"nodes\",[])])'",
+          "fact": "Manifest inspection returned \"columns: {}\npatch_path: None\ntests: []\", confirming no declared column metadata or roster tests."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(full_name) AS nonnull_names, count(DISTINCT full_name) AS distinct_names FROM (SELECT full_name FROM main.int_workspace_roster LIMIT 10000)\").fetchall()); c.close()'",
+          "fact": "The bounded read-only profile returned \"[(1071, 1071, 673)]\": rows, non-null names, and distinct names respectively."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.full_name.unique",
+        "value": false,
+        "rationale": "Review changing the uniqueness claim to false because observed duplicates contradict it. Column-claim writes are prohibited in remediation, so this proposal was not applied."
+      }
+    }
+  ]
+}

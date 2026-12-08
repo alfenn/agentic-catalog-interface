@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this description correction alongside the proposed SQL change so the documented counting semantics match the proposed implementation. This proposal is not applied.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. All rows from int_invoice_finance are included without a status filter. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past_due_invoice_count counts invoices whose status is 'past_due', so past-due invoices contribute to both counts."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog says open_invoice_count counts only 'open' invoices, but the proposed SQL counts both 'open' and 'past_due'. Past-due invoices now contribute to both open_invoice_count and past_due_invoice_count.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description explicitly limits open_invoice_count to status 'open' and describes past-due invoices as counted separately.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d8dfed616a8"
+        },
+        {
+          "fact": "open_invoice_count uses status IN ('open', 'past_due'); past_due_invoice_count independently uses status = 'past_due'.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_1fd3900a6bc1"
+        },
+        {
+          "fact": "Parsed aggregation predicates confirm that both counts include past-due invoices; the model has no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fff3c8c9789f"
+        },
+        {
+          "fact": "The proposed change expands only the open_invoice_count predicate from 'open' to include 'past_due'.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_35928c13b4c1"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift finding in the proposed change. The changed model's declared account/month key holds across all 432 current rows. No writes were applied.",
+  "unresolved_questions": []
+}

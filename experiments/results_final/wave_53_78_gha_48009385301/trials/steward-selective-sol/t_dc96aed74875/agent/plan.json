@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified dbt description verbatim into the catalog. This description repair is eligible for a review-required remediation draft, but only read-only tools were available, so this proposal has not been applied.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The required catalog description is null, although the dbt schema and manifest provide a description supported by the SQL and warehouse key check.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b60f90da2be"
+        },
+        {
+          "fact": "The schema supplies the full proposed description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_99e36fb3b436"
+        },
+        {
+          "fact": "The manifest repeats that description and shows date and numeric parsing and status normalization in compiled SQL.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5524961e7560"
+        },
+        {
+          "fact": "The staging view reads raw_subscriptions without filters, joins, or aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_9606615dd286"
+        },
+        {
+          "fact": "A non-truncated full-relation probe establishes subscription_id uniqueness across 102 rows, with no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_42f74e9706b5"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the staging model lacks a catalog description. An exact repository-backed replacement is proposed; no write was applied. Full-relation checks found subscription_id unique and non-null in both scoped models (102 rows each), and the intermediate model's description matches its SQL.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable: get_change_diff returned FileNotFoundError for /workspace/change.diff. No historical-change or lifecycle conclusion is asserted."
+  ]
+}

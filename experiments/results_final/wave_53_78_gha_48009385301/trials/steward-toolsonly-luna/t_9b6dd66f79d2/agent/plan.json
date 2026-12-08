@@ -1,0 +1,85 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Grain and join changes are not eligible for automatic writes. Request review of intended output grain and join behavior; do not automatically alter SQL or catalog grain."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog declares grain HOST_ID, but the proposed left join to listings produces repeated HOST_ID values; a full uniqueness probe found 1,445 duplicate-key groups and 4,833 duplicate rows. Review the join or intended grain before updating metadata.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain HOST_ID and HOST_ID unique; description says one row per HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "Proposed SQL left-joins listings to hosts on HOST_ID and selects LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "Parsed SQL confirms the left join, output columns HOST_ID and LISTING_ID, and unique_key HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        },
+        {
+          "fact": "dim_hosts depends on src_hosts and src_listings, with dim_listings_hosts downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e388759a3f72"
+        },
+        {
+          "fact": "Full HOST_ID probe found 1,445 duplicate-key groups and 4,833 duplicate rows; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2528787968c8"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "A verified replacement description cannot be established without confirming the intended grain. Request review; do not apply a description change or rewrite SQL."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog description says dim_hosts has one row per HOST_ID, but the proposed SQL joins listings by host and the probe shows multiple output rows per HOST_ID. The description is inaccurate for the proposed SQL unless the join is revised.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description asserts one row per HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "Proposed SQL left-joins listings to hosts on HOST_ID and selects LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "Parsed SQL confirms the left join and output columns HOST_ID and LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        },
+        {
+          "fact": "Full probe found repeated HOST_ID values in the proposed model relation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2528787968c8"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed dim_hosts join changes the observed output grain: HOST_ID repeats, conflicting with the catalog's one-row-per-host description and uniqueness claim. Recommend review; no changes are applied.",
+  "unresolved_questions": [
+    "Is the intended dim_hosts grain still one row per HOST_ID, or should it become one row per host-listing relationship?",
+    "If the join is intended, what approved replacement description accurately documents the resulting grain and relationship?"
+  ]
+}

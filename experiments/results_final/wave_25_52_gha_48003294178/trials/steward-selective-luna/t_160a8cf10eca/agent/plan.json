@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of a description correction to remove or revise the now-inaccurate recoding statement. The verified evidence establishes that the behavior changed, but does not establish a full replacement business description."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description says source MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed model SQL now selects MINIMUM_NIGHTS directly from src_listings without that CASE expression.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that a minimum-nights value of 0 in the source is recoded to 1.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_26cc7ebd093c"
+        },
+        {
+          "fact": "Defining SQL selects MINIMUM_NIGHTS directly from src_listings_cte.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_fbd0949f7864"
+        },
+        {
+          "fact": "Parsed SQL facts identify MINIMUM_NIGHTS as an output column and src_listings as the source; no transformation is represented.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Proposed diff removes the CASE that converted zero to one and replaces it with direct MINIMUM_NIGHTS selection.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_ca52568a60c3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed SQL change removes the minimum-nights recoding while the catalog description still claims it occurs. Propose correcting the description for review; no change is applied.",
+  "unresolved_questions": [
+    "What full replacement description accurately documents the model after this proposed transformation change?"
+  ]
+}

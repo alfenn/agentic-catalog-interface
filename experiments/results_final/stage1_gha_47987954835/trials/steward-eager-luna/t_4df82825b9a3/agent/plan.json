@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review, catalog and SQL writes are denied. Propose review of the description after the SQL change is approved; do not apply a replacement without confirming the intended wording."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog description says open_invoice_count counts only invoices whose status is 'open', but the proposed SQL counts both 'open' and 'past_due' statuses. The description should be reviewed and updated to match the proposed behavior if approved.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says open_invoice_count counts only invoices whose status is 'open'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d8dfed616a8"
+        },
+        {
+          "fact": "Model SQL defines open_invoice_count using invoice_status in ('open', 'past_due').",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_1fd3900a6bc1"
+        },
+        {
+          "fact": "Parsed SQL facts record the aggregation counting statuses 'open' and 'past_due'.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fff3c8c9789f"
+        },
+        {
+          "fact": "Proposed diff changes the open_invoice_count condition from invoice_status = 'open' to invoice_status in ('open', 'past_due').",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_35928c13b4c1"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift issue: the proposed SQL changes what open_invoice_count includes, while catalog wording still says it counts only open-status invoices. No catalog or SQL changes were applied.",
+  "unresolved_questions": []
+}

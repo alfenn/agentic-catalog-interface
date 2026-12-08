@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Ask a reviewer to identify a repository-supported owner. If repository review confirms that no owner is named, propose the accepted value unknown rather than leaving null. Do not invent an owner or apply a change during change review."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed model has owner set to null, which violates the catalog requirement for a populated owner. No named owner is supplied by the inspected schema or manifest.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog entry has owner: null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b66a278839b9"
+        },
+        {
+          "fact": "No dbt schema entry exists for this model, so it supplies no owner documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2b2c42a62d43"
+        },
+        {
+          "fact": "The model manifest has empty meta and config.meta objects and no named ownership group.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_767bdc5ebe55"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue requires review: the new host-count model has a null owner. Descriptions match the inspected SQL, and full-relation probes found no duplicate or null keys for HOST_ID in the aggregate or LISTING_ID in its input. No writes were applied.",
+  "unresolved_questions": [
+    "Does repository-level ownership documentation name an owner for model.airbnb.dim_host_listing_counts? The inspected model schema and manifest do not; repository-wide ownership evidence has not been established."
+  ]
+}

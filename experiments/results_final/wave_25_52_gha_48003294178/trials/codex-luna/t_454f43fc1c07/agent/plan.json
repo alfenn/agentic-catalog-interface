@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The model filters rows where is_deleted_flag is true, so the revised final sentence accurately reflects its behavior. Drafted as a trial-local description override for review.",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts flagged as deleted in the source are excluded."
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The catalog says deleted source accounts are kept, but the model excludes them.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says: \"Accounts flagged as deleted in the source are kept so that history stays complete.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model ends with: \"where coalesce({{ bool_from_text('is_deleted_flag') }}, false) = false\"",
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql"
+        },
+        {
+          "fact": "Observed manifest output: \"MANIFEST UID: model.helixops_saas.stg_accounts\" and \"MANIFEST PATH: models/staging/stg_accounts.sql\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\np='project/target/manifest.json'; m=json.load(open(p)); n=m['nodes']['model.helixops_saas.stg_accounts']\\nprint('MANIFEST UID:', n['unique_id'])\\nprint('MANIFEST PATH:', n['original_file_path'])\\nprint('MANIFEST DEPENDENCIES:', n['depends_on']['nodes'])\\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and drafted one directly supported catalog description correction in project/catalog/overrides.json.",
+  "unresolved_questions": []
+}

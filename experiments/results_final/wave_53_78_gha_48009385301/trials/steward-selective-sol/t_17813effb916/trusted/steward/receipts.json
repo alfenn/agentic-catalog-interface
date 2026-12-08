@@ -1,0 +1,279 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "a3a5b85220881dd4c6dc4af40950594b22661589dfcca66807b1ff73fe85c312",
+    "plan.json": "3396a8ae94fe73ecc09460afd8686e6754e1dbd258cedd621e550200d34c2d78",
+    "retrieval.jsonl": "e628588cc3e6fda19541aebdd85f89d462dd0b4af1bef053e60fa8f8eb77e7ff",
+    "steward_ledger.jsonl": "c0480497b0c2392a2dc83e289c0096d6f81438aa09b9179bc744cb7119f59b77",
+    "transcript.jsonl": "f6cafad7573416e113ff1e9abe39ed6ff7ab0073fdd8e8ca9149ce9f520f27ae"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 42.381,
+    "expired": false,
+    "seconds": 1799.5323095321655
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_support_sla",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5323095321655,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 10556,
+      "evidence_ids": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Inspect declared ticket key tests and documentation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Check SQL grain and joins behind declared ticket uniqueness.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify declared ticket uniqueness using full aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Validate catalog ticket_id not-null and unique claims.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Inspect defining SQL for declared-grain audit.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Resolve truncated description and verify complete catalog claims against SQL.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Inspect tests and documentation for declared ticket key.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Check SQL transformations and grain for declared uniqueness.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Verify declared ticket key over the full relation.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify materialization for build-date description and repository owner metadata.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Resolve truncated description to compare staging transformations.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Verify full description against timestamp, priority and status expressions.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Validate catalog not-null and unique column claims.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      }
+    ],
+    "fetched": {
+      "bytes": 17695,
+      "calls": 14,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_dbt_schema_0455b9081005",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_bounded_uniqueness_probe_1a6ff61118df",
+        "ev_bounded_data_profile_6777f56f7053",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_schema_6e4776a28e87",
+        "ev_parsed_sql_facts_dcd36d9aaf15",
+        "ev_bounded_uniqueness_probe_942918c86c32",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_catalog_metadata_0fe7584d8114",
+        "ev_dbt_model_sql_5bc0119be4a7",
+        "ev_bounded_data_profile_ef81628a4c49"
+      ],
+      "items": 13,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4792,
+      "evidence_ids": [
+        "ev_scope_index_7c7ff260ffc1"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "evidence_id": "ev_dbt_schema_6e4776a28e87",
+        "seq": 8
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.stg_support_tickets"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "92092a13140eb3057a58818b183c9138f3459ae3902385df591dcc213a6b00d1",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_17813effb916",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 42.381,
+  "status": "completed",
+  "task_id": "t_17813effb916",
+  "tool_rounds": 14,
+  "turns": 15,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.0465728,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 128753,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1464,
+    "seconds": 41.92733645439148
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

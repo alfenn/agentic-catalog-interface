@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The model SQL directly verifies the replacement description, and the warehouse contains source rows with a value of 0. Wrote this description as a trial-local override in project/catalog/overrides.json for review.",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is set to 1 when the source value is 0; otherwise it is copied from the source listing."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says MINIMUM_NIGHTS is copied unchanged and may be 0, but the model changes source values of 0 to 1.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description: \"Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is copied unchanged from the source listing, so it can be 0.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL transformation: \"WHEN MINIMUM_NIGHTS = 0 THEN 1\" followed by \"ELSE MINIMUM_NIGHTS\" and \"END AS MINIMUM_NIGHTS\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "Read-only warehouse query returned: \"[(0, 82)]\"; source rows with MINIMUM_NIGHTS = 0 exist.",
+          "kind": "command",
+          "ref": "python - <<'PY' ... SELECT MINIMUM_NIGHTS, COUNT(*) AS rows FROM main.src_listings WHERE MINIMUM_NIGHTS = 0 GROUP BY 1 LIMIT 10000 ..."
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one description mismatch and corrected it with a trial-local catalog override.",
+  "unresolved_questions": []
+}

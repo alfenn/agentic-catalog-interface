@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported issue in the proposed change: LISTING_NAME uniqueness is contradicted by bounded data profiling. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_listings",
+      "field": "columns.LISTING_NAME.unique",
+      "claim": "The proposed uniqueness guarantee is false for the current data: 28 distinct listing IDs share one non-null listing name within a 10,000-row sample.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal adds a LISTING_NAME catalog claim: \"+            \"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/_src_listings.yml",
+          "fact": "The schema declares the new test: \"  - name: LISTING_NAME\n    data_tests:\n    - unique\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest includes \"test.airbnb.unique_src_listings_LISTING_NAME.7f91dcbdfb\", confirming the proposed uniqueness test was parsed."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH sample AS (SELECT LISTING_ID, LISTING_NAME FROM main.src_listings LIMIT 10000) SELECT LISTING_NAME, count(*), count(DISTINCT LISTING_ID) FROM sample WHERE LISTING_NAME IS NOT NULL GROUP BY LISTING_NAME HAVING count(*) > 1 ORDER BY count(*) DESC, LISTING_NAME LIMIT 1\").fetchall())'",
+          "fact": "The read-only bounded profile returned \"[('Airbnb Apartment', 28, 28)]\", showing repeated names across distinct listing IDs."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.LISTING_NAME.unique",
+        "value": false,
+        "rationale": "Propose correcting the catalog guarantee to reflect observed duplicates. Review the intended uniqueness requirement and investigate the test discrepancy without removing records or weakening the test merely to pass. This proposal is not applied."
+      }
+    }
+  ]
+}

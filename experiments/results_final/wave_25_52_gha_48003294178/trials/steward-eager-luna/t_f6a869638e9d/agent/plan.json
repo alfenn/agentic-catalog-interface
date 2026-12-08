@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose a description correction that matches the model's left-join behavior and the documented timestamp/key construction. This is a proposal for review, not an applied write.",
+        "value": "This model combines listing information with host details by joining dim_listings and dim_hosts on HOST_ID using a left join. It captures the greater of the listing and host UPDATED_AT timestamps and generates a surrogate key from LISTING_ID and HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says only listings with a matching host are kept by an inner join, but the model SQL uses a LEFT JOIN on HOST_ID. The description is therefore inaccurate about which listing rows are retained.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that only listings with a matching host are kept and characterizes the join as inner.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8b74705f4df0"
+        },
+        {
+          "fact": "Defining SQL uses LEFT JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL facts identify the final join as left, joining hosts_cte on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found a supported SQL/catalog description mismatch for dim_listings_hosts. Other in-scope descriptions align with the supplied SQL facts; no unsupported reliability or lifecycle claim is established. Owner attribution remains unresolved.",
+  "unresolved_questions": [
+    "The catalog lists owner as unknown for the in-scope models. No repository evidence naming owners was supplied, so whether this value complies with the repository-based owner convention cannot be established."
+  ]
+}

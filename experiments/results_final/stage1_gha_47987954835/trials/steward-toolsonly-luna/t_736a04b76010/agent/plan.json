@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The new catalog claim and dbt test conflict with observed data. Ask the responsible reviewer to determine the intended allowed values before changing either; no catalog or SQL write is permitted in change_review."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The proposed accepted-values claim [\"EMEA\",\"NA\"] is contradicted by 251 rows with region APAC in the full-relation profile. The proposed dbt test encodes the same unsupported restriction.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed diff adds catalog accepted_values [\"EMEA\",\"NA\"] for int_account_users.region and adds a matching dbt test.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_565b3745afb5"
+        },
+        {
+          "fact": "Catalog metadata for model.helixops_saas.int_account_users records region accepted_values as [\"EMEA\",\"NA\"].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2e6016258298"
+        },
+        {
+          "fact": "The dbt schema declares an accepted_values test for int_account_users.region with values EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_649b155a4a55"
+        },
+        {
+          "fact": "The manifest for model.helixops_saas.int_account_users shows region is selected from the account relation and the model joins users to accounts on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_854173fd708f"
+        },
+        {
+          "fact": "The full-relation profile of int_account_users.region found 251 violating rows with value APAC among 908 rows scanned.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_6588bb043d49"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change adds an accepted-values claim and test for int_account_users.region that the full-relation profile shows is violated by APAC. Propose review; no changes were applied.",
+  "unresolved_questions": [
+    "Is APAC an intended valid region value, or does its presence indicate an upstream data-quality issue? The observed profile does not establish the complete intended allowed-value set."
+  ]
+}

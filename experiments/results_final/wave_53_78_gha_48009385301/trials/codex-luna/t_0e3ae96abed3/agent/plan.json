@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Review and restore the named owner from the dbt schema and manifest. The proposed null owner drops documented metadata.",
+        "value": "support-analytics"
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed change sets the catalog owner to null even though the model's dbt schema and manifest name support-analytics as its owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"name\": \"int_invoice_finance\",\\n      \"owner\": null,\\n      \"replaced_by\": null,\\n      \"replaces\": null,\\n      \"type\": \"model\",\\n      \"unique_id\": \"model.helixops_saas.int_invoice_finance\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json:212-217"
+        },
+        {
+          "fact": "- name: int_invoice_finance\\n  config:\\n    meta:\\n      owner: support-analytics",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_invoice_finance.yml:3-6"
+        },
+        {
+          "fact": "{\"config_meta\": {\"owner\": \"support-analytics\"}, \"original_file_path\": \"models/intermediate/int_invoice_finance.sql\", \"unique_id\": \"model.helixops_saas.int_invoice_finance\"}",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\np='project/target/manifest.json'\\nm=json.load(open(p))\\nn=m['nodes']['model.helixops_saas.int_invoice_finance']\\nprint(json.dumps({'unique_id':n['unique_id'],'config_meta':n.get('config',{}).get('meta'),'original_file_path':n.get('original_file_path')},sort_keys=True))\\nPY"
+        },
+        {
+          "fact": "-      \"owner\": \"support-analytics\",\\n+      \"owner\": null,",
+          "kind": "file",
+          "ref": "change.diff:6-8"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm the intended canonical model and transition stage before approval. Reconcile canonical flags and lifecycle/replacement metadata as one reviewed plan; if this is only a staged introduction, retain the existing canonical designation and defer the replacement's canonical promotion. Do not delete models or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed change marks this asset as replaced by model.airbnb.stg_hosts while leaving it active and canonical. The replacement is also introduced as active and canonical, but this asset remains enabled and still supplies model.airbnb.dim_hosts. The replacement metadata therefore leaves canonical authority ambiguous during an incomplete transition.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset remains active and canonical and names model.airbnb.stg_hosts as its replacement.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_21da7a4a62aa"
+        },
+        {
+          "fact": "The proposal adds the replacement link and introduces model.airbnb.stg_hosts as another active, canonical asset; it does not migrate the existing consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e6e033f3de81"
+        },
+        {
+          "fact": "The existing model remains enabled and materialized as its own table.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "model.airbnb.dim_hosts still depends directly on this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aae1c2ff5f52"
+        },
+        {
+          "fact": "Available, untruncated repository history records the original source model and catalog import, with no prior replacement migration.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_78336fdc9927"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one canonical/lifecycle conflict in the proposed replacement. HOST_ID uniqueness and non-null claims hold across all 14,111 rows of each source model. No writes were applied.",
+  "unresolved_questions": [
+    "Is model.airbnb.stg_hosts intended as a staged parallel model or an immediate replacement, and when should model.airbnb.dim_hosts migrate? The proposed diff and available history do not establish an approved transition plan."
+  ]
+}

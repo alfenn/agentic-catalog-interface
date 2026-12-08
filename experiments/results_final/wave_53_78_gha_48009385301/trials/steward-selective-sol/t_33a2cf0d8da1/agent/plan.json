@@ -1,0 +1,88 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm the intended canonical model. If the new implementation is intended to replace this model, propose marking this wrapper noncanonical and documenting its compatibility role and replacement relationship. Do not delete the wrapper or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The retained model is now a view over model.airbnb.dim_listing_hosts, but remains marked canonical and active with no replacement linkage, while the proposed change also marks the new implementation canonical. The catalog does not distinguish the wrapper from the implementation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The retained model has canonical=true, lifecycle=active, and null replacement links.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The retained model is materialized as a view and depends only on model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_dc5eb8c8b0ee"
+        },
+        {
+          "fact": "Direct lineage confirms the wrapper's sole upstream implementation and no recorded downstream dbt models.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_834cc9fb923c"
+        },
+        {
+          "fact": "The proposed change replaces the old implementation with a select-all wrapper and adds the new implementation as canonical, without updating the old catalog entry.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_4c76d2056863"
+        },
+        {
+          "fact": "Available history records the original model and catalog snapshot but no approved canonical migration decision.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_78336fdc9927"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the catalog description with verified wrapper behavior and align the dbt model documentation in the reviewed change. This proposal is not applied.",
+        "value": "View selecting all columns from model.airbnb.dim_listing_hosts."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The model description still attributes the join and surrogate-key generation directly to this model, although its proposed SQL only selects from model.airbnb.dim_listing_hosts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says this model joins the listing and host dimensions and generates the surrogate key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The schema documentation retains the same implementation-specific description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "The defining SQL materializes a view selecting all columns from model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_240f1d70fb0a"
+        },
+        {
+          "fact": "Parsed SQL has one upstream source, no joins, and no local key-generation expression.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_24484b513489"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two catalog issues require review: conflicting canonical status after the model split, and stale documentation on the retained wrapper. Full-relation probes found no key uniqueness or nullability violations on the inspected models. No changes were applied.",
+  "unresolved_questions": [
+    "Which model is intended to be canonical, and should model.airbnb.dim_listings_hosts remain an active compatibility view or enter a deprecation lifecycle? Available history does not establish an approved migration decision.",
+    "Lineage covers dbt dependencies only; external consumers and any compatibility retirement timeline are not established by the available evidence."
+  ]
+}

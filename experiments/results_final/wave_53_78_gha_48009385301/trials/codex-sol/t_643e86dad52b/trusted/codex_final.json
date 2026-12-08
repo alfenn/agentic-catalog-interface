@@ -1,0 +1,41 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one canonical-designation ambiguity requiring review. Bounded warehouse samples showed no claim violations. No files changed.",
+  "unresolved_questions": [
+    "Should both daily aggregates remain canonical, or should one replace the other?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "canonical",
+      "claim": "Both daily aggregates remain active and canonical despite identical compiled SQL. History establishes addition of agg_daily_reviews but does not establish retirement or replacement intent.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The agg_daily_reviews entry contains \"\"unique_id\": \"model.airbnb.agg_daily_reviews\",\n      \"canonical\": true\". The daily_agg_reviews entry contains \"\"canonical\": true\", \"\"lifecycle\": \"active\" and \"\"replaced_by\": null\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --oneline --name-status -- models/agg/agg_daily_reviews.sql models/agg/daily_agg_reviews.sql\npython -c 'from pathlib import Path; p=Path(\"project/target/compiled/airbnb/models/agg\"); print(\"Compiled aggregate SQL identical:\", (p/\"agg_daily_reviews.sql\").read_bytes() == (p/\"daily_agg_reviews.sql\").read_bytes())'",
+          "fact": "Output includes \"e7b7306 Add agg_daily_reviews for the mart layer\", \"A\tmodels/agg/agg_daily_reviews.sql\", \"8966cea Import analytics project\", \"A\tmodels/agg/daily_agg_reviews.sql\" and \"Compiled aggregate SQL identical: True\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); ids=[\"model.airbnb.agg_daily_reviews\",\"model.airbnb.daily_agg_reviews\"]; [print(u, \"upstream:\", m[\"nodes\"][u][\"depends_on\"][\"nodes\"], \"children:\", m[\"child_map\"][u]) for u in ids]'",
+          "fact": "Manifest lineage output is \"model.airbnb.agg_daily_reviews upstream: ['model.airbnb.fct_reviews'] children: []\" and \"model.airbnb.daily_agg_reviews upstream: ['model.airbnb.fct_reviews'] children: []\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Confirm whether both canonical designations are intentional and document any replacement decision. Canonical and lifecycle writes are prohibited; no change was applied."
+      }
+    }
+  ]
+}

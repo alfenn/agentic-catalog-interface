@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": "columns.segment.accepted_values",
+        "operation": "report_only",
+        "rationale": "Report the catalog claim for review: the observed enterprise values contradict the listed accepted values. The write policy does not permit changing column claims.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog restricts segment to mid_market and smb, but the built mart also contains enterprise.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The segment claim is \"accepted_values\": [\"mid_market\", \"smb\"].",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The mart manifest node has \"columns\": {} and declares no column tests.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile output was \"[('enterprise', 21), ('mid_market', 37), ('smb', 32)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute(\"select segment, count(*) n from main.mart_account_health group by 1 order by 1 limit 20\").fetchall())\\nPY"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue. No catalog overrides were written.",
+  "unresolved_questions": []
+}

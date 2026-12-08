@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain is not an allowed patch field. Request review of the catalog grain against the source model and observed uniqueness; do not assert a final business key from name alone."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "Catalog metadata records opened_by_user_id as the model grain, but the model SQL projects ticket_id directly from the source and the catalog separately claims ticket_id is unique and not null. The bounded profile shows 320 ticket_id values across 320 rows, while opened_by_user_id has only 269 distinct values. Review and correct the grain metadata; do not infer or apply a grain change automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is opened_by_user_id; catalog also claims ticket_id is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0da0b2ff06bb"
+        },
+        {
+          "fact": "Staging SQL directly selects trimmed tkt_id as ticket_id and opened_by_usr_id as opened_by_user_id, with no aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "Parsed facts show no aggregation, grouping, or distinct operation in the staging model.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_dcd36d9aaf15"
+        },
+        {
+          "fact": "The staging model reads from the raw_support_tickets source and feeds int_support_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_72f17ece6169"
+        },
+        {
+          "fact": "The 320-row profile reports 320 distinct ticket_id values, 269 distinct opened_by_user_id values, and zero nulls for ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107439be0c79"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the staging model's recorded grain conflicts with its SQL and observed key uniqueness. Propose review rather than changing the grain field, which is not an allowed patch target.",
+  "unresolved_questions": [
+    "Confirm with the model owner or repository convention whether ticket_id is the intended declared grain before updating catalog metadata.",
+    "No repository evidence naming an owner was provided; catalog owner 'unknown' is accepted under the stated convention."
+  ]
+}

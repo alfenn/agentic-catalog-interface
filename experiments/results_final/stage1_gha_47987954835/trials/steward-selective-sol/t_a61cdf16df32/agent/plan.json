@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL change is approved, update the description to match its verified behavior rather than changing SQL to preserve stale metadata. This proposal is not applied.",
+        "value": "Incremental model configured with HOST_ID as its unique key. HOST_NAME is passed through from src_hosts without a fallback."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says missing host names are labelled 'anonymous', but the proposed SQL removes COALESCE and passes HOST_NAME through unchanged.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description promises that hosts without a name receive 'anonymous' in HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a9075d657cb1"
+        },
+        {
+          "fact": "The proposed dim_hosts change replaces COALESCE(HOST_NAME,'anonymous') AS HOST_NAME with HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e11975c9e359"
+        },
+        {
+          "fact": "The model is configured as incremental with unique_key HOST_ID and directly selects HOST_NAME from src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_ab10c56d94a6"
+        },
+        {
+          "fact": "Parsed SQL confirms an incremental model sourced from src_hosts, projecting HOST_NAME without aggregation or joins.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift issue in the proposed change. The full-relation HOST_ID probe found no duplicate or null keys among 14,111 rows. No writes were applied.",
+  "unresolved_questions": []
+}

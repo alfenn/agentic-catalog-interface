@@ -1,0 +1,113 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The SQL directly verifies the correction; in remediation, a description patch is permitted as a trial-local draft and still requires review.",
+        "value": "Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source HOST_NAME is null."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says HOST_NAME is left null when the source has no host name, but the model applies COALESCE(HOST_NAME, 'anonymous').",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says HOST_NAME is left null when the source has no host name.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c35749b10d4f"
+        },
+        {
+          "fact": "Model SQL sets HOST_NAME using COALESCE(HOST_NAME,'anonymous').",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3686c702cb00"
+        },
+        {
+          "fact": "Parsed facts list HOST_NAME as an output column of the model.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Column-claim changes are not permitted by the remediation write policy. Request review of the catalog claim; do not treat the bounded sample as proof of full-relation uniqueness."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog claims HOST_ID is unique, but the dbt schema has no declared tests for this model, and the available profile is bounded to a sample; the uniqueness guarantee is not established by the supplied evidence.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims HOST_ID is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b38f6314eb8"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "Manifest node is model.airbnb.src_hosts and records its source dependency; it does not establish uniqueness through a test.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "The bounded profile sampled 10,000 rows and reports no HOST_ID duplicates, but is truncated and does not establish uniqueness across the full relation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_660899e44315"
+        }
+      ],
+      "field": "columns.HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Column-claim changes are not permitted by the remediation write policy. Request review of the catalog claim; the sampled profile is not full-relation verification."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog claims LISTING_HOST_ID is unique and not null, but the model schema declares no tests; the bounded sample does not establish the guarantee for the full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims LISTING_HOST_ID is unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_83565515edab"
+        },
+        {
+          "fact": "The model schema has no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "Manifest records LISTING_HOST_ID as the model's configured unique_key, not as a tested constraint.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_c2152d0bd008"
+        },
+        {
+          "fact": "The bounded profile sampled 10,000 rows and found no sampled duplicate or null LISTING_HOST_ID values, but the profile is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_83e4c1c85d08"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One verified description correction is suitable for a trial-local catalog patch. Two reliability claims lack corresponding dbt tests and should be reviewed; bounded sample profiles do not establish full-relation guarantees.",
+  "unresolved_questions": [
+    "Do full-relation uniqueness and not-null checks support the HOST_ID claims on model.airbnb.src_hosts? The available profile is bounded, and no dbt tests are declared.",
+    "Do full-relation uniqueness and not-null checks support the LISTING_HOST_ID claims on model.airbnb.dim_listings_hosts? The available profile is bounded, and no dbt tests are declared.",
+    "No repository evidence naming an owner was supplied; the existing owner value 'unknown' is accepted under the stated convention."
+  ]
+}

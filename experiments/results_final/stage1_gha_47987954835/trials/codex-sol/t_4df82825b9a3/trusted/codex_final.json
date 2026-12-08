@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported catalog description mismatch in the proposed change. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "field": "description",
+      "claim": "The description says open_invoice_count excludes past-due invoices, but the proposed SQL includes them. The two status counts now overlap.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states \"open_invoice_count counts only invoices whose status is 'open'; past-due invoices are counted separately.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql",
+          "fact": "The SQL contains \"sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport sqlglot\nfrom sqlglot import exp\np=Path('project/target/compiled/helixops_saas/models/intermediate/int_monthly_revenue_prep.sql')\ntree=sqlglot.parse_one(p.read_text(),read='duckdb')\nfor node in tree.find_all(exp.Alias):\n if node.alias in ('open_invoice_count','past_due_invoice_count'):\n  print(node.alias+': '+node.this.sql(dialect='duckdb'))\nPY",
+          "fact": "Parsed compiled SQL outputs \"open_invoice_count: SUM(CASE WHEN f.invoice_status IN ('open', 'past_due') THEN 1 ELSE 0 END)\" and \"past_due_invoice_count: SUM(CASE WHEN f.invoice_status = 'past_due' THEN 1 ELSE 0 END)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past-due invoices are also counted separately in past_due_invoice_count.",
+        "rationale": "If the SQL change is approved, update the description to reflect the verified predicates and overlapping counts. This is a review proposal only."
+      }
+    }
+  ]
+}

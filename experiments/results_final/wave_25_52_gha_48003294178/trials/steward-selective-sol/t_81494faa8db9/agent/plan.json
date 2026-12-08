@@ -1,0 +1,61 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the catalog grain to the schema-tested, SQL-configured key verified against the full current relation. Requires review; do not alter SQL or apply a grain write.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares HOST_ID grain, but HOST_ID repeats across listing records. LISTING_ID is the schema-tested and SQL-configured key and is unique and non-null in the current full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID], although its description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "The schema declares unique and not_null tests on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "SQL configures LISTING_ID as the incremental unique_key and projects listing records without host aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL has no grouping, aggregation, joins, or DISTINCT; it preserves records from model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Full scan of 17,499 rows found 1,445 duplicate HOST_ID groups; one host occurs 75 times. Counterexamples were limited to 20 and truncated, but aggregate results were not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5b011ac76125"
+        },
+        {
+          "fact": "Full scan found 17,499 distinct LISTING_ID values across 17,499 rows, with no duplicates or null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        },
+        {
+          "fact": "model.airbnb.dim_listings_hosts directly consumes this asset, making the incorrect host-grain declaration relevant to downstream join interpretation.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets. Found one high-priority grain mismatch; propose correction for review because grain writes are prohibited. Descriptions match the inspected SQL, and all declared column uniqueness and not-null claims hold across the current full relations. No writes were performed.",
+  "unresolved_questions": []
+}

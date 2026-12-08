@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "declared not_null on IS_SUPERHOST is contradicted by NULL values in a bounded projection of 3 distinct values of a 14111-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToNotBeNull(IS_SUPERHOST): 1 unexpected of 3 (distinct projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_data_profile_9147399c6d9c"
+        },
+        {
+          "fact": "declared claim model.airbnb.dim_hosts.columns.IS_SUPERHOST.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5bfb8980e0b7"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 10 declared expectation(s) on 3 asset(s); 1 failed, 0 passed, 9 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "9 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

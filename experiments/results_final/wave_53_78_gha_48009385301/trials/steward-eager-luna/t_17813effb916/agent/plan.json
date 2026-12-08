@@ -1,0 +1,147 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Column reliability claims cannot be patched under the write policy; report the lack of a declared test and the limited scope of the profile."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The catalog claims ticket_id is unique, but the model has no declared dbt tests. The bounded profile shows 320 distinct ticket IDs in 320 sampled rows; this observation does not establish a continuing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_0455b9081005"
+        },
+        {
+          "fact": "Manifest identifies the in-scope model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "The bounded profile sampled 320 rows with 320 distinct ticket IDs and no duplicates.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_c167c6100f92"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Column reliability claims cannot be patched under the write policy; report the lack of a declared test and the limited scope of the profile."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The catalog claims ticket_id is not null, but the model has no declared dbt tests. The bounded profile found no nulls in 320 sampled rows, which does not establish a continuing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id is not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_0455b9081005"
+        },
+        {
+          "fact": "Manifest identifies the in-scope model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "The bounded profile sampled 320 rows and found zero null ticket IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_c167c6100f92"
+        }
+      ],
+      "field": "columns.ticket_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Column reliability claims cannot be patched under the write policy; report the lack of a declared test and the limited scope of the profile."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog claims ticket_id is unique, but the model has no declared dbt tests. The bounded profile shows 320 distinct ticket IDs in 320 sampled rows; this observation does not establish a continuing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0fe7584d8114"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "Manifest identifies the in-scope staging model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        },
+        {
+          "fact": "The bounded profile sampled 320 rows with 320 distinct ticket IDs and no duplicates.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107439be0c79"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Column reliability claims cannot be patched under the write policy; report the lack of a declared test and the limited scope of the profile."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog claims ticket_id is not null, but the model has no declared dbt tests. The bounded profile found no nulls in 320 sampled rows, which does not establish a continuing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id is not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0fe7584d8114"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "Manifest identifies the in-scope staging model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        },
+        {
+          "fact": "The bounded profile sampled 320 rows and found zero null ticket IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107439be0c79"
+        }
+      ],
+      "field": "columns.ticket_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The in-scope descriptions and accepted unknown owners have no supported correction. The catalog asserts ticket_id reliability without corresponding dbt tests; report these claims for review rather than changing restricted column metadata.",
+  "unresolved_questions": []
+}

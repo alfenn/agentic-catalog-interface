@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all four assets. Found one lifecycle issue requiring review. No files changed; bounded warehouse key checks found no nulls or duplicates.",
+  "unresolved_questions": [
+    "Is fct_support_tickets intentionally deprecated while mart_account_360 still consumes it, and what migration or lifecycle correction is intended?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "lifecycle",
+      "claim": "The catalog deprecation has an unresolved downstream dependency: the model remains enabled and feeds mart_account_360, with no replacement recorded.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The fct_support_tickets entry contains \"\"lifecycle\": \"deprecated\"\" and \"\"replaced_by\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model config contains \"\"enabled\": true\"; its child_map entry is \"\"model.helixops_saas.fct_support_tickets\": [\"model.helixops_saas.mart_account_360\"]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The support rollup reads \"from {{ ref('fct_support_tickets') }}\" and computes \"count(*) as lifetime_ticket_count\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show --format=short --stat HEAD",
+          "fact": "Commit \"a15e6eb8b8fbcadbc4ef0bb107d9ee19e550a7cb\", titled \"Deprecate fct_support_tickets\", reports \"1 file changed, 2 insertions(+), 2 deletions(-)\" affecting only catalog/catalog.json."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history diff HEAD^ HEAD -- catalog/catalog.json",
+          "fact": "The deprecation changes \"-      \"lifecycle\": \"active\",\\n+      \"lifecycle\": \"deprecated\",\" and \"-      \"canonical\": true,\\n+      \"canonical\": false,\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Review the intended deprecation and downstream migration before choosing a lifecycle correction. Lifecycle and dependency writes are prohibited; no proposal was applied."
+      }
+    }
+  ]
+}

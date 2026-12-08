@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "propose_metadata_change",
+        "rationale": "Review marking the legacy model noncanonical to reflect the documented replacement. Retain it while its downstream dependency remains. Canonical writes are prohibited by the remediation policy, so this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The legacy model remains canonical despite an explicit replacement relationship and repository replacement intent. Both versions are marked canonical, while mart_account_360 still consumes the legacy version.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The legacy entry contains \"canonical\": true and \"replaced_by\": \"model.helixops_saas.fct_account_usage_daily\"; the replacement entry also contains \"canonical\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The overrides contain \"assets\": {}, so neither canonical flag is overridden.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The commit explicitly states \"Introduce fct_account_usage_daily to replace fct_daily_account_usage\".",
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show --stat 2c86671c4dd4000cd0d2a6f319fa31d345846f92"
+        },
+        {
+          "fact": "Manifest inspection returned \"legacy_enabled=True\" and \"legacy_children=[\"model.helixops_saas.mart_account_360\"]\".",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.fct_daily_account_usage\"; print(\"legacy_enabled=\"+str(m[\"nodes\"][u][\"config\"][\"enabled\"])); print(\"legacy_children=\"+json.dumps(m[\"child_map\"][u]))'"
+        },
+        {
+          "fact": "The latest-usage CTE still reads \"from {{ ref('fct_daily_account_usage') }} u\".",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five assets. Found one canonical-status conflict requiring review. No supported owner or description repairs; no files changed.",
+  "unresolved_questions": [
+    "When should mart_account_360 migrate to the replacement model?",
+    "The history HEAD references an unavailable object; replacement intent was verified from readable commit 2c86671c4dd4000cd0d2a6f319fa31d345846f92."
+  ]
+}

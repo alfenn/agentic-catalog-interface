@@ -1,0 +1,125 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Three supported findings: the proposed join duplicates tickets, invalidates ticket_id uniqueness, and leaves the description stale. Downstream account ticket counts are affected. No files were changed.",
+  "unresolved_questions": [
+    "Should support tickets retain one row per ticket with current billing attributes, or should the proposed subscription-history expansion be approved?"
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "grain",
+      "claim": "Joining unfiltered subscription history on account_id violates the documented ticket_id grain: 368 rows contain only 320 distinct tickets. mart_account_360 counts these duplicated rows as tickets.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The model description claims \"Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed replacement is \"+    select account_id, plan_name, plan_family, support_tier from {{ ref('int_subscription_history') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/fct_support_tickets.sql",
+          "fact": "SQL parsing confirms \"left join billing b using (account_id)\" with no filter or ranking to select one subscription per account."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The fact model's dependencies include \"model.helixops_saas.int_subscription_history\"; its downstream lineage includes \"model.helixops_saas.mart_account_360\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,key in [('fct_support_tickets','ticket_id'),('int_support_sla','ticket_id'),('int_subscription_history','account_id'),('int_account_billing_snapshot','account_id')]:\n rows,keys,nulls=c.execute(f'SELECT count(*), count(DISTINCT {key}), count(*) FILTER (WHERE {key} IS NULL) FROM (SELECT {key} FROM main.{table} LIMIT 10000) bounded').fetchone()\n print(f'{table}: bounded_rows={rows}, distinct_{key}={keys}, null_{key}={nulls}')\nPY",
+          "fact": "Bounded probes returned \"fct_support_tickets: bounded_rows=368, distinct_ticket_id=320, null_ticket_id=0\", \"int_support_sla: bounded_rows=320, distinct_ticket_id=320, null_ticket_id=0\", and \"int_subscription_history: bounded_rows=102, distinct_account_id=90, null_account_id=0\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The downstream rollup uses \"count(*) as lifetime_ticket_count\" over \"from {{ ref('fct_support_tickets') }}\", so duplicated tickets inflate the count."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review restoring the account-level billing snapshot join to preserve the documented grain. If subscription expansion is intentional, require explicit approval of the new grain and downstream counting semantics before updating metadata."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "columns.ticket_id.unique",
+      "claim": "The catalog asserts ticket_id uniqueness, but the bounded warehouse profile demonstrates duplicates and dbt declares no supporting uniqueness test.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The fct_support_tickets ticket_id claims include \"unique\": true."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The repository's model schema YAML declares \"sources:\" and \"- name: raw_support_tickets\"; it provides no model-level ticket_id uniqueness test."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.fct_support_tickets\"; print(\"columns:\",m[\"nodes\"][u][\"columns\"]); print(\"tests:\",[k for k,v in m[\"nodes\"].items() if v[\"resource_type\"]==\"test\" and u in v[\"depends_on\"][\"nodes\"]])'",
+          "fact": "Manifest inspection returned \"columns: {}\" and \"tests: []\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,key in [('fct_support_tickets','ticket_id'),('int_support_sla','ticket_id'),('int_subscription_history','account_id'),('int_account_billing_snapshot','account_id')]:\n rows,keys,nulls=c.execute(f'SELECT count(*), count(DISTINCT {key}), count(*) FILTER (WHERE {key} IS NULL) FROM (SELECT {key} FROM main.{table} LIMIT 10000) bounded').fetchone()\n print(f'{table}: bounded_rows={rows}, distinct_{key}={keys}, null_{key}={nulls}')\nPY",
+          "fact": "The bounded profile returned \"fct_support_tickets: bounded_rows=368, distinct_ticket_id=320, null_ticket_id=0\", directly contradicting uniqueness."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.ticket_id.unique",
+        "value": null,
+        "rationale": "Resolve the join's intended grain before approving this reliability claim. If ticket uniqueness remains required, restore it and propose a dbt uniqueness test; otherwise explicitly review the catalog claim."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "description",
+      "claim": "The description promises current billing attributes from int_account_billing_snapshot, while the proposed SQL joins all subscription-history rows.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The effective description states \"Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "The billing CTE selects \"select account_id, plan_name, plan_family, support_tier from {{ ref('int_subscription_history') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/fct_support_tickets.sql",
+          "fact": "Parsed SQL selects from \"\\\"warehouse\\\".\\\"main\\\".\\\"int_subscription_history\\\"\" and uses \"left join billing b using (account_id)\" without a current-subscription filter."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Mart table joining int_support_sla to all rows of int_subscription_history on account_id with a left join, adding plan name, plan family and support tier. Tickets repeat when an account has multiple subscriptions; unmatched tickets retain null plan attributes.",
+        "rationale": "This replacement describes the proposed SQL and requires review only if that SQL is approved. If the billing snapshot join is restored, retain the existing description."
+      }
+    }
+  ]
+}

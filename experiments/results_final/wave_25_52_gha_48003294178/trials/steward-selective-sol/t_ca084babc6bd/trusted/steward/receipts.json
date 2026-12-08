@@ -1,0 +1,377 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "104e121f82b74a6c7cc681bd327b17f2f556cc0d2c8cbf41ea3b67131853cfd7",
+    "plan.json": "f3fe164ae806945b31f5d6c5bc81143b90e031b770d1b664b5264760825553bb",
+    "retrieval.jsonl": "892708ebf6a4f6610f43ec68783b632bbecac2f768d43a96c83901c0fe3d5207",
+    "steward_ledger.jsonl": "d44e8fe8e27c501f625acdfbbdc98407f2e9be6819890f1a5b00319b3e96ef65",
+    "transcript.jsonl": "990b39c1c375f034794bd2cfc27d0ff685d315fb3a4129d629d702c3b139467e"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 49.877,
+    "expired": false,
+    "seconds": 1799.5675146579742
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [],
+  "limits": {
+    "agent_timeout_sec": 1799.5675146579742,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": "Inspect declared key tests under selective uniqueness trigger.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": "Inspect SQL grouping and joins behind declared account key.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": "Validate declared account grain with full key aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": "Verify catalog not-null and uniqueness column claims.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Inspect declared account key tests.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Inspect SQL joins and grouping supporting declared key.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Validate declared account key on full relation.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "reason": "Validate declared account not-null and unique claims.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Inspect declared account key tests.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Inspect joins and grouping behind declared account grain.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Check declared account grain on full relation.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "reason": "Verify declared not-null and unique account claims.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Inspect declared ticket key tests.",
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Inspect joins supporting declared ticket grain.",
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify declared ticket grain with full aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify catalog not-null and unique ticket claims.",
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Inspect declared account key tests.",
+        "scope_relation": "in_scope",
+        "seq": 18,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Inspect joins and grouping behind account grain.",
+        "scope_relation": "in_scope",
+        "seq": 19,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Validate declared account grain on full relation.",
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Verify declared account not-null and unique claims.",
+        "scope_relation": "in_scope",
+        "seq": 21,
+        "tool": "profile_column",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": "Inspect tests supporting declared account-month grain.",
+        "scope_relation": "in_scope",
+        "seq": 22,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": "Inspect grouping and joins behind declared composite grain.",
+        "scope_relation": "in_scope",
+        "seq": 23,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": "Validate declared composite grain with full aggregate.",
+        "scope_relation": "in_scope",
+        "seq": 24,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      }
+    ],
+    "fetched": {
+      "bytes": 26187,
+      "calls": 23,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_1e486e980ffa",
+        "ev_parsed_sql_facts_ef0ed7400d9f",
+        "ev_bounded_uniqueness_probe_eb0cd0f019b4",
+        "ev_bounded_data_profile_c95a6b8747c2",
+        "ev_dbt_schema_2fd58b77d00c",
+        "ev_parsed_sql_facts_031f9474270f",
+        "ev_bounded_uniqueness_probe_8e6c6bc957aa",
+        "ev_bounded_data_profile_416040bb97a7",
+        "ev_dbt_schema_cf702857bbb9",
+        "ev_parsed_sql_facts_ddf4eef16cf3",
+        "ev_bounded_uniqueness_probe_ce5048df634c",
+        "ev_bounded_data_profile_2860449a2505",
+        "ev_dbt_schema_0455b9081005",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_bounded_uniqueness_probe_1a6ff61118df",
+        "ev_bounded_data_profile_6777f56f7053",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_parsed_sql_facts_9d5406e83cde",
+        "ev_bounded_uniqueness_probe_9d306ed1ae2c",
+        "ev_bounded_data_profile_301c2e12073d",
+        "ev_dbt_schema_a3ce2405e378",
+        "ev_parsed_sql_facts_40addd5df008",
+        "ev_bounded_uniqueness_probe_b82c66e15ad0"
+      ],
+      "items": 23,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 13542,
+      "evidence_ids": [
+        "ev_scope_index_fd4e2f612318"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "evidence_id": "ev_dbt_schema_1e486e980ffa",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "evidence_id": "ev_dbt_schema_2fd58b77d00c",
+        "seq": 6
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "evidence_id": "ev_dbt_schema_cf702857bbb9",
+        "seq": 10
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 14
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "evidence_id": "ev_dbt_schema_83cf80be042c",
+        "seq": 18
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "evidence_id": "ev_dbt_schema_a3ce2405e378",
+        "seq": 22
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.dim_accounts",
+      "model.helixops_saas.fct_monthly_revenue",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_health"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "0e883420ce3fe6d65d7d8b4c3fee376e33d80308933d0d4a2604b7312c437724",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ca084babc6bd",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 49.877,
+  "status": "completed",
+  "task_id": "t_ca084babc6bd",
+  "tool_rounds": 23,
+  "turns": 24,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 24,
+    "cost_usd": 0.0776131,
+    "finish_reasons": {
+      "stop": 24
+    },
+    "input_tokens": 305623,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1485,
+    "seconds": 48.92247939109802
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

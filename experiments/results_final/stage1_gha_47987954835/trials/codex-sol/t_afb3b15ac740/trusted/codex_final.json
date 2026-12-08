@@ -1,0 +1,48 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one catalog grain issue. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: the workspace has no usable Git repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "field": "grain",
+      "claim": "The catalog declares opened_by_user_id as the grain, but the model preserves individual ticket rows. Multiple tickets share an opener; ticket_id is unique in the bounded warehouse check.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stg_support_tickets entry declares \"\"grain\": [\n        \"opened_by_user_id\"\n      ]\" while its description states \"Staging view of raw_support_tickets with one row per ticket_id.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql",
+          "fact": "The model projects \"trim(tkt_id) as ticket_id\" and \"trim(opened_by_usr_id) as opened_by_user_id\" from raw ticket rows."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json, sqlglot\nfrom sqlglot import exp\np='project/target/compiled/helixops_saas/models/staging/stg_support_tickets.sql'\na=sqlglot.parse_one(open(p).read(), read='duckdb')\nprint('parsed_sql:', {'group_by': bool(a.find(exp.Group)), 'distinct': bool(a.args.get('distinct')), 'joins': len(list(a.find_all(exp.Join)))})\nm=json.load(open('project/target/manifest.json')); u='model.helixops_saas.stg_support_tickets'\nprint('parents:', m['parent_map'][u]); print('children:', m['child_map'][u])\nPY",
+          "fact": "Parsing returned \"parsed_sql: {'group_by': False, 'distinct': False, 'joins': 0}\". Manifest lineage returned \"parents: ['source.helixops_saas.helixops_saas.raw_support_tickets']\" and \"children: ['model.helixops_saas.int_support_sla']\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq = 'WITH b AS (SELECT ticket_id, opened_by_user_id FROM main.stg_support_tickets LIMIT 10000) SELECT count(*) AS rows_checked, count(DISTINCT ticket_id) AS distinct_tickets, count(DISTINCT opened_by_user_id) AS distinct_openers, count(*) FILTER (WHERE ticket_id IS NULL) AS null_ticket_ids FROM b'\nprint(dict(zip([d[0] for d in c.execute(q).description], c.fetchone())))\nPY",
+          "fact": "The bounded read-only probe returned \"{'rows_checked': 320, 'distinct_tickets': 320, 'distinct_openers': 269, 'null_ticket_ids': 0}\", disproving opener-level uniqueness."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "ticket_id"
+        ],
+        "rationale": "Align the declared grain with the SQL, existing description, and observed ticket uniqueness. Grain writes are prohibited, so this proposal was not applied."
+      }
+    }
+  ]
+}

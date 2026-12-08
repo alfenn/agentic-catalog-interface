@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; repository evidence is needed to determine whether unknown is acceptable."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog records owner as unknown, but the available evidence does not establish whether repository evidence names an owner. Verify the unknown-owner entry against repository sources.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8a2c8a9d486"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest node contains no named owner evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; repository evidence is needed to determine whether unknown is acceptable."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog records owner as unknown, but the available evidence does not establish whether repository evidence names an owner. Verify the unknown-owner entry against repository sources.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_253e31c83d01"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "Manifest node contains no named owner evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; repository evidence is needed to determine whether unknown is acceptable."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog records owner as unknown, but the available evidence does not establish whether repository evidence names an owner. Verify the unknown-owner entry against repository sources.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_89b0ef799a44"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b716ecec8c4f"
+        },
+        {
+          "fact": "Manifest node contains no named owner evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_34ec4547d43b"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Do not invent an owner; repository evidence is needed to determine whether unknown is acceptable."
+      },
+      "asset": "model.helixops_saas.mart_account_360",
+      "claim": "The catalog records owner as unknown, but the available evidence does not establish whether repository evidence names an owner. Verify the unknown-owner entry against repository sources.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "Catalog metadata records owner as unknown.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a50b0c654062"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8a28e79dafea"
+        },
+        {
+          "fact": "Manifest node contains no named owner evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_2f8c0fd699c5"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The supplied evidence supports the declared account_id grain and reliability claims for dim_accounts and mart_account_360. Descriptions are present in catalog metadata. The fct_daily_account_usage region claim needs further verification because its bounded profile has three distinct values while the catalog lists two; no distinct values were supplied. The repository evidence available here does not establish whether any asset has a named owner, so the unknown-owner entries are reported for review rather than replaced.",
+  "unresolved_questions": [
+    "Does repository documentation, configuration, or history name an owner for any of these assets?",
+    "Which distinct values occur in fct_daily_account_usage.region? Its bounded profile records three distinct values, but the supplied evidence does not include the values needed to verify the catalog's EMEA and NA accepted-values claim."
+  ]
+}

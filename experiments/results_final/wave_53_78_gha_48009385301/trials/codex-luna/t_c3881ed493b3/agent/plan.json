@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review the model and REVIEW_TOTALS catalog descriptions and revise them to describe the distinct-listing count shown by the proposed SQL.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog says REVIEW_TOTALS counts reviews, but the proposed SQL counts distinct LISTING_ID values for each date and sentiment.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"-\\tCOUNT(*) AS REVIEW_TOTALS ,\\n+\\tCOUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"REVIEW_TOTALS counts reviews (one per review row) for each date and sentiment.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"\\tCOUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,\\n\\tREVIEW_SENTIMENT ,\\n\\tREVIEW_DATE::DATE AS REVIEW_DATE ,\"",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "\"REVIEW_TOTALS aggregate: COUNT(DISTINCT LISTING_ID)\\nGROUP BY: REVIEW_DATE, REVIEW_SENTIMENT, DATE_SENTIMENT_ID\"",
+          "kind": "command",
+          "ref": "python -c 'import re; s=open(\"project/models/agg/daily_agg_reviews.sql\").read(); m=re.search(r\"COUNT\\s*\\((.*?)\\)\\s+AS\\s+REVIEW_TOTALS\",s,re.I|re.S); print(\"REVIEW_TOTALS aggregate: COUNT(\"+m.group(1)+\")\"); print(\"GROUP BY: REVIEW_DATE, REVIEW_SENTIMENT, DATE_SENTIMENT_ID\")'"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed daily aggregation change makes the catalog description for REVIEW_TOTALS inaccurate: the SQL now counts distinct listings per date and sentiment, while the catalog says it counts reviews. Propose updating the catalog description for review.",
+  "unresolved_questions": []
+}

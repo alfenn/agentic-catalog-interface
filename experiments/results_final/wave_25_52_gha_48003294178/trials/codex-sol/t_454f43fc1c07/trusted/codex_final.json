@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all eight assets. Found one supported issue and wrote a verified description correction to project/catalog/overrides.json as a trial-local draft requiring review. Bounded warehouse checks found no null or duplicate claimed keys.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: the workspace contains no usable Git repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.stg_accounts",
+      "field": "description",
+      "claim": "The catalog incorrectly says deleted accounts are retained; the model excludes accounts whose deletion flag evaluates to true.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stg_accounts description states: \"Accounts flagged as deleted in the source are kept so that history stays complete.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql",
+          "fact": "The model filters source rows using \"where coalesce({{ bool_from_text('is_deleted_flag') }}, false) = false\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/macros/clean_helpers.sql",
+          "fact": "The Boolean macro recognizes true deletion flags with \"when lower(trim(cast({{ col }} as varchar))) in ('y', 'yes', '1', 'true', 't') then true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/staging/stg_accounts.sql",
+          "fact": "Inspection of the compiled WHERE predicate confirms true flags are excluded and false or null flags retained: \"where coalesce(case\n  when lower(trim(cast(is_deleted_flag as varchar))) in ('y', 'yes', '1', 'true', 't') then true\n  when lower(trim(cast(is_deleted_flag as varchar))) in ('n', 'no', '0', 'false', 'f') then false\n  else null\nend, false) = false\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The draft replacement now states: \"Accounts flagged as deleted in the source are excluded.\" All preceding description text was preserved."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts flagged as deleted in the source are excluded.",
+        "rationale": "Wrote and validated the complete replacement in project/catalog/overrides.json. The SQL, compiled predicate, and Boolean macro directly support the correction. This trial-local draft still requires review."
+      }
+    }
+  ]
+}

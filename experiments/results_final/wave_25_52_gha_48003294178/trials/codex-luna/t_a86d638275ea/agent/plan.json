@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed SQL no longer filters deprecated plans, so propose updating the catalog description to match the compiled model behavior.",
+        "value": "Staging view of raw_plans with one row per plan_id. Parses list price, included seats, workspace cap and plan rank from text, and derives billing_cycle (annual or monthly) from the billing cadence and plan_family (starter, growth, otherwise enterprise) from the plan name. No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The catalog says deprecated plans are excluded, but the proposed SQL removes that filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states: \"Plans flagged as deprecated are excluded.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The diff removes the predicate: \"-where coalesce({{ bool_from_text('deprecated_flag') }}, false) = false\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The observed compiled SQL ends with: \"end as is_annual\\nfrom src\"",
+          "kind": "command",
+          "ref": "python - <<'PY' ... print('compiled SQL tail:',repr(m.get('compiled_code','')[-250:])) ... PY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change.",
+  "unresolved_questions": []
+}

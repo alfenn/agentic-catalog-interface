@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Request a repository-backed owner before approval. If repository review confirms that no owner is named, propose the permitted value 'unknown'; do not infer ownership from upstream dependencies. This proposal is not applied."
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The proposed catalog entry has a null owner, which violates the catalog convention requiring a populated owner field. The inspected schema and manifest provide no named owner to use for a supported replacement.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry is present and its owner is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6877ed652f48"
+        },
+        {
+          "fact": "No dbt schema entry exists for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_54d006b4563e"
+        },
+        {
+          "fact": "The manifest has empty model and config meta objects and no group; it supplies no named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1afc585438f7"
+        },
+        {
+          "fact": "The proposed change introduces this model's catalog entry with owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_008b705043c3"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One documentation issue requires review: the proposed model has a null owner. Full-relation probes found no violations of either model's declared key. No changes were applied.",
+  "unresolved_questions": [
+    "Who owns model.airbnb.dim_listing_prices? No named owner was available in its inspected schema, manifest, or change diff. Confirm whether another repository ownership declaration exists before choosing a named owner or 'unknown'."
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the uniqueness claim; bounded sample evidence does not substantiate a whole-relation guarantee."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "Catalog metadata asserts HOST_ID is unique, but the model has no declared uniqueness test and the available profile covers only a bounded 10,000-row sample, not the full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims HOST_ID unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc0c1665cfb7"
+        },
+        {
+          "fact": "The model has no schema entry or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "Manifest primary_key is empty; a configured unique_key is present but does not itself verify uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_fb12e68f83d1"
+        },
+        {
+          "fact": "HOST_ID has no duplicates in the 10,000-row sample, but the profile is truncated at the sample limit.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_660899e44315"
+        }
+      ],
+      "field": "columns.HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the not-null claim; bounded sample evidence does not substantiate a whole-relation guarantee."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "Catalog metadata asserts HOST_ID is not null, but the model has no declared not-null test and the available profile covers only a bounded 10,000-row sample, not the full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims HOST_ID not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc0c1665cfb7"
+        },
+        {
+          "fact": "The model has no schema entry or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "Manifest primary_key is empty; the model selects HOST_ID from its source without a declared constraint shown here.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_fb12e68f83d1"
+        },
+        {
+          "fact": "HOST_ID has no nulls in the 10,000-row sample, but the profile is truncated at the sample limit.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_660899e44315"
+        }
+      ],
+      "field": "columns.HOST_ID.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two unsupported reliability claims are present on model.airbnb.src_hosts. The proposed SQL diff only renames a CTE and does not establish or resolve either claim; no changes have been applied.",
+  "unresolved_questions": []
+}

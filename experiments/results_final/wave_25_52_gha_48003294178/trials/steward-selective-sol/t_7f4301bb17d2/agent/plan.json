@@ -1,0 +1,83 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the obsolete execution description with directly verified SQL behavior; submit for review only.",
+        "value": "View selecting all columns from model.airbnb.fct_listing_reviews without additional filtering or aggregation."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The description still presents this model as an incremental fact reading src_reviews. The proposed model is instead a view selecting all columns from model.airbnb.fct_listing_reviews, with no local filter or incremental append logic.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog describes direct sourcing, filtering, and incremental append behavior.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The model is configured as a view and selects all columns from model.airbnb.fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_836c951ce974"
+        },
+        {
+          "fact": "Parsed facts confirm view materialization, the new upstream model, and no local filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a922cf94831d"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm which model is authoritative and document the retained view's role and any replacement relationship. Do not automatically deprecate the view or redirect its downstream dependencies."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The original model remains canonical with no replacement relationship recorded after its implementation moved to a newly canonical model and it became a pass-through view. The catalog does not distinguish the intended authoritative model from the retained interface.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "model.airbnb.fct_reviews remains canonical and active, with replaces and replaced_by both null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The change adds a canonical model.airbnb.fct_listing_reviews with the former implementation and converts model.airbnb.fct_reviews into a pass-through view.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_7e17499292b4"
+        },
+        {
+          "fact": "The manifest confirms model.airbnb.fct_reviews is now a view depending on model.airbnb.fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1a995075c034"
+        },
+        {
+          "fact": "Four aggregate models still depend directly on model.airbnb.fct_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_dbef2313b4d3"
+        },
+        {
+          "fact": "Repository history establishes the pre-existing model.airbnb.fct_reviews implementation but contains no stated canonical migration decision.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_78336fdc9927"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported findings: a stale description and an unresolved canonical designation after the fact-model split. No writes were applied. Full-relation probes found the daily and monthly declared keys unique and non-null; the new fact model's profiled column claims held.",
+  "unresolved_questions": [
+    "Which fact model should be canonical, and is model.airbnb.fct_reviews intended as a long-lived interface or a transitional compatibility view? Repository history does not state that intent.",
+    "The LISTING_ID profile for model.airbnb.fct_listing_reviews truncated duplicate examples, not its full-relation aggregate. Its not-null claim held; uniqueness is not claimed for that column."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review of the lifecycle classification in light of the documented replacement and existing downstream dependency. Do not apply a lifecycle change or alter dependencies automatically."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "Catalog metadata marks this model active while also naming model.helixops_saas.fct_account_usage_daily as its replacement. Repository history records the new model as replacing the old one, although lineage shows a downstream dependency on the old model. Review whether its lifecycle should change; do not delete or redirect dependencies automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog marks fct_daily_account_usage active and sets replaced_by to model.helixops_saas.fct_account_usage_daily.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a6107b254dac"
+        },
+        {
+          "fact": "The dbt manifest contains model.helixops_saas.fct_daily_account_usage as a model node.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "The legacy model still has mart_account_360 as a downstream dependent.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        },
+        {
+          "fact": "History says \u2018Introduce fct_account_usage_daily to replace fct_daily_account_usage\u2019.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_682f262f3aa2"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported lifecycle inconsistency requires review: the legacy daily-usage model is marked active despite being identified as replaced. Other inspected descriptions and reliability claims are supported by the supplied evidence; unknown owners are accepted under the stated convention.",
+  "unresolved_questions": [
+    "Should fct_daily_account_usage be marked deprecated or otherwise have its lifecycle updated, given its documented replacement and continuing downstream dependency?"
+  ]
+}

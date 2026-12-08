@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "request_review",
+        "rationale": "Resolve the intended status contract before approving the new catalog assertion and matching test. Archived values are explicitly produced upstream and retained in the roster. Do not remove records or weaken tests merely to obtain a passing result.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed catalog claim and dbt test allow only active, but 96 of 1,071 roster rows have workspace_status archived; the proposed test would fail.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The workspace_status claim specifies \"\"accepted_values\": [\n              \"active\"\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed test configuration is \"    - accepted_values:\n        arguments:\n          values:\n          - active\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_roster.yml"
+        },
+        {
+          "fact": "The manifest registers \"test.helixops_saas.accepted_values_int_workspace_roster_workspace_status__active.2ae4b05668\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The upstream transformation explicitly produces archived: \"when lower(trim(ws_stat_cd)) in ('arch', 'archived', 'disabled') then 'archived'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[('active', 975), ('archived', 96)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq = \"SELECT workspace_status, count(*) FROM (SELECT workspace_status FROM main.int_workspace_roster LIMIT 10000) s GROUP BY workspace_status ORDER BY workspace_status LIMIT 100\"\nprint(c.execute(q).fetchall())\nPY"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed active-only workspace-status assertion contradicts 96 roster rows. No files were changed.",
+  "unresolved_questions": [
+    "Is the active-only assertion intended? The current model retains memberships in archived workspaces."
+  ]
+}

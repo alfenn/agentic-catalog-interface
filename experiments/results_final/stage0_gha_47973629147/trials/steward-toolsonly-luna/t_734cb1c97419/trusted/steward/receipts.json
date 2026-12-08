@@ -1,0 +1,186 @@
+{
+  "accepted": false,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "bc801339e4458b94c1eda8194a846966c68cb5c53adf5fda127dd9dd86685fea",
+    "retrieval.jsonl": "18732d1deeabd30ade36a1db6d90e8eac8da26f66fde63c7a37120a51cdfb32a",
+    "steward_ledger.jsonl": "e568ae566ce8c6578603c30636ce757cceaa52007d0a3ff6cc3b59305af058cd",
+    "transcript.jsonl": "31b81c5ec88638c32bea243e03ff66427a85aca1acdbf318f622765a48698fae"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 18.228,
+    "expired": false,
+    "seconds": 1798.5763037204742
+  },
+  "effort": "low",
+  "error": "protocol_error: response is not one valid JSON object (Extra data: line 2 column 1 (char 188)); reply with only the JSON object, no surrounding prose",
+  "limits": {
+    "agent_timeout_sec": 1798.5763037204742,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 4,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Review proposed repository change for catalog hygiene issues and identify affected scope.",
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Check proposed description against catalog, dbt documentation/tests, manifest and SQL.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Verify schema documentation and reliability tests for the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Verify whether the proposed description accurately reflects the model SQL.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": "Inspect proposed-state catalog metadata for hygiene issues.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Inspect proposed-state catalog metadata for hygiene issues.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 6236,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_777c518926e3",
+        "ev_catalog_metadata_3b3c11193a42",
+        "ev_dbt_schema_8ff163e71eee",
+        "ev_dbt_model_sql_ab10c56d94a6",
+        "ev_catalog_metadata_7363c59a25c7",
+        "ev_catalog_metadata_bc0c1665cfb7"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings_hosts",
+      "model.airbnb.src_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "b2782a369c09ec3db636933ad762ec1940169a9847174979466730f38e1cd617",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_734cb1c97419",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 18.228,
+  "status": "invalid_final",
+  "task_id": "t_734cb1c97419",
+  "tool_rounds": 6,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.0013456250000000002,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 55319,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 938,
+    "seconds": 18.100011348724365
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "c2122688db9ced3bd6b7b77777fa0a426b73a898",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

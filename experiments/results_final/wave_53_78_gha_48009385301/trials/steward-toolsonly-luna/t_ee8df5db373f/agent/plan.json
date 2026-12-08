@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of a description correction to remove the unsupported statement that soft-deleted workspaces are excluded. The proposed SQL change is unapproved; do not apply a catalog or SQL write."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The proposed SQL removes the soft-delete filter, and the current SQL has no filters, but the catalog description still states that soft-deleted workspaces are excluded.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "The model SQL ends with FROM src and has no WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Parsed SQL facts report filters as an empty list.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        },
+        {
+          "fact": "The proposed diff removes the WHERE condition that excluded soft-deleted workspaces.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_27957398b4f7"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change: stg_workspaces no longer filters soft-deleted workspaces, while its catalog description still says they are excluded. Propose a catalog correction for review; no changes were applied.",
+  "unresolved_questions": []
+}

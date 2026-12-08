@@ -1,0 +1,193 @@
+{
+  "accepted": false,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "a6fe8046cf6d484e4f306bdb42b774b0778814bd62dc39d7e79a79da2edffd69",
+    "retrieval.jsonl": "11e5562eb22340ea8820d0316a6748e3c17b2fd3882704bb989ad48c5dfcca6e",
+    "steward_ledger.jsonl": "d730d976ae852e928f789f7dc16c82b5af69cf18734b1f8e35605d3df4aa71d6",
+    "transcript.jsonl": "bc6c79b19ca8015949f3922bf0d1019770d807b1a6460c28c9fbfa610c2a3b0e"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 28.815,
+    "expired": false,
+    "seconds": 1799.5337018966675
+  },
+  "effort": "low",
+  "error": "protocol_error: response has no \"type\" key; top-level keys were ['findings', 'schema', 'summary', 'unresolved_questions']. Reply with {\"type\": \"tool\", \"name\": ..., \"arguments\": {...}} or {\"type\": \"final\", \"content\": ...}",
+  "limits": {
+    "agent_timeout_sec": 1799.5337018966675,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 7,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": "Review the changed model's catalog metadata for description or reliability claims affected by the diff.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": "Verify model SQL against catalog description after the proposed change.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_sql_facts",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 6678,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_35928c13b4c1",
+        "ev_catalog_metadata_5d8dfed616a8",
+        "ev_dbt_model_sql_1fd3900a6bc1",
+        "ev_dbt_schema_1c62e6c161a0",
+        "ev_catalog_metadata_3da262b623b8",
+        "ev_parsed_sql_facts_fff3c8c9789f"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "evidence_id": "ev_dbt_schema_1c62e6c161a0",
+        "seq": 4
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_monthly_revenue",
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.int_monthly_revenue_prep",
+      "model.helixops_saas.stg_accounts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "bd6c0b0c54016733e57f68efb3a8ee29356b614e5e337ee45803fcd1260d4de2",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_4df82825b9a3",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 28.815,
+  "status": "invalid_final",
+  "task_id": "t_4df82825b9a3",
+  "tool_rounds": 6,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.0018410100000000001,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 73650,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1443,
+    "seconds": 28.666603565216064
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

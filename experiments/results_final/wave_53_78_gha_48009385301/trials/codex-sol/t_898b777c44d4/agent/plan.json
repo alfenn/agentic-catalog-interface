@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose clearing the unsupported catalog guarantee pending review of the intended contract and duplicate records. Preserve the proposed test during investigation; do not weaken it merely to pass. This proposal has not been applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed uniqueness guarantee is contradicted by two distinct hosts sharing CREATED_AT within a bounded 10,000-row sample.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog adds \"\"CREATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed schema declares \"- name: src_hosts\n  columns:\n  - name: CREATED_AT\n    data_tests:\n    - unique\".",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "The manifest includes \"test.airbnb.unique_src_hosts_CREATED_AT.b8f85e13b1\" with arguments \"\"column_name\": \"CREATED_AT\"\" and dependency \"\"nodes\": [\"model.airbnb.src_hosts\"]\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Read-only bounded profiling returned \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2, 2)]\", proving a non-null timestamp occurs for two distinct hosts.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('WITH sample AS (SELECT HOST_ID, CREATED_AT FROM main.src_hosts LIMIT 10000) SELECT CREATED_AT, COUNT(*) AS records, COUNT(DISTINCT HOST_ID) AS distinct_hosts FROM sample WHERE CREATED_AT IS NOT NULL GROUP BY CREATED_AT HAVING COUNT(*) > 1 LIMIT 5').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue in the proposed change: src_hosts.CREATED_AT is claimed unique despite duplicate values. No files were changed.",
+  "unresolved_questions": [
+    "Is CREATED_AT intended to be unique, requiring an upstream correction, or should the proposed contract be reconsidered?"
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-luna",
+  "artifacts": {
+    "evidence.json": "7987462573e58a93c75e741e77dddaa4e6252da763712a1e86bf430422412ffb",
+    "plan.json": "ab41dfc3373eab2fd5f5e678931a2b2f195a30bfa324ada7a2569844f7fa15f5",
+    "retrieval.jsonl": "347f4414f1d3816dc0bba6f269cfd2e7d773996bc73ce7424f1e94c5cd828671",
+    "steward_ledger.jsonl": "5e0cf1d7df906926bfa6f2c31a37889989f981fa05253e38abfab323c1595cb0",
+    "transcript.jsonl": "fdeb1ae63b6a3ac7639df8b4888a5fac26100f51120aef036901c3ce2c6fd7cd"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 29.882,
+    "expired": false,
+    "seconds": 1798.6302525997162
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.src_hosts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.6302525997162,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5313,
+      "evidence_ids": [
+        "ev_bounded_data_profile_ffe02ec2050a",
+        "ev_dbt_manifest_fe086d420d89",
+        "ev_dbt_schema_11f86bc512b6",
+        "ev_repository_diff_or_history_f0443d9ef815"
+      ],
+      "from_fetched": [
+        "ev_bounded_data_profile_ffe02ec2050a",
+        "ev_dbt_manifest_fe086d420d89",
+        "ev_dbt_schema_11f86bc512b6",
+        "ev_repository_diff_or_history_f0443d9ef815"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Review the proposed change for catalog hygiene issues in the bounded scope.",
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check proposed catalog metadata and column claims against model evidence.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Verify proposed CREATED_AT uniqueness test against dbt schema and existing tests.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check whether CREATED_AT is unique based on the model's defining SQL.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Confirm source and projection facts relevant to proposed uniqueness assertion.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Check whether the proposed uniqueness test for CREATED_AT is supported by a bounded data profile.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "profile_column",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": "Inspect in-scope dimension metadata for hygiene issues.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.src_hosts",
+        "reason": "Verify model identity and manifest evidence for the proposed reliability claim.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 8080,
+      "calls": 8,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_f0443d9ef815",
+        "ev_catalog_metadata_bb0efdd56679",
+        "ev_dbt_schema_11f86bc512b6",
+        "ev_dbt_model_sql_c5e18db2bfdd",
+        "ev_parsed_sql_facts_4dd09fe7a0ec",
+        "ev_bounded_data_profile_ffe02ec2050a",
+        "ev_catalog_metadata_ac4183e0ac97",
+        "ev_dbt_manifest_fe086d420d89"
+      ],
+      "items": 8,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.src_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "86fe506f70f753a166ae2e8fd02289d9293f9b9a6ce6cda83419865879c3188f",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_898b777c44d4",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 29.881,
+  "status": "completed",
+  "task_id": "t_898b777c44d4",
+  "tool_rounds": 8,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.001940725,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 53697,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2007,
+    "seconds": 29.702763557434082
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

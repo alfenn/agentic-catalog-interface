@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim in the scoped catalog. Reported it without changing files because reliability claims allow only propose or report actions.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.dim_listings",
+      "field": "columns.UPDATED_AT.unique",
+      "claim": "The catalog marks UPDATED_AT as unique, but the model schema defines no uniqueness test for that column and the warehouse profile found duplicate UPDATED_AT values.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog claim is \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The dim_listings schema block lists \"\"- name: LISTING_ID\"\", \"\"- unique\"\", \"\"- not_null\"\", and \"\"- name: MINIMUM_NIGHTS\"\"; it has no UPDATED_AT test."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest reports \"\"manifest columns: LISTING_ID,MINIMUM_NIGHTS\"\" and \"\"manifest config: {\\\"unique_key\\\": \\\"LISTING_ID\\\", \\\"materialized\\\": \\\"incremental\\\"}\"\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT COUNT(*) AS duplicate_updated_at_values FROM (SELECT UPDATED_AT FROM main.dim_listings GROUP BY UPDATED_AT HAVING COUNT(*)>1) LIMIT 10000').fetchall())\nPY",
+          "fact": "The bounded read-only profile returned \"\"[(2,)]\"\" for duplicate UPDATED_AT values."
+        }
+      ],
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "field": null,
+        "value": null,
+        "rationale": "The catalog uniqueness claim is contradicted by the warehouse profile and unsupported by a dbt test. Reliability claims cannot be patched under the write policy."
+      }
+    }
+  ]
+}

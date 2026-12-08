@@ -1,0 +1,178 @@
+{
+  "accepted": false,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "ef0fd2728b37c116fad7bc1b1c599f448fa5009b6ac0a4e9caf94ec49ee77395",
+    "retrieval.jsonl": "415c704b76776753262053e6cf45e6b99e830e7cf901fbdcb0f2563c766e2ab5",
+    "steward_ledger.jsonl": "85305c610097f77143dab9c54dbcfe002a7015b3e99477b8c35f91db21b65939",
+    "transcript.jsonl": "3c498ad011cb380e613a4689c36e5285a87acdb05f4d86c93ef19b3f6773873d"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 18.212,
+    "expired": false,
+    "seconds": 1798.604611158371
+  },
+  "effort": "low",
+  "error": "protocol_error: response is not one valid JSON object (Extra data: line 1 column 222 (char 221)); reply with only the JSON object, no surrounding prose",
+  "limits": {
+    "agent_timeout_sec": 1798.604611158371,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 8,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Check declared schema tests and column definitions for the flagged key and accepted-values claims.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Inspect grouping, key construction, and predicates relevant to declared grain and key uniqueness.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.monthly_agg_reviews",
+        "reason": "Verify the declared unique key against the resolved model relation.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Inspect dbt schema tests for the catalog's declared column claims.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": "declared_column_claim"
+      },
+      {
+        "asset": "model.airbnb.fct_reviews",
+        "reason": "Verify catalog metadata and declared claims for the scoped fact model.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 5882,
+      "calls": 5,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_dbt_schema_9b2774c5a3d2",
+        "ev_parsed_sql_facts_6274bbf4dfa3",
+        "ev_bounded_uniqueness_probe_ed87079a3cbd",
+        "ev_dbt_schema_9dd9d08c056f",
+        "ev_catalog_metadata_6ac43951d3ec"
+      ],
+      "items": 5,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4733,
+      "evidence_ids": [
+        "ev_scope_index_c33f95336b56"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.fct_reviews",
+      "model.airbnb.monthly_agg_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "34c876b3e5b2e76fb01131abb6f6a96b5c304860cf66c59f62085d61bea8ffa7",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_7b0368b656dd",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 18.212,
+  "status": "invalid_final",
+  "task_id": "t_7b0368b656dd",
+  "tool_rounds": 5,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.0019340149999999999,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 93579,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 922,
+    "seconds": 18.02394700050354
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

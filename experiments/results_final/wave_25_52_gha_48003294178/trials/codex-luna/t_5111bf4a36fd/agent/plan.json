@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review whether the deprecated lifecycle label remains appropriate while the model is enabled and directly consumed by dim_hosts. The history supports that deprecation was intentional, so no lifecycle edit is applied automatically.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks src_hosts deprecated, but dbt still enables and builds it, and dim_hosts depends on it. The history shows the deprecation was an intentional catalog-only change with no replacement recorded; confirm whether the deprecated model should remain in active use.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The entry says \"\\\"lifecycle\\\": \\\"deprecated\\\"\" and \"\\\"replaced_by\\\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The src_hosts manifest node has \"\\\"enabled\\\": true\" and \"\\\"materialized\\\": \\\"table\\\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The dim_hosts node lists \"\\\"nodes\\\": [\\\"model.airbnb.src_hosts\\\"]\" under depends_on.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The history shows commit \"Deprecate src_hosts\" changed catalog metadata: \"-      \\\"lifecycle\\\": \\\"active\\\",\" to \" +      \\\"lifecycle\\\": \\\"deprecated\\\",\"; the diff contains no model SQL change.",
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history --git-dir=/workspace/history/.git show d9bad62 --"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed both scoped catalog entries against dbt metadata, SQL, history, and bounded warehouse profiles. Found one lifecycle claim that needs review; no catalog override was made.",
+  "unresolved_questions": []
+}

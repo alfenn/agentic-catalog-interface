@@ -1,0 +1,123 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain changes are not eligible for remediation patches; request review to align the catalog with the verified model key.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "Catalog grain is HOST_ID, but the model description and incremental unique_key identify LISTING_ID; the full-relation probe confirms LISTING_ID is unique and non-null. Propose correcting the catalog grain to LISTING_ID for review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is HOST_ID; catalog description states one row per LISTING_ID and identifies LISTING_ID as the incremental key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "Model SQL configures incremental materialization with unique_key LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed facts report unique_key LISTING_ID and the source model for the final output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Lineage identifies src_listings as the upstream model and dim_listings_hosts as a downstream model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "Full relation probe found 17,499 distinct LISTING_ID values, no duplicate groups, and no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The catalog wording is supported, but writing dbt documentation is outside the permitted catalog patch scope."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is populated and supported by the model SQL, but the dbt schema and manifest descriptions are empty. Request review to align dbt documentation with the verified model behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description documents one row per LISTING_ID and transformations of MINIMUM_NIGHTS and PRICE.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "Schema documentation has no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_6e1ca7ee4928"
+        },
+        {
+          "fact": "SQL adjusts zero MINIMUM_NIGHTS to 1 and removes the dollar sign before casting price to NUMERIC.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review for documentation alignment; do not write to dbt files under the catalog-only patch allowance."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog description is populated, but the dbt schema and manifest descriptions are empty. Request review to align dbt documentation with the verified SQL behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description describes source-conformed fields and states that no rows are filtered.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_39a5bc0f1cb9"
+        },
+        {
+          "fact": "Schema documentation is absent for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "SQL selects from the raw listings source, renames ID, NAME, and PRICE, and passes through the other selected fields.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c35b64cda802"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized supported metadata hygiene issues. LISTING_ID uniqueness is verified, while the catalog grain conflicts with the model key. Db t documentation is missing for two models; propose review rather than writing outside the permitted patch scope.",
+  "unresolved_questions": [
+    "No repository evidence naming an owner was supplied; owner values are 'unknown', which is accepted when no owner is named.",
+    "The bounded warehouse profile is sample-limited and does not establish full-relation reliability for claims beyond the full LISTING_ID uniqueness probe."
+  ]
+}

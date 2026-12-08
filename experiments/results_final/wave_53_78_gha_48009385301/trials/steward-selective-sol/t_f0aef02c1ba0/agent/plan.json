@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "propose_metadata_change",
+        "rationale": "Mark the compatibility model noncanonical after review and review its lifecycle/replacement documentation. Canonical and lifecycle writes are prohibited in remediation; this proposal is not applied. Retain the asset and do not redirect dependencies automatically.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog still marks this legacy compatibility model as canonical, although repository history explicitly renamed it to mart_customer_health and retained the old model only until consumers move.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The legacy model is canonical=true and lifecycle=active, with no replacement recorded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_edba34072c0d"
+        },
+        {
+          "fact": "The November 17 rename commit explicitly retains mart_account_health over mart_customer_health until consumers move; history is not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_b08a8e5618e8"
+        },
+        {
+          "fact": "The enabled legacy model selects all columns from model.helixops_saas.mart_customer_health.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_7a95c8edee21"
+        },
+        {
+          "fact": "Explicit one-hop dbt lineage shows mart_customer_health as the sole upstream and no downstream dbt nodes.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_8fde486012a0"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported lifecycle finding: the legacy health mart remains canonical after an explicit rename. Full-relation probes validated all seven declared grains; column profiles found no violations of the six declared not-null/unique key claims. No writes were requested or applied.",
+  "unresolved_questions": [
+    "Which lifecycle label should represent the retained compatibility model, and have consumers outside dbt migrated? Bounded dbt lineage cannot establish external usage.",
+    "History calls the legacy model a view, but the current manifest materializes it as a table. Confirm whether that difference is intentional; no SQL change is proposed.",
+    "The compact index truncates model descriptions. Except for the two health marts, full descriptions were not retrieved because no description-change or missing-field trigger was present; their complete accuracy was not established."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to add an accurate description grounded in repository documentation; do not infer business meaning from SQL or column names."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed catalog description is null, and the dbt manifest description is empty. A model description is required, but the available schema documentation does not provide descriptive content from which to verify a replacement.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata has description null for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f25ca7bd874c"
+        },
+        {
+          "fact": "The schema file documents the model owner but contains no description or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3d8aa03fee54"
+        },
+        {
+          "fact": "The manifest node for this model has an empty description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f83ea12a832f"
+        },
+        {
+          "fact": "The proposed diff adds the model catalog entry with description null and adds schema metadata without a description.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_c9101799c3f8"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed catalog entry for dim_host_listing_counts has no model description. The available evidence does not establish an accurate replacement, so propose documentation for review rather than inventing text. The declared HOST_ID grain is consistent with the grouping and passed a full-relation uniqueness probe; no grain finding is warranted.",
+  "unresolved_questions": [
+    "What accurate model description is supported by repository documentation or other direct evidence?"
+  ]
+}

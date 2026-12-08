@@ -1,0 +1,204 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "98ccd25cb18452ede9eea22f62d27358a2bd5f8b38cd2e1256232794afa7e786",
+    "plan.json": "c46be637dbdf6950b45c2fd8e46a656b057e9c4bf1b6513ac25801291e6d0f47",
+    "retrieval.jsonl": "9c892e9dabf70c38500f143addfad55dac7508c4b498b5357cb4e6992bf88663",
+    "steward_ledger.jsonl": "5eae19a63d0a69f16cd6fa9d4ab67c598201e95caffc8f7cfb990b5d5b18e9e2",
+    "transcript.jsonl": "e8de669b5cc4fb660c6f3779f85002b9fdbb11e1257d0049ad29e528331072a6"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 22.49,
+    "expired": false,
+    "seconds": 1799.5919184684753
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5919184684753,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 3,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 7606,
+      "evidence_ids": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8842fa60c703"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8842fa60c703"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Inspect full catalog metadata for the deprecated lifecycle and truncated description signals.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Check dbt tests and column documentation for declared ticket_id claims.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Verify lineage before assessing the catalog's deprecated lifecycle metadata.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_lineage",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": null,
+        "reason": "Check repository history for prior lifecycle or replacement changes relevant to this asset.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "read_history",
+        "trigger": "rename_duplicate_or_canonical_conflict"
+      },
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "reason": "Confirm the dbt manifest still contains this asset for lifecycle assessment.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 7858,
+      "calls": 5,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_7770315464c1",
+        "ev_dbt_schema_50a66772337f",
+        "ev_lineage_8fa3fc29105a",
+        "ev_repository_diff_or_history_8842fa60c703",
+        "ev_dbt_manifest_a95d9715c6b3"
+      ],
+      "items": 5,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 9916,
+      "evidence_ids": [
+        "ev_scope_index_8d235382c7a5"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "evidence_id": "ev_dbt_schema_50a66772337f",
+        "seq": 3
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_360"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "1aa911d69c7a01d5771b57ceaf30b1928cd72c51e7b934dab83641c64a69b6a9",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_cbd6610f6335",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 22.49,
+  "status": "completed",
+  "task_id": "t_cbd6610f6335",
+  "tool_rounds": 5,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.00241688,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 83899,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1585,
+    "seconds": 22.369269609451294
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Change-review mode denies catalog writes. Request review of a description supported by the SQL rather than applying a catalog change."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The model description is null in catalog metadata and empty in the dbt manifest. Propose a description for review, grounded in the SQL: it groups the roster by workspace_id and calculates total, admin, and current-membership counts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata has description null for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ff36231777dd"
+        },
+        {
+          "fact": "The model's dbt schema entry contains owner metadata but no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd88ff7450e4"
+        },
+        {
+          "fact": "The manifest has an empty description and identifies the model and its SQL definition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_8e5a0b631a5e"
+        },
+        {
+          "fact": "Parsed SQL groups by workspace_id and calculates COUNT(*) plus conditional sums for admin and current memberships.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_1c7c90ca27a5"
+        },
+        {
+          "fact": "The proposed change adds this model with a null catalog description.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_ec1a45943c94"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the changed model has no catalog description. Its workspace_id grain is supported by the full-relation uniqueness probe; no grain finding is warranted.",
+  "unresolved_questions": []
+}

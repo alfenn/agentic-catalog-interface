@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review of the model behavior and catalog description. The proposed SQL removes the filter, so the current description is no longer accurate; changing the description would require confirmation of the intended soft-delete handling.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL removes the soft-delete filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"description\": \"Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. Soft-deleted workspaces are excluded.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"-where coalesce({{ bool_from_text('soft_delete_ind') }}, false) = false\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"from src\"",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change: stg_workspaces no longer excludes soft-deleted workspaces, contradicting its catalog description. No files were changed.",
+  "unresolved_questions": []
+}

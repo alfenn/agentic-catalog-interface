@@ -1,0 +1,66 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose reviewing the monthly model description to account for the new ROOM_TYPE grouping and the resulting grain. No replacement description is supplied because the current proposed key does not uniquely identify that grain.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog description says the model counts reviews by sentiment and calendar month, but the proposed SQL also groups by ROOM_TYPE.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description: \"Review counts per sentiment and calendar month (MONTH_YEAR, MONTH, YEAR) from fct_reviews, keyed by DATE_SENTIMENT_ID, a surrogate key of month, year and sentiment. Incremental runs process only reviews from the current month and year.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Proposed SQL selects and groups by room type: \"SELECT\\n\\tCOUNT(*) AS REVIEW_TOTALS,\\n\\t\\tREVIEW_SENTIMENT,\\n\\tROOM_TYPE,\" and \"GROUP BY\\n\\tREVIEW_SENTIMENT,\\n\\tROOM_TYPE,MONTH_YEAR,\"",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Request review of the intended monthly output grain and key construction. The observed collisions support a grain/key mismatch; changing SQL or asserting a replacement business key is outside this review action.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "Adding ROOM_TYPE to the grouping changes the output grain, but DATE_SENTIMENT_ID remains derived only from month, year, and sentiment, so rows at distinct room types share the same key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The join adds listing room type: \"LEFT JOIN {{ref('dim_listings')}} l\\n\\t\\tON r.LISTING_ID = l.LISTING_ID\"; the key expression remains \"{{dbt_utils.generate_surrogate_key(['CAST(EXTRACT(MONTH FROM REVIEW_DATE) AS TEXT)',\\n\\t\\t\\t\\t\\t\\t\\t   'CAST(EXTRACT(YEAR FROM REVIEW_DATE) AS TEXT)',\\n\\t\\t\\t\\t\\t\\t\\t   'REVIEW_SENTIMENT'])}} AS DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "Manifest lineage excerpt: \"model.airbnb.monthly_agg_reviews depends_on= ['model.airbnb.fct_reviews', 'model.airbnb.dim_listings']\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Observed bounded profile output: \"[(1169, 398)]\" for total rows and distinct keys; duplicate-key sample includes \"('e6181c4e0259de44c53e703cf4e9f6c0', 4, 4)\" (four rows and four distinct room types).",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute(\"SELECT COUNT(*) total, COUNT(DISTINCT DATE_SENTIMENT_ID) distinct_keys FROM monthly_agg_reviews\").fetchall())\\nprint(c.execute(\"SELECT DATE_SENTIMENT_ID, COUNT(*) n, COUNT(DISTINCT ROOM_TYPE) room_types FROM monthly_agg_reviews GROUP BY 1 HAVING COUNT(*)>1 LIMIT 20\").fetchall())\\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed change without modifying files. Found that monthly_agg_reviews now groups by ROOM_TYPE while its catalog description and DATE_SENTIMENT_ID key still describe month and sentiment only; the built table shows duplicate keys across room types.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Drafted a corrected description override for int_account_daily_usage; it remains subject to review.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "field": "description",
+      "claim": "The catalog says active_users is the highest daily count from any single workspace, but the model sums active_users across workspace rows for each account and usage date.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "\"No rows are filtered. active_users is the highest daily active-user count of any single workspace in the account.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql",
+          "fact": "\"sum(active_users) as active_users\""
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY' ... parse select expressions and group keys from project/models/intermediate/int_account_daily_usage.sql ... PY",
+          "fact": "\"group keys: account_id, usage_date\" and \"sum(active_users) as active_users\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "One row per account_id and usage_date, aggregating int_workspace_daily_metrics across the account's workspaces: counts reporting workspace-days, sums active users, project runs, API calls and alerts, and calculates maximum and average storage.",
+        "rationale": "The SQL groups by account_id and usage_date and sums active_users, contradicting the catalog's single-workspace maximum claim. The override describes the verified aggregation."
+      }
+    }
+  ]
+}

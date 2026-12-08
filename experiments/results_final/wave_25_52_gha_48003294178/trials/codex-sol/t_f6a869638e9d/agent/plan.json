@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote the SQL-verified repository description verbatim as a trial-local draft override. Validated that only this asset's description changed. Review remains required.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n"
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly states that an inner join excludes listings without matching hosts; the model uses a left join.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stale description states \"Only listings with a matching host are kept (inner join on HOST_ID).\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model implements \"LEFT JOIN hosts_cte\" with \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Parsing compiled SQL returned \"[('LEFT', 'listings_cte.HOST_ID = hosts_cte.HOST_ID')]\".",
+          "kind": "command",
+          "ref": "python -c 'import sqlglot; t=sqlglot.parse_one(open(\"project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql\").read(),read=\"duckdb\"); print([(j.side,j.args[\"on\"].sql()) for j in t.find_all(sqlglot.exp.Join)])'"
+        },
+        {
+          "fact": "The verified replacement matches the repository description verbatim: \"This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The written draft includes \"This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\" Its full description was validated against both the dbt schema and manifest.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and wrote a verified description repair to project/catalog/overrides.json as a draft requiring review. Bounded warehouse checks found no sampled key violations.",
+  "unresolved_questions": [
+    "Repository history is unavailable because the workspace has no usable Git repository; historical lifecycle changes could not be verified."
+  ]
+}

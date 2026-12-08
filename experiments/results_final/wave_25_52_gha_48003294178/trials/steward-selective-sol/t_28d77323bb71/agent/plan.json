@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified dbt description into the catalog. Description remediation is policy-eligible, but only read-only tools are available, so this proposal has not been applied or saved as a draft.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The required catalog model description is null, although the dbt schema and manifest provide a description consistent with the model transformations and verified listing-key uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b392632e8db"
+        },
+        {
+          "fact": "The schema provides the proposed replacement description and declares LISTING_ID unique and not null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b65dbd5070cf"
+        },
+        {
+          "fact": "The manifest confirms the description, incremental materialization, LISTING_ID unique key, minimum-night normalization, and numeric price conversion.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_35c63ae5ca59"
+        },
+        {
+          "fact": "A full-relation probe found 17,499 distinct LISTING_ID keys in 17,499 rows, with no duplicates or null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue across three scoped assets. All declared key uniqueness and not-null claims passed full-relation checks over 17,499 rows per asset, without truncation. Description repair is proposed only; no writes were performed.",
+  "unresolved_questions": [
+    "The repository change diff could not be read because /workspace/change.diff is missing; no historical-change conclusions were drawn.",
+    "Applying the proposed description as a review-required trial-local draft requires an authorized write mechanism, which was not available."
+  ]
+}

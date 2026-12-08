@@ -1,0 +1,70 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to establish an owner or confirm the repository names none; do not invent an owner."
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The catalog owner is null, which is a documentation issue; available evidence does not identify a named owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6877ed652f48"
+        },
+        {
+          "fact": "The dbt schema evidence reports this model is not present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_54d006b4563e"
+        },
+        {
+          "fact": "Manifest identifies the in-scope dbt model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1afc585438f7"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to add appropriate dbt schema documentation; do not write during change review."
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The model has no dbt schema documentation, and its manifest description is empty. Although the catalog has a description, the missing dbt schema documentation is a metadata hygiene gap.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a description for the model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6877ed652f48"
+        },
+        {
+          "fact": "The dbt schema evidence reports present false and no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_54d006b4563e"
+        },
+        {
+          "fact": "Manifest description is empty for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1afc585438f7"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the in-scope proposed change. Reported missing owner metadata and absent dbt schema documentation. The declared LISTING_ID grain is supported by a full-relation uniqueness probe.",
+  "unresolved_questions": [
+    "Who, if anyone, is the appropriate owner for model.airbnb.dim_listing_prices?",
+    "Should the existing catalog description also be documented in the dbt schema file?"
+  ]
+}

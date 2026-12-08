@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Identify a repository-backed owner before updating the catalog. If repository review confirms no owner is named, propose the conventionally accepted value unknown. A null owner remains a documentation issue; no owner is inferred or patched."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog owner is null, which violates the required-owner convention. No named owner was found in the reviewed model SQL, schema metadata, manifest, or project configuration.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6af56f1732a8"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "The model manifest has empty meta and config.meta objects and no named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "The model SQL supplies no ownership declaration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c5e18db2bfdd"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue: model.airbnb.src_hosts has a null owner. Propose review without inventing an owner; no writes were applied. Both models' HOST_ID uniqueness and not-null claims held across full-relation checks of 14,111 rows each. Reviewed descriptions agree with the defining SQL.",
+  "unresolved_questions": [
+    "Who owns model.airbnb.src_hosts? No named owner was found in the reviewed repository evidence; a repository-wide ownership source has not been established.",
+    "Repository history was marked unavailable in the scope index; historical lifecycle changes were not verified."
+  ]
+}

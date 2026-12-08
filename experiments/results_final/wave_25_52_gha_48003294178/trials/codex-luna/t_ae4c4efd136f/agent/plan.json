@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "owner",
+        "operation": "update_catalog_field",
+        "rationale": "The catalog owner was null, and both the dbt YAML and compiled manifest explicitly name product-analytics. Added the value as a trial-local catalog override for review.",
+        "value": "product-analytics"
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog owner is null, though the dbt model metadata names product-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog entry contains: \"owner\": null",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model YAML contains: \"owner: product-analytics\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_monthly_revenue_prep.yml"
+        },
+        {
+          "fact": "Manifest node contains: \"meta\": {\"owner\": \"product-analytics\"}",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Draft override contains: \"owner\": \"product-analytics\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Patched the missing owner for int_monthly_revenue_prep using the owner declared in dbt YAML. The scoped grain and reliability checks showed no additional supported issues.",
+  "unresolved_questions": []
+}

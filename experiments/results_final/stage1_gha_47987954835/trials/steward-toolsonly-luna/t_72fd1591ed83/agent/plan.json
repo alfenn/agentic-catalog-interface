@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review of the missing owner metadata; do not invent an owner or patch without repository evidence identifying one."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "Catalog owner is null, which is a documentation issue under the stated convention even if the repository names no owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for model.airbnb.src_hosts records owner as null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6af56f1732a8"
+        },
+        {
+          "fact": "No dbt schema entry was found for model.airbnb.src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "Manifest confirms model.airbnb.src_hosts exists and has an empty model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: src_hosts has a null owner. Propose review rather than patching because no repository evidence naming an owner was obtained.",
+  "unresolved_questions": [
+    "Does repository history or other repository evidence identify an owner for model.airbnb.src_hosts?",
+    "The src_hosts manifest has an empty dbt description, but the catalog description was not directly validated against defining SQL in this audit."
+  ]
+}

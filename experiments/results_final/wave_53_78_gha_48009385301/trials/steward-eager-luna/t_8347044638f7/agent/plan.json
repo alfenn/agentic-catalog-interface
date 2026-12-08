@@ -1,0 +1,69 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to add dbt schema documentation consistent with the already cataloged description; change_review prohibits applying the change."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog contains a description, but the model has no dbt schema documentation, leaving the dbt model description absent. Add or reconcile schema documentation through review; no catalog or SQL write is applied.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description is present for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f0552a5156be"
+        },
+        {
+          "fact": "dbt schema documentation is absent for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2fd58b77d00c"
+        },
+        {
+          "fact": "Manifest node description is empty and patch_path is null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_3b3dcef0a386"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review to add dbt schema documentation consistent with the already cataloged description; change_review prohibits applying the change."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "The catalog contains a description, but the model has no dbt schema documentation, leaving the dbt model description absent. Add or reconcile schema documentation through review; no catalog or SQL write is applied.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description is present for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bede302c079f"
+        },
+        {
+          "fact": "dbt schema documentation is absent for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cf702857bbb9"
+        },
+        {
+          "fact": "Manifest node description is empty and patch_path is null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5cda9e798cdc"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two in-scope models have missing dbt schema documentation, while the proposed seat-utilization model's description and owner are supported by repository evidence. In change_review, report issues and propose review; do not apply writes.",
+  "unresolved_questions": [
+    "The billing snapshot's and account engagement model's catalog owners are listed as unknown; no repository evidence names an owner, so no owner value is proposed."
+  ]
+}

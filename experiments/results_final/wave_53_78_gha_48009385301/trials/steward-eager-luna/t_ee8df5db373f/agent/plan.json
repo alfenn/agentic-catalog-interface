@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review, catalog writes are denied. Propose correcting the description for review, removing the unsupported statement that soft-deleted workspaces are excluded.",
+        "value": "Staging view of raw_workspaces. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog description says soft-deleted workspaces are excluded, but the proposed SQL no longer filters on soft_delete_ind. The description should be corrected to remove that exclusion claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "Model SQL selects and transforms source rows without a soft-delete filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Parsed SQL facts show no filters in the model.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        },
+        {
+          "fact": "Proposed diff removes the soft_delete_ind predicate from stg_workspaces.sql.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_27957398b4f7"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed SQL change removes the soft-delete filter, making the stg_workspaces catalog description stale. Propose a description correction for review; no writes are applied in change_review.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed inclusion-policy change is approved, update the description to match the verified SQL. This is a review proposal only; do not alter SQL to preserve stale metadata.",
+        "value": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. No rows are filtered; soft-deleted workspaces are not excluded."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog states that soft-deleted workspaces are excluded, but the proposed SQL reads raw_workspaces without any filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly states: Soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "The defining SQL selects from raw_workspaces through src without a WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Compiled SQL facts identify raw_workspaces as the source and report no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        },
+        {
+          "fact": "Four in-scope intermediate models directly depend on this staging model, making its documented inclusion policy relevant to downstream consumers.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_7d118964bbbf"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift finding. The proposed staging SQL no longer excludes soft-deleted workspaces. A full-relation probe confirmed workspace_id uniqueness across 198 rows with no null keys. Direct-consumer descriptions contain no explicit soft-delete exclusion claims. No changes were applied.",
+  "unresolved_questions": [
+    "Is inclusion of soft-deleted workspaces intentional and approved for the four direct consumers? Repository SQL establishes the proposed behavior, not business approval.",
+    "No dbt schema documentation or tests were found for model.helixops_saas.stg_workspaces. The successful full-relation workspace_id probe establishes current uniqueness, not an ongoing tested guarantee."
+  ]
+}

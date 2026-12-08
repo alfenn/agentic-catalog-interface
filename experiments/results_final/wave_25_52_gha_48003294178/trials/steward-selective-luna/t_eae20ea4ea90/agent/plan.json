@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the changed revenue selection against the documented one-row-per-account contract. No SQL or catalog write is allowed in change_review; preserve current metadata unless an approved intended-grain decision supports a correction."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The changed latest_revenue filter retains up to three rows per account_id, so the mart no longer has one row per account_id: the full key probe found 79 duplicate-key groups (237 duplicate rows). This conflicts with the catalog's account_id unique claim and one-account grain. Review the intended grain and adjust the proposed query or metadata; do not automatically change join logic.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain [account_id] and account_id unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "Defining SQL ranks revenue by account_id and filters rn <= 3, then left joins latest_revenue using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "Parsed query confirms the rn <= 3 filter and final join by account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        },
+        {
+          "fact": "Proposed diff changes rn = 1 to rn <= 3.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_8f3fa8aed89d"
+        },
+        {
+          "fact": "Full probe reports 79 duplicate account_id groups, 237 duplicate rows, and uniqueness violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1d11fe3793b6"
+        },
+        {
+          "fact": "Lineage shows no downstream models within the returned one-hop scope.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4f15b63fcb75"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority grain/uniqueness regression is supported for the changed mart. Propose review of the SQL change; no writes are applied in change_review.",
+  "unresolved_questions": [
+    "Was the intended output grain deliberately changed to multiple rows per account, and if so what is the approved grain and corresponding downstream contract? The probe establishes duplication but does not determine intent.",
+    "The dbt schema file is absent for this model; are key tests or documentation maintained elsewhere? Evidence: ev_dbt_schema_83cf80be042c."
+  ]
+}

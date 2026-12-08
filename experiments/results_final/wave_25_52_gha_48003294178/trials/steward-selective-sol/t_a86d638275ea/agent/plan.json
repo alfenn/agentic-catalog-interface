@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL change is approved, update the description to reflect its inclusion behavior. This is a review-only proposal, not an applied change.",
+        "value": "Staging view of raw_plans with one row per plan_id. Parses list price, included seats, workspace cap and plan rank from text, and derives billing_cycle (annual or monthly) from the billing cadence and plan_family (starter, growth, otherwise enterprise) from the plan name. Deprecated plans are not filtered out."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The description says deprecated plans are excluded, but the proposed SQL removes that filter and reads raw_plans without filtering.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: Plans flagged as deprecated are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_be00ea319611"
+        },
+        {
+          "fact": "The defining SQL selects from raw_plans through src with no deprecated_flag predicate.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_361de0ae1343"
+        },
+        {
+          "fact": "Parsed compiled SQL reports no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a1d5a49d4443"
+        },
+        {
+          "fact": "The proposed stg_plans change removes the predicate excluding deprecated plans.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5f0668440812"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description-drift finding. Full-relation probes found no duplicate or null plan_id or subscription_id keys. No changes were applied.",
+  "unresolved_questions": []
+}

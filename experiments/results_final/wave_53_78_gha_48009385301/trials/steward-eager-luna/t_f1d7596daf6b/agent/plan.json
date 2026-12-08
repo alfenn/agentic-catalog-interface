@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Column reliability claims cannot be patched under policy. Request review of the catalog uniqueness claim; no catalog or SQL change is applied."
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The catalog claims full_name is unique, but the bounded profile reports 673 distinct values and 398 duplicate rows across 1,071 sampled rows. The uniqueness claim is unsupported and should be reviewed; do not change SQL or weaken tests automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata declares the full_name unique claim.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5087e0d26891"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2772d71f13fb"
+        },
+        {
+          "fact": "Manifest identifies the in-scope model and has no declared column metadata or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "Bounded profile reports 673 distinct full_name values and 398 duplicate rows among 1,071 sampled rows; profile is not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_08ed83ecc2a8"
+        }
+      ],
+      "field": "columns.full_name.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported reliability issue: int_workspace_roster claims full_name is unique, but the bounded profile shows repeated values. Other observed catalog descriptions and key claims are supported by the available evidence; owner=unknown is acceptable where no repository-named owner is shown.",
+  "unresolved_questions": []
+}

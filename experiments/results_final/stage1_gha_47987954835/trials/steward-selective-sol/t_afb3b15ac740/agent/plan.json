@@ -1,0 +1,63 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the structured grain with the existing description and verified current key, subject to review. Grain writes are not permitted; leave SQL and warehouse records unchanged.",
+        "value": [
+          "ticket_id"
+        ]
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog declares grain opened_by_user_id, but that key repeats in 45 groups covering 96 rows. The description instead specifies one row per ticket_id, which is unique and non-null across the current full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Declared grain is opened_by_user_id, while the description states one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0da0b2ff06bb"
+        },
+        {
+          "fact": "No model schema documentation or declared tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "SQL projects ticket_id and opened_by_user_id from raw support tickets without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "Parsed SQL contains no joins, grouping, distinct operation or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_dcd36d9aaf15"
+        },
+        {
+          "fact": "Full scan of 320 rows found 269 distinct opened_by_user_id values and 45 duplicate groups covering 96 rows; only the counterexample list was truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d2c3e8a46c81"
+        },
+        {
+          "fact": "Full scan found 320 distinct ticket_id values, no duplicate groups and no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_942918c86c32"
+        },
+        {
+          "fact": "The model directly feeds model.helixops_saas.int_support_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_72f17ece6169"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain metadata issue. Both models' ticket_id uniqueness and not-null claims hold across all 320 current rows. No writes were applied; grain changes require review.",
+  "unresolved_questions": [
+    "Confirm that ticket_id is the intended durable grain: current full-relation uniqueness is verified, but no dbt schema key tests are declared."
+  ]
+}

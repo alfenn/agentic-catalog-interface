@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request a reviewed description grounded in verified context; do not infer business meaning from the model or column names."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The catalog description is null, and the dbt schema and manifest also provide no model description. A description is required, but available evidence supports only the model's SQL structure, not broader business meaning.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f25ca7bd874c"
+        },
+        {
+          "fact": "The dbt schema entry has no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3d8aa03fee54"
+        },
+        {
+          "fact": "The manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f83ea12a832f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the in-scope model has no catalog description. Propose a description for review without inventing business meaning; no catalog or SQL writes are applied in change_review.",
+  "unresolved_questions": [
+    "What approved business context, if any, should accompany the SQL-supported description of this model?"
+  ]
+}

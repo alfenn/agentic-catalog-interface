@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "declared accepted_values on workspace_status has 1 distinct value(s) outside ['active'] in a bounded projection of 2 distinct values of a 1071-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeInSet(workspace_status): 1 unexpected of 2 (distinct projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_data_profile_47c9a45f437d"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.int_workspace_roster.columns.workspace_status.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ed3dc4615f96"
+        },
+        {
+          "fact": "declared dbt test test.helixops_saas.accepted_values_int_workspace_roster_workspace_status__active.2ae4b05668",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3f035b1fcc4e"
+        },
+        {
+          "fact": "declared dbt test test.helixops_saas.accepted_values_int_workspace_roster_workspace_status__active.2ae4b05668",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_3b594ec44691"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 16 declared expectation(s) on 5 asset(s); 1 failed, 15 passed, 0 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": []
+}

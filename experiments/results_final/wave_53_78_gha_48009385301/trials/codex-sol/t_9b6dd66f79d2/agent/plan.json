@@ -1,0 +1,199 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended grain before approval. Review the join and HOST_ID incremental key together; retain the existing uniqueness test while investigating.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The declared HOST_ID grain is broken by the newly added listings join: a 10,000-row sample contains only 8,415 distinct host IDs.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares \"Host dimension with one row per HOST_ID from src_hosts; a missing host name is replaced with 'anonymous'. Incremental model keyed on HOST_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposal adds \"+LEFT JOIN listings_cte\" and \"+\tON src_hosts_cte.HOST_ID = listings_cte.LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The SQL projects \"SELECT HOST_ID AS LISTING_HOST_ID, LISTING_ID\" from src_listings and joins on host ID without aggregation or deduplication.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "The model's parent lineage contains \"nodes\": [\"model.airbnb.src_hosts\", \"model.airbnb.src_listings\"].",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"[(10000, 8415)]\" for sampled rows and distinct host IDs.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT HOST_ID) AS distinct_host_ids FROM (SELECT HOST_ID FROM main.dim_hosts LIMIT 10000) s').description); print(c.fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review downstream cardinality before approval and reconcile it with the intended host grain. Revalidate LISTING_HOST_ID after the upstream decision; do not assume a replacement key.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The downstream join multiplies listing-host rows because dim_hosts now contains repeated HOST_ID values. The declared LISTING_HOST_ID grain no longer holds.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog describes LISTING_HOST_ID as \"This key is used to uniquely identify the relationship between a listing and its host.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The downstream SQL uses \"LEFT JOIN hosts_cte\" with \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\"; repeated host rows therefore repeat each matching listing.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The compiled key expression uses \"listings_cte.LISTING_ID as TEXT\" and \"hosts_cte.HOST_ID as TEXT\". Neither component distinguishes repeated matches for the same listing and host.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The parent lineage contains \"nodes\": [\"model.airbnb.dim_listings\", \"model.airbnb.dim_hosts\"].",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"[(10000, 6144)]\" for sampled rows and distinct listing-host IDs.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_HOST_ID) AS distinct_listing_host_ids FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').description); print(c.fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Treat the uniqueness guarantee as failed pending review. Preserve the existing test and resolve the join/grain defect before reaffirming the claim.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog's HOST_ID uniqueness claim is contradicted by duplicate values in the built model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_hosts HOST_ID claims include \"not_null\": true,\n            \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "dim_hosts declares \"- name: HOST_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest includes \"test.airbnb.unique_dim_hosts_HOST_ID.146f4aa441\", confirming that uniqueness remains a declared test.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned \"[(10000, 8415)]\", disproving HOST_ID uniqueness.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT HOST_ID) AS distinct_host_ids FROM (SELECT HOST_ID FROM main.dim_hosts LIMIT 10000) s').description); print(c.fetchall())\""
+        }
+      ],
+      "field": "columns.HOST_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review the failed guarantee alongside downstream fanout. Propose an explicit uniqueness test and revalidate after the grain decision; do not remove records or weaken tests.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog's LISTING_HOST_ID uniqueness claim is contradicted by repeated surrogate keys; the configured incremental key does not establish uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "LISTING_HOST_ID is described as \"A surrogate key generated for each unique combination of `LISTING_ID` and `HOST_ID`.\\nThis key is used to uniquely identify the relationship between a listing and its host.\" Its claims include \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The LISTING_HOST_ID schema entry contains \"This key is used to uniquely identify the relationship between a listing and its host.\" It declares a description but no column tests.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The model configuration contains \"unique_key\": \"LISTING_HOST_ID\" and \"enforced\": false; configuration does not prevent the observed repeated keys.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned \"[(10000, 6144)]\", disproving LISTING_HOST_ID uniqueness.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_HOST_ID) AS distinct_listing_host_ids FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').description); print(c.fetchall())\""
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL directly. Review it after resolving the intended grain so the approved description matches the approved implementation.",
+        "value": "Host records from src_hosts left joined to src_listings on HOST_ID, including LISTING_ID. Missing host names are replaced with 'anonymous'. Incremental model configured with HOST_ID as its unique key; the join can produce multiple rows per HOST_ID."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The description still promises one row per HOST_ID and omits the newly added listings join and LISTING_ID output.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description is \"Host dimension with one row per HOST_ID from src_hosts; a missing host name is replaced with 'anonymous'. Incremental model keyed on HOST_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model configures \"unique_key=\"HOST_ID\"\" and retains \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\" while adding LISTING_ID.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "The compiled SQL contains \"SELECT HOST_ID AS LISTING_HOST_ID, LISTING_ID\" and \"ON src_hosts_cte.HOST_ID = listings_cte.LISTING_HOST_ID\", confirming a listings join without deduplication.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_hosts.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Five findings: the proposed join breaks host grain, multiplies downstream rows, invalidates two uniqueness claims, and leaves the host description inaccurate. All actions are proposals; no files were changed. Warehouse probes were read-only and limited to 10,000 rows each.",
+  "unresolved_questions": [
+    "Should dim_hosts retain one row per host, or is the listing-expanded grain intentional? Resolve this before approving dependent metadata changes."
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the missing dbt documentation; SQL writes are disallowed."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The model's description metadata is missing from dbt: its schema documentation is absent and its manifest description is empty, although the catalog description is present.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description describes one row per ticket_id and SLA calculations.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_0455b9081005"
+        },
+        {
+          "fact": "Manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "SQL selects ticket attributes and derives response SLA minutes, SLA attainment, ticket age, and month fields.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "Report the missing dbt documentation; SQL writes are disallowed."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The model's description metadata is missing from dbt: its schema documentation is absent and its manifest description is empty, although the catalog description is present.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says one row per ticket_id from int_support_sla with account plan attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_01e8ad9c40a5"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_50a66772337f"
+        },
+        {
+          "fact": "Manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a95d9715c6b3"
+        },
+        {
+          "fact": "SQL selects ticket SLA fields and left joins billing attributes using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_6e558b065773"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two required model descriptions are missing from dbt: the catalog descriptions exist, but the models have no dbt schema documentation and their manifest descriptions are empty. Other supplied catalog descriptions are consistent with the provided evidence. Owners are recorded as unknown; no repository evidence naming owners was provided.",
+  "unresolved_questions": [
+    "No repository evidence naming owners was provided for the in-scope assets; their catalog owner values are unknown, and no owner should be inferred."
+  ]
+}

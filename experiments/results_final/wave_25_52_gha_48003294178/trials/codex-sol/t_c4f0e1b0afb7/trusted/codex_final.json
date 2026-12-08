@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one required-description issue in the proposed model. Proposed a SQL-supported replacement for review; no files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "field": "description",
+      "claim": "The new model has a null catalog description and no dbt description documenting its aggregation.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The entry for \"model.helixops_saas.int_workspace_member_counts\" contains \"\"description\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_member_counts.yml",
+          "fact": "The complete schema declaration is \"version: 2\nmodels:\n- name: int_workspace_member_counts\n  config:\n    meta:\n      owner: data-platform\"; it supplies an owner but no description."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The node identified by \"\"unique_id\": \"model.helixops_saas.int_workspace_member_counts\"\" has \"\"description\": \"\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_member_counts.sql",
+          "fact": "The SQL is \"select\n    workspace_id,\n    count(*) as member_count,\n    sum(case when role = 'admin' then 1 else 0 end) as admin_count,\n    sum(case when is_current_membership then 1 else 0 end) as current_member_count\nfrom {{ ref('int_workspace_roster') }}\ngroup by 1\". It groups roster rows by workspace_id without filtering membership statuses."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "One row per workspace_id present in int_workspace_roster, counting membership rows across all statuses as member_count, rows with role = 'admin' as admin_count, and rows where is_current_membership is true as current_member_count.",
+        "rationale": "The proposed description follows the SQL directly and distinguishes membership-row counts from distinct-user counts. Submit it for review; change_review prohibits applying writes."
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Changing grain is not an allowed remediation patch; request review of the evidence-supported catalog correction.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "Catalog grain is LISTING_NAME, but the model is configured with unique_key LISTING_ID and LISTING_ID is unique with no nulls across the full relation. Propose reviewing and correcting the catalog grain to LISTING_ID.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is LISTING_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6d29d5b7b8ea"
+        },
+        {
+          "fact": "Model SQL configures the incremental model with unique_key LISTING_ID and selects LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed model facts identify LISTING_ID as the incremental unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Lineage shows dim_listings is sourced from src_listings and has downstream model dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "Full-relation probe finds LISTING_ID unique, with zero duplicate key groups and zero null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: dim_listings declares a grain inconsistent with its model key and verified full-relation uniqueness. No catalog or SQL changes are applied; the grain correction is proposed for review.",
+  "unresolved_questions": []
+}

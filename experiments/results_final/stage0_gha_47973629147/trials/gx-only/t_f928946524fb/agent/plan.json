@@ -1,0 +1,61 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "declared grain ['usage_id'] has 9969 row(s) in duplicated key tuples in a bounded projection of 10000 rows of a 29250-row relation (truncated at the row cap).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(usage_id): 9969 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_b4685ab230bb"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.int_workspace_daily_metrics.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9ed63e2f1b0c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest, bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "declared unique usage_id has 9969 duplicated row(s) in a bounded projection of 10000 rows of a 29250-row relation (truncated at the row cap).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(usage_id): 9969 unexpected of 10000 (rows projection, truncated=True)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_8e3857a83330"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.int_workspace_daily_metrics.columns.usage_id.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9ed63e2f1b0c"
+        }
+      ],
+      "field": "columns.usage_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 13 declared expectation(s) on 5 asset(s); 2 failed, 11 passed, 0 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": []
+}

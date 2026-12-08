@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "In change_review, writes are denied. Request review of the proposed claim and test; do not apply edits. Evidence indicates the not-null assertion should be reconsidered, and any revision requires review."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed catalog claim and dbt not_null test for resolved_at are unsupported: the model SQL preserves null resolved timestamps, and the bounded profile found 43 nulls among 320 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "resolved_at is derived from the source resolved timestamp; resolution logic explicitly handles it being null, and no rows are filtered.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "The stg_support_tickets profile reports 43 null values for resolved_at among 320 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107439be0c79"
+        },
+        {
+          "fact": "The proposed schema change declares a not_null test on resolved_at.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7e8f175821d2"
+        },
+        {
+          "fact": "Catalog metadata claims resolved_at is not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4a4d9d514cee"
+        },
+        {
+          "fact": "The dbt manifest identifies model.helixops_saas.stg_support_tickets and its resolved_at column.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a8715255e908"
+        },
+        {
+          "fact": "The unapproved diff adds the resolved_at not_null catalog claim and dbt test.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_eb2de5480ba3"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority reliability issue: the proposed resolved_at not-null claim and test conflict with the model SQL and observed data. Propose review; no changes have been applied.",
+  "unresolved_questions": []
+}

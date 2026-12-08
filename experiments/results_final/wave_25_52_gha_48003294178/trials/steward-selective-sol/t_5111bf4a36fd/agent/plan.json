@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm whether deprecation is intentional while dim_hosts still depends on this model. Document the migration or replacement plan if intentional; otherwise review the lifecycle label. Do not change lifecycle or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks src_hosts deprecated without a replacement, but the model remains enabled and directly feeds dim_hosts. History records an explicit deprecation, so this warrants lifecycle review rather than automatically restoring active status.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Lifecycle is deprecated and replaced_by is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9613dead8063"
+        },
+        {
+          "fact": "src_hosts is enabled, materialized as a table, and has no manifest deprecation_date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "dim_hosts directly depends on src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aae1c2ff5f52"
+        },
+        {
+          "fact": "Commit d9bad62 explicitly records 'Deprecate src_hosts' and changes catalog/catalog.json.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_19290d307191"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped assets. One lifecycle inconsistency warrants review; no changes were applied. Descriptions match the SQL, and full-relation checks confirmed HOST_ID uniqueness and non-nullness for all 14,111 rows in each model.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable because /workspace/change.diff was missing. History supplied commit summaries and changed paths, not prior catalog values or the deprecation rationale; is continued use of deprecated src_hosts intentional?"
+  ]
+}

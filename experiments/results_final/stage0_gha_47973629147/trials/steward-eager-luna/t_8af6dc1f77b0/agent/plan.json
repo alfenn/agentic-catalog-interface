@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Lifecycle changes are not allowed in change_review; ask an authorized reviewer to reconcile the active predecessor with the replacement declaration and downstream dependency before deciding on any catalog change."
+      },
+      "asset": "model.helixops_saas.stg_payments",
+      "claim": "The catalog marks stg_payments active while also declaring it replaced by model.helixops_saas.stg_payment_attempts. The proposed change adds that replacement, but leaves the predecessor active; review whether its lifecycle should be updated or whether the replacement relationship should be revised.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata marks stg_payments active and sets replaced_by to model.helixops_saas.stg_payment_attempts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b4e07a5209f5"
+        },
+        {
+          "fact": "The dbt manifest contains stg_payments as an enabled model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bc754b060b8f"
+        },
+        {
+          "fact": "stg_payments has downstream model int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_1b7f3954172b"
+        },
+        {
+          "fact": "The proposed diff adds stg_payment_attempts as a replacement and leaves the stg_payments lifecycle active.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_a59d3a26b1b8"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized lifecycle consistency issue is supported; propose it for review without applying changes.",
+  "unresolved_questions": [
+    "Should stg_payments remain active while downstream models still depend on it, or should the replacement relationship or lifecycle be revised?"
+  ]
+}

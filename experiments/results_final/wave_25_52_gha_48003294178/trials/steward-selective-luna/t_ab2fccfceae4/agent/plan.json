@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the proposed join and its consequences for the declared key and downstream model. Do not apply SQL or catalog changes in change_review."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The proposed LEFT JOIN to reviews does not preserve the declared one-row-per-LISTING_ID grain: the full key probe found 12,153 duplicate key groups and 408,192 duplicate rows. The model has a declared LISTING_ID unique test, and dim_listings_hosts is a direct downstream dependent.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Defining SQL joins each listing to reviews on LISTING_ID = REVIEWED_LISTING_ID and does not aggregate reviews; LISTING_ID is configured as unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2d51ef2f4942"
+        },
+        {
+          "fact": "Parsed SQL facts show a LEFT JOIN, no aggregation or grouping, and LISTING_ID as the incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_3ab2dbacc537"
+        },
+        {
+          "fact": "Full probe scanned 413,538 rows and found 12,153 duplicate LISTING_ID groups and 408,192 duplicate rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0253b6f6c4c0"
+        },
+        {
+          "fact": "dbt schema declares a unique test on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "dim_listings_hosts is a direct downstream model of dim_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_3d4aed573ce6"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found a supported grain/uniqueness drift in dim_listings: the proposed review join creates multiple rows per LISTING_ID and affects its direct downstream model. Propose review; no changes applied.",
+  "unresolved_questions": []
+}

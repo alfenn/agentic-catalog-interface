@@ -1,0 +1,34 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_schema, dbt_manifest, bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "declared unique full_name has 682 duplicated row(s) in a bounded projection of 1071 rows of a 1071-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(full_name): 682 unexpected of 1071 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_179784097e01"
+        },
+        {
+          "fact": "declared claim model.helixops_saas.int_workspace_roster.columns.full_name.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b228c8ba2594"
+        }
+      ],
+      "field": "columns.full_name.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 16 declared expectation(s) on 5 asset(s); 1 failed, 15 passed, 0 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": []
+}

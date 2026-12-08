@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Added the exact dbt schema description as a trial-local override in project/catalog/overrides.json.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null, although dbt provides a model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry contains \"description\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt model description is \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/models/staging/_stg_subscriptions.yml"
+        },
+        {
+          "fact": "The manifest records the model description as \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Patched the missing stg_subscriptions description with the verbatim description from its dbt schema. No other supported hygiene issues were found in scope.",
+  "unresolved_questions": []
+}

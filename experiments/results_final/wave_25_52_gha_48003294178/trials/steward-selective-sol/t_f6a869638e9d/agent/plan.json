@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the inaccurate inner-join statement with SQL-supported behavior. Description repair is eligible for a review-required draft in remediation, but no write tool is available, so this remains an unapplied proposal.",
+        "value": "Combines dim_listings with dim_hosts using a left join on HOST_ID, retaining listings even when no matching host exists. LISTING_HOST_ID is a surrogate key generated from the listing's LISTING_ID and the joined host's HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says only listings with matching hosts are retained through an inner join, but the model uses a LEFT JOIN and preserves unmatched listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly claims an inner join on HOST_ID that retains only matched listings.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8b74705f4df0"
+        },
+        {
+          "fact": "The SQL uses listings_cte LEFT JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID, with no filtering predicate. LISTING_HOST_ID is generated from listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms a left join on HOST_ID and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description issue found. Full-relation probes confirmed all three declared keys are unique and non-null. A description correction is proposed; no writes were applied because the available tools are read-only.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable because /workspace/change.diff is missing; the historical origin of the description mismatch was not established.",
+    "A review-required draft in project/catalog/overrides.json could not be created using the available read-only tools."
+  ]
+}

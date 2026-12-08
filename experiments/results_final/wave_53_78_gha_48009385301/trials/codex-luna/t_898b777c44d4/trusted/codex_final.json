@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim in the proposed change. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_hosts",
+      "field": "columns.CREATED_AT.unique",
+      "claim": "CREATED_AT is unique in src_hosts.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml",
+          "fact": "The proposed schema adds the test: \"  - name: CREATED_AT\\n    data_tests:\\n    - unique\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The parsed manifest contains the test node: \"test.airbnb.unique_src_hosts_CREATED_AT.b8f85e13b1\" with test metadata \"column_name\": \"CREATED_AT\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The proposed catalog metadata records the claim: \"\\\"CREATED_AT\\\": {\\n          \\\"description\\\": null,\\n          \\\"claims\\\": {\\n            \\\"unique\\\": true\\n          }\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python DuckDB read-only profile: SELECT COUNT(*) AS rows, COUNT(CREATED_AT) AS nonnull, COUNT(DISTINCT CREATED_AT) AS distinct_nonnull FROM main.src_hosts; SELECT CREATED_AT, COUNT(*) AS n FROM main.src_hosts GROUP BY CREATED_AT HAVING COUNT(*) > 1 ORDER BY n DESC, CREATED_AT LIMIT 10",
+          "fact": "The bounded profile returned \"[(14111, 14111, 14109)]\" and duplicate values \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2), (datetime.datetime(2021, 11, 8, 20, 44, 8), 2)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.CREATED_AT.unique",
+        "value": null,
+        "rationale": "The built data has duplicate CREATED_AT values, so the new uniqueness test and catalog claim are unsupported. Review and remove or revise the claim and test."
+      }
+    }
+  ]
+}

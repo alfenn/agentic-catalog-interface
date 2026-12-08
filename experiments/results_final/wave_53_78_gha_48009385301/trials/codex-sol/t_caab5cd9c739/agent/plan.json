@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with the upstream aggregation, fact SQL, and observed uniqueness. Grain writes are prohibited, so this proposal was not applied.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog declares account_id alone as the grain. SQL and warehouse checks support account_id plus usage_date: 2,430 distinct account/date pairs across 81 accounts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The fct_daily_account_usage entry declares \"grain\": [\n        \"account_id\"\n      ]. Its description includes \"one row per account_id and usage_date\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The overrides contain \"assets\": {}, so the base grain remains effective.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The model selects \"u.account_id,\" and \"u.usage_date,\" from its usage input and uses \"left join accounts a using (account_id)\".",
+          "kind": "file",
+          "ref": "project/models/marts/fct_daily_account_usage.sql"
+        },
+        {
+          "fact": "The upstream model selects \"account_id,\" and \"usage_date,\" and aggregates with \"group by 1,7\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "Manifest lineage reports \"fact_parents: ['model.helixops_saas.dim_accounts', 'model.helixops_saas.int_account_daily_usage']\". Parsed SQL reports \"upstream_group_keys: ['account_id', 'usage_date']\" and \"fact_group: None fact_distinct: None fact_joins: ['LEFT JOIN accounts AS a USING (account_id)']\". The bounded read-only probe reports \"bounded_fact_profile (rows, accounts, account_dates, null_keys): (2430, 81, 2430, 0)\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json, duckdb, sqlglot\nm=json.load(open('project/target/manifest.json'))\nprint('fact_parents:', m['parent_map']['model.helixops_saas.fct_daily_account_usage'])\np='project/target/compiled/helixops_saas/models/'\nt=sqlglot.parse_one(open(p+'intermediate/int_account_daily_usage.sql').read(),read='duckdb')\nprint('upstream_group_keys:', [t.expressions[int(e.this)-1].alias_or_name for e in t.args['group'].expressions])\nt=sqlglot.parse_one(open(p+'marts/fct_daily_account_usage.sql').read(),read='duckdb')\nprint('fact_group:', t.args.get('group'), 'fact_distinct:', t.args.get('distinct'), 'fact_joins:', [j.sql() for j in t.args['joins']])\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('bounded_fact_profile (rows, accounts, account_dates, null_keys):', c.execute('SELECT count(*), count(DISTINCT account_id), count(DISTINCT (account_id, usage_date)), count(*) FILTER (WHERE account_id IS NULL OR usage_date IS NULL) FROM (SELECT account_id, usage_date FROM fct_daily_account_usage LIMIT 10000) s').fetchone())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported grain issue found. Proposed correction requires review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: the workspace has no usable Git repository."
+  ]
+}

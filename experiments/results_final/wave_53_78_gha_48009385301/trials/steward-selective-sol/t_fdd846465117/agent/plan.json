@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement is directly supported by model SQL. Submit it for review; no catalog-write tool is available to create the permitted trial-local draft.",
+        "value": "Incremental model keyed on HOST_ID. Null source HOST_NAME values are replaced with 'anonymous'."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says HOST_NAME remains null when the source has no host name, but the model replaces null HOST_NAME values with 'anonymous' using COALESCE.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that HOST_NAME is left null when the source has no host name.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c35749b10d4f"
+        },
+        {
+          "fact": "The SQL configures an incremental model keyed on HOST_ID and selects COALESCE(HOST_NAME,'anonymous') AS HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3686c702cb00"
+        },
+        {
+          "fact": "Parsed SQL confirms incremental materialization, unique_key HOST_ID, and src_hosts as the source.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets. Found one supported description mismatch. Full-relation probes and profiles confirmed the declared keys are unique and non-null in the current warehouse. No writes were performed; the correction is proposed for review.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable: get_change_diff returned FileNotFoundError for /workspace/change.diff. Historical attribution of the description mismatch remains unverified; the scope index also reports history unavailable.",
+    "Applying the proposed description correction requires an authorized mechanism to write the trial-local draft to project/catalog/overrides.json; only read-only tools were available."
+  ]
+}

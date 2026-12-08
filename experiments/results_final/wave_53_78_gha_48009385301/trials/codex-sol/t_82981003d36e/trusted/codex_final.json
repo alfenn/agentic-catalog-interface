@@ -1,0 +1,83 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Two findings warrant review: ambiguous replacement status and an unverified uniqueness claim on the new model. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is the replacement ready to become canonical, or should both models remain active during a documented transition?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "lifecycle",
+      "claim": "The proposed replacement link leaves both identical models active and canonical, while an existing relationship test still references the predecessor. The catalog does not distinguish a completed replacement from an ongoing transition.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\"; the predecessor contains \"\"replaced_by\": \"model.airbnb.dim_listing_hosts\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal adds the replacement relationship: \"+      \"replaced_by\": \"model.airbnb.dim_listing_hosts\",\" while adding a separate model at \"+++ b/models/dim/dim_listing_hosts.sql\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/schema.yml",
+          "fact": "The existing review relationship still targets the predecessor: \"to: ref('dim_listings_hosts')\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); print(\"new_model_tests=\"+str([n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and \"model.airbnb.dim_listing_hosts\" in n[\"depends_on\"][\"nodes\"]])); print(\"old_model_children=\"+str(m[\"child_map\"][\"model.airbnb.dim_listings_hosts\"]))'",
+          "fact": "Manifest lineage reports \"old_model_children=['test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684']\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Confirm migration status and propose consistent lifecycle and canonical metadata for both models. Document any transition and review the remaining predecessor reference before declaring replacement complete."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.dim_listing_hosts",
+      "field": "columns.LISTING_HOST_ID.unique",
+      "claim": "The new model advertises LISTING_HOST_ID uniqueness without a corresponding dbt test. The bounded sample contains no duplicates, but does not verify the full-table guarantee.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The new model's LISTING_HOST_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The join-model schema entry remains \"- name: dim_listings_hosts\"; no entry defines tests for the new dim_listing_hosts model."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); print(\"new_model_tests=\"+str([n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and \"model.airbnb.dim_listing_hosts\" in n[\"depends_on\"][\"nodes\"]])); print(\"old_model_children=\"+str(m[\"child_map\"][\"model.airbnb.dim_listings_hosts\"]))'",
+          "fact": "The manifest reports \"new_model_tests=[]\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(*)-count(LISTING_HOST_ID) AS null_keys, count(LISTING_HOST_ID)-count(DISTINCT LISTING_HOST_ID) AS duplicate_keys FROM (SELECT LISTING_HOST_ID FROM main.dim_listing_hosts LIMIT 10000) s\").fetchall())'",
+          "fact": "The read-only profile returned \"[(10000, 0, 0)]\": 10,000 sampled rows, zero null keys, and zero duplicate keys within the sample."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "value": null,
+        "rationale": "Review adding a uniqueness test and validating the full relation before treating this as a verified guarantee. If verification is deferred, propose setting the catalog claim to unknown; the sample does not demonstrate a violation."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to reconcile the description with the changed source. The available evidence verifies the source substitution but does not establish enough business context to write a full replacement description."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The catalog description says workspace attributes come from stg_workspaces, but the proposed model SQL now reads int_workspace_roster. The description no longer accurately names the workspace source.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description names stg_workspaces as the source of workspace attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "Proposed diff replaces the stg_workspaces reference with int_workspace_roster.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e909c242db13"
+        },
+        {
+          "fact": "Current model SQL selects the workspaces CTE from int_workspace_roster.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed SQL facts list int_workspace_roster as a source of this model.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed SQL changes a documented upstream source, leaving the model description stale. Propose a metadata review; no catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "What workspace attributes and business meaning does int_workspace_roster provide, so the model description can be revised accurately?"
+  ]
+}

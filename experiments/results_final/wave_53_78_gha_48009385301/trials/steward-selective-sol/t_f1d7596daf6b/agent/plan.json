@@ -1,0 +1,58 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.full_name.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted catalog uniqueness claim after review. Column-claim writes are prohibited even in remediation; do not delete records, alter joins, or weaken tests to manufacture uniqueness.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The catalog declares full_name unique, but the full relation contains 1,071 rows, only 673 distinct names, and 284 duplicated name groups.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog explicitly sets columns.full_name.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5087e0d26891"
+        },
+        {
+          "fact": "No schema documentation or declared tests exist for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2772d71f13fb"
+        },
+        {
+          "fact": "The manifest has no column declarations or enforced contract supporting full_name uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "Full-relation profiling reports 673 distinct full_name values across 1,071 rows and 284 duplicate values; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_5204142756fa"
+        },
+        {
+          "fact": "An independent full-relation key probe confirms duplicate names, including one appearing seven times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_de2870382ad9"
+        },
+        {
+          "fact": "membership_id remains unique and non-null across all 1,071 roster rows; the name violation does not establish membership-grain drift.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_95a1964b5600"
+        }
+      ],
+      "field": "columns.full_name.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue found across five scoped assets. Full-relation probes confirmed that all five declared ID keys are unique and non-null, but roster full_name is not unique. No writes were performed; the column-claim correction requires review.",
+  "unresolved_questions": [
+    "Duplicate counterexample lists were limited to 20 entries; aggregate results covered the full relation and were not truncated.",
+    "Repository history was marked unavailable in the scope index, so historical lifecycle conclusions were not established.",
+    "The four staging descriptions were truncated in the compact index and were not expanded under the selective evidence triggers; their complete wording was not independently verified."
+  ]
+}

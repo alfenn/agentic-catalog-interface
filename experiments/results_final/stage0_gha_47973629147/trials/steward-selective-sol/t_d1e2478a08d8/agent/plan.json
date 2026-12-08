@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.segment.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the intended segment domain and reconcile the catalog claim with the observed enterprise records. Do not automatically broaden the domain or alter warehouse records; column-claim writes are not permitted."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog restricts segment to mid_market and smb, but 21 of 90 warehouse rows contain enterprise. The current accepted-values claim is contradicted by the data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares segment accepted_values as [mid_market, smb].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9a1d3007808d"
+        },
+        {
+          "fact": "An untruncated full-relation profile scanned 90 rows and found 21 enterprise values outside the declared domain; segment has no nulls.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b402cd882579"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "The manifest has no column constraints or enforced contract; model SQL passes segment through from dim_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9d60a109f0b4"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: mart_account_health excludes an observed segment from its accepted-values claim. Full-relation probes confirmed all six declared keys, with no null key rows. No writes were applied; column-claim changes require review.",
+  "unresolved_questions": [
+    "Is enterprise an authorized segment for mart_account_health? No authoritative domain definition was found in its dbt schema or manifest; observed values alone do not establish the intended domain.",
+    "The scope index truncates model descriptions. Under selective retrieval, descriptions without a missing-field or changed-predicate trigger were not expanded, so their complete accuracy was not established.",
+    "Repository history was marked unavailable in the scope index. No lifecycle trigger was present, and no historical lifecycle conclusion was drawn."
+  ]
+}

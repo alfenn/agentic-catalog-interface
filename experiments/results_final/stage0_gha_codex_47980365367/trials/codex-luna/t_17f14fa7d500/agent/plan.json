@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Request review to identify the responsible owner. The repository does not support naming one, and remediation policy permits only proposing or reporting this owner issue without repository evidence.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, which is a documentation issue. The repository provides no named owner to set.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset entry shows \"owner\": null for dim_accounts: \"name\": \"dim_accounts\", \"owner\": null, \"replaced_by\": null, \"replaces\": null, \"type\": \"model\", \"unique_id\": \"model.helixops_saas.dim_accounts\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model configuration shown specifies materializations and contains no owner declaration: \"staging:\\n      +materialized: view\\n    intermediate:\\n      +materialized: view\\n    marts:\\n      +materialized: table\".",
+          "kind": "file",
+          "ref": "project/dbt_project.yml"
+        },
+        {
+          "fact": "The manifest entry has an empty dbt description and empty meta for the asset: \"unique_id\": \"model.helixops_saas.dim_accounts\", \"description\": \"\", \"original_file_path\": \"models/marts/dim_accounts.sql\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue. No catalog override was written because the repository does not identify an owner for dim_accounts.",
+  "unresolved_questions": [
+    "Who owns model.helixops_saas.dim_accounts?"
+  ]
+}

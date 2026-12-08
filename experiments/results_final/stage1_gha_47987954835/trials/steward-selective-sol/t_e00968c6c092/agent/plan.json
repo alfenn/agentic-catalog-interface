@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether the replacement is authoritative or the migration remains incomplete, then reconcile canonical and lifecycle metadata. Do not automatically deprecate the model, redirect dependencies, or delete either asset."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog still marks this model canonical and active while explicitly identifying a replacement. Repository history confirms replacement intent, but four downstream models still depend on this model; the transition and canonical designation need reconciliation.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "canonical is true, lifecycle is active, and replaced_by names model.airbnb.fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ed51109df904"
+        },
+        {
+          "fact": "Commit 6c7b3c6 is titled 'Introduce fct_listing_reviews to replace fct_reviews' and changes the catalog.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_19e00833c045"
+        },
+        {
+          "fact": "The model remains enabled with no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_eda29a590f70"
+        },
+        {
+          "fact": "Four direct downstream aggregate models still depend on model.airbnb.fct_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_8e488dce30e0"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped assets. Found one replacement/canonical-status conflict requiring review. Full-relation probes supported the declared key, not-null, and accepted-values claims checked. No changes were applied.",
+  "unresolved_questions": [
+    "The exact prior catalog snapshot was unavailable: get_change_diff failed because /workspace/change.diff was missing. History establishes replacement intent but not the prior field values or intended transition date.",
+    "Which model should remain canonical during the replacement transition, and when should existing consumers migrate?",
+    "LISTING_ID profile duplicate-example lists were truncated to 20 examples for both fact models; full-relation aggregates were not truncated, and their claimed not-null checks passed. Uniqueness is not claimed for LISTING_ID."
+  ]
+}

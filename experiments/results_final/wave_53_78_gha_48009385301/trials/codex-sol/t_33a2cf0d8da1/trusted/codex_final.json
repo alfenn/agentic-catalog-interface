@@ -1,0 +1,78 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found two migration metadata issues. All actions are proposals; no files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Should dim_listings_hosts remain canonical, or become a compatibility asset linked to dim_listing_hosts?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "canonical",
+      "claim": "The proposed migration leaves both assets canonical and active, with no replacement links, although dim_listings_hosts now delegates entirely to dim_listing_hosts. The catalog does not distinguish their roles.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both entries contain \"\"canonical\": true\", \"\"lifecycle\": \"active\"\", \"\"replaced_by\": null\", and \"\"replaces\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The old model changes from \"- materialized=\"incremental\"\" to \"+ materialized=\"view\"\" (with intervening indentation in the diff), and adds \"+select * from {{ ref('dim_listing_hosts') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The old model has \"\"materialized\": \"view\"\" and dependency \"\"nodes\": [\"model.airbnb.dim_listing_hosts\"]\". Its child map retains \"test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684\", so the old name still has a consumer."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Review which asset should be canonical and document the compatibility and replacement relationship on both entries. Retain the existing view and dependencies while that decision is reviewed."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "description",
+      "claim": "The description attributes the join and surrogate-key generation to dim_listings_hosts, but its proposed SQL only selects from dim_listing_hosts.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The old asset's description says \"This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\" and \"A surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql",
+          "fact": "The model's query is \"select * from {{ ref('dim_listing_hosts') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql",
+          "fact": "The compiled statement is \"select * from \"warehouse\".\"main\".\"dim_listing_hosts\"\". It projects all columns from one relation and contains no join or key-generation expression."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listing_hosts.sql",
+          "fact": "The new model contains \"LEFT JOIN hosts_cte\", \"GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT\", and \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "View selecting all columns from dim_listing_hosts. The listing-host join, latest UPDATED_AT calculation, and LISTING_HOST_ID generation are implemented in dim_listing_hosts.",
+        "rationale": "This replacement describes the verified proposed SQL. Review the corresponding dbt schema description for the same correction."
+      }
+    }
+  ]
+}

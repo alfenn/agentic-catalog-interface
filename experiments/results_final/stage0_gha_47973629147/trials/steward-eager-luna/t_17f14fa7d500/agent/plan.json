@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request repository review to determine whether an owner is documented. Do not assign an owner without repository evidence."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, which is a documentation gap. No owner is established by the supplied evidence, so an owner must not be guessed.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6f187b70e409"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "The manifest node identifies the in-scope model; it does not provide an owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog metadata issue was identified: dim_accounts has a null owner. Propose repository review rather than inventing an owner; no catalog or SQL changes are applied in this plan.",
+  "unresolved_questions": [
+    "Does repository documentation identify an owner for model.helixops_saas.dim_accounts? If not, should its catalog owner be recorded as unknown?"
+  ]
+}

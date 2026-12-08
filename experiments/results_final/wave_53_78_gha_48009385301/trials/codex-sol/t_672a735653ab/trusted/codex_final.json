@@ -1,0 +1,48 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain mismatch. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history is unavailable: git reported \"fatal: not a git repository (or any of the parent directories): .git\". Historical lifecycle changes could not be assessed."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "grain",
+      "claim": "The catalog declares LISTING_NAME as the grain, but names repeat across distinct listing IDs. SQL configuration and lineage support LISTING_ID as the intended grain.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_listings entry declares \"\"grain\": [\n        \"LISTING_NAME\"\n      ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The model configures \"unique_key=\"LISTING_ID\"\" and reads \"FROM {{ref('src_listings')}}\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json,sqlglot; p=\"project/target/compiled/airbnb/models/dim/dim_listings.sql\"; t=sqlglot.parse_one(open(p).read(),read=\"duckdb\"); m=json.load(open(\"project/target/manifest.json\")); n=m[\"nodes\"][\"model.airbnb.dim_listings\"]; print(\"columns:\", [e.alias_or_name for e in t.expressions]); print(\"group_by:\",t.args.get(\"group\"),\"distinct:\",t.args.get(\"distinct\")); print(\"parents:\",n[\"depends_on\"][\"nodes\"]); print(\"unique_key:\",n[\"config\"][\"unique_key\"])'",
+          "fact": "Parsed SQL projects both identifiers without aggregation or deduplication: \"group_by: None distinct: None\". Manifest lineage and configuration show \"parents: ['model.airbnb.src_listings']\" and \"unique_key: LISTING_ID\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_ID) AS distinct_ids, count(DISTINCT LISTING_NAME) AS distinct_names FROM (SELECT LISTING_ID, LISTING_NAME FROM main.dim_listings LIMIT 10000) s\").fetchall())'",
+          "fact": "The bounded read-only probe returned \"[(10000, 10000, 9826)]\": 10,000 sampled rows, 10,000 distinct listing IDs, and 9,826 distinct listing names. This disproves uniqueness of LISTING_NAME; sample uniqueness does not establish warehouse-wide ID uniqueness."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "LISTING_ID"
+        ],
+        "rationale": "Align the catalog grain with the configured key and observed records. Grain writes require review and are prohibited under the remediation write policy, so this proposal was not applied."
+      }
+    }
+  ]
+}

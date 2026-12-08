@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review whether the old model should remain active in dbt while its catalog lifecycle is marked replaced, and confirm the intended retirement or migration plan.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The proposed catalog change marks mart_account_health as replaced by mart_account_health_current, while the old model remains in the project and manifest. The two models have identical SQL, and the manifest shows no downstream dependencies for either. Confirm whether the old model is intended to remain built and document the replacement lifecycle accordingly.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog change sets the old model's lifecycle and replacement: \"-      \\\"lifecycle\\\": \\\"active\\\",\\n+      \\\"lifecycle\\\": \\\"replaced\\\",\\n       \\\"name\\\": \\\"mart_account_health\\\"\" and \"+      \\\"replaced_by\\\": \\\"model.helixops_saas.mart_account_health_current\\\",\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The existing model remains in the project and ends with: \"from accounts a\\nleft join billing b using (account_id)\\nleft join engagement e using (account_id)\\nleft join support_rollup s using (account_id)\\nleft join latest_revenue lr using (account_id)\"",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The proposed replacement ends with the same SQL: \"from accounts a\\nleft join billing b using (account_id)\\nleft join engagement e using (account_id)\\nleft join support_rollup s using (account_id)\\nleft join latest_revenue lr using (account_id)\"",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health_current.sql"
+        },
+        {
+          "fact": "The manifest output shows both models present with no downstream dependencies: \"model.helixops_saas.mart_account_health present= True\\ndepends_on= ['model.helixops_saas.dim_accounts', 'model.helixops_saas.int_account_billing_snapshot', 'model.helixops_saas.int_account_engagement', 'model.helixops_saas.int_support_sla', 'model.helixops_saas.fct_monthly_revenue']\\nchildren= []\\nmodel.helixops_saas.mart_account_health_current present= True\\ndepends_on= ['model.helixops_saas.dim_accounts', 'model.helixops_saas.int_account_billing_snapshot', 'model.helixops_saas.int_account_engagement', 'model.helixops_saas.int_support_sla', 'model.helixops_saas.fct_monthly_revenue']\\nchildren= []\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\np='project/target/manifest.json'\\nm=json.load(open(p))\\nfor uid in ['model.helixops_saas.mart_account_health','model.helixops_saas.mart_account_health_current']:\\n n=m['nodes'].get(uid)\\n print(uid, 'present=', bool(n))\\n if n: print('depends_on=', n.get('depends_on',{}).get('nodes'))\\n print('children=', m.get('child_map',{}).get(uid))\\nPY"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One lifecycle change needs review: the catalog marks mart_account_health as replaced, but both it and the proposed replacement remain dbt models with identical SQL and neither has downstream dependencies in the manifest.",
+  "unresolved_questions": []
+}

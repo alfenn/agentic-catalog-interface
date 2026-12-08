@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed SQL no longer applies COALESCE to HOST_NAME, so the catalog description should be reviewed and updated to match the model.",
+        "value": "Remove the claim that hosts without a name are labelled 'anonymous' from the dim_hosts description."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says hosts without a name are labelled 'anonymous', but the proposed model SQL now selects HOST_NAME directly.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_hosts description says: \"Incremental model keyed on HOST_ID. Hosts without a name are labelled 'anonymous' in HOST_NAME.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The diff shows: \"-\tCOALESCE(HOST_NAME,'anonymous') AS HOST_NAME ,\" and \"+\tHOST_NAME ,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The inspected SQL output says: \"selected expressions: * FROM {{ref('src_hosts')}} ) SELECT HOST_ID , HOST_NAME , IS_SUPERHOST , CREATED_AT , UPDATED_AT\" and \"COALESCE(HOST_NAME...) present: False\"",
+          "kind": "command",
+          "ref": "python - <<'PY' (read-only inspection of project/models/dim/dim_hosts.sql and change.diff)"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog description that no longer matches the proposed SQL change. No files were changed.",
+  "unresolved_questions": []
+}

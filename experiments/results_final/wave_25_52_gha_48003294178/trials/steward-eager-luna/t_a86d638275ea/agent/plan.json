@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether the proposed removal of the exclusion is intended. If retained, review and update the catalog description; if the exclusion is required, restore it through a separately reviewed SQL change. SQL and catalog writes are not applied in change_review."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The catalog says deprecated plans are excluded, but the proposed SQL removes the deprecated-flag filter. The description may no longer accurately describe the model's behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says plans flagged as deprecated are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_be00ea319611"
+        },
+        {
+          "fact": "The proposed model SQL selects from raw_plans without a deprecated-flag filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_361de0ae1343"
+        },
+        {
+          "fact": "The change removes the deprecated_flag WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5f0668440812"
+        },
+        {
+          "fact": "Parsed SQL facts show no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a1d5a49d4443"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority description drift is supported: the proposed stg_plans SQL no longer excludes deprecated plans, contrary to its catalog description. Propose review; no changes applied.",
+  "unresolved_questions": [
+    "Is the removal of the deprecated-plan exclusion intentional? The evidence does not establish the intended model behavior or a verified replacement description."
+  ]
+}

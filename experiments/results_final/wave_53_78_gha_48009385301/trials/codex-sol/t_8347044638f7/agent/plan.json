@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose this SQL-supported replacement for the catalog and matching dbt description. Review is required; no change was applied.",
+        "value": "One row per account in int_account_billing_snapshot, combining contracted seats from its selected subscription (active subscriptions first, then descending start_date and subscription_id) with active-user counts from int_account_engagement through a left join. Missing engagement counts become 0. seat_utilization divides active-user count by contracted seats, rounded to four decimals, and is null unless contracted seats are positive."
+      },
+      "asset": "model.helixops_saas.int_account_seat_utilization",
+      "claim": "The description promises the latest subscription, but inherited billing logic prioritizes active subscriptions before recency. An older active subscription can therefore supply contracted seats.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog description is \"Contracted seats from the latest subscription next to active users, one row per account.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Seats come directly from billing: \"select account_id, contracted_seats from {{ ref('int_account_billing_snapshot') }}\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_seat_utilization.sql"
+        },
+        {
+          "fact": "Subscription selection uses \"order by case when subscription_status = 'active' then 0 else 1 end, start_date desc, subscription_id desc\" followed by \"select * from sub_ranked where rn = 1\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "Parsing the compiled SQL confirmed the ordering \"order by case when subscription_status = 'active' then 0 else 1 end, start_date desc, subscription_id desc\", so recency is subordinate to active status.",
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "The dbt description repeats the same claim: \"description: Contracted seats from the latest subscription next to active users, one row per account.\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_account_seat_utilization.yml"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one description issue in the proposed model. No files or warehouse data were changed.",
+  "unresolved_questions": []
+}

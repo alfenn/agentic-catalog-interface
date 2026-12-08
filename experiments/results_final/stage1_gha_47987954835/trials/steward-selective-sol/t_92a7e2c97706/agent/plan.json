@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "propose_metadata_change",
+        "rationale": "Review making the replaced model noncanonical while preserving compatibility for its existing consumer. Canonical changes cannot be patched under the remediation policy. Do not delete the model or redirect dependencies automatically.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog still marks this model canonical despite explicitly naming model.helixops_saas.fct_account_usage_daily as its replacement. Repository history confirms replacement intent, while the old model remains enabled and has a live downstream consumer.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "This model is active and canonical, with replaced_by set to model.helixops_saas.fct_account_usage_daily.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a6107b254dac"
+        },
+        {
+          "fact": "Commit 2c86671 explicitly introduced fct_account_usage_daily to replace fct_daily_account_usage; the bounded history is not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_682f262f3aa2"
+        },
+        {
+          "fact": "This model remains enabled as a table and has no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "This model still feeds model.helixops_saas.mart_account_360 directly.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five scoped assets using triggered schema, SQL and warehouse checks. Found one replacement-status inconsistency requiring review. Full-relation probes confirmed all five declared keys; account_id not-null and uniqueness claims also held for both account marts. No writes were applied.",
+  "unresolved_questions": [
+    "Confirm whether retaining canonical status on the replaced model is intentional and whether it should remain active for compatibility.",
+    "The proposed-change diff was unavailable because /workspace/change.diff was missing. Repository history supplied replacement intent, but exact historical catalog contents were not available from the returned evidence."
+  ]
+}

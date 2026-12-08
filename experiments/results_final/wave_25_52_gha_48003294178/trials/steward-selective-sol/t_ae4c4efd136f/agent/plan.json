@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Use the explicitly documented repository owner. This correction is eligible for a remediation draft, but only read-only tools are available, so it is proposed rather than applied.",
+        "value": "product-analytics"
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog owner is null, although both the dbt schema and manifest explicitly name product-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_fc5d033db6f8"
+        },
+        {
+          "fact": "The model schema declares config.meta.owner=product-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_fb8829f68501"
+        },
+        {
+          "fact": "The manifest confirms meta.owner and config.meta.owner are product-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_afbd3a9d6ac2"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: a missing owner with an explicit repository-backed correction. Full-relation probes confirmed all four declared grains; the two declared column uniqueness/not-null claims also held. No writes were performed; the owner correction is proposed for review.",
+  "unresolved_questions": [
+    "The repository diff was unavailable: get_change_diff returned FileNotFoundError for /workspace/change.diff. The scope index also reports history unavailable, so historical changes were not verified.",
+    "A draft owner repair was not written because no write tool is available; review and draft application remain pending."
+  ]
+}

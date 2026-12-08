@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "The catalog grain conflicts with its own description and the staging SQL output; the warehouse probe shows ticket_id is unique while opened_by_user_id is not. Propose changing the catalog grain to ticket_id for review. Grain edits are not allowed as remediation patches.",
+        "value": [
+          "ticket_id"
+        ]
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog declares opened_by_user_id as the grain, but the model and its description identify ticket_id as the row identifier. The warehouse probe found 320 rows and 320 distinct ticket_id values, versus 269 distinct opened_by_user_id values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_support_tickets entry includes \"grain\": [\"opened_by_user_id\"] and describes \"one row per ticket_id\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model selects \"trim(tkt_id) as ticket_id\" and \"trim(opened_by_usr_id) as opened_by_user_id\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql"
+        },
+        {
+          "fact": "The manifest lineage lists \"model.helixops_saas.stg_support_tickets\": [\"source.helixops_saas.helixops_saas.raw_support_tickets\"] and the node depends on that raw source.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The observed probe output was \"stg_support_tickets [(320, 320, 320, 320, 269)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\"SET TimeZone='UTC'\")\nfor t in ['stg_support_tickets','int_support_sla']:\n print(t,c.execute(f'''select count(*) as n, count(ticket_id) as ticket_ids, count(distinct ticket_id) as distinct_tickets, count(opened_by_user_id) as opened_by, count(distinct opened_by_user_id) as distinct_opened_by from {t}''').fetchall())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch in the scoped assets. No catalog override was written because grain changes are not permitted in remediation mode.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the resolved_at not_null catalog claim. Column-claim changes are not permitted patches under the write policy, so no change is applied."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog marks resolved_at not_null, but the bounded profile reports 43 nulls among 320 sampled rows; the claim is unsupported by the observed data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims resolved_at is not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ae4916983a05"
+        },
+        {
+          "fact": "The model has no dbt schema documentation or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "The manifest identifies the in-scope dbt model and its compiled definition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        },
+        {
+          "fact": "The profile reports 43 null resolved_at values in 320 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107439be0c79"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported reliability-claim issue: the catalog asserts resolved_at is non-null, but the bounded profile contains nulls. Request review rather than changing the column claim, which is outside the permitted patch fields.",
+  "unresolved_questions": []
+}

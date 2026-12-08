@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request a verified model description for review. Catalog writes are denied in change_review, and the evidence does not establish full replacement wording."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed model's catalog description is null, and its dbt manifest description is empty; a model description is required. The available evidence does not verify a suitable replacement text, so propose review rather than inventing one.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for this asset has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f25ca7bd874c"
+        },
+        {
+          "fact": "The dbt schema file declares the model but provides no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3d8aa03fee54"
+        },
+        {
+          "fact": "The manifest node for this asset has an empty description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f83ea12a832f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change: the new model has no description. Propose it for review; no catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "What accurate, repository-supported description should be used for model.airbnb.dim_host_listing_counts?"
+  ]
+}

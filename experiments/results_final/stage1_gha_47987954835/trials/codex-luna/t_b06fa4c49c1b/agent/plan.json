@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose changing the catalog grain to LISTING_HOST_ID for review. The project SQL configures that unique key and generates it from listing and host IDs; the bounded warehouse counts show it is unique in the current built relation. Grain changes are not eligible for patching under the write policy.",
+        "value": [
+          "LISTING_HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "Catalog grain is HOST_ID, but the model's configured unique key and generated identifier are LISTING_HOST_ID; warehouse counts show repeated HOST_ID values and unique LISTING_HOST_ID values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry records the grain as \"grain\": [\n        \"HOST_ID\"\n      ] for `model.airbnb.dim_listings_hosts`.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL config contains \"unique_key=\"LISTING_HOST_ID\"\" and selects \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The manifest lists the model dependencies as \"depends_on\": {\"macros\": [], \"nodes\": [\"model.airbnb.dim_listings\", \"model.airbnb.dim_hosts\"]}.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Observed output: \"[(17499, 14111, 3388)]\" for total rows, distinct HOST_ID values and repeated HOST_ID rows; \"[(17499, 17499, 17499)]\" for total rows, distinct LISTING_HOST_ID values and distinct LISTING_ID/HOST_ID pairs.",
+          "kind": "command",
+          "ref": "python duckdb read-only bounded count queries on main.dim_listings_hosts"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the three scoped catalog entries against dbt metadata, SQL, lineage and bounded warehouse counts. One catalog grain mismatch is supported; policy permits proposing the correction for review but not applying it.",
+  "unresolved_questions": []
+}

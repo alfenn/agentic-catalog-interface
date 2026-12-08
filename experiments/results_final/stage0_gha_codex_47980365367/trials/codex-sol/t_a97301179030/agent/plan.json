@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the intended ROOM_TYPE grain and reconcile the catalog grain, surrogate key, and incremental unique_key before approval. The proposed grain follows the SQL grouping; no metadata or SQL change was applied.",
+        "value": [
+          "YEAR",
+          "MONTH",
+          "REVIEW_SENTIMENT",
+          "ROOM_TYPE"
+        ]
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The proposed ROOM_TYPE grouping changes the grain, while the catalog and incremental unique_key still identify rows solely by DATE_SENTIMENT_ID. That key excludes ROOM_TYPE and repeats across room types.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The monthly catalog declares \"\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL groups by \"ROOM_TYPE,MONTH_YEAR,\" but configures \"unique_key=\"DATE_SENTIMENT_ID\"\". Its surrogate-key inputs are \"'CAST(EXTRACT(MONTH FROM REVIEW_DATE) AS TEXT)',\" followed by \"'CAST(EXTRACT(YEAR FROM REVIEW_DATE) AS TEXT)',\" and \"'REVIEW_SENTIMENT'\", excluding ROOM_TYPE.",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The monthly model's dependency list is \"\"nodes\": [\"model.airbnb.fct_reviews\", \"model.airbnb.dim_listings\"]\", confirming both upstream relations.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Compiled SQL confirms \"LEFT JOIN \"warehouse\".\"main\".\"dim_listings\" l\" with \"ON r.LISTING_ID = l.LISTING_ID\" and grouping by \"ROOM_TYPE,MONTH_YEAR,\".",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"[(1169, 398)]\": 1,169 rows share 398 distinct keys.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH s AS (SELECT * FROM main.monthly_agg_reviews LIMIT 10000) SELECT count(*) AS sampled_rows, count(DISTINCT DATE_SENTIMENT_ID) AS distinct_keys FROM s\").fetchall())'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review the contradicted catalog claim alongside the grain and key correction. Retain the existing test expectation while resolving the cause, and require passing validation before presenting uniqueness as verified.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog's uniqueness claim is contradicted by the built proposed state, despite an existing dbt unique test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The monthly DATE_SENTIMENT_ID claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The monthly schema declares \"- name: DATE_SENTIMENT_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "The manifest contains \"test.airbnb.unique_monthly_agg_reviews_DATE_SENTIMENT_ID.1b0a7e4543\", confirming that uniqueness is an explicit test expectation.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded data profile returned \"[(1169, 398)]\", directly disproving uniqueness.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH s AS (SELECT * FROM main.monthly_agg_reviews LIMIT 10000) SELECT count(*) AS sampled_rows, count(DISTINCT DATE_SENTIMENT_ID) AS distinct_keys FROM s\").fetchall())'"
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the verified proposed SQL. Review it together with the intended grain and key resolution; it has not been applied.",
+        "value": "Counts rows from fct_reviews left joined to dim_listings on LISTING_ID, grouped by calendar month, year, review sentiment and ROOM_TYPE. DATE_SENTIMENT_ID is a surrogate key generated from month, year and sentiment; it excludes ROOM_TYPE and repeats across room types. Incremental runs process only reviews from the current month and year."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The description omits the new listing join and ROOM_TYPE grouping and incorrectly describes DATE_SENTIMENT_ID as the row key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description says \"Review counts per sentiment and calendar month (MONTH_YEAR, MONTH, YEAR) from fct_reviews, keyed by DATE_SENTIMENT_ID, a surrogate key of month, year and sentiment. Incremental runs process only reviews from the current month and year.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposal adds \"+\tLEFT JOIN {{ref('dim_listings')}} l\" and changes the grouping to \"+\tROOM_TYPE,MONTH_YEAR,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "Compiled SQL selects \"COUNT(*) AS REVIEW_TOTALS,\" and \"ROOM_TYPE,\" and groups by \"ROOM_TYPE,MONTH_YEAR,\". The key expression ends with \"coalesce(cast(REVIEW_SENTIMENT as TEXT), '_dbt_utils_surrogate_key_null_') as TEXT)) AS DATE_SENTIMENT_ID\", with no ROOM_TYPE input.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The incremental predicate remains \"EXTRACT(MONTH FROM REVIEW_DATE) = EXTRACT(MONTH FROM CURRENT_DATE)\" and \"AND EXTRACT(YEAR FROM REVIEW_DATE) = EXTRACT(YEAR FROM CURRENT_DATE)\".",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings in monthly_agg_reviews: grain drift, contradicted uniqueness, and a stale description. No files were changed. No supported issue was found in fct_reviews.",
+  "unresolved_questions": [
+    "Is ROOM_TYPE intended to remain part of the monthly aggregation grain, and what key should identify that grain?"
+  ]
+}

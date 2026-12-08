@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose the accepted unknown-owner placeholder because the repository names no owner. This proposal requires review and has not been applied.",
+        "value": "unknown"
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed catalog entry has a null owner. No repository evidence identifies an owner; null remains a documentation issue.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The new asset contains \"\"owner\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed catalog addition explicitly introduces \"+      \"owner\": null,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The schema declares \"- name: dim_hosts\", \"- name: dim_listings\", and \"- name: dim_listings_hosts\"; it provides no declaration or owner for the new model.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The node identified by \"\"unique_id\": \"model.airbnb.dim_host_listing_counts\"\" has \"\"meta\": {}\" and \"\"group\": null\", providing no ownership assignment.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the new model has a null owner. No files were changed.",
+  "unresolved_questions": []
+}

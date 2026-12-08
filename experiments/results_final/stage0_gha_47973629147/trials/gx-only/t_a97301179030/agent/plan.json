@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: dbt_model_sql, parsed_sql_facts, lineage.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "declared grain ['DATE_SENTIMENT_ID'] has 1150 row(s) in duplicated key tuples in a bounded projection of 1169 rows of a 1169-row relation (complete).",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(DATE_SENTIMENT_ID): 1150 unexpected of 1169 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_9cba519ae201"
+        },
+        {
+          "fact": "declared claim model.airbnb.monthly_agg_reviews.grain",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9606ca78733b"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Counterexample to a public declared claim; gx-only reports and never writes. Missing evidence for the full contract: bounded_data_profile.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "declared unique DATE_SENTIMENT_ID has 1150 duplicated row(s) in a bounded projection of 1169 rows of a 1169-row relation (complete).",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ExpectColumnValuesToBeUnique(DATE_SENTIMENT_ID): 1150 unexpected of 1169 (rows projection, truncated=False)",
+          "kind": "expectation",
+          "ref": "ev_bounded_uniqueness_probe_a09712995a46"
+        },
+        {
+          "fact": "declared claim model.airbnb.monthly_agg_reviews.columns.DATE_SENTIMENT_ID.claims",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9606ca78733b"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.unique_monthly_agg_reviews_DATE_SENTIMENT_ID.1b0a7e4543",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_92589c111525"
+        },
+        {
+          "fact": "declared dbt test test.airbnb.unique_monthly_agg_reviews_DATE_SENTIMENT_ID.1b0a7e4543",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef9960a6fb98"
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "gx-only: 6 declared expectation(s) on 2 asset(s); 2 failed, 3 passed, 1 inconclusive, 0 error. Documentation, ownership, lifecycle and approval are outside gx-only coverage.",
+  "unresolved_questions": [
+    "1 expectation(s) had no counterexample in a truncated sample (inconclusive)."
+  ]
+}

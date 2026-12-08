@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the catalog grain to [LISTING_ID, HOST_ID] for review. Grain changes are not permitted as patches under the write policy.",
+        "value": [
+          "LISTING_ID",
+          "HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "Catalog grain is recorded as HOST_ID, but the model generates LISTING_HOST_ID from LISTING_ID and HOST_ID; a full-relation probe confirms (LISTING_ID, HOST_ID) is unique. The catalog grain appears inconsistent with the model's listing-host key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is HOST_ID; the catalog also describes LISTING_HOST_ID as generated from LISTING_ID and HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_defc17f6be99"
+        },
+        {
+          "fact": "SQL generates LISTING_HOST_ID from listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL identifies LISTING_HOST_ID as the unique_key and the model joins hosts to listings on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "Full-relation probe found (LISTING_ID, HOST_ID) unique across 17,499 rows, with no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2163e4263d02"
+        },
+        {
+          "fact": "Model lineage identifies dim_listings and dim_hosts as upstream inputs.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found: dim_listings_hosts records a HOST_ID grain, while its SQL-derived key and full-relation uniqueness probe support a listing-host composite grain. Propose correcting the grain for review; no catalog writes are made.",
+  "unresolved_questions": []
+}

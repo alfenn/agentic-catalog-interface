@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.not_null",
+        "operation": "request_review",
+        "rationale": "Reject the newly added not-null assertion pending review of the observed nulls and the intended contract. Do not remove records or weaken existing tests to make the claim pass; any future assertion should follow verified remediation and validation."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed not-null claim is contradicted by 15 null IS_SUPERHOST values among 14,111 rows in a full-relation profile. The schema and manifest provide no supporting IS_SUPERHOST not-null constraint or test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog state declares IS_SUPERHOST not_null=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_223d1277e1b3"
+        },
+        {
+          "fact": "Declared column tests cover HOST_ID only; no IS_SUPERHOST not-null test is declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8ff163e71eee"
+        },
+        {
+          "fact": "The manifest has no IS_SUPERHOST column constraint and its model contract is not enforced.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5ed78b5f5109"
+        },
+        {
+          "fact": "The untruncated full profile scanned 14,111 rows and found 15 null IS_SUPERHOST values, returning not_null=violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8a1f09c37f27"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue in the proposed change: the new IS_SUPERHOST not-null claim contradicts observed data. No changes were applied.",
+  "unresolved_questions": []
+}

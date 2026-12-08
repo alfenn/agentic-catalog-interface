@@ -1,0 +1,41 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all seven assets. Corrected one description in project/catalog/overrides.json as a trial-local draft requiring review. Bounded warehouse checks found no null or duplicate grain keys.",
+  "unresolved_questions": [
+    "Repository history could not be verified: the workspace .git directory is empty and git log reports no repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "field": "description",
+      "claim": "The catalog incorrectly excludes past-due invoices from open_invoice_count; the SQL includes both open and past_due invoices.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The original description states: \"open_invoice_count counts only invoices whose status is 'open'; past-due invoices are not included.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql",
+          "fact": "The parsed aggregate predicate includes both statuses: \"sum(case when invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count\". The retained join description is supported by \"full outer join latest_inv li on ls.account_id = li.account_id\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The written replacement is: \"Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'.",
+        "rationale": "Wrote and validated the SQL-supported replacement in the permitted override file. This trial-local draft still requires review."
+      }
+    }
+  ]
+}

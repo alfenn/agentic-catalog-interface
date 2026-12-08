@@ -1,0 +1,91 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve intended grain before approving the change. If one row per account remains intended, review restoring single-row revenue selection and adding an account_id uniqueness test. If multiple revenue periods are intended, explicitly design and validate the output key and period exposure before revising grain metadata. Do not automatically change joins or weaken the uniqueness claim."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The change from rn = 1 to rn <= 3 retains up to three revenue rows per account before joining on account_id, violating the declared one-row-per-account grain. A full probe found 79 duplicate account_id groups among 248 rows and 90 distinct accounts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Declared grain is account_id, with an account_id uniqueness claim.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "No dbt schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "The proposed change replaces rn = 1 with rn <= 3.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_8f3fa8aed89d"
+        },
+        {
+          "fact": "Revenue rows are ranked per account by descending invoice_month and joined to accounts using only account_id, without a final aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "Parsed SQL confirms the rn <= 3 predicate and final left join on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        },
+        {
+          "fact": "Full aggregate scanned 248 rows, finding 90 distinct keys and 79 duplicate key groups; uniqueness is violated. Counterexamples are limited to 20 groups.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1d11fe3793b6"
+        },
+        {
+          "fact": "Direct lineage includes the revenue input and four other inputs; no downstream dbt models were returned.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4f15b63fcb75"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Reconcile the description with the approved grain and revenue-period behavior after the cardinality review. If multi-period output is intended, prepare a verified replacement description explaining that behavior; do not invent a replacement business definition or rewrite SQL solely to match metadata."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The description promises one row per account and latest-month revenue, but the proposed SQL retains up to three ranked revenue rows per account and projects each row's revenue under latest_month aliases.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly promises one row per account_id and latest-month revenue.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "The model retains rn <= 3 and projects recurring_revenue_usd and total_revenue_usd as latest_month revenue fields without exposing invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "Parsed facts confirm ranking by invoice_month descending, the expanded rank filter, and the latest_month output columns.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two high-confidence issues in model.helixops_saas.mart_account_health: the proposed revenue selection violates the declared account grain and makes the description inaccurate. Review is required; no writes were applied. The full key probe scanned 248 rows; only its counterexample list was truncated.",
+  "unresolved_questions": [
+    "Is the intended output still one row per account with latest-month revenue, or is multi-period revenue output intentional? A replacement description and any revised key require that decision."
+  ]
+}

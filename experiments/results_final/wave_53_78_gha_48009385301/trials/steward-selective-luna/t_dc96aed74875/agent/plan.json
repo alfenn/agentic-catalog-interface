@@ -1,0 +1,38 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "The replacement is directly verified by matching dbt schema and manifest descriptions. Propose updating the catalog description for review; do not apply the change as part of this plan.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null; the dbt schema and manifest both provide the same description for this staging view.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata for stg_subscriptions has description null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b60f90da2be"
+        },
+        {
+          "fact": "The dbt schema documents the staging view, its transformations, status mapping, and that no rows are filtered.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_99e36fb3b436"
+        },
+        {
+          "fact": "The manifest node is model.helixops_saas.stg_subscriptions and carries the same description as the dbt schema.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5524961e7560"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "stg_subscriptions is missing a catalog description, while its dbt schema and manifest provide a matching, verified description. In remediation mode, propose the verified catalog update for review rather than applying a write not explicitly authorized by the available response workflow.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to preserve the repository-documented owner; change_review does not permit catalog writes.",
+        "value": "data-platform"
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The proposed owner value is null, leaving required owner metadata missing; the dbt schema and manifest both identify data-platform as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Merged catalog metadata shows stg_accounts owner is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3528dac0d622"
+        },
+        {
+          "fact": "The dbt schema config names owner data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd67aef2f36d"
+        },
+        {
+          "fact": "The model manifest config and meta name owner data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef1a4a5e03f0"
+        },
+        {
+          "fact": "The proposed change replaces catalog owner data-platform with null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_92ea11f18803"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed catalog change removes the owner from stg_accounts despite repository dbt metadata naming data-platform. Propose reverting the owner change for review; no writes were applied.",
+  "unresolved_questions": []
+}

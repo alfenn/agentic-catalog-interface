@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Identify a repository-backed owner before setting a named owner. If review confirms the repository names none, explicitly document owner as unknown. No owner was inferred and no patch was applied."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, which violates the required-owner convention. The retrieved schema and manifest provide no named owner to support an automatic repair.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6f187b70e409"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "The model manifest has empty meta and config.meta, null group, and no ownership documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue requires review; no writes were applied. Full-relation probes found no duplicate or null declared keys across all seven scoped assets. No lifecycle-change trigger was present.",
+  "unresolved_questions": [
+    "Does another repository ownership source name an owner for model.helixops_saas.dim_accounts? None was found in the retrieved schema, manifest, or project configuration.",
+    "The repository change diff was unavailable: get_change_diff returned FileNotFoundError. The scope index reports history unavailable, so historical changes were not verified.",
+    "Descriptions truncated in the scope index were not exhaustively expanded under the selective evidence policy; description accuracy beyond the targeted reads is not certified."
+  ]
+}

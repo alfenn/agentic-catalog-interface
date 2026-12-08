@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Include the documented and observed negative sentiment. Column-claim writes are prohibited, so this proposal remains unapplied.",
+        "value": [
+          "negative",
+          "neutral",
+          "positive"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog excludes negative sentiment, but the dbt documentation includes it and 2,835 of 10,000 sampled warehouse rows contain it.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The daily aggregate's sentiment claim is \"\"accepted_values\": [\n              \"neutral\",\n              \"positive\"\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The REVIEW_SENTIMENT description states \"The sentiment of the review (e.g., positive, neutral, or negative).\"",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "Manifest inspection returned \"daily_tests=[]\" and \"daily_sentiment_description=The sentiment of the review (e.g., positive, neutral, or negative).\"",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.daily_agg_reviews\"; print(\"upstream=\"+str(m[\"nodes\"][u][\"depends_on\"][\"nodes\"])); print(\"daily_tests=\"+str([n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and u in n.get(\"depends_on\",{}).get(\"nodes\",[])])); print(\"daily_sentiment_description=\"+m[\"nodes\"][u][\"columns\"][\"REVIEW_SENTIMENT\"][\"description\"])'"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[('negative', 2835), ('neutral', 3438), ('positive', 3727)]\".",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT REVIEW_SENTIMENT, count(*) AS sampled_rows FROM (SELECT REVIEW_SENTIMENT FROM main.daily_agg_reviews LIMIT 10000) s GROUP BY REVIEW_SENTIMENT ORDER BY REVIEW_SENTIMENT LIMIT 10\").fetchall()); c.close()'"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog issue. Proposed a column-claim correction; no files changed. No supported issue found for fct_reviews.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: the workspace has no usable Git repository."
+  ]
+}

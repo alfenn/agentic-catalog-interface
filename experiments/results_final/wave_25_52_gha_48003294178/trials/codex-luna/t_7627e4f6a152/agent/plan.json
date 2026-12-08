@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether the not_null claim is intended: the schema and built manifest contain tests for HOST_ID only, and the bounded profile found 15 NULL IS_SUPERHOST values among 14,111 dim_hosts rows.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "IS_SUPERHOST is not null",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"IS_SUPERHOST\": {\n          \"description\": null,\n          \"claims\": {\n            \"not_null\": true\n          }\n        }\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"  - name: dim_hosts\n    columns:\n      - name: HOST_ID\n        tests:\n          - unique\n          - not_null\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "\"test.airbnb.unique_dim_hosts_HOST_ID.146f4aa441 HOST_ID {'name': 'unique', 'kwargs': {'column_name': 'HOST_ID', 'model': \\\"{{ get_where_subquery(ref('dim_hosts')) }}\\\"}, 'namespace': None}\ntest.airbnb.not_null_dim_hosts_HOST_ID.064a54a113 HOST_ID {'name': 'not_null', 'kwargs': {'column_name': 'HOST_ID', 'model': \\\"{{ get_where_subquery(ref('dim_hosts')) }}\\\"}, 'namespace': None}\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor uid,n in m['nodes'].items():\n if n.get('resource_type')=='test' and n.get('column_name') and n.get('attached_node')=='model.airbnb.dim_hosts': print(uid, n.get('column_name'), n.get('test_metadata'))\nPY"
+        },
+        {
+          "fact": "\"dim_hosts [(14111, 15)]\nsrc_hosts [(14111, 15)]\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table in ['dim_hosts','src_hosts']:\n print(table,c.execute(f'SELECT count(*) AS n, count(*) FILTER (WHERE IS_SUPERHOST IS NULL) AS nulls FROM main.{table}').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One unsupported reliability claim was added to the scoped catalog asset. The workspace was not changed.",
+  "unresolved_questions": []
+}

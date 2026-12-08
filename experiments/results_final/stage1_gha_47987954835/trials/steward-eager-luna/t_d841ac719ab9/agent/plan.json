@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether durable dbt tests should enforce the existing invoice_id uniqueness and non-null claims; no catalog or SQL write is applied."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The catalog claims invoice_id is unique and non-null, but the model has no dbt schema documentation or declared tests. A bounded profile found 432 distinct invoice_id values across 432 rows with no nulls, which supports the observed data but does not establish an ongoing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata claims invoice_id is both unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_1f58640d4f5a"
+        },
+        {
+          "fact": "No dbt schema documentation is present for the model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1271b08551f6"
+        },
+        {
+          "fact": "Manifest node has no declared primary key or schema tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a28001e4915f"
+        },
+        {
+          "fact": "Observed profile reports 432 rows, 432 distinct invoice_id values, and zero nulls.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_3f667c38b22b"
+        }
+      ],
+      "field": "columns.invoice_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One reliability-claim concern found: the intermediate model advertises invoice_id as unique and non-null, but has no dbt schema tests. The bounded profile supports these claims for the observed data only; request review of durable test coverage.",
+  "unresolved_questions": []
+}

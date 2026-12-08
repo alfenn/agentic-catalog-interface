@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted statement with the verified SQL behavior. Only read-only tools are available, so this is a review proposal, not an applied catalog draft.",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is set to 1 when the source value is 0; otherwise the source value is preserved."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says MINIMUM_NIGHTS is copied unchanged and can be 0, but the defining SQL converts 0 to 1 and otherwise preserves the source value.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly states that MINIMUM_NIGHTS is copied unchanged and can be 0.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_020a5a22a71f"
+        },
+        {
+          "fact": "The model is incremental with unique_key LISTING_ID and selects CASE WHEN MINIMUM_NIGHTS = 0 THEN 1 ELSE MINIMUM_NIGHTS END AS MINIMUM_NIGHTS.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms incremental materialization, unique_key LISTING_ID, and src_listings as the source.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: dim_listings incorrectly describes MINIMUM_NIGHTS as unchanged. Propose a verified description correction; no writes were performed. Full-relation probes found all three declared keys unique and non-null across 17,499 rows each.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable because /workspace/change.diff does not exist; the timing and origin of the description drift could not be determined."
+  ]
+}

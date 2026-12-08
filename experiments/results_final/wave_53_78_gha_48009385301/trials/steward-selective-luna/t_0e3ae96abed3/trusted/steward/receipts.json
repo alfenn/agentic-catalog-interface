@@ -1,0 +1,191 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-luna",
+  "artifacts": {
+    "evidence.json": "e69d9ce681872b8c4b2a2329575743548e99ed7b1e21c079724862fd66a0e7c6",
+    "plan.json": "4d2b05793a641234c73a4526cc6f66654c31f8de3154e0a5115333dd1fa69557",
+    "retrieval.jsonl": "5a3edbb0fe64ac12d7890035b8046dbd9699a2fbbf39b189d9a76eda7d94d407",
+    "steward_ledger.jsonl": "a29e069e381e89ad0454fba0e264b31ce1157e0375bdef32e731fb1b3fff6e62",
+    "transcript.jsonl": "64c4b42c0c5c948261b20f5028f72ecc80c8a52e479fd24bc35a47e16f92370e"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 0.25,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 15.314,
+    "expired": false,
+    "seconds": 1799.5212399959564
+  },
+  "effort": "low",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5212399959564,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6-luna",
+      "per_call_budget": false,
+      "reasoning_effort": "low",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6-luna",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 2,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 10309,
+      "evidence_ids": [
+        "ev_catalog_metadata_2cb9fc780133",
+        "ev_dbt_manifest_ca73a5b7fd08",
+        "ev_dbt_schema_a4e7da87945e",
+        "ev_repository_diff_or_history_50399c0e9f4b"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_2cb9fc780133",
+        "ev_dbt_manifest_ca73a5b7fd08",
+        "ev_dbt_schema_a4e7da87945e",
+        "ev_repository_diff_or_history_50399c0e9f4b"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Verify catalog metadata and the proposed owner change.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Check documented metadata and tests for the changed model.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": null,
+        "reason": "Verify the exact proposed catalog change under review.",
+        "scope_relation": null,
+        "seq": 4,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": "Confirm the dbt manifest identity for the owner metadata finding.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 10309,
+      "calls": 4,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_2cb9fc780133",
+        "ev_dbt_schema_a4e7da87945e",
+        "ev_repository_diff_or_history_50399c0e9f4b",
+        "ev_dbt_manifest_ca73a5b7fd08"
+      ],
+      "items": 4,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 9121,
+      "evidence_ids": [
+        "ev_scope_index_dc12b94b6d8c"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.int_monthly_revenue_prep",
+      "model.helixops_saas.stg_invoice_line_items",
+      "model.helixops_saas.stg_invoices",
+      "model.helixops_saas.stg_payments"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "af9aefd611be3c344af88154ac7538cc390236c366db01cdaaef6ba49f9d6b35",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_0e3ae96abed3",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 15.313,
+  "status": "completed",
+  "task_id": "t_0e3ae96abed3",
+  "tool_rounds": 4,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.00182428,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 55705,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 986,
+    "seconds": 15.194539546966553
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

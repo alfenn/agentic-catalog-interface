@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the authoritative region domain and reconcile the catalog claim with the observed APAC records. Observed values alone do not establish the intended domain. Do not automatically broaden the claim, weaken tests, or remove records; column-claim writes are outside the permitted remediation policy."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog restricts region to EMEA and NA, but 630 of 2,430 warehouse rows contain APAC. The current accepted-values claim is contradicted by the data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares region accepted_values as [EMEA, NA].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_253e31c83d01"
+        },
+        {
+          "fact": "No model schema documentation or declared tests were found.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The manifest identifies the model and resolved relation; column declarations are empty and its contract is not enforced.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "An untruncated full-relation profile scanned 2,430 rows and found 630 APAC rows outside the catalog's accepted values, with no null regions.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_1f4b386182f7"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue across four scoped assets: the region accepted-values claim excludes observed APAC records. Full-relation probes confirmed all four declared keys; both declared account_id non-null claims also held. No writes were performed; column-claim changes require review.",
+  "unresolved_questions": [
+    "Is APAC an authorized region, or do the 630 APAC records indicate an upstream data-quality issue? An authoritative domain definition was not available in the retrieved schema or manifest.",
+    "Repository history was marked unavailable in the scope index. No rename, duplicate, or conflicting-canonical trigger was present, so lifecycle history was not pursued."
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and correct the contradicted catalog assertion. Column-claim writes are prohibited; do not remove records or change SQL to satisfy this metadata claim.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog asserts resolved_at is not null, but 43 of 320 rows contain null. The model explicitly permits null resolution timestamps and flags those tickets as open.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.resolved_at.claims.not_null to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ae4916983a05"
+        },
+        {
+          "fact": "An untruncated full-relation profile found 43 null resolved_at values among 320 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_05235cca72eb"
+        },
+        {
+          "fact": "No model schema documentation or declared tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "The model permits null resolved_at values and defines is_open_ticket from resolved_at being null; no column constraints are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace only the unsupported build-date wording with the SQL-supported query-time behavior. This is a review proposal, not an applied repair; only read-only tools are available.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the query-time date for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The description says unresolved ticket age is calculated to the build date, but this view uses now(), so the calculation uses the query-time date rather than a stored build date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description specifies ticket age 'to the build date for unresolved tickets'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "The unresolved branch calculates date_diff against cast(now() as date); the remaining description's joins, SLA thresholds and month expressions match SQL.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        },
+        {
+          "fact": "The model is materialized as a view and uses left joins to accounts and workspaces.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_2e6480090ed9"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported findings: a false resolved_at not-null claim and an inaccurate ticket-age description. Both are proposed for review; no writes were applied. Full-relation probes confirmed ticket_id uniqueness and non-nullness for both assets across 320 rows each.",
+  "unresolved_questions": [
+    "The repository change diff was unavailable: get_change_diff returned FileNotFoundError for /workspace/change.diff. No conclusion about when the description mismatch arose is supported."
+  ]
+}

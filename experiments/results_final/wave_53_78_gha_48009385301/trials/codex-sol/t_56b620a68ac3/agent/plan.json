@@ -1,0 +1,61 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the non-null claim to reflect observed, explicitly supported nulls. Column-claim writes are prohibited, so this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog claims resolved_at is non-null, but 43 of 320 tickets have null resolved_at. SQL explicitly permits unresolved tickets.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The resolved_at entry contains \"\"claims\": {\n            \"not_null\": true\n          }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The overrides contain \"\"assets\": {}\", so the base claim remains effective.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The only schema file listed is \"project/models/sources.yml\"; no model schema file declares a resolved_at constraint.",
+          "kind": "command",
+          "ref": "rg --files project/models -g '*.yml' -g '*.yaml'"
+        },
+        {
+          "fact": "The schema declares \"sources:\" and \"- name: raw_support_tickets\", without column tests.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The stg_support_tickets node contains \"\"columns\": {}\" and \"\"patch_path\": null\", consistent with no declared column constraint.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "SQL explicitly handles unresolved tickets: \"case when {{ epoch_to_timestamp('resolved_ts_epoch') }} is null then true else false end as is_open_ticket\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[(320, 43)]\": 320 sampled rows and 43 null resolved_at values.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_at IS NULL) AS null_resolved_at FROM (SELECT resolved_at FROM main.stg_support_tickets LIMIT 10000)\").description); print(c.fetchall())'"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim. Proposed its correction; no files changed. Both descriptions are accurate, and repository evidence permits owner=\"unknown\".",
+  "unresolved_questions": [
+    "Repository history could not be audited because the workspace has no usable Git metadata."
+  ]
+}

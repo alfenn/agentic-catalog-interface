@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to remove or otherwise resolve the unsupported IS_SUPERHOST not-null claim; do not apply a catalog write in change_review."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed catalog metadata asserts that IS_SUPERHOST is not null, but the dbt schema declares no test for this column and a bounded profile found null values in 14 of 10,000 sampled rows. The non-null claim is unsupported and contradicted by the sample.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Proposed catalog metadata includes claims.not_null=true for IS_SUPERHOST.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_223d1277e1b3"
+        },
+        {
+          "fact": "The dim_hosts schema declares tests only for HOST_ID; it declares no IS_SUPERHOST not_null test.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8ff163e71eee"
+        },
+        {
+          "fact": "Manifest identifies model.airbnb.dim_hosts and its output includes IS_SUPERHOST.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5ed78b5f5109"
+        },
+        {
+          "fact": "Bounded profile reports 14 null IS_SUPERHOST values among 10,000 sampled rows; the profile is truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_369fc8964dc0"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized issue: the proposed catalog change adds an unsupported non-null reliability claim for IS_SUPERHOST on dim_hosts. Propose review; no catalog changes are applied.",
+  "unresolved_questions": []
+}

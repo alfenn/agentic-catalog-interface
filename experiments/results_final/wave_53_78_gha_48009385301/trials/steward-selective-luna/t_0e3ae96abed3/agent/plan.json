@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review, catalog writes are denied. Propose review of reverting the owner change to the repository-supported value support-analytics; do not apply it."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed change replaces the catalog owner support-analytics with null, leaving a required catalog field empty while the dbt schema and manifest identify support-analytics as the model owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Merged catalog metadata reports owner null for int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2cb9fc780133"
+        },
+        {
+          "fact": "The dbt schema config meta.owner is support-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a4e7da87945e"
+        },
+        {
+          "fact": "The proposed diff changes catalog owner from support-analytics to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_50399c0e9f4b"
+        },
+        {
+          "fact": "The manifest node for this asset identifies meta.owner as support-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ca73a5b7fd08"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed owner change for int_invoice_finance introduces a supported catalog hygiene issue: it clears an owner despite dbt repository metadata naming support-analytics. Propose reverting the change for review; no write is applied.",
+  "unresolved_questions": []
+}

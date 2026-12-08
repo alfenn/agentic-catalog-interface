@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose marking timeline noncanonical until reviewers establish its intended role. If it is a replacement, review the lifecycle relationship and migration separately. This proposal is not applied.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.int_subscription_timeline",
+      "claim": "The proposal marks timeline canonical although it duplicates the existing active, canonical history model. Billing still references history, and no replacement relationship is declared, leaving the authoritative model ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Both subscription assets contain \"canonical\": true and \"lifecycle\": \"active\", with \"replaces\": null and \"replaced_by\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The comparison returned \"SQL identical: True\".",
+          "kind": "command",
+          "ref": "python -c \"from pathlib import Path; print('SQL identical:', Path('project/models/intermediate/int_subscription_history.sql').read_bytes() == Path('project/models/intermediate/int_subscription_timeline.sql').read_bytes())\""
+        },
+        {
+          "fact": "The child map contains \"model.helixops_saas.int_subscription_timeline\": [] and \"model.helixops_saas.int_subscription_history\": [\"model.helixops_saas.int_account_billing_snapshot\"], confirming billing still consumes history.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Billing explicitly reads \"select * from {{ ref('int_subscription_history') }}\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "The proposed change reports \"2 files changed, 60 insertions(+)\": only the catalog entry and timeline SQL are added.",
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history diff main..proposed-change --stat"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one canonical-status ambiguity introduced by the proposal. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is int_subscription_timeline intended to replace int_subscription_history or remain a parallel model?"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported finding: the proposed distinct-listing count conflicts with the documented review-row count. No files were changed.",
+  "unresolved_questions": [
+    "Is counting distinct listings the intended new definition of REVIEW_TOTALS?"
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "description",
+      "claim": "The catalog describes REVIEW_TOTALS as counting review rows, but the proposed SQL counts distinct non-null LISTING_ID values per review-date and sentiment group. Multiple reviews of one listing can therefore contribute only one to REVIEW_TOTALS.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The model description states \"REVIEW_TOTALS counts reviews (one per review row) for each date and sentiment.\" The column description also states \"The total count of reviews for a specific sentiment on a given date.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed change replaces \"COUNT(*) AS REVIEW_TOTALS\" with \"COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql",
+          "fact": "The current model contains \"COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS\" and reads from \"{{ref('fct_reviews')}}\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nimport duckdb\nm=json.load(open('project/target/manifest.json'))\nsql=m['nodes']['model.airbnb.daily_agg_reviews']['compiled_code']\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('Compiled SQL:')\nprint(sql)\nprint('Parsed and bound query plan:')\nprint(c.execute('EXPLAIN '+sql+' LIMIT 5').fetchone()[1])\nPY",
+          "fact": "DuckDB successfully parses and binds the compiled SQL. Its plan shows \"HASH_GROUP_BY\", the aggregate \"count(DISTINCT #3)\", and \"LISTING_ID\" as the fourth projected input, confirming distinct-listing aggregation."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The dbt documentation remains inconsistent with the proposed calculation: \"This model aggregates the total number of reviews and their sentiment for each day.\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Incremental aggregation of fct_reviews by REVIEW_DATE and REVIEW_SENTIMENT. REVIEW_TOTALS counts distinct non-null LISTING_ID values within each group. DATE_SENTIMENT_ID is generated from REVIEW_SENTIMENT and REVIEW_DATE cast to DATE. Incremental runs select rows where REVIEW_DATE = CURRENT_DATE.",
+        "rationale": "If the proposed calculation is approved, use this SQL-supported model description and align the REVIEW_TOTALS column description and dbt documentation with distinct-listing counting. The proposal requires review and has not been applied."
+      }
+    }
+  ]
+}

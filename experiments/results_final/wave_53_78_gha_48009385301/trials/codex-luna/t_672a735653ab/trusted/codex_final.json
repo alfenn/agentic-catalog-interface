@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found a grain mismatch in dim_listings. No catalog override was applied because the permitted patch fields are description and owner.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "grain",
+      "claim": "The catalog grain is LISTING_NAME, while the model description and dbt configuration identify LISTING_ID as the row key. The warehouse also contains duplicate listing names.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "\"\\\"description\\\":\\\"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\\\",\\\"grain\\\":[\\\"LISTING_NAME\\\"]\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "\"unique_key=\\\"LISTING_ID\\\"\" and \"SELECT\\n\\tLISTING_ID ,\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "\"\\\"unique_key\\\":\\\"LISTING_ID\\\"\" and \"\\\"nodes\\\":[\\\"model.airbnb.src_listings\\\"]\""
+        },
+        {
+          "kind": "command",
+          "ref": "python bounded DuckDB query: select LISTING_NAME,count(*) n from main.dim_listings group by 1 having count(*)>1 limit 1",
+          "fact": "\"('Apartment in Prenzlauer Berg', 2)\""
+        },
+        {
+          "kind": "command",
+          "ref": "python bounded DuckDB query: select count(*) n, count(distinct LISTING_ID) d, count(*) filter(where LISTING_ID is null) as null_id from (select LISTING_ID from main.dim_listings limit 10000)",
+          "fact": "\"dim_listings (10000, 10000, 0)\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "LISTING_ID"
+        ],
+        "rationale": "Propose changing the catalog grain to LISTING_ID. SQL and the configured key support that grain, and the bounded warehouse check shows listing names can repeat. Grain changes require review."
+      }
+    }
+  ]
+}

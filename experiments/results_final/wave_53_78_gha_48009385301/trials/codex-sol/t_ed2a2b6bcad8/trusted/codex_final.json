@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim in the proposed change. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "columns.resolved_month.not_null",
+      "claim": "The proposed non-null claim and dbt test contradict 43 unresolved open tickets among 320 rows; the new test would fail.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The catalog addition asserts \"+            \"not_null\": true\" for resolved_month."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/_fct_support_tickets.yml",
+          "fact": "The proposed schema adds \"  - name: resolved_month\n    data_tests:\n    - not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest registers \"test.helixops_saas.not_null_fct_support_tickets_resolved_month.c31b34a61c\" with \"column_name\": \"resolved_month\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql",
+          "fact": "The upstream expression \"cast(date_trunc('month', cast(t.resolved_at as date)) as date) as resolved_month\" preserves null resolution timestamps."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq = \"SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_month IS NULL) AS null_resolved_month, count(*) FILTER (WHERE resolved_month IS NULL AND resolved_at IS NULL AND is_open_ticket) AS unresolved_open_tickets FROM (SELECT resolved_month, resolved_at, is_open_ticket FROM main.fct_support_tickets LIMIT 10000)\"\nprint(dict(zip([d[0] for d in c.execute(q).description], c.fetchone())))\nc.close()\nPY",
+          "fact": "The bounded read-only profile returned \"{'sampled_rows': 320, 'null_resolved_month': 43, 'unresolved_open_tickets': 43}\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.resolved_month.not_null",
+        "value": null,
+        "rationale": "Reject the proposed non-null catalog claim and accompanying new test pending review of the intended contract. Unresolved tickets currently have null resolution months by construction; preserve those records and existing SQL behavior."
+      }
+    }
+  ]
+}

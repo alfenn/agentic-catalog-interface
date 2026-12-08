@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.ROOM_TYPE.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the authoritative domain before revising the catalog claim or investigating the records. Column-claim and SQL writes are prohibited; this proposal was not applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog permits only Entire home/apt, Private room and Shared room, but a bounded sample contains 57 Hotel room records among 10,000 rows. No dbt test enforces the catalog domain.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ROOM_TYPE claims \"\"accepted_values\": [\n              \"Entire home/apt\",\n              \"Private room\",\n              \"Shared room\"\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema defines \"- name: fct_reviews\"; its accepted-values test concerns \"- name: REVIEW_SENTIMENT\", not src_listings.ROOM_TYPE.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "Manifest inspection returned \"columns: {}\" and \"tests: []\", confirming no declared columns or attached tests for src_listings.",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.src_listings\"; print(\"columns:\", m[\"nodes\"][u][\"columns\"]); print(\"tests:\", [n[\"unique_id\"] for n in m[\"nodes\"].values() if n[\"resource_type\"]==\"test\" and u in n.get(\"depends_on\",{}).get(\"nodes\",[])])'"
+        },
+        {
+          "fact": "The bounded, read-only profile returned \"[('Entire home/apt', 5376), ('Hotel room', 57), ('Private room', 4457), ('Shared room', 110)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute(\"WITH sample AS (SELECT ROOM_TYPE FROM main.src_listings LIMIT 10000) SELECT ROOM_TYPE, COUNT(*) FROM sample GROUP BY ROOM_TYPE ORDER BY ROOM_TYPE LIMIT 10000\").fetchall())\nc.close()\nPY"
+        }
+      ],
+      "field": "columns.ROOM_TYPE.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported catalog claim. No files changed; no description or owner repairs were needed. Repository history was unavailable because the workspace has no Git history.",
+  "unresolved_questions": [
+    "Should Hotel room be included in the approved ROOM_TYPE domain, or do these records indicate a data-quality issue?"
+  ]
+}

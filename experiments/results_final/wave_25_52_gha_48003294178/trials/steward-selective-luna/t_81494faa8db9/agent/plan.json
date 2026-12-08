@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Grain is not an allowed patch field. Propose the catalog correction for review; no change is applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog records HOST_ID as the grain, while the description, dbt tests, model SQL key, and full-relation probe support LISTING_ID as the row key. Propose review of a catalog grain correction to LISTING_ID.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is HOST_ID; description says one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "dbt declares unique and not_null tests on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "Defining SQL sets incremental unique_key to LISTING_ID and selects rows from src_listings without grouping.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL has no grouping or aggregation and reports unique_key LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Full-relation probe found 17,499 rows, 17,499 distinct LISTING_ID keys, zero duplicate groups, and zero null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        },
+        {
+          "fact": "Lineage identifies src_listings as the direct upstream dependency and dim_listings_hosts as a direct downstream consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. The other inspected key claims are supported by schema tests or full-relation probes; no additional issue is established by the gathered evidence.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog mismatch in the proposed change.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "description",
+      "claim": "The catalog says zero minimum-nights values are recoded to one, but the proposed SQL now selects MINIMUM_NIGHTS directly.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "\"description\": \"Incremental model keyed on LISTING_ID. A minimum-nights value of 0 in the source is recoded to 1.\""
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "\"-\\tCASE\\n-\\t\\tWHEN MINIMUM_NIGHTS = 0 THEN 1\\n-\\t\\tELSE MINIMUM_NIGHTS\\n-\\tEND AS MINIMUM_NIGHTS ,\\n+\\tMINIMUM_NIGHTS ,\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "\"\\tMINIMUM_NIGHTS ,\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": null,
+        "rationale": "Propose reviewing the model description to remove the outdated recoding statement. No catalog write is allowed in change_review."
+      }
+    }
+  ]
+}

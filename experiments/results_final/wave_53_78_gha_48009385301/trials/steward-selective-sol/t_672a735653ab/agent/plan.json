@@ -1,0 +1,64 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing the catalog grain with LISTING_ID to align with SQL configuration, dbt tests, the existing description, and current warehouse evidence. Grain writes are not permitted in remediation, so this proposal is not applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares LISTING_NAME as the grain, but it is not unique: 307 duplicate-name groups contain 830 rows. LISTING_ID is the configured incremental key, has dbt unique/not-null tests, and is unique and non-null across all 17,499 current rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [LISTING_NAME], although the description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6d29d5b7b8ea"
+        },
+        {
+          "fact": "LISTING_ID has unique and not_null tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "SQL configures LISTING_ID as unique_key and projects source rows without aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms LISTING_ID as unique_key, with no grouping, distinct, or joins.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Full scan of 17,499 rows found 307 duplicate LISTING_NAME groups containing 830 rows; counterexample output is truncated, not the aggregate scan.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5fc246d57484"
+        },
+        {
+          "fact": "Full scan found 17,499 distinct LISTING_ID values, no duplicate groups, and no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        },
+        {
+          "fact": "The direct downstream model is model.airbnb.dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets. Found one supported grain issue requiring review; no writes were applied. Full-relation checks supported the declared key uniqueness and not-null claims on all three assets.",
+  "unresolved_questions": [
+    "Repository history is marked unavailable in the scope index; no historical lifecycle conclusion was drawn.",
+    "No named owner was found in the inspected SQL, schema documentation, or project configuration; .github/CODEOWNERS was unavailable. Existing unknown owners were left unchanged."
+  ]
+}

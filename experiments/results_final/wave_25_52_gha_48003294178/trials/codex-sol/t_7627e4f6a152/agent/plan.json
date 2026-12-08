@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose leaving this guarantee unspecified by removing the new claim or setting it to null. Existing nulls contradict it. This proposal requires review and has not been applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed not_null=true guarantee is contradicted by 14 nulls in a bounded 10,000-row sample and has no supporting dbt column test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds the guarantee: \"+        \"IS_SUPERHOST\": {\n+          \"description\": null,\n+          \"claims\": {\n+            \"not_null\": true\n+          }\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The dim_hosts schema declares tests only for HOST_ID: \"  - name: dim_hosts\n    columns:\n      - name: HOST_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "Manifest inspection and the read-only profile returned \"dim_hosts.IS_SUPERHOST tests: []\" and \"sampled_rows=10000 null_superhost=14\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nimport duckdb\nm = json.load(open('project/target/manifest.json'))\ntests = [n['test_metadata']['name'] for n in m['nodes'].values() if n['resource_type'] == 'test' and n.get('column_name') == 'IS_SUPERHOST' and 'model.airbnb.dim_hosts' in n['depends_on']['nodes']]\nprint('dim_hosts.IS_SUPERHOST tests:', tests)\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nrow = c.execute('SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE IS_SUPERHOST IS NULL) AS null_superhost FROM (SELECT IS_SUPERHOST FROM main.dim_hosts LIMIT 10000) AS sample').fetchone()\nprint('sampled_rows=%s null_superhost=%s' % row)\nPY"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed not-null guarantee contradicts observed data. No files were changed.",
+  "unresolved_questions": []
+}

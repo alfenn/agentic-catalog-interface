@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Copied the exact verified manifest description into project/catalog/overrides.json and verified the effective metadata matches. This permitted draft repair still requires review.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null; the dbt schema and manifest provide a verified replacement supported by the model SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_subscriptions entry contains \"\"description\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model documentation states \"(unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/models/staging/_stg_subscriptions.yml"
+        },
+        {
+          "fact": "The model description is \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "SQL includes \"trim(sub_id) as subscription_id\", \"when lower(trim(sub_stat_cd)) in ('active', 'current') then 'active'\" and \"else 'canceled'\"; its final selection ends with \"from src\" without a row filter.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_subscriptions.sql"
+        },
+        {
+          "fact": "The written draft contains \"\"description\": \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"\".",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one issue and repaired it in the trial-local draft overrides. The description repair requires review. Bounded warehouse checks found 102 unique, non-null subscription IDs in each scoped model.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: git -C project log -5 --oneline returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request a dbt schema documentation entry reflecting verified model behavior. No catalog or SQL write is made."
+      },
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "claim": "The model has catalog documentation, but no dbt schema documentation entry is present. Its catalog description is supported by the defining SQL, so this is a request to add dbt schema documentation consistent with the existing catalog text, not to change the catalog description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description and grain are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e3983b460aaf"
+        },
+        {
+          "fact": "The dbt schema record reports present=false and no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a3ce2405e378"
+        },
+        {
+          "fact": "SQL selects monthly revenue fields and joins the current billing snapshot on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5b177234f22a"
+        },
+        {
+          "fact": "Manifest confirms the model node and its sources; its dbt description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9ea8f9322c3f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request schema documentation matching the verified model logic. No catalog or SQL write is made."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The model has a catalog description, but no dbt schema documentation entry is present. Add schema documentation consistent with the existing catalog description and model logic.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description and invoice_id grain are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d2bc0640bfa7"
+        },
+        {
+          "fact": "The dbt schema record reports present=false and no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1271b08551f6"
+        },
+        {
+          "fact": "SQL rolls line items and payments up by invoice_id, selects the latest payment by payment_date and payment_id, and includes invoices without a status filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_86773b3a5452"
+        },
+        {
+          "fact": "Manifest confirms the model node and its sources; its dbt description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a28001e4915f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found two supported hygiene issues: required dbt schema documentation is absent for two in-scope models. Existing catalog descriptions and grains otherwise align with the supplied SQL and profile evidence. No owner change is proposed without repository evidence naming an owner.",
+  "unresolved_questions": [
+    "The evidence supplied does not establish whether repository documentation names an owner for fct_monthly_revenue or int_invoice_finance; retain their current owner values pending repository evidence and review."
+  ]
+}

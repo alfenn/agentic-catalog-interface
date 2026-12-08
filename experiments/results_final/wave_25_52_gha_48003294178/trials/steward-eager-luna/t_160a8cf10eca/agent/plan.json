@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "In change_review, catalog writes are denied. Propose a description correction for review; do not apply it.",
+        "value": "Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description says MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed SQL selects MINIMUM_NIGHTS directly. The description is stale relative to the proposed model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that a minimum-nights value of 0 in the source is recoded to 1.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_26cc7ebd093c"
+        },
+        {
+          "fact": "Model SQL selects MINIMUM_NIGHTS directly from src_listings without a recoding expression.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_fbd0949f7864"
+        },
+        {
+          "fact": "Parsed SQL facts indicate MINIMUM_NIGHTS is selected directly; no filters, joins, or aggregations change it.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "Proposed diff removes the CASE expression that recoded zero to 1 and selects MINIMUM_NIGHTS directly.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_ca52568a60c3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized metadata-drift finding: the proposed SQL no longer recodes zero minimum-nights values, but the catalog description still says it does. Propose a description correction for review; no changes are applied.",
+  "unresolved_questions": []
+}

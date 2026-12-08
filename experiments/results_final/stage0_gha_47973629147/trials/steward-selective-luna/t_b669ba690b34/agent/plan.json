@@ -1,0 +1,72 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to correct the catalog claim to match supported warehouse values; do not apply a column-claim write under policy."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog restricts REVIEW_SENTIMENT to neutral and positive, but the full warehouse profile found 2,835 negative rows among 10,005 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog accepted-values claim is [neutral, positive].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "The dbt schema has no declared tests for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "Manifest identifies model.airbnb.daily_agg_reviews and its configured columns and model metadata.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "Full profile found 2,835 negative values, violating the catalog set.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_43a03ebbd616"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "operation": "report_only",
+        "rationale": "The examined SQL predicate supports the catalog wording; no description repair is warranted."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog description says incremental runs append reviews whose REVIEW_DATE is later than the latest already loaded, but the SQL comparison is strictly greater than; this wording accurately describes that predicate, so no discrepancy is established.",
+      "confidence": "low",
+      "evidence": [
+        {
+          "fact": "Catalog description claims incremental appends based on REVIEW_DATE later than the latest loaded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6ac43951d3ec"
+        },
+        {
+          "fact": "Defining SQL uses REVIEW_DATE > MAX(REVIEW_DATE) on incremental runs.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_645141c39f54"
+        },
+        {
+          "fact": "Parsed facts confirm the non-null text filter, incremental materialization, and no configured unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_28c98b1444cc"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found two supported catalog hygiene issues: an outdated accepted-values claim and inaccurate incremental description. Other examined claims were supported by schema and warehouse evidence.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and repaired the description in the trial-local draft override. Review is still required.",
+  "unresolved_questions": [
+    "Repository history could not be audited because the workspace contains no usable Git repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_hosts",
+      "field": "description",
+      "claim": "The catalog says missing host names remain null, but the SQL replaces them with 'anonymous'.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The base description states \"Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql",
+          "fact": "The SQL specifies \"materialized=\"incremental\"\", \"unique_key=\"HOST_ID\"\", and \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"from pathlib import Path; from sqlglot import parse_one, exp; t=parse_one(Path('project/target/compiled/airbnb/models/dim/dim_hosts.sql').read_text(), read='duckdb'); print([e.sql() for e in t.find_all(exp.Coalesce)])\"",
+          "fact": "Parsing compiled SQL returned \"COALESCE(HOST_NAME, 'anonymous')\", confirming the null replacement."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The draft replacement is \"Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source host name is null.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source host name is null.",
+        "rationale": "Wrote the complete SQL-verified correction to project/catalog/overrides.json and verified that only this asset's description changed. This trial-local draft requires review."
+      }
+    }
+  ]
+}

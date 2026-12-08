@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the description if the SQL change is approved. Do not supply replacement wording because the evidence does not verify a complete new business description."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description states that source MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed SQL selects MINIMUM_NIGHTS directly. The description would no longer accurately describe the model if this change is approved.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Proposed diff removes the CASE that recoded MINIMUM_NIGHTS = 0 to 1 and selects MINIMUM_NIGHTS directly.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_ca52568a60c3"
+        },
+        {
+          "fact": "Current catalog description says a minimum-nights value of 0 in the source is recoded to 1.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_26cc7ebd093c"
+        },
+        {
+          "fact": "Defining SQL in the proposed project state selects MINIMUM_NIGHTS directly from src_listings_cte.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_fbd0949f7864"
+        },
+        {
+          "fact": "Parsed SQL facts confirm MINIMUM_NIGHTS is an output column and list no transformations beyond the selected outputs.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed SQL change makes the dim_listings description stale. The change is not applied; propose a description review/update.",
+  "unresolved_questions": []
+}

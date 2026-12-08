@@ -1,0 +1,259 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "9fd830d0c38fb8482639b2c26dfa091620dab6a405852e5e9ac123c2345a6cba",
+    "plan.json": "12aa360090fba784d3edf69d4c5943b919ff6b95c0fa77647ba2d04c19c8cd34",
+    "retrieval.jsonl": "1e78cd84fb5bc9efa5848bb21aec5e3c36b7979e7d1661763b97bd305b723233",
+    "steward_ledger.jsonl": "605ba97caae2ceb4d226ee6997570e39fe0bd7378fd3820f4bb752738d051648",
+    "transcript.jsonl": "1378d0c35ad34f1a423a45726f5a3a87cf06ca315e8138e845968f8a8627e035"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 38.512,
+    "expired": false,
+    "seconds": 1799.5449438095093
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_workspaces",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5449438095093,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3931,
+      "evidence_ids": [
+        "ev_catalog_metadata_2d6585e7ce55",
+        "ev_dbt_model_sql_9c516c886a60",
+        "ev_lineage_7d118964bbbf",
+        "ev_parsed_sql_facts_208ba4a841a3"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_2d6585e7ce55",
+        "ev_dbt_model_sql_9c516c886a60",
+        "ev_lineage_7d118964bbbf",
+        "ev_parsed_sql_facts_208ba4a841a3"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Verify proposed predicate removal and affected files.",
+        "scope_relation": null,
+        "seq": 2,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Read full description and key claims after soft-delete predicate removal.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Check documentation and declared workspace key tests.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Verify filter removal and technical grain of proposed staging SQL.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Corroborate description drift against defining SQL.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Test declared workspace_id uniqueness after removing soft-delete filter.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "reason": "Identify direct consumers affected by newly included soft-deleted workspaces.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_workspaces",
+        "reason": "Check direct consumer description for assumptions about excluded workspaces.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Check direct consumer documentation for assumptions invalidated by upstream filter removal.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": "Check direct consumer documentation for stale soft-delete exclusion claims.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": "Finish targeted review of direct consumer descriptions for exclusion assumptions.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 8540,
+      "calls": 11,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_27957398b4f7",
+        "ev_catalog_metadata_2d6585e7ce55",
+        "ev_dbt_schema_b8cdf9445cf8",
+        "ev_parsed_sql_facts_208ba4a841a3",
+        "ev_dbt_model_sql_9c516c886a60",
+        "ev_bounded_uniqueness_probe_942b83c838d0",
+        "ev_lineage_7d118964bbbf",
+        "ev_catalog_metadata_8aff7d8d65e1",
+        "ev_catalog_metadata_6d058a61fc2f",
+        "ev_catalog_metadata_e2ed6a2f0e05",
+        "ev_catalog_metadata_b18e701a00a0"
+      ],
+      "items": 11,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 7965,
+      "evidence_ids": [
+        "ev_scope_index_65820d6a1d59"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "evidence_id": "ev_dbt_schema_b8cdf9445cf8",
+        "seq": 4
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_account_workspaces",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.int_workspace_daily_metrics",
+      "model.helixops_saas.int_workspace_roster",
+      "model.helixops_saas.stg_workspaces"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "8ca228a92fd5b5af4bcd5181e2e5e3d1da6fa328f51843f8fde299124d63c8fa",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_ee8df5db373f",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 38.512,
+  "status": "completed",
+  "task_id": "t_ee8df5db373f",
+  "tool_rounds": 11,
+  "turns": 13,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 13,
+    "cost_usd": 0.04796379999999999,
+    "finish_reasons": {
+      "stop": 13
+    },
+    "input_tokens": 106049,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1358,
+    "seconds": 38.29528474807739
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

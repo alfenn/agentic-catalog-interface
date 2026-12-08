@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose removing the now-inaccurate anonymous-labeling statement. This replacement preserves only the description details verified by the model configuration; review before any catalog change.",
+        "value": "Incremental model keyed on HOST_ID."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog description says hosts without a name are labelled 'anonymous', but the proposed SQL removes that COALESCE behavior and now selects HOST_NAME directly. The remaining description, 'Incremental model keyed on HOST_ID.', is supported by the model configuration.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description currently states that hosts without a name are labelled 'anonymous'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a9075d657cb1"
+        },
+        {
+          "fact": "Proposed change replaces COALESCE(HOST_NAME,'anonymous') AS HOST_NAME with HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e11975c9e359"
+        },
+        {
+          "fact": "Model SQL configures incremental materialization and HOST_ID as the unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_ab10c56d94a6"
+        },
+        {
+          "fact": "Parsed model facts report incremental materialization and HOST_ID as the unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog-hygiene issue: the proposed SQL change makes the dim_hosts description stale. Propose a metadata correction for review; no writes are applied.",
+  "unresolved_questions": []
+}

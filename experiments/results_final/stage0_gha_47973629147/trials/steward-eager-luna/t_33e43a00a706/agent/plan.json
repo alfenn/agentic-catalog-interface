@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "This is change_review; lifecycle and SQL writes are denied. Request review of the replacement lifecycle and downstream migration rather than applying a change."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed change sets stg_hosts as the replacement for src_hosts, but src_hosts remains marked active and dim_hosts still depends on it. Review the lifecycle status and downstream migration plan; do not automatically redirect dependencies.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog metadata marks src_hosts active and sets replaced_by to model.airbnb.stg_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_21da7a4a62aa"
+        },
+        {
+          "fact": "The manifest includes src_hosts as a model, with its SQL dependency on the hosts source.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "Lineage shows dim_hosts as a downstream dependent of src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aae1c2ff5f52"
+        },
+        {
+          "fact": "The proposed repository diff adds stg_hosts and changes src_hosts.replaced_by to model.airbnb.stg_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_e6e033f3de81"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized lifecycle review is supported: src_hosts is marked as replaced, but remains active and still has a downstream consumer. No catalog or SQL changes are applied.",
+  "unresolved_questions": []
+}

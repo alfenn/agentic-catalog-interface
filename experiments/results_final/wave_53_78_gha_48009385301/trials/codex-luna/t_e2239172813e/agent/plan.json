@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The model SQL confirms that open_invoice_count includes both open and past-due invoices; the catalog description was corrected in a trial-local override.",
+        "value": "Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog says open_invoice_count excludes past-due invoices, but the model counts both open and past_due statuses.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"open_invoice_count counts only invoices whose status is 'open'; past-due invoices are not included.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"sum(case when invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "\"sum(case when invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "command",
+          "ref": "python - <<'PY' ... inspect project/models/intermediate/int_account_billing_snapshot.sql ... PY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and patched one supported catalog description error with a trial-local override.",
+  "unresolved_questions": []
+}

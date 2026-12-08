@@ -1,0 +1,189 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended output grain before approval. If listing grain remains intended, review the join design; otherwise document a verified grain and assess downstream consumers. No SQL or metadata change is applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The declared LISTING_ID grain conflicts with the new unaggregated review join. Multiple reviews multiply listing rows, creating fanout for downstream consumers.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description declares \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Parsed SQL joins reviews using \"ON src_listings_cte.LISTING_ID = reviews_cte.REVIEWED_LISTING_ID\". The review CTE selects \"SELECT LISTING_ID AS REVIEWED_LISTING_ID, REVIEW_DATE\" without aggregation or deduplication.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "The proposed lineage includes both inputs: \"\"nodes\": [\"model.airbnb.src_listings\", \"model.airbnb.src_reviews\"]\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"[(10000, 246)]\": 10,000 sampled rows contain only 246 distinct listing IDs.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_ID) AS distinct_keys FROM (SELECT LISTING_ID FROM main.dim_listings LIMIT 10000) s').fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the propagated fanout together with the upstream grain decision. Retain or revise the catalog grain only after the intended output is verified; do not invent a replacement key.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The downstream LISTING_HOST_ID grain is invalidated by repeated listing rows. Its surrogate key uses listing and host IDs, so review fanout produces repeated keys.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The key description claims \"This key is used to uniquely identify the relationship between a listing and its host.\" The declared grain is LISTING_HOST_ID.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Parsed SQL reads \"FROM {{ref('dim_listings')}}\" and generates the key with \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\". It contains no aggregation or deduplication.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Lineage confirms the affected upstream dependency: \"\"nodes\": [\"model.airbnb.dim_listings\", \"model.airbnb.dim_hosts\"]\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"[(10000, 324)]\": 10,000 sampled rows contain only 324 distinct listing-host keys.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_HOST_ID) AS distinct_keys FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_ID.unique",
+        "operation": "request_review",
+        "rationale": "Reconcile the affirmative catalog claim with the intended grain and duplicate evidence before approval. Preserve the existing unique test; do not weaken it to accommodate the proposed join.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog's LISTING_ID uniqueness claim is contradicted by duplicate values in the built proposed state, despite an existing dbt unique test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings LISTING_ID claims include \"\"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dim_listings LISTING_ID test declarations include \"- unique\" and \"- not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest registers the corresponding test: \"\"name\": \"unique\", \"kwargs\": {\"column_name\": \"LISTING_ID\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned \"[(10000, 246)]\", directly disproving uniqueness in the sampled rows.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_ID) AS distinct_keys FROM (SELECT LISTING_ID FROM main.dim_listings LIMIT 10000) s').fetchall())\""
+        }
+      ],
+      "field": "columns.LISTING_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Reconcile the catalog claim after resolving upstream fanout. Review appropriate uniqueness validation for the approved grain without automatically changing claims, tests, or records.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog's LISTING_HOST_ID uniqueness claim is contradicted by repeated surrogate keys in the built proposed state.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings_hosts LISTING_HOST_ID claims include \"\"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema describes LISTING_HOST_ID with \"This key is used to uniquely identify the relationship between a listing and its host.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest repeats the key assertion: \"A surrogate key generated for each unique combination of `LISTING_ID` and `HOST_ID`.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned \"[(10000, 324)]\", directly disproving uniqueness in the sampled rows.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_HOST_ID) AS distinct_keys FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').fetchall())\""
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the verified proposed SQL. Review it alongside the grain decision and revise it if the SQL changes before approval. The proposal has not been applied.",
+        "value": "Listing attributes from src_listings left joined to matching src_reviews rows on LISTING_ID. Each matching review contributes its REVIEW_DATE as LAST_REVIEW_DATE; no latest-date aggregation is performed, so the join can produce multiple rows per listing. Unmatched source listing rows are retained with a null LAST_REVIEW_DATE. MINIMUM_NIGHTS of 0 is replaced with 1, and PRICE_STR has '$' removed and is cast to NUMERIC as PRICE. Incremental model configured with LISTING_ID as its unique key."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The model description still promises one row per listing and omits the new review join. LAST_REVIEW_DATE is a directly projected review date, not an aggregated latest date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description states \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Parsed SQL projects \"reviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE\" from an unaggregated left join. Existing transformations include \"WHEN MINIMUM_NIGHTS = 0 THEN 1\" and \"REPLACE(PRICE_STR,'$','')::NUMERIC AS PRICE\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "The proposal adds \"+LEFT JOIN reviews_cte\" and \"+\treviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE\" without adding a latest-date aggregation.",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Five findings: the proposed review join invalidates grain and uniqueness claims in two models and makes the listing description inaccurate. All actions are proposals; no files or warehouse data were changed. No supported issue was found for src_listings.",
+  "unresolved_questions": [
+    "Should dim_listings retain one row per listing with an aggregated latest review date, or intentionally expose multiple review rows? Resolve this before approving grain, uniqueness, or description changes."
+  ]
+}

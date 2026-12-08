@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog uniqueness and non-null claims without dbt tests, or establish the claims with schema tests. Current warehouse profile results describe the built data only.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog asserts that HOST_ID is unique and non-null, but src_hosts has no corresponding dbt schema tests. The bounded profile found no current duplicates or nulls; it does not establish ongoing reliability.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "\"HOST_ID\": {\n          \"claims\": {\n            \"accepted_values\": null,\n            \"not_null\": true,\n            \"unique\": true\n          }",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"models:\\n\\n### FACT ###\\n  - name: fct_reviews\" \u2014 the schema file defines tests for fct_reviews; it contains no src_hosts test definition.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "\"config\": {\n    \"enabled\": true,\n    \"alias\": \"src_hosts\",\n    \"schema\": \"main\",\n    \"database\": null,\n    \"tags\": [],\n    \"meta\": {},\n    \"group\": null,\n    \"static_analysis\": null,\n    \"materialized\": \"table\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "\"raw_hosts [(14111, 0)]\\nduplicate keys []\\nsrc_hosts [(14111, 0)]\\nduplicate keys []\\ndim_hosts [(14111, 0)]\\nduplicate keys []\"",
+          "kind": "command",
+          "ref": "python read-only DuckDB profile of raw_hosts, src_hosts and dim_hosts (counts, null HOST_IDs, and duplicate-key query with LIMIT 10)"
+        }
+      ],
+      "field": "columns.HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim on src_hosts. No catalog override was written because this finding concerns column claims, which are not eligible for patching under remediation policy.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,38 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "The SQL and parsed facts directly contradict the catalog wording. Request review of a description correction; no SQL or catalog write is applied.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog description says open_invoice_count counts only invoices with status 'open' and excludes past-due invoices, but the model SQL counts both 'open' and 'past_due' statuses. Propose correcting the description for review; do not change the SQL automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that open_invoice_count counts only invoices whose status is 'open' and that past-due invoices are not included.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cae1feb0340b"
+        },
+        {
+          "fact": "The acct_rollup SQL sums invoices with invoice_status in ('open', 'past_due') for open_invoice_count.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a4f9de001303"
+        },
+        {
+          "fact": "Parsed SQL facts confirm a SUM conditional on invoice_status IN ('open', 'past_due') in acct_rollup.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_031f9474270f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description drift was found: the billing snapshot\u2019s catalog description conflicts with its SQL for open_invoice_count. Other inspected metadata did not support a prioritized finding.",
+  "unresolved_questions": []
+}

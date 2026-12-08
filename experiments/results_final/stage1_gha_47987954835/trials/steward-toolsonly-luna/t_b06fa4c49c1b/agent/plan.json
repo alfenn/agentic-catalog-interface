@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Request catalog review of grain based on the model's generated relationship key and full-relation uniqueness result. This is a proposal only; grain changes are not permitted as remediation patches.",
+        "value": [
+          "LISTING_ID",
+          "HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID as the grain, but the warehouse contains repeated HOST_ID values (1,445 duplicate groups). The SQL generates LISTING_HOST_ID from LISTING_ID and HOST_ID, and the full-relation probe found LISTING_HOST_ID unique. Propose review of catalog grain rather than changing it automatically.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is HOST_ID; LISTING_HOST_ID is described as the relationship surrogate key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_defc17f6be99"
+        },
+        {
+          "fact": "Defining SQL generates LISTING_HOST_ID using LISTING_ID and HOST_ID and joins hosts to listings on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed model facts show a left join on HOST_ID and configured unique key LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "Full relation probe found 1,445 duplicate HOST_ID groups among 17,499 rows; HOST_ID does not establish uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_7929b8245cfa"
+        },
+        {
+          "fact": "Full relation probe found no duplicate or null LISTING_HOST_ID values across 17,499 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3b4ef1b8dab2"
+        },
+        {
+          "fact": "Lineage identifies dim_listings and dim_hosts as the model's upstream assets.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the declared grain for dim_listings_hosts conflicts with the model's relationship key and warehouse uniqueness evidence. The grain change is proposed for review only.",
+  "unresolved_questions": [
+    "Task-local repository history was unavailable, so whether repository evidence names an owner for the scoped assets remains unverified."
+  ]
+}

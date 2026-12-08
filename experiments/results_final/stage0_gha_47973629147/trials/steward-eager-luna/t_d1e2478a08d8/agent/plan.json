@@ -1,0 +1,187 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Column-claim changes are not eligible for a patch under the write policy; request review of the values and intended constraint."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog lists only mid_market and smb as accepted segment values, but a full profile found enterprise in 21 of 90 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims segment accepted_values are [mid_market, smb].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9a1d3007808d"
+        },
+        {
+          "fact": "Full profile reports 21 enterprise rows violating that accepted-values claim.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b402cd882579"
+        },
+        {
+          "fact": "No dbt schema tests are declared for the model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "Manifest identifies mart_account_health and its model configuration; no accepted-values test is defined there.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9d60a109f0b4"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Catalog and SQL description agree, but SQL/schema writes are disallowed; request documentation consistency review."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "Catalog description exists, but dbt schema and manifest do not provide a model description; the catalog text is supported by its SQL and should be added to dbt documentation for consistency.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a model description describing account grain and workspace/user counts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8a2c8a9d486"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        },
+        {
+          "fact": "SQL selects account attributes and left joins workspace and user rollups on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_8f5af4651403"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The catalog description has direct SQL support, but documenting it in dbt would require a prohibited schema write; request review."
+      },
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "claim": "Catalog description exists, but dbt schema and manifest do not provide a model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog describes account/month grain, invoice revenue fields, and repeated current billing snapshot fields.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e3983b460aaf"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a3ce2405e378"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9ea8f9322c3f"
+        },
+        {
+          "fact": "SQL selects invoice-month revenue data and left joins current billing snapshot data by account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5b177234f22a"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "The catalog description is supported by model SQL, but dbt schema edits are outside the permitted writes; request documentation review."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "Catalog description exists, but dbt schema and manifest do not provide a model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog describes the account-level snapshot combining latest subscription/invoice/payment data and invoice counts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_1220123575e0"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2fd58b77d00c"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_3b3dcef0a386"
+        },
+        {
+          "fact": "SQL ranks subscriptions and invoices by account, rolls up invoice statuses, and combines latest records.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a4f9de001303"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Catalog description is supported by model SQL, but schema writes are disallowed; request dbt documentation consistency review."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "Catalog description exists, but dbt schema and manifest do not provide a model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog describes account-level user, workspace, and usage rollups and the differing usage windows.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_04404ae65d82"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cf702857bbb9"
+        },
+        {
+          "fact": "Manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5cda9e798cdc"
+        },
+        {
+          "fact": "SQL aggregates account-level user/workspace/usage data; the 7-day average has a date condition while 30-day-labelled aggregates have no date filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_151f46cf9cc4"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized supported catalog hygiene findings; no catalog writes were applied.",
+  "unresolved_questions": [
+    "Repository evidence naming an owner was not provided for the in-scope assets; catalog owner is unknown, so no owner changes are proposed.",
+    "Should mart_account_health.segment accepted values include enterprise, or should the observed enterprise rows be investigated?",
+    "Should account-level catalog descriptions also be documented in dbt schema files?",
+    "Other scoped models with existing catalog descriptions but no dbt schema description remain undocumented in dbt; schema updates are outside the permitted write policy."
+  ]
+}

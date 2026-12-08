@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether this is a replacement or intentional coexistence. If replacement is intended, propose making this predecessor noncanonical and documenting an agreed lifecycle transition. Review external consumers before retirement; do not delete relations or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The proposed change marks this model as replaced by model.airbnb.dim_listing_hosts but leaves the predecessor active, canonical, and enabled. The diff also introduces the replacement as active and canonical, leaving the intended canonical discovery target ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "This model remains active and canonical while its replaced_by field names model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3da80ce43e9b"
+        },
+        {
+          "fact": "This predecessor remains enabled as a separate incremental relation with no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_c2152d0bd008"
+        },
+        {
+          "fact": "The predecessor depends directly on dim_hosts and dim_listings; no downstream dbt nodes appear in the returned one-hop lineage.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "The proposed diff changes this predecessor's replaced_by pointer and adds an active, canonical replacement without changing the predecessor's canonical or lifecycle status.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_881a5691e3ae"
+        },
+        {
+          "fact": "Untruncated repository history records this predecessor's original import before the proposed replacement.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_78336fdc9927"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported lifecycle/canonical conflict requires review. All four declared keys passed full-relation uniqueness probes with no null key rows. No changes were applied.",
+  "unresolved_questions": [
+    "Is simultaneous active/canonical status intentional during a migration, and which model should be the canonical discovery target?",
+    "External consumers and an approved migration or retirement schedule are not established by the available dbt lineage and repository history."
+  ]
+}

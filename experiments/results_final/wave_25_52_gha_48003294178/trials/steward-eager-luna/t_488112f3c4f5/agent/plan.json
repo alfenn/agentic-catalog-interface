@@ -1,0 +1,100 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to add accurate model documentation; catalog and SQL writes are not permitted in change_review."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The manifest model description is empty, although catalog metadata has a populated description; the description should be reviewed and documented in dbt as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef83d00484e7"
+        },
+        {
+          "fact": "Catalog contains a description describing user_id grain, the left join to account attributes, build-date login age, and inclusion of test users.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6123d751f382"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_da34e2a2b548"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to add accurate model documentation; catalog and SQL writes are not permitted in change_review."
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The manifest model description is empty, although catalog metadata has a populated description; the description should be reviewed and documented in dbt as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "Catalog describes membership_id grain, included joined attributes, and inclusion of all membership statuses.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b18e701a00a0"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2772d71f13fb"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review to add accurate model documentation; catalog and SQL writes are not permitted in change_review."
+      },
+      "asset": "model.helixops_saas.stg_users",
+      "claim": "The manifest model description is empty, although catalog metadata has a populated description; the description should be reviewed and documented in dbt as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_82a2f5ad58d2"
+        },
+        {
+          "fact": "Catalog describes raw_users staging, user_id grain, email and department normalization, epoch timestamp conversion, status mapping, test-user flagging, and no row filtering.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6e78c1ea2170"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are declared for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_208806b5eda9"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized missing metadata documentation for three in-scope models. The proposed SQL change is a CTE rename only; no supported SQL/catalog drift finding is evident. Changes are proposed for review and are not applied.",
+  "unresolved_questions": [
+    "No repository evidence names an owner for these models; catalog owner is unknown. No owner change is proposed.",
+    "Should the existing catalog descriptions be copied or adapted into dbt model documentation? Review should verify wording before any documentation change."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Replace the contradictory deleted-account statement with behavior directly supported by the model SQL. This is a trial-local catalog draft and still requires review.",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Rows with a parsed is_deleted_flag of true are excluded; rows with a null parsed flag are retained."
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The catalog says deleted source accounts are kept, but the model filters out rows whose parsed deletion flag is true. The filter also retains rows where the flag is null by coalescing it to false.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says accounts flagged as deleted are kept so history stays complete.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6c882e3b384b"
+        },
+        {
+          "fact": "SQL filters with coalesce(bool_from_text('is_deleted_flag'), false) = false.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_6196905b8853"
+        },
+        {
+          "fact": "Parsed SQL facts confirm a final-scope WHERE filter on the parsed deletion flag, coalesced to false.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fa2160dcc21c"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog description contradicts the model\u2019s deleted-account filter. Other reviewed catalog claims are not reported as issues based on the supplied evidence.",
+  "unresolved_questions": []
+}

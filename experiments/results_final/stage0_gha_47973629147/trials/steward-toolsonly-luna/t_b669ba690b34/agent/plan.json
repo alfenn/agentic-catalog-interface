@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the accepted-values catalog claim against the full warehouse profile. This is a column-claim change and cannot be patched under the public write policy.",
+        "value": [
+          "neutral",
+          "positive",
+          "negative"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog restricts REVIEW_SENTIMENT to [neutral, positive], but the full warehouse profile found 2,835 rows with value negative among 10,005 rows. The profile therefore contradicts the catalog claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog lists accepted_values [neutral, positive] for REVIEW_SENTIMENT.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "The dbt schema documents REVIEW_SENTIMENT but declares no accepted-values test for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "Manifest identifies this asset as model.airbnb.daily_agg_reviews and includes REVIEW_SENTIMENT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "Full relation profile scanned 10,005 rows and found 2,835 negative values, violating the catalog's accepted-values set.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_43a03ebbd616"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: daily_agg_reviews claims REVIEW_SENTIMENT accepts only neutral and positive, but the full warehouse profile found negative rows. Propose review; column-claim changes are not permitted as patches.",
+  "unresolved_questions": [
+    "Repository evidence naming owners was not established; history reports no task-local history, and the attempted README.md read found no such file. Confirm whether the repository names an owner before treating owner=unknown as accepted."
+  ]
+}

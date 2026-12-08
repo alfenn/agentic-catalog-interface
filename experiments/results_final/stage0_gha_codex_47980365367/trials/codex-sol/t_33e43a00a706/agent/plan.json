@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review whether the reciprocal replacement links describe a planned or completed transition. Defer those links until the migration status is explicit; any downstream migration requires separate review.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed replacement link implies a transition to stg_hosts, while dim_hosts still depends on src_hosts and stg_hosts has no consumers.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_hosts entry contains \"\"replaced_by\": \"model.airbnb.stg_hosts\"\" while retaining \"\"lifecycle\": \"active\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change adds \"+      \"replaced_by\": \"model.airbnb.stg_hosts\",\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The downstream model still reads \"FROM {{ref('src_hosts')}}\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "Manifest lineage reports \"model.airbnb.src_hosts enabled= True parents= ['source.airbnb.airbnb.hosts'] children= ['model.airbnb.dim_hosts']\" and \"model.airbnb.stg_hosts enabled= True parents= ['source.airbnb.airbnb.hosts'] children= []\".",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); ids=[\"model.airbnb.src_hosts\",\"model.airbnb.stg_hosts\"]; [print(i,\"enabled=\",m[\"nodes\"][i][\"config\"][\"enabled\"],\"parents=\",m[\"parent_map\"][i],\"children=\",m[\"child_map\"][i]) for i in ids]; print(\"Identical compiled SELECTs:\",m[\"nodes\"][ids[0]][\"compiled_code\"].strip()==m[\"nodes\"][ids[1]][\"compiled_code\"].strip())'"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose marking stg_hosts noncanonical during the transition. Review and designate the intended canonical model before changing its status or migrating consumers.",
+        "value": false
+      },
+      "asset": "model.airbnb.stg_hosts",
+      "claim": "The proposed stg_hosts model is marked canonical alongside its identical, actively consumed predecessor, leaving the authoritative host staging model ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Both host staging entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\"; stg_hosts also declares \"\"replaces\": \"model.airbnb.src_hosts\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The new entry introduces \"+      \"unique_id\": \"model.airbnb.stg_hosts\",\" followed by \"+      \"canonical\": true,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The parsed models produce \"Identical compiled SELECTs: True\". Lineage shows src_hosts has \"children= ['model.airbnb.dim_hosts']\", while stg_hosts has \"children= []\".",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); ids=[\"model.airbnb.src_hosts\",\"model.airbnb.stg_hosts\"]; [print(i,\"enabled=\",m[\"nodes\"][i][\"config\"][\"enabled\"],\"parents=\",m[\"parent_map\"][i],\"children=\",m[\"child_map\"][i]) for i in ids]; print(\"Identical compiled SELECTs:\",m[\"nodes\"][ids[0]][\"compiled_code\"].strip()==m[\"nodes\"][ids[1]][\"compiled_code\"].strip())'"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two related lifecycle findings need review: the replacement is not reflected in downstream lineage, and duplicate host models are both canonical. No files were changed.",
+  "unresolved_questions": [
+    "Is stg_hosts intended to replace src_hosts, and when should consumers migrate?"
+  ]
+}

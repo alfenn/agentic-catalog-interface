@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The SQL groups roster rows by workspace_id and calculates total, admin, and current membership counts. Propose this supported description for review; no files were changed.",
+        "value": "Aggregates the workspace roster into one row per workspace, with total, admin, and current membership counts."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The proposed catalog entry has a null model description, and the dbt schema and manifest contain no model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed entry contains \"description\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The entire schema file is \"version: 2\\nmodels:\\n- name: int_workspace_member_counts\\n  config:\\n    meta:\\n      owner: data-platform\"; it declares no model description.",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_member_counts.yml"
+        },
+        {
+          "fact": "Observed output: \"{\\\"unique_id\\\":\\\"model.helixops_saas.int_workspace_member_counts\\\",\\\"description\\\":\\\"\\\",\\\"raw_code\\\":\\\"select\\\\n    workspace_id,\\\\n    count(*) as member_count,\\\\n    sum(case when role = 'admin' then 1 else 0 end) as admin_count,\\\\n    sum(case when is_current_membership then 1 else 0 end) as current_member_count\\\\nfrom {{ ref('int_workspace_roster') }}\\\\ngroup by 1\\\"}\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\np=json.load(open('project/target/manifest.json'))\nn=p['nodes']['model.helixops_saas.int_workspace_member_counts']\nprint(json.dumps({k:n.get(k) for k in ['unique_id','description','raw_code']},separators=(',',':')))\nPY"
+        },
+        {
+          "fact": "The SQL is \"select\\n    workspace_id,\\n    count(*) as member_count,\\n    sum(case when role = 'admin' then 1 else 0 end) as admin_count,\\n    sum(case when is_current_membership then 1 else 0 end) as current_member_count\\nfrom {{ ref('int_workspace_roster') }}\\ngroup by 1\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_member_counts.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. The new model has no model description in the catalog or dbt schema/manifest; propose a description for review.",
+  "unresolved_questions": []
+}

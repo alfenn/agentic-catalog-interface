@@ -1,0 +1,207 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "ff8f78933a98ba3fd10f06f9ef7042e7082fc776df590b3ea86865bb770afad2",
+    "plan.json": "16123915aa55a8c44e6fe77bb1f57dea40c5f10dd587f0b5ca337f2b144770fe",
+    "retrieval.jsonl": "f81f2837e4ca75264968387f0338d080cb274588ac74d38ff7b528a05ab3b22d",
+    "steward_ledger.jsonl": "e01d479be45f70fdd420901bad99e8bc2e90ab9cdf4f7c9278c5e46b767ebe15",
+    "transcript.jsonl": "d97e490e713fa802932f6fcfb046bf5808130c6558631df21b66722ee41126aa"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 21.198,
+    "expired": false,
+    "seconds": 1796.7677731513977
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.daily_agg_reviews",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1796.7677731513977,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 5188,
+      "evidence_ids": [
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_model_sql_b49a0a7769e6",
+        "ev_dbt_schema_d54952d19133",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_repository_diff_or_history_52112483aef5"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_model_sql_b49a0a7769e6",
+        "ev_dbt_schema_d54952d19133",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_repository_diff_or_history_52112483aef5"
+      ],
+      "from_initial": [],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Inspect full description and declared key against changed aggregation.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Check documented aggregation and tests for declared surrogate key.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Verify changed count expression and incremental predicate directly.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Establish parsed aggregate and grouping facts for description drift and key review.",
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_sql_facts",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": null,
+        "reason": "Confirm exact proposed aggregation change and whether documentation changed alongside it.",
+        "scope_relation": null,
+        "seq": 6,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.daily_agg_reviews",
+        "reason": "Check declared surrogate-key uniqueness on resolved relation rather than infer from grouping.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      }
+    ],
+    "fetched": {
+      "bytes": 5822,
+      "calls": 6,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_05d2a47381c4",
+        "ev_dbt_schema_d54952d19133",
+        "ev_dbt_model_sql_b49a0a7769e6",
+        "ev_parsed_sql_facts_80f044bea8d2",
+        "ev_repository_diff_or_history_52112483aef5",
+        "ev_bounded_uniqueness_probe_133a1f559ef4"
+      ],
+      "items": 6,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 3729,
+      "evidence_ids": [
+        "ev_scope_index_8599b2987067"
+      ],
+      "items": 1
+    },
+    "missing": [],
+    "truncations": [],
+    "visible_scope": [
+      "model.airbnb.daily_agg_reviews",
+      "model.airbnb.fct_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "773d7ade9903d9b3bb396b8f515fd408641f7521a69c1d29f4bf1a78eba94d09",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c3881ed493b3",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 21.198,
+  "status": "completed",
+  "task_id": "t_c3881ed493b3",
+  "tool_rounds": 6,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.021910699999999998,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 45452,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 864,
+    "seconds": 21.023378372192383
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "88aa8d5c50b298336b8a5dd93f8a695e6bca2953",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

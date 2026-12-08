@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Resolve the intended canonical model and migration stage before approval. Align canonical and lifecycle metadata with that decision, preserving visibility of the original model's live consumer. Review any dependency migration separately; do not automatically redirect consumers or retire the original."
+      },
+      "asset": "model.helixops_saas.stg_payments",
+      "claim": "The proposal marks stg_payments as replaced by stg_payment_attempts but leaves both assets active and canonical. The original remains enabled and feeds int_invoice_finance, while the proposed replacement has no downstream consumers. The catalog therefore presents an unresolved canonical transition.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "stg_payments remains active and canonical while its replaced_by points to model.helixops_saas.stg_payment_attempts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b4e07a5209f5"
+        },
+        {
+          "fact": "The proposed change adds an active, canonical replacement for stg_payments and changes the original model's replaced_by from null without retiring its canonical designation.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_a59d3a26b1b8"
+        },
+        {
+          "fact": "stg_payments remains an enabled view with no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bc754b060b8f"
+        },
+        {
+          "fact": "int_invoice_finance still directly depends on stg_payments.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_1b7f3954172b"
+        },
+        {
+          "fact": "Available history records the original stg_payments import and catalog snapshot, but no completed replacement migration.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f750b755b172"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized lifecycle/canonical conflict in the proposed payment-model rename. Both payment_id claims hold across all 450 rows in each staging relation. No changes were applied.",
+  "unresolved_questions": [
+    "Which payment staging model should be canonical during and after the transition, and what is the approved cutover/deprecation plan? Available history does not establish that decision."
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add explicit dbt uniqueness and not-null tests for account_id; do not treat the observed profile as an enforced guarantee."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog claims account_id is unique and not null, but dbt declares no tests for this model. The bounded profile found 90 distinct account_id values with zero duplicates or nulls among 90 sampled rows; that observation does not establish a durable guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e87db0318ec9"
+        },
+        {
+          "fact": "No dbt tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest has no primary key or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        },
+        {
+          "fact": "Profile shows 90 distinct account_id values, zero duplicates, and zero nulls among 90 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8bdb7a16af0d"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add explicit dbt uniqueness and not-null tests for account_id; do not treat the observed profile as an enforced guarantee."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog claims account_id is unique and not null, but dbt declares no tests for this model. The bounded profile found 90 distinct account_id values with zero duplicates or nulls among 90 sampled rows; that observation does not establish a durable guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f0552a5156be"
+        },
+        {
+          "fact": "No dbt tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2fd58b77d00c"
+        },
+        {
+          "fact": "Manifest has no primary key or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_3b3dcef0a386"
+        },
+        {
+          "fact": "Profile shows 90 distinct account_id values, zero duplicates, and zero nulls among 90 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_a8de68af781d"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add explicit dbt uniqueness and not-null tests for account_id; do not treat the observed profile as an enforced guarantee."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "The catalog claims account_id is unique and not null, but dbt declares no tests for this model. The bounded profile found 90 distinct account_id values with zero duplicates or nulls among 90 sampled rows; that observation does not establish a durable guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bede302c079f"
+        },
+        {
+          "fact": "No dbt tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cf702857bbb9"
+        },
+        {
+          "fact": "Manifest has no primary key or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5cda9e798cdc"
+        },
+        {
+          "fact": "Profile shows 90 distinct account_id values, zero duplicates, and zero nulls among 90 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_78c269c5609a"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add explicit dbt uniqueness and not-null tests for ticket_id; do not treat the observed profile as an enforced guarantee."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The catalog claims ticket_id is unique and not null, but dbt declares no tests for this model. The bounded profile found 320 distinct ticket_id values with zero duplicates or nulls among 320 sampled rows; that observation does not establish a durable guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6d058a61fc2f"
+        },
+        {
+          "fact": "No dbt tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_0455b9081005"
+        },
+        {
+          "fact": "Manifest has no primary key or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "Profile shows 320 distinct ticket_id values, zero duplicates, and zero nulls among 320 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_c167c6100f92"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Review whether to add explicit dbt uniqueness and not-null tests for account_id; do not treat the observed profile as an enforced guarantee."
+      },
+      "asset": "model.helixops_saas.mart_account_health_current",
+      "claim": "The catalog claims account_id is unique and not null, but dbt declares no tests for this model. The bounded profile found 90 distinct account_id values with zero duplicates or nulls among 90 sampled rows; that observation does not establish a durable guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims account_id unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4e1ec039acee"
+        },
+        {
+          "fact": "No dbt tests are declared.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b3ee6397249d"
+        },
+        {
+          "fact": "Manifest has no primary key or declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5b24dd6deea9"
+        },
+        {
+          "fact": "Profile shows 90 distinct account_id values, zero duplicates, and zero nulls among 90 sampled rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d9886db6b11a"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change adds mart_account_health_current and marks mart_account_health replaced; the diff and manifest evidence support the proposed replacement relationship, but it remains subject to review. Across the scoped models, catalog account_id reliability claims have no corresponding declared dbt tests. Observed profiles support uniqueness and non-nullness in the sampled data, not a durable guarantee. No changes are applied.",
+  "unresolved_questions": [
+    "No repository evidence identifies owners for the in-scope assets; catalog owner unknown is accepted under the stated convention, and no owner is proposed.",
+    "Should dbt tests be added to formalize the observed key constraints?"
+  ]
+}

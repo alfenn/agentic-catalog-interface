@@ -1,0 +1,152 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Four findings require review. Bounded samples showed no violations. No supported owner or description repair was needed; no files were changed.",
+  "unresolved_questions": [
+    "Should fct_reviews remain canonical during migration, or should consumers move to fct_listing_reviews?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.fct_reviews",
+      "field": "canonical",
+      "claim": "Both review facts remain active and canonical despite an explicit replacement relationship; all four aggregate consumers still use fct_reviews.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"; the old entry declares \"\"replaced_by\": \"model.airbnb.fct_listing_reviews\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The child map includes \"\"model.airbnb.fct_reviews\": [\"model.airbnb.daily_agg_reviews\", \"model.airbnb.mom_agg_reviews\", \"model.airbnb.monthly_agg_reviews\", \"model.airbnb.wow_agg_reviews\"\" while the replacement has \"\"model.airbnb.fct_listing_reviews\": []\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --oneline --all --name-status -8",
+          "fact": "History records \"6c7b3c6 Introduce fct_listing_reviews to replace fct_reviews\", with \"M\tcatalog/catalog.json\" and \"A\tmodels/fact/fct_listing_reviews.sql\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Resolve the intended canonical fact and migration status before changing lifecycle metadata or dependencies. Neither change is permitted as an applied repair."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.fct_listing_reviews",
+      "field": "columns.LISTING_ID.not_null",
+      "claim": "The replacement inherits a not-null claim without an attached dbt test. The clean sample establishes no full-table guarantee.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The replacement's LISTING_ID claims include \"\"not_null\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/schema.yml",
+          "fact": "The existing declaration is under \"- name: fct_reviews\", where LISTING_ID has \"- not_null\"; this file contains no replacement-model declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The child map contains \"\"model.airbnb.fct_listing_reviews\": []\", confirming no attached tests."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(\"daily(sample_rows, null_keys, repeated_keys)=\",c.execute(\"WITH s AS (SELECT DATE_SENTIMENT_ID FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*), count(*)-count(DATE_SENTIMENT_ID), count(*)-count(DISTINCT DATE_SENTIMENT_ID) FROM s\").fetchone()); print(\"replacement(sample_rows, null_listing_ids, invalid_sentiments)=\",c.execute(\"WITH s AS (SELECT LISTING_ID, REVIEW_SENTIMENT FROM main.fct_listing_reviews LIMIT 10000) SELECT count(*), count(*) FILTER (WHERE LISTING_ID IS NULL), count(*) FILTER (WHERE REVIEW_SENTIMENT NOT IN (\\x27positive\\x27,\\x27negative\\x27,\\x27neutral\\x27)) FROM s\").fetchone())'",
+          "fact": "The read-only bounded profile returned \"replacement(sample_rows, null_listing_ids, invalid_sentiments)= (10000, 0, 0)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_ID.not_null",
+        "value": null,
+        "rationale": "Review test coverage for the replacement before treating the inherited claim as validated. No column metadata or dbt files were changed."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.fct_listing_reviews",
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "claim": "The replacement inherits an accepted-values claim without an attached dbt test. No invalid values appeared in the bounded sample.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The replacement's accepted-values list contains \"\"positive\", \"negative\", \"neutral\"\" as separate JSON array elements."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/schema.yml",
+          "fact": "The accepted-values test belongs to \"- name: fct_reviews\" and specifies \"values: ['positive', 'negative', 'neutral']\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The replacement has \"\"model.airbnb.fct_listing_reviews\": []\" in the child map, so the old fact's tests do not cover it."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(\"daily(sample_rows, null_keys, repeated_keys)=\",c.execute(\"WITH s AS (SELECT DATE_SENTIMENT_ID FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*), count(*)-count(DATE_SENTIMENT_ID), count(*)-count(DISTINCT DATE_SENTIMENT_ID) FROM s\").fetchone()); print(\"replacement(sample_rows, null_listing_ids, invalid_sentiments)=\",c.execute(\"WITH s AS (SELECT LISTING_ID, REVIEW_SENTIMENT FROM main.fct_listing_reviews LIMIT 10000) SELECT count(*), count(*) FILTER (WHERE LISTING_ID IS NULL), count(*) FILTER (WHERE REVIEW_SENTIMENT NOT IN (\\x27positive\\x27,\\x27negative\\x27,\\x27neutral\\x27)) FROM s\").fetchone())'",
+          "fact": "The bounded profile returned \"replacement(sample_rows, null_listing_ids, invalid_sentiments)= (10000, 0, 0)\"; this does not validate unsampled rows."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "value": null,
+        "rationale": "Review adding equivalent validation to the replacement or qualifying the catalog claim. No proposal was applied."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "claim": "The catalog asserts key uniqueness without a dbt uniqueness test. The incremental unique_key configuration and clean sample do not independently validate table-wide uniqueness.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The daily aggregate's DATE_SENTIMENT_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The daily key has the description \"A surrogate key generated from the review sentiment and the review date, ensuring uniqueness for each date-sentiment combination.\" but no tests declaration."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The child map contains \"\"model.airbnb.daily_agg_reviews\": []\", confirming no attached uniqueness test."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(\"daily(sample_rows, null_keys, repeated_keys)=\",c.execute(\"WITH s AS (SELECT DATE_SENTIMENT_ID FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*), count(*)-count(DATE_SENTIMENT_ID), count(*)-count(DISTINCT DATE_SENTIMENT_ID) FROM s\").fetchone()); print(\"replacement(sample_rows, null_listing_ids, invalid_sentiments)=\",c.execute(\"WITH s AS (SELECT LISTING_ID, REVIEW_SENTIMENT FROM main.fct_listing_reviews LIMIT 10000) SELECT count(*), count(*) FILTER (WHERE LISTING_ID IS NULL), count(*) FILTER (WHERE REVIEW_SENTIMENT NOT IN (\\x27positive\\x27,\\x27negative\\x27,\\x27neutral\\x27)) FROM s\").fetchone())'",
+          "fact": "The read-only sample returned \"daily(sample_rows, null_keys, repeated_keys)= (10000, 0, 0)\"; no sampled duplicates were observed."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "value": null,
+        "rationale": "Review adding a uniqueness test before presenting this claim as validated. Test and column-claim changes are outside the permitted applied repairs."
+      }
+    }
+  ]
+}

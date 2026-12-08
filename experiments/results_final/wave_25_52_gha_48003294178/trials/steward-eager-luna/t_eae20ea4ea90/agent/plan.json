@@ -1,0 +1,175 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Request review of the proposed SQL change because the bounded full uniqueness probe confirms it violates the cataloged account-level grain. No SQL change is applied."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The proposed change retains up to three revenue rows per account and joins them by account_id, producing multiple rows per account in the health mart; this conflicts with its cataloged one-row-per-account grain and account_id uniqueness claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain [account_id] and account_id unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "Proposed change changes revenue selection from rn = 1 to rn <= 3.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_8f3fa8aed89d"
+        },
+        {
+          "fact": "Model SQL selects rows where rn <= 3 and left joins latest_revenue using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "Parsed proposed SQL filters to rn <= 3 and left joins latest_revenue using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        },
+        {
+          "fact": "Lineage identifies fct_monthly_revenue as an upstream dependency of mart_account_health.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4f15b63fcb75"
+        },
+        {
+          "fact": "Full probe reports 79 duplicate account_id groups and 237 duplicate rows; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1d11fe3793b6"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review to align dbt schema documentation and tests with the existing catalog; do not write SQL or apply changes."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog description exists, but the dbt schema and manifest show no model documentation description, and the schema has no declared tests; align dbt documentation/tests with catalog metadata through review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a model description and account_id not-null and unique claims.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e87db0318ec9"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "Manifest model description is empty and columns are empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review to align dbt schema documentation and tests with the existing catalog; do not write SQL or apply changes."
+      },
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "claim": "The catalog describes the model, but dbt schema documentation/tests are absent and the manifest description is empty.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a model description and account_id plus invoice_month grain.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3da262b623b8"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a3ce2405e378"
+        },
+        {
+          "fact": "Manifest model description is empty and columns are empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9ea8f9322c3f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review to align dbt schema documentation and tests with the existing catalog; do not write SQL or apply changes."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog description is present, while dbt schema documentation/tests are absent and the manifest description is empty.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a model description and account_id grain and claims.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f0552a5156be"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2fd58b77d00c"
+        },
+        {
+          "fact": "Manifest model description is empty and columns are empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_3b3dcef0a386"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose review to align dbt schema documentation and tests with the existing catalog; do not write SQL or apply changes."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "The catalog description is present, while dbt schema documentation/tests are absent and the manifest description is empty.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog contains a model description and account_id grain and claims.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bede302c079f"
+        },
+        {
+          "fact": "No dbt schema documentation or tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_cf702857bbb9"
+        },
+        {
+          "fact": "Manifest model description is empty and columns are empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5cda9e798cdc"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Prioritized catalog documentation gaps and a proposed SQL change that breaks the declared account-level grain. No changes applied; all actions are proposals for review in change_review.",
+  "unresolved_questions": [
+    "The task states that no repository evidence names an owner, so the catalog owner value 'unknown' is accepted and no owner change is proposed.",
+    "The scope includes additional models with absent dbt schema documentation/tests and empty manifest descriptions; they are not included in this prioritized five-finding plan."
+  ]
+}

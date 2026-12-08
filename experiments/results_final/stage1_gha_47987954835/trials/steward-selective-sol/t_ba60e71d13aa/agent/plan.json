@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the explicitly documented repository owner rather than approve removal of required metadata. This is a review proposal only, not an applied change.",
+        "value": "data-platform"
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The proposed catalog owner is null even though the dbt schema and manifest explicitly name data-platform as owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog owner for model.helixops_saas.stg_accounts is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3528dac0d622"
+        },
+        {
+          "fact": "The model's schema config.meta.owner is data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd67aef2f36d"
+        },
+        {
+          "fact": "The model's manifest meta and config.meta identify data-platform as owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef1a4a5e03f0"
+        },
+        {
+          "fact": "The proposed change replaces this model's catalog owner data-platform with null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_92ea11f18803"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed change removes a repository-documented owner from model.helixops_saas.stg_accounts. Propose restoring it for review; no writes applied. The full account_id probe found no duplicates or null keys across 90 rows.",
+  "unresolved_questions": []
+}

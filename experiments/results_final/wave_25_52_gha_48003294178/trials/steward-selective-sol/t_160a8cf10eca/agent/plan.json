@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the SQL change is approved, update the description to reflect its verified behavior. This is a review proposal only; do not change SQL merely to preserve stale metadata.",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is passed through unchanged from src_listings."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says source MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed SQL removes that transformation and passes MINIMUM_NIGHTS through unchanged.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly claims that minimum-nights values of 0 are recoded to 1.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_26cc7ebd093c"
+        },
+        {
+          "fact": "The incremental model uses LISTING_ID as unique_key and directly selects MINIMUM_NIGHTS from src_listings without recoding.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_fbd0949f7864"
+        },
+        {
+          "fact": "Parsed SQL confirms an incremental projection from src_listings with no filters, joins, or aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "The proposed change replaces the zero-to-one CASE expression with MINIMUM_NIGHTS.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_ca52568a60c3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog-description issue in the proposed change. The full-relation LISTING_ID probe passed for model.airbnb.dim_listings. No writes were applied.",
+  "unresolved_questions": [
+    "Is removal of the zero-to-one transformation intentional? The existing MINIMUM_NIGHTS test_positive_values test warrants review; its implementation and execution results were not retrieved.",
+    "The scope index truncated descriptions for model.airbnb.dim_listings_hosts and model.airbnb.src_listings. Their full descriptions were not retrieved because no description-change trigger was identified for them."
+  ]
+}

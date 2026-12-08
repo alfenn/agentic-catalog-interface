@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "rationale": "Description edits are not applied in change_review. Request review to update the description based on verified behavior; avoid asserting further business meaning not established by the evidence."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog description says hosts without a name are labelled 'anonymous' in HOST_NAME, but the proposed SQL selects HOST_NAME directly without that COALESCE transformation. The description should be reviewed and corrected to match the proposed model behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description states that hosts without a name are labelled 'anonymous' in HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a9075d657cb1"
+        },
+        {
+          "fact": "Proposed change replaces COALESCE(HOST_NAME,'anonymous') AS HOST_NAME with HOST_NAME in dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_scope_index_9a86d61c67f4"
+        },
+        {
+          "fact": "Proposed model SQL selects HOST_NAME directly from src_hosts_cte.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_ab10c56d94a6"
+        },
+        {
+          "fact": "Parsed SQL facts show HOST_NAME as an output column and identify src_hosts as the model source.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog-description drift issue: the proposed SQL no longer labels unnamed hosts as 'anonymous'. Propose a description review; no changes have been applied.",
+  "unresolved_questions": []
+}

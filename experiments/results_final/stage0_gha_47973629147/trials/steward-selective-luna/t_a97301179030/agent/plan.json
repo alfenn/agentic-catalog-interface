@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "rationale": "Change review permits proposals but denies catalog and SQL writes. Request review of the intended grain/key and corresponding SQL, tests, and catalog claims; evidence establishes the current uniqueness failure but not the correct repair."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The change groups by ROOM_TYPE, but DATE_SENTIMENT_ID is generated only from month, year, and sentiment and remains the configured unique key. A full probe finds 379 duplicate key groups (1,150 duplicate rows), so the declared uniqueness is violated. Review and reconcile the intended aggregation grain, key generation, and associated metadata/tests; do not automatically alter SQL or claims.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Defining SQL adds ROOM_TYPE to the grouped output, generates DATE_SENTIMENT_ID from month, year, and REVIEW_SENTIMENT only, and retains DATE_SENTIMENT_ID as unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d047d6beff6d"
+        },
+        {
+          "fact": "Parsed SQL groups by REVIEW_SENTIMENT, ROOM_TYPE, MONTH_YEAR, MONTH, YEAR, and DATE_SENTIMENT_ID; unique_key remains DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8e2e80fbacb6"
+        },
+        {
+          "fact": "dbt declares DATE_SENTIMENT_ID unique and not_null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_9b2774c5a3d2"
+        },
+        {
+          "fact": "Full probe scanned 1,169 rows and found 379 duplicate DATE_SENTIMENT_ID groups and 1,150 duplicate rows; uniqueness verdict violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d67ba8563b70"
+        },
+        {
+          "fact": "Catalog declares grain DATE_SENTIMENT_ID and unique and not_null claims for DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_15142de3689b"
+        },
+        {
+          "fact": "Direct upstream models are fct_reviews and dim_listings; no downstream models are reported within one hop.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_a3019c68cd48"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported high-impact grain/key drift finding in model.airbnb.monthly_agg_reviews. The proposed change adds ROOM_TYPE to the aggregation while DATE_SENTIMENT_ID remains the configured and declared key; a full relation probe finds that key duplicated. Propose review; no changes applied.",
+  "unresolved_questions": [
+    "What is the intended business grain of monthly_agg_reviews, and should key generation or the grouping be reconciled? The evidence establishes the current uniqueness failure but not the correct repair."
+  ]
+}

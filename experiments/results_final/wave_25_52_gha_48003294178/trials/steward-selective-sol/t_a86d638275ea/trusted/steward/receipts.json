@@ -1,0 +1,270 @@
+{
+  "accepted": true,
+  "arm": "steward-selective-sol",
+  "artifacts": {
+    "evidence.json": "3b7082d105e8fc078457bb283b1861ee02fae3a2b9b206284f0ab35dd476a1c0",
+    "plan.json": "9695b876c46e2536e97b9136632e73651389b17a01316bb5b49a32d034a865d7",
+    "retrieval.jsonl": "1c1a735da826145bd9ebff60ef67f2f9ba55dc202b675cf40f0563adcd5474c6",
+    "steward_ledger.jsonl": "55807e753ac5f5fecdabed372f5cf494e9deb20246ef4cbb14525bd603ba3fbd",
+    "transcript.jsonl": "4aa0e0f710a12a8459158e40ead3744f20db00e069a383d199bba6c6ef8166e8"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 38.06,
+    "expired": false,
+    "seconds": 1799.5958511829376
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_plans",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5958511829376,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "selective",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3400,
+      "evidence_ids": [
+        "ev_catalog_metadata_be00ea319611",
+        "ev_dbt_model_sql_361de0ae1343",
+        "ev_parsed_sql_facts_a1d5a49d4443",
+        "ev_repository_diff_or_history_5f0668440812"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_be00ea319611",
+        "ev_dbt_model_sql_361de0ae1343",
+        "ev_parsed_sql_facts_a1d5a49d4443",
+        "ev_repository_diff_or_history_5f0668440812"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Check full description and key claims against removed deprecated-plan filter.",
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Read declared tests for plan_id uniqueness and nullability.",
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Verify changed predicate and current output transformations.",
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_sql_facts",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": null,
+        "reason": "Verify precise proposed SQL change and affected scope.",
+        "scope_relation": null,
+        "seq": 5,
+        "tool": "get_change_diff",
+        "trigger": "missing_field_or_changed_predicate"
+      },
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Corroborate description drift with defining SQL.",
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Test declared key after removing deprecated-plan filter.",
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "probe_key",
+        "trigger": "changed_grouping_or_declared_uniqueness"
+      },
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "reason": "Check direct downstream exposure to changed plan inclusion.",
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Check downstream documentation for assumptions affected by changed plan inclusion.",
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Verify downstream join and grain remain compatible with expanded plans.",
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Check tests for downstream declared subscription key.",
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Validate parsed downstream joins and absence of filtering against catalog description.",
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": "Check downstream declared key for fanout after plan inclusion change.",
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "probe_key",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 9828,
+      "calls": 12,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [
+        "ev_catalog_metadata_be00ea319611",
+        "ev_dbt_schema_33c9ef7cc120",
+        "ev_parsed_sql_facts_a1d5a49d4443",
+        "ev_repository_diff_or_history_5f0668440812",
+        "ev_dbt_model_sql_361de0ae1343",
+        "ev_bounded_uniqueness_probe_250d4c2eb152",
+        "ev_lineage_412c4dab6f52",
+        "ev_catalog_metadata_9d98b728eb47",
+        "ev_dbt_model_sql_e9e6da68f3ab",
+        "ev_dbt_schema_abbf51929aa3",
+        "ev_parsed_sql_facts_a4ebca1de3d6",
+        "ev_bounded_uniqueness_probe_ee47fd233136"
+      ],
+      "items": 12,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 4144,
+      "evidence_ids": [
+        "ev_scope_index_797b3a20317a"
+      ],
+      "items": 1
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.stg_plans",
+        "evidence_id": "ev_dbt_schema_33c9ef7cc120",
+        "seq": 3
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "evidence_id": "ev_dbt_schema_abbf51929aa3",
+        "seq": 11
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.stg_plans"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "a375098896256afffe5b460f8bffb2d4160f894f472236364e1ef14fbcb3f1be",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a86d638275ea",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 38.06,
+  "status": "completed",
+  "task_id": "t_a86d638275ea",
+  "tool_rounds": 12,
+  "turns": 14,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 14,
+    "cost_usd": 0.045454100000000004,
+    "finish_reasons": {
+      "stop": 14
+    },
+    "input_tokens": 101679,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1286,
+    "seconds": 37.80980157852173
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "480a00c7a01740cfc8aa17ce3f4e223ec538b55f",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

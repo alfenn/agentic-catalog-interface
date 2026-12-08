@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the repository-documented owner rather than accepting missing required ownership metadata. This is a review proposal only.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog state sets owner to null even though the dbt schema and manifest explicitly name host-experience.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog owner for model.airbnb.src_hosts is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8a5047a31f33"
+        },
+        {
+          "fact": "The model's schema config.meta.owner is host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4084e78a2fb5"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and records owner host-experience in its metadata.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e804e351062b"
+        },
+        {
+          "fact": "The proposed change replaces src_hosts owner host-experience with null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_6dc065c86604"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed change removes a repository-documented owner from model.airbnb.src_hosts. Propose restoring it for review; no writes were applied. The full-relation HOST_ID probe found no duplicates or null keys.",
+  "unresolved_questions": []
+}
