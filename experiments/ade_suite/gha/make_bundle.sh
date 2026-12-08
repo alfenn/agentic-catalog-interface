@@ -48,6 +48,12 @@ bad = [m.name for m in tarfile.open(sys.argv[1]) if "/._" in m.name or m.name.st
 sys.exit(f"{len(bad)} AppleDouble entries, e.g. {bad[:2]}" if bad else 0)
 PY
 cp "$inbound/verifier-2e23053c.tar.gz" "$inbound/egress-proxy-2.tar.gz" "$inbound/verifier-image-id.txt" "$work/"
+# Pinned Codex package (rust-v0.167.0, linux-arm64 musl); must equal PACKAGE_SHA256 in harbor/codex.py.
+codex_name=codex-package-aarch64-unknown-linux-musl.tar.gz
+gh release download rust-v0.167.0 --repo openai/codex --pattern "$codex_name" --dir "$work"
+pinned=$(sed -n 's/^PACKAGE_SHA256 = "\(.*\)"/\1/p' "$(dirname "$0")/../../../src/catalog_steward/harbor/codex.py")
+[ "$(sha "$work/$codex_name")" = "$pinned" ] || { echo "Codex package differs from the pinned PACKAGE_SHA256" >&2; exit 1; }
+assets+=("$work/$codex_name")
 assets+=("$work/taskbank-packages.tar.gz" "$work/verifier-2e23053c.tar.gz" "$work/egress-proxy-2.tar.gz"
          "$work/verifier-image-id.txt" "$work/ade-image-ids.txt")
 

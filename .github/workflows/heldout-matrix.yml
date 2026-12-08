@@ -56,6 +56,22 @@ jobs:
       - uses: ./.github/actions/heldout-setup
         with:
           github-token: ${{ github.token }}
+          codex: ${{ contains(inputs.arms, 'codex-') }}
+      - name: Provider key usage
+        id: usage
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ARMS: ${{ inputs.arms }}
+          KEY_SPEND: ${{ inputs.key_spend_usd }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$OPENROUTER_API_KEY"
+          usage=$(curl -fsS https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_API_KEY" | jq -r '.data.usage')
+          echo "### Provider-reported key usage: \$$usage (key_spend_usd input: \$$KEY_SPEND)" >> "$GITHUB_STEP_SUMMARY"
+          if echo "$ARMS" | grep -Eq '(steward|codex)-'; then
+            python3 -c "import sys; sys.exit(0 if float('$usage') <= float('$KEY_SPEND') + 1e-9 else 1)" \
+              || { echo "::error::key usage \$$usage exceeds key_spend_usd \$$KEY_SPEND; rebuild the projection"; exit 1; }
+          fi
       - name: Plan slots and shards
         id: plan
         env:
@@ -112,7 +128,11 @@ jobs:
       - uses: ./.github/actions/heldout-setup
         with:
           images: "true"
+          codex: ${{ contains(inputs.arms, 'codex-') }}
           github-token: ${{ github.token }}
+      - name: Codex runs inside the project image
+        if: contains(inputs.arms, 'codex-')
+        run: experiments/ade_suite/gha/check_codex.sh catalog-steward-ade/airbnb:1-arm64-02b5032b2f07
       - name: Check the shard's plan matches the planned digest
         env:
           TASK_LIST: ${{ inputs.task_list }}

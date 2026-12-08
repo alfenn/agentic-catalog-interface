@@ -4,6 +4,9 @@ inputs:
   images:
     description: Also load the verifier, egress proxy and project images into Docker
     default: "false"
+  codex:
+    description: Also fetch, verify and unpack the pinned Codex package, and fail fast if it does not run
+    default: "false"
   github-token:
     required: true
 runs:
@@ -48,3 +51,19 @@ runs:
       run: |
         "$GITHUB_WORKSPACE/experiments/ade_suite/gha/load_images.sh" "$RUNNER_TEMP/bundle"
         df -h /
+    - name: Fetch and check the pinned Codex package
+      if: inputs.codex == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        set -euo pipefail
+        name=codex-package-aarch64-unknown-linux-musl.tar.gz
+        "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "$name"
+        pkg=$(uv run --locked --group harbor python -I -c 'from catalog_steward.harbor import codex; print(codex.CODEX_PACKAGE_DIR)')
+        pinned=$(uv run --locked --group harbor python -I -c 'from catalog_steward.harbor import codex; print(codex.PACKAGE_SHA256)')
+        echo "$pinned  $RUNNER_TEMP/bundle/$name" | sha256sum -c -
+        mkdir -p "$pkg"
+        tar -xzf "$RUNNER_TEMP/bundle/$name" -C "$pkg"
+        rm -f "$RUNNER_TEMP/bundle/$name"
+        "$GITHUB_WORKSPACE/experiments/ade_suite/gha/check_codex.sh"
