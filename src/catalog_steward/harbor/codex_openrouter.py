@@ -1,0 +1,328 @@
+"""Host-only, single-attempt Responses relay. Not wired into the Harbor launcher."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import re
+import ssl
+from collections.abc import Callable
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Lock
+from time import monotonic
+
+from catalog_steward.harbor import codex, codex_mock
+
+UPSTREAM_HOST = "openrouter.ai"
+UPSTREAM_ROUTE = "/api/v1/responses"
+LOCAL_FUNCTIONS = frozenset({"exec_command", "write_stdin", "apply_patch", "update_plan"})
+REQUEST_FIELDS = frozenset({
+    "model", "stream", "store", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls",
+    "reasoning", "include", "text", "max_output_tokens", "prompt_cache_key",
+})
+DROPPED_FIELDS = ("prompt_cache_key",)
+MAX_EVENT = 2 * 1024 * 1024
+MAX_STREAM = 16 * 1024 * 1024
+EVENTS = frozenset({
+    "response.created", "response.in_progress", "response.completed", "response.output_item.added",
+    "response.output_item.done", "response.content_part.added", "response.content_part.done",
+    "response.output_text.delta", "response.output_text.done", "response.refusal.delta", "response.refusal.done",
+    "response.function_call_arguments.delta", "response.function_call_arguments.done",
+    "response.custom_tool_call_input.delta", "response.custom_tool_call_input.done",
+    "response.reasoning_summary_part.added", "response.reasoning_summary_part.done",
+    "response.reasoning_summary_text.delta", "response.reasoning_summary_text.done",
+    "response.reasoning_text.delta", "response.reasoning_text.done",
+})
+
+
+class BadRequest(ValueError):
+    pass
+
+
+class UpstreamFailure(Exception):
+    pass
+
+
+def _object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise BadRequest
+        result[key] = value
+    return result
+
+
+def _invalid_constant(_):
+    raise BadRequest
+
+
+def _loads(data, *, parse_float=float):
+    return json.loads(data, object_pairs_hook=_object, parse_constant=_invalid_constant, parse_float=parse_float)
+
+
+def _local_tool(tool):
+    if not isinstance(tool, dict):
+        return False
+    if tool.get("type") == "function":
+        return (tool.get("name") in LOCAL_FUNCTIONS
+                and tool.keys() <= {"type", "name", "description", "parameters", "strict"}
+                and isinstance(tool.get("parameters"), dict))
+    return (tool.get("type") == "custom" and tool.get("name") == "apply_patch"
+            and tool.keys() <= {"type", "name", "description", "format"})
+
+
+def _local_item(item):
+    if not isinstance(item, dict):
+        return False
+    kind = item.get("type")
+    if kind == "message" or (kind is None and "role" in item):
+        if item.get("role") not in ("system", "developer", "user", "assistant"):
+            return False
+        if not item.keys() <= {"type", "role", "content", "id", "status", "phase"}:
+            return False
+        content = item.get("content")
+        return isinstance(content, str) or (isinstance(content, list) and all(
+            isinstance(part, dict) and part.get("type") in ("input_text", "output_text", "refusal")
+            and part.keys() <= {"type", "text", "annotations", "refusal", "logprobs"}
+            and (isinstance(part.get("text"), str) or isinstance(part.get("refusal"), str))
+            and not part.get("annotations") and not part.get("logprobs")
+            for part in content
+        ))
+    if kind == "reasoning":
+        return (item.keys() <= {"type", "id", "status", "summary", "content", "encrypted_content"}
+                and all(isinstance(part, dict) and part.get("type") in ("summary_text", "reasoning_text")
+                        and part.keys() <= {"type", "text"} and isinstance(part.get("text"), str)
+                        for key in ("summary", "content") for part in (item.get(key) or [])))
+    if kind in ("function_call", "custom_tool_call"):
+        field = "arguments" if kind == "function_call" else "input"
+        return (item.keys() <= {"type", "name", field, "call_id", "id", "status"}
+                and (item.get("name") in LOCAL_FUNCTIONS if kind == "function_call" else item.get("name") == "apply_patch")
+                and isinstance(item.get(field), str))
+    return (kind in ("function_call_output", "custom_tool_call_output")
+            and item.keys() <= {"type", "call_id", "id", "status", "output"}
+            and isinstance(item.get("output"), str))
+
+
+class Relay:
+    """One configured Codex arm and one request window for a single accepted launcher attempt.
+
+    The trusted host supplies the only key reader. Reserve/settle callbacks are synchronous
+    and must not inspect client data. Settle receives None on any unconfirmed provider cost.
+    """
+
+    def __init__(
+        self, condition: str, *, read_key: Callable[[], str],
+        reserve_turn: Callable[[], bool], settle_turn: Callable[[Decimal | None], None],
+        max_requests: int, max_output_tokens: int,
+    ):
+        arm = codex.CONDITIONS[condition]
+        if type(max_requests) is not int or not 1 <= max_requests <= 64:
+            raise ValueError("expected 1–64 requests per attempt")
+        if type(max_output_tokens) is not int or not 1 <= max_output_tokens <= 32_768:
+            raise ValueError("expected a bounded output token cap")
+        self.model, self.effort = arm["model"], arm["effort"]
+        self._schema = _loads(codex.output_schema_path().read_bytes())
+        self._read_key = read_key
+        self._reserve_turn, self._settle_turn = reserve_turn, settle_turn
+        self._left, self._output_max = max_requests, max_output_tokens
+        self._active = Lock()
+
+    def _payload(self, data: bytes) -> bytes:
+        payload = _loads(data)
+        if not isinstance(payload, dict) or not payload.keys() <= REQUEST_FIELDS:
+            raise BadRequest
+        if payload.get("model") != self.model or payload.get("stream") is not True:
+            raise BadRequest
+        reason = payload.get("reasoning")
+        if (not isinstance(reason, dict) or reason.get("effort") != self.effort
+                or not reason.keys() <= {"effort", "summary"}
+                or reason.get("summary") not in (None, "auto", "concise", "detailed", "none")):
+            raise BadRequest
+        if (payload.get("store", False) is not False
+                or payload.get("tool_choice", "auto") not in ("auto", "none", "required")
+                or type(payload.get("parallel_tool_calls", False)) is not bool
+                or payload.get("include", []) not in ([], ["reasoning.encrypted_content"])
+                or not isinstance(payload.get("instructions", ""), str)):
+            raise BadRequest
+        tools, inputs = payload.get("tools"), payload.get("input")
+        if (not codex_mock.advertises_exec(tools) or not all(_local_tool(tool) for tool in tools)
+                or len({tool["name"] for tool in tools}) != len(tools)
+                or not isinstance(inputs, list) or not all(_local_item(item) for item in inputs)):
+            raise BadRequest
+        output = payload.get("max_output_tokens", self._output_max)
+        if type(output) is not int or not 1 <= output <= self._output_max:
+            raise BadRequest
+        text = payload.get("text")
+        if not isinstance(text, dict) or not text.keys() <= {"format", "verbosity"}:
+            raise BadRequest
+        fmt = text.get("format")
+        if (not isinstance(fmt, dict) or fmt.get("type") != "json_schema" or fmt.get("strict") is not True
+                or not fmt.keys() <= {"type", "name", "strict", "schema"} or fmt.get("schema") != self._schema):
+            raise BadRequest
+        if not isinstance(payload.get("prompt_cache_key", ""), str):
+            raise BadRequest
+        for name in DROPPED_FIELDS:
+            payload.pop(name, None)
+        payload.update(model=f"openai/{self.model}", store=False, max_output_tokens=output)
+        return json.dumps(payload, allow_nan=False, ensure_ascii=True).encode()
+
+    def dispatch(self, method, path, headers, data, start, emit) -> None:
+        """Send safe local status with `start(status)`; `emit(bytes)` streams SSE frames."""
+        def header(name):
+            return next((value for key, value in headers.items() if key.lower() == name), None)
+
+        if (method, path) != ("POST", codex_mock.MOCK_ROUTE):
+            return start(404)
+        if any(header(name) is not None for name in ("authorization", "proxy-authorization", "transfer-encoding",
+                                                     "content-encoding", "upgrade", "expect")):
+            return start(403)
+        if len(data) > codex_mock.MAX_REQUEST:
+            return start(413)
+        if (header("content-type") or "").partition(";")[0].strip().lower() != "application/json":
+            return start(415)
+        try:
+            body = self._payload(data)
+        except (ValueError, TypeError, RecursionError):
+            return start(422)
+        if not self._active.acquire(blocking=False):
+            return start(429)
+        try:
+            if not self._left:
+                return start(429)
+            self._left -= 1
+            try:
+                key = self._read_key()
+                if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,256}", key):
+                    return start(503)
+                if not self._reserve_turn():
+                    return start(429)
+            except Exception:
+                return start(503)
+            self._forward(body, key, start, emit)
+        finally:
+            self._active.release()
+
+    def _forward(self, body, key, start, emit):
+        cost, started = None, False
+        connection = None
+        try:
+            deadline = monotonic() + 120
+            connection = http.client.HTTPSConnection(UPSTREAM_HOST, 443, timeout=15, context=ssl.create_default_context())
+            connection.request("POST", UPSTREAM_ROUTE, body=body, headers={
+                "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "text/event-stream",
+            })
+            response = connection.getresponse()
+            if (response.status != 200 or (response.getheader("Content-Type") or "").split(";")[0] != "text/event-stream"
+                    or response.getheader("Content-Encoding") not in (None, "identity")):
+                raise UpstreamFailure
+            started = True
+            start(200)
+            for frame, event in _frames(response, deadline, key, f"openai/{self.model}"):
+                completed = event.get("type") == "response.completed"
+                if completed:
+                    usage = event.get("response", {}).get("usage", {})
+                    amount = usage.get("cost") if isinstance(usage, dict) else None
+                    if (type(amount) in (int, Decimal, str) and len(str(amount)) <= 64
+                            and re.fullmatch(r"\d+(\.\d+)?([eE][+-]?\d+)?", str(amount))):
+                        parsed = Decimal(str(amount))
+                        if parsed.is_finite() and 0 <= parsed <= 1_000:
+                            cost = parsed
+                emit(frame)
+                if completed:
+                    break
+        except Exception:
+            if not started:
+                start(502)
+        finally:
+            try:
+                if connection is not None:
+                    connection.close()
+            finally:
+                try:
+                    self._settle_turn(cost)
+                except Exception:
+                    self._left = 0
+
+
+def _frames(response, deadline, key, model):
+    buffer = b""
+    total = 0
+    while monotonic() < deadline:
+        chunk = response.read1(16_384)
+        if not chunk:
+            return
+        buffer += chunk
+        total += len(chunk)
+        if total > MAX_STREAM:
+            raise UpstreamFailure
+        while match := re.search(rb"\r?\n\r?\n", buffer):
+            frame, buffer = buffer[:match.end()], buffer[match.end():]
+            if len(frame) > MAX_EVENT or key.encode() in frame:
+                raise UpstreamFailure
+            lines = frame.splitlines()
+            data = b"\n".join(line[5:].lstrip(b" ") for line in lines if line.startswith(b"data:"))
+            if not data:
+                continue
+            value = _loads(data, parse_float=Decimal)
+            if key in json.dumps(value, ensure_ascii=False, default=str):
+                raise UpstreamFailure
+            event = value.get("type") if isinstance(value, dict) else None
+            event_names = [line[6:].strip() for line in lines if line.startswith(b"event:")]
+            if not isinstance(event, str) or event not in EVENTS or event_names not in ([], [event.encode()]):
+                raise UpstreamFailure
+            if "item" in value and not _local_item(value["item"]):
+                raise UpstreamFailure
+            if "response" in value:
+                output = value["response"].get("output", [])
+                if (value["response"].get("model", model) != model or not isinstance(output, list)
+                        or not all(_local_item(item) for item in output)):
+                    raise UpstreamFailure
+            yield frame, value
+        if len(buffer) > MAX_EVENT:
+            raise UpstreamFailure
+
+
+def loopback_server(relay: Relay, port: int = 0) -> HTTPServer:
+    """Construct a loopback-only host listener. No public bind or container wiring."""
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(5)
+
+        def log_message(self, *_):
+            pass
+
+        def _start(self, status):
+            self.send_response_only(status)
+            self.send_header("Connection", "close")
+            if status == 200:
+                self.send_header("Content-Type", "text/event-stream")
+            else:
+                self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def handle_expect_100(self):
+            self._start(403)
+            return False
+
+        def do_POST(self):
+            sizes = self.headers.get_all("Content-Length", [])
+            if self.headers.get("Transfer-Encoding") is not None or len(sizes) != 1 or not sizes[0].isdecimal():
+                return self._start(400)
+            size = int(sizes[0]) if len(sizes[0]) <= 10 else codex_mock.MAX_REQUEST + 1
+            if size > codex_mock.MAX_REQUEST:
+                return self._start(413)
+            data = self.rfile.read(size)
+            if len(data) != size:
+                return self._start(400)
+            relay.dispatch(self.command, self.path, self.headers, data, self._start, self.wfile.write)
+
+        def send_error(self, code, message=None, explain=None):
+            self._start(404)
+
+    class QuietServer(HTTPServer):
+        def handle_error(self, request, client_address):
+            pass
+
+    return QuietServer(("127.0.0.1", port), Handler)

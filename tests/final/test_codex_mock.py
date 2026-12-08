@@ -6,11 +6,21 @@ from catalog_steward.harbor import codex, codex_mock
 
 HEADERS = {"Content-Type": "application/json"}
 MODEL = codex.CONDITIONS["codex-luna"]["model"]
-FIRST = {"model": MODEL, "stream": True, "tools": [{"type": "function", "name": "exec_command"}]}
+EXEC_TOOL = {"type": "function", "name": "exec_command",
+             "parameters": {"type": "object", "properties": {"cmd": {"type": "string"}}}}
+FIRST = {"model": MODEL, "stream": True, "tools": [EXEC_TOOL]}
 
 
 def request(mock, payload, *, method="POST", path=codex_mock.MOCK_ROUTE, headers=HEADERS):
     return mock.dispatch(method, path, headers, json.dumps(payload).encode())
+
+
+@pytest.mark.parametrize("tools", [None, [], [{"type": "function", "name": "exec_command"}],
+                                   [{**EXEC_TOOL, "name": "shell"}]])
+def test_mock_requires_codex_to_advertise_exec_command(tools):
+    mock = codex_mock.MockResponses(MODEL)
+    assert request(mock, {**FIRST, "tools": tools})[0] == 422
+    assert mock.report()["requests"] == 0
 
 
 @pytest.mark.parametrize(("method", "path", "extra", "payload", "status"), [

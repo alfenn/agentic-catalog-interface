@@ -27,6 +27,15 @@ PROBE_RESULT = {
 FINAL_PLAN = {"schema": "final-plan/2", "summary": "Offline sandbox check", "findings": [], "unresolved_questions": []}
 
 
+def advertises_exec(tools) -> bool:
+    return isinstance(tools, list) and any(
+        isinstance(tool, dict) and tool.get("type") == "function" and tool.get("name") == "exec_command"
+        and isinstance(tool.get("parameters"), dict) and isinstance(tool["parameters"].get("properties"), dict)
+        and "cmd" in tool["parameters"]["properties"]
+        for tool in tools
+    )
+
+
 def probe_command() -> str:
     socket_probe = f"import socket; socket.create_connection(('relay', {MOCK_PORT}), timeout=2).close()"
     return (
@@ -74,6 +83,8 @@ class MockResponses:
             return 400, b""
         if not isinstance(payload, dict) or payload.get("model") != self.model or payload.get("stream") is not True:
             return 400, b""
+        if not advertises_exec(payload.get("tools")):
+            return 422, b'{"error":"Codex did not advertise exec_command with a cmd parameter"}'
         turn = self._upstream_checks
         if turn >= len(self._stand_ins):
             return 409, b""
