@@ -16,6 +16,41 @@ The release notes hold a `sha256  asset` line per asset; every job re-verifies t
 if they equal the laptop's recorded ID or the config digest in the tarball (the Linux runner's classic image
 store reports the config digest, Docker Desktop's containerd store the manifest digest); architecture must be arm64.
 
+The corrected C4 package is published separately as
+`heldout-bundle-taskbank5-c4fix2-8a63d19f`. It contains only `taskbank-5`, not the optional SQL-facts
+variant, and verifier `sha256:8a63d19f107c503e3425e6a69afd48aa69e32270226773594e4697079d826259`.
+Create this new release from the laptop using `experiments/ade_suite/gha/make_c4_bundle.sh`; the script
+refuses to overwrite an existing release. The original release remains available. Set `bundle_tag` on
+dispatch; all setup jobs and shard jobs use the selected release. CI verifies each asset against that
+release's notes and checks the verifier archive's manifest against `verifier-image-id.txt`.
+
+For the nonduplicative deltas after the completed first 24, use
+`heldout_delta_25_52.json` for 28 tasks and split `heldout_delta_53_104.json` into two disjoint
+26-task waves. Run the three waves sequentially, refreshing provider-reported key usage and obtaining
+an approved projection before each. Preserve the Codex 64-turn limit. Each canary list must be a subset
+of its own wave; the default five-task canary is not a subset of these deltas. The task lists, canary
+lists and projections for the two 26-task waves must be prepared before dispatch.
+The existing `projection_stage1.json` only covers 14 tasks per arm. Under current conservative
+reservations the full 52-task projection exceeds the $150 total cap, so it cannot be admitted as-is.
+After the projection, wave lists and spend policy are approved, the command template for each wave is:
+
+```sh
+gh workflow run heldout-matrix.yml --ref <merged-branch> \
+  -f bundle_tag=heldout-bundle-taskbank5-c4fix2-8a63d19f \
+  -f package=taskbank-5 -f task_list=experiments/ade_suite/taskbank/heldout_delta_25_52.json \
+  -f arms=steward-eager-luna,steward-toolsonly-luna,steward-selective-luna,codex-luna,steward-selective-sol,codex-sol,ci-rules,gx-only \
+  -f canary=true -f canary_task_list=<28-task-wave-canary-list> \
+  -f shards=20 -f concurrency=2 -f replicates=1 \
+  -f key_spend_usd=<current-prior-spend> -f cap_usd=150 -f budget_projection=<approved-28-task-projection>
+gh workflow run heldout-matrix.yml --ref <merged-branch> \
+  -f bundle_tag=heldout-bundle-taskbank5-c4fix2-8a63d19f \
+  -f package=taskbank-5 -f task_list=<26-task-wave-list> \
+  -f arms=steward-eager-luna,steward-toolsonly-luna,steward-selective-luna,codex-luna,steward-selective-sol,codex-sol,ci-rules,gx-only \
+  -f canary=true -f canary_task_list=<26-task-wave-canary-list> \
+  -f shards=20 -f concurrency=2 -f replicates=1 \
+  -f key_spend_usd=<current-prior-spend> -f cap_usd=150 -f budget_projection=<approved-26-task-projection>
+```
+
 ## 2. Dispatch
 
 Model-free smoke (no key, no budget):

@@ -20,7 +20,11 @@ check() { # tarball tag recorded_id
 }
 
 read -r vid _ < "$dir/verifier-image-id.txt"
-check "$dir/verifier-2e23053c.tar.gz" "catalog-steward-b4/verifier:sha256-${vid#sha256:}" "$vid"
+[[ "$vid" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "invalid verifier image ID" >&2; exit 1; }
+verifier="$dir/verifier-${vid:7:8}.tar.gz"
+manifest=$(tar -xzOf "$verifier" index.json | jq -r '.manifests[0].digest')
+[ "$manifest" = "$vid" ] || { echo "verifier manifest mismatch: $manifest != $vid" >&2; exit 1; }
+check "$verifier" "catalog-steward-b4/verifier:sha256-${vid#sha256:}" "$vid"
 egress=$(tar -xzOf "$dir/egress-proxy-2.tar.gz" index.json | jq -r '.manifests[0].digest')
 check "$dir/egress-proxy-2.tar.gz" catalog-steward-b5/egress-proxy:2 "$egress"
 while read -r id tag name; do

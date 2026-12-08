@@ -7,6 +7,9 @@ inputs:
   codex:
     description: Also fetch, verify and unpack the pinned Codex package, and fail fast if it does not run
     default: "false"
+  bundle-tag:
+    description: GitHub release containing the task and image bundle
+    default: heldout-bundle-taskbank5
   github-token:
     required: true
 runs:
@@ -27,13 +30,16 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         IMAGES: ${{ inputs.images }}
+        BUNDLE_TAG: ${{ inputs.bundle-tag }}
       run: |
         set -euo pipefail
         assets=(taskbank-packages.tar.gz)
         if [ "$IMAGES" = true ]; then
-          assets+=(verifier-2e23053c.tar.gz egress-proxy-2.tar.gz verifier-image-id.txt ade-image-ids.txt)
-          export BUNDLE_TAG=${BUNDLE_TAG:-heldout-bundle-taskbank5}
+          assets+=(egress-proxy-2.tar.gz verifier-image-id.txt ade-image-ids.txt)
           "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "${assets[@]}"
+          read -r verifier_id _ < "$RUNNER_TEMP/bundle/verifier-image-id.txt"
+          [[ "$verifier_id" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Invalid verifier image ID"; exit 1; }
+          "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "verifier-${verifier_id:7:8}.tar.gz"
           while read -r _ _ name; do
             "$GITHUB_WORKSPACE/experiments/ade_suite/gha/fetch_bundle.sh" "$RUNNER_TEMP/bundle" "$name"
           done < "$RUNNER_TEMP/bundle/ade-image-ids.txt"
@@ -56,6 +62,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        BUNDLE_TAG: ${{ inputs.bundle-tag }}
       run: |
         set -euo pipefail
         name=codex-package-aarch64-unknown-linux-musl.tar.gz
