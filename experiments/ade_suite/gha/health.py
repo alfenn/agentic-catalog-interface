@@ -58,21 +58,28 @@ def trial_facts(trial: Path, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def trial_problems(facts: dict[str, Any], strict: bool = True) -> list[str]:
-    """strict (canary gate): also status and empty-plan. Non-strict: only signs the agent could not work at all."""
+def trial_problems(facts: dict[str, Any]) -> list[str]:
+    """Signs the agent could not work at all. An empty plan or a model-side failure is a result, not a broken agent."""
 
     problems = []
-    if strict and facts["status"] != "completed":
-        problems.append(f"status {facts['status']}")
+    if facts["status"] == "infra_error":
+        problems.append("status infra_error")
     if (facts["turns"] or 0) < MIN_TURNS:
         problems.append(f"{facts['turns']} model turn(s), need >= {MIN_TURNS}")
     if facts["ok_tool_calls"] < 1:
         problems.append("no command_execution with exit_code 0")
     if facts["sandbox_errors"]:
         problems.append(f"{facts['sandbox_errors']} sandbox error(s) in command output")
-    if strict and not facts["findings"] and not facts["clean"]:
-        problems.append("empty plan on a task that is not clean")
     return problems
+
+
+def trial_notes(facts: dict[str, Any]) -> list[str]:
+    notes = []
+    if facts["status"] not in ("completed", "infra_error"):
+        notes.append(f"status {facts['status']}")
+    if not facts["findings"] and not facts["clean"]:
+        notes.append("empty plan on a task that is not clean")
+    return notes
 
 
 def collect(out_dirs: list[Path]) -> dict[str, dict[str, Any]]:
@@ -90,15 +97,20 @@ def collect(out_dirs: list[Path]) -> dict[str, dict[str, Any]]:
     return found
 
 
-def gate(facts: dict[str, dict[str, Any]], arms_prefix: str = "codex-", strict: bool = True) -> dict[str, list[str]]:
+def gate(facts: dict[str, dict[str, Any]], arms_prefix: str = "codex-") -> dict[str, list[str]]:
     failures = {}
     for slot, fact in sorted(facts.items()):
         if not fact["condition"].startswith(arms_prefix):
             continue
-        problems = trial_problems(fact, strict)
+        problems = trial_problems(fact)
         if problems:
             failures[slot] = problems
     return failures
+
+
+def notes(facts: dict[str, dict[str, Any]], arms_prefix: str = "codex-") -> dict[str, list[str]]:
+    return {slot: found for slot, fact in sorted(facts.items())
+            if fact["condition"].startswith(arms_prefix) and (found := trial_notes(fact))}
 
 
 def summarize(facts: dict[str, dict[str, Any]], baseline: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -111,7 +123,8 @@ def summarize(facts: dict[str, dict[str, Any]], baseline: dict[str, Any] | None 
         entry = {"trials": len(rows), "mean_turns": mean(turns) if turns else None,
                  "mean_tool_calls": mean(row["tool_calls"] for row in rows),
                  "sandbox_errors": sum(row["sandbox_errors"] for row in rows),
-                 "unhealthy_trials": sum(1 for row in rows if trial_problems(row, False)) if arm.startswith("codex-") else None,
+                 "informational": sum(1 for row in rows if trial_notes(row)) if arm.startswith("codex-") else None,
+                 "unhealthy_trials": sum(1 for row in rows if trial_problems(row)) if arm.startswith("codex-") else None,
                  "flags": []}
         reference = (baseline or {}).get(arm)
         if reference:
@@ -123,12 +136,12 @@ def summarize(facts: dict[str, dict[str, Any]], baseline: dict[str, Any] | None 
 
 
 def render(table: dict[str, Any]) -> str:
-    lines = ["### Agent health", "", "| arm | trials | mean turns | mean tool calls | sandbox errors | unhealthy | flags |",
-             "|---|---|---|---|---|---|---|"]
+    lines = ["### Agent health", "", "| arm | trials | mean turns | mean tool calls | sandbox errors | unhealthy | empty/failed (info) | flags |",
+             "|---|---|---|---|---|---|---|---|"]
     for arm, e in table.items():
         turns = "-" if e["mean_turns"] is None else f"{e['mean_turns']:.1f}"
         lines.append(f"| {arm} | {e['trials']} | {turns} | {e['mean_tool_calls']:.1f} | {e['sandbox_errors']} | "
-                     f"{'-' if e['unhealthy_trials'] is None else e['unhealthy_trials']} | {'; '.join(e['flags']) or 'none'} |")
+                     f"{'-' if e['unhealthy_trials'] is None else e['unhealthy_trials']} | {'-' if e['informational'] is None else e['informational']} | {'; '.join(e['flags']) or 'none'} |")
     return "\n".join(lines) + "\n"
 
 

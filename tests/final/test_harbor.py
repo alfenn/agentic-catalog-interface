@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 import shutil
 import threading
 from pathlib import Path
@@ -461,6 +462,60 @@ def test_codex_sandbox_namespace_failure_is_detected_and_classified_as_infra():
     from catalog_steward.harbor import agents
 
     assert agents.HarnessAgent.classify(codex.CodexSandboxUnavailable("x")) == "infra_error"
+
+
+def test_codex_stream_disconnect_is_infra_not_a_scored_failure():
+    from catalog_steward.harbor import agents
+
+    cut = {"type": "turn.failed", "error": {"message": "stream disconnected before completion: stream closed before response.completed"}}
+    other = {"type": "turn.failed", "error": {"message": "context window exceeded"}}
+    assert len(codex.transport_failures([cut])) == 1
+    assert codex.transport_failures([other, {"type": "turn.completed"}]) == []
+    assert agents.HarnessAgent.classify(codex.CodexTransportError("x")) == "infra_error"
+
+
+def test_infra_failed_codex_attempt_settles_unknown_turns_so_the_retry_can_reserve(tmp_path):
+    from catalog_steward import records
+    from catalog_steward.harbor import codex_openrouter
+    from catalog_steward.matrix_budget import MatrixBudget
+
+    budget = MatrixBudget(tmp_path / "l.sqlite", cap_usd=1)
+    ledger = codex_openrouter.TurnLedger(budget, "attempt1", "codex-luna", 0.1)
+    assert ledger.open() and ledger.reserve_turn()
+    ledger.settle_turn(Decimal("0.01"))
+    assert ledger.reserve_turn()
+    ledger.settle_turn(None)
+    assert not budget.reserve("next", "codex-luna", 0.1)
+    assert ledger.reconcile_unknown_at_reserve() == 1
+    assert budget.reserve("retry", "codex-luna", 0.1)
+    assert ledger.receipts[1]["cost_usd"] == 0.1
+
+
+def test_transport_cut_codex_attempt_is_retried_but_other_unknown_spend_still_blocks(tmp_path, monkeypatch):
+    from catalog_steward.matrix_budget import MatrixBudget
+
+    monkeypatch.setattr(launch, "_key_meta", lambda _: ("r1", "a" * 64))
+    slot = launch.Slot("airbnb", "t_000000000000", str(tmp_path), "codex-luna", 1, 0)
+    results = []
+    for case, error in (("cut", f"RuntimeError: {codex.TRANSPORT_MARKER}: stream disconnected"), ("other", "boom")):
+        launcher = launch.Launcher(tmp_path / case, overlay=None, harbor="harbor", extra_args=[],
+                                   budget=MatrixBudget(tmp_path / f"{case}.sqlite", cap_usd=1), reservation_usd=.75,
+                                   turn_reservation_usd=.1)
+        monkeypatch.setattr(launcher, "check_disk", lambda: None)
+        calls = []
+
+        def execute(slot, attempt, retry_of, ledger=None, calls=calls, error=error):
+            calls.append(attempt)
+            assert ledger.reserve_turn()
+            ledger.settle_turn(None)
+            if len(calls) == 2:
+                return {"status": "completed", "reward": 0, "run_id": "ok", "usage": None}
+            return {"status": "infra_error", "run_id": f"a{len(calls)}", "usage": None, "error": error}
+
+        monkeypatch.setattr(launcher, "run_attempt", execute)
+        results.append((len(calls), [row["status"] for row in launcher.run_slot(slot)], calls))
+    assert results[0][1] == ["infra_error", "completed"]
+    assert results[1][1] == ["infra_error", "missing_budget"]
 
 
 def test_egress_allowlist_matching():

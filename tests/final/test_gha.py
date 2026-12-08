@@ -86,7 +86,7 @@ def test_health_gate_accepts_real_work(tmp_path):
     assert health.summarize(facts, {"codex-luna": {"turns": 5.5, "tool_calls": 4.6}})["codex-luna"]["flags"] == []
 
 
-@pytest.mark.parametrize("case", ["sandbox", "one_turn", "no_success", "empty_plan", "infra"])
+@pytest.mark.parametrize("case", ["sandbox", "one_turn", "no_success", "infra"])
 def test_health_gate_rejects_broken_agents(tmp_path, case):
     args = dict(outputs=["project\n"], exit_codes=[0], turns=4, findings=1)
     if case == "sandbox":
@@ -95,17 +95,23 @@ def test_health_gate_rejects_broken_agents(tmp_path, case):
         args["turns"] = 1
     elif case == "no_success":
         args.update(exit_codes=[1])
-    elif case == "empty_plan":
-        args["findings"] = 0
     else:
         args["status"] = "infra_error"
     out = fake_trial(tmp_path, "t_1__codex-sol__r1", **args)
     assert health.gate(health.collect([out]))
 
 
-def test_health_gate_allows_empty_plan_on_clean_task_and_ignores_other_arms(tmp_path):
+def test_empty_plan_on_a_faulty_task_is_informational_not_unhealthy(tmp_path):
+    out = fake_trial(tmp_path, "t_1__codex-luna__r1", outputs=["a"], exit_codes=[0], turns=3, findings=0)
+    facts = health.collect([out])
+    assert health.gate(facts) == {}
+    assert health.notes(facts) == {"t_1__codex-luna__r1": ["empty plan on a task that is not clean"]}
+    assert health.summarize(facts)["codex-luna"]["informational"] == 1
+
+
+def test_clean_task_and_other_arms_are_not_noted_or_gated(tmp_path):
     out = fake_trial(tmp_path, "t_1__codex-luna__r1", outputs=["a"], exit_codes=[0], turns=3, findings=0, family="clean")
-    assert health.gate(health.collect([out])) == {}
+    assert health.gate(health.collect([out])) == {} and health.notes(health.collect([out])) == {}
     out = fake_trial(tmp_path / "b", "t_2__ci-rules__r1", outputs=[], exit_codes=[], turns=0, findings=0)
     assert health.gate(health.collect([out])) == {}
 
@@ -114,12 +120,3 @@ def test_health_summary_flags_arms_far_below_the_pilot(tmp_path):
     out = fake_trial(tmp_path, "t_1__codex-sol__r1", outputs=["a"], exit_codes=[0], turns=2, findings=1)
     flags = health.summarize(health.collect([out]), {"codex-sol": {"turns": 7.0, "tool_calls": 9.6}})["codex-sol"]["flags"]
     assert len(flags) == 2
-
-
-def test_merge_health_is_not_strict_about_empty_plans_but_catches_a_broken_agent(tmp_path):
-    out = fake_trial(tmp_path, "t_1__codex-luna__r1", outputs=["a"], exit_codes=[0], turns=3, findings=0, status="invalid_final")
-    facts = health.collect([out])
-    assert health.gate(facts) and health.gate(facts, strict=False) == {}
-    out = fake_trial(tmp_path / "b", "t_2__codex-luna__r1", outputs=["bwrap: No permissions to create a new namespace"],
-                     exit_codes=[1], turns=3, findings=0)
-    assert health.gate(health.collect([out]), strict=False)

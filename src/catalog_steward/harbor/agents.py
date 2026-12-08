@@ -738,6 +738,9 @@ class CodexAgent(HarnessAgent):
             self._context.n_cache_tokens = usage["cached_input_tokens"]
             self._context.n_output_tokens = usage["output_tokens"]
             self._context.metadata = {"condition": self.condition, "codex_turns": usage["turns"]}
+        transport = codex.transport_failures(parsed)
+        if transport:
+            raise codex.CodexTransportError(f"{codex.TRANSPORT_MARKER}: {transport[0]}")
         if sandbox_failed:
             raise codex.CodexSandboxUnavailable(
                 f"{sandbox_failed} command(s) failed because the Codex bwrap sandbox could not create a namespace"

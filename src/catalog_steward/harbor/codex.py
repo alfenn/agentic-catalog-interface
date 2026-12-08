@@ -223,6 +223,28 @@ def sandbox_failures(events: list[dict[str, Any]]) -> int:
     )
 
 
+TRANSPORT_ERROR = re.compile(
+    r"stream disconnected|stream closed before response\.completed|connection (reset|closed|refused)|error sending request|"
+    r"timed out|incomplete chunked|broken pipe", re.I)
+
+
+TRANSPORT_MARKER = "model stream failed in transit"
+
+
+class CodexTransportError(RuntimeError):
+    """The model stream broke between the CLI and the relay: infrastructure, retried by the launcher."""
+
+
+def transport_failures(events: list[dict[str, Any]]) -> list[str]:
+    messages = []
+    for event in events:
+        if event.get("type") == "turn.failed":
+            message = str((event.get("error") or {}).get("message") or "")
+            if TRANSPORT_ERROR.search(message):
+                messages.append(message)
+    return messages
+
+
 def token_usage(events: list[dict[str, Any]]) -> dict[str, int]:
     usage = {"turns": 0, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0, "reasoning_output_tokens": 0}
     for event in events:

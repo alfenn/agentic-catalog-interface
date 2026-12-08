@@ -370,6 +370,7 @@ class Launcher:
             budget = self.budget if slot.condition in records.MODEL_CONDITIONS else None
             attempt_id = None
             if slot.condition in CODEX_CONDITIONS:
+                from catalog_steward.harbor import codex
                 from catalog_steward.harbor.codex_openrouter import TurnLedger
 
                 revision, digest = _key_meta(Path(slot.task_dir))
@@ -386,6 +387,11 @@ class Launcher:
                     row = self.run_attempt(slot, attempt, retry_of, ledger)
                 finally:
                     ledger.close()
+                if row["status"] == "infra_error" and codex.TRANSPORT_MARKER in str(row.get("error") or ""):
+                    settled = ledger.reconcile_unknown_at_reserve()
+                    if settled:
+                        self.log({"event": "unknown_turns_settled_at_reserve", "slot": slot.name, "attempt": attempt,
+                                  "turns": settled})
                 rows.append(row)
                 if row["status"] != "infra_error":
                     break

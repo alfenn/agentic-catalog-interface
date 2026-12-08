@@ -43,9 +43,12 @@ that is denied or whose `cap_usd`/`prior_key_spend_usd` differ from the inputs.
 
 With `canary=true` (default) and any `codex-*` arm, a `canary` job first runs the Codex arms on
 `canary_task_list` (default `heldout_first5.json`, nested in every larger list) across 5 shards. `canary-gate`
-(`matrix.py gate`, `health.py`) then fails the workflow unless every Codex canary trial: finished `completed`, made
-at least 2 model turns (relay requests), ran at least one `command_execution` with exit code 0, shows no bwrap/sandbox
-error in any command output, and wrote a non-empty plan unless the task is clean. The main `run` shards depend on the
+(`matrix.py gate`, `health.py`) then fails the workflow unless every Codex canary trial shows a working agent: status not
+`infra_error`, at least 2 model turns (relay requests), at least one `command_execution` with exit code 0, and no
+bwrap/sandbox error in any command output. An empty plan on a faulty task, or a model-side status such as
+`invalid_final`, is a result and is only counted as informational. Codex model-stream disconnects (`turn.failed`
+"stream disconnected") are classified `infra_error` and retried by the launcher; their unknown-cost turn is settled at
+its padded reservation so the retry can reserve. The main `run` shards depend on the
 gate and skip the canary's (arm, task) slots (`--exclude-task-list`); merge combines both sets, re-applies the health
 checks to every Codex trial, and adds a per-arm table of mean turns and tool calls compared with the dev pilot
 (`health_baseline.json`; arms below half the pilot are flagged). Ledger caps use `--cap-divisor`

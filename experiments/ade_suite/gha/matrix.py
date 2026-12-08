@@ -186,11 +186,10 @@ def merge_main(args: argparse.Namespace) -> int:
         problems.append(f"{len(mismatches)} offline replay mismatches")
     baseline = Path(__file__).with_name("health_baseline.json")
     facts = health.collect([out for part in parts for out in part["outs"]])
-    unhealthy = health.gate(facts, strict=False)
+    unhealthy = health.gate(facts)
     if unhealthy:
-        problems.append(f"{len(unhealthy)} Codex trial(s) show a broken agent (sandbox error, too few turns, no successful tool call)")
-    review = health.gate(facts)
-    notes = {slot: why for slot, why in review.items() if slot not in unhealthy}
+        problems.append(f"{len(unhealthy)} Codex trial(s) show a broken agent (infra status, sandbox error, too few turns, no successful tool call)")
+    notes = health.notes(facts)
     agent_health = health.summarize(facts, json.loads(baseline.read_text(encoding="utf-8")))
     summary = {"plan_digest": plan["digest"], "planned_slots": len(slots), "trials_replayed": trials,
                "replay_mismatches": mismatches, "ledger": [
@@ -216,7 +215,7 @@ def render(summary: dict[str, Any]) -> str:
                      f"{row['infra_exhausted']} | {row['missing']} | {row['reward_1']} | {row['attempts']} |")
     lines += ["", health.render(summary["agent_health"]).rstrip()]
     if summary.get("agent_notes"):
-        lines += ["", "Codex trials that finished without findings or not `completed` (not infra; scored as run):"]
+        lines += ["", "Informational (results, not broken agents): Codex trials with an empty plan on a faulty task or a non-completed model-side status:"]
         lines += [f"- {slot}: {'; '.join(why)}" for slot, why in summary["agent_notes"].items()]
     lines += ["", "Problems: " + ("none" if not summary["problems"] else "")] + [f"- {p}" for p in summary["problems"]]
     return "\n".join(lines) + "\n"
