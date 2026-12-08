@@ -36,7 +36,7 @@ import yaml
 
 from catalog_steward.config import REPO_ROOT
 
-GENERATOR_VERSION = "taskbank-4"
+GENERATOR_VERSION = "taskbank-5"
 TASK_REVISION = "r1"
 STUDY = "final-v1"
 SEED = 20261203
@@ -584,7 +584,7 @@ class Materialized:
     start_build: Built
     observed: list[Any]
     prepared_plan: dict[str, Any] | None = None
-    optional: list[dict[str, str]] | None = None
+    optional: list[dict[str, Any]] | None = None
 
 
 def _without_catalog(files: Mapping[str, str]) -> dict[str, str]:
@@ -678,10 +678,7 @@ def materialize(spec, base: Mapping[str, str], workdir: Path, *, reuse_base: Bui
 
 
 INHERITED_OPTIONAL = {
-    "airbnb-fct-reviews-no-key": [("missing_required_metadata", "grain"), ("grain_or_join_drift", "grain")],
-    "helixops-30d-columns-unwindowed": [("sql_metadata_drift", "description")],
-    "helixops-build-clock-dependence": [("sql_metadata_drift", "description")],
-    "helixops-snapshot-attributes-on-history": [("sql_metadata_drift", "description")],
+    "airbnb-fct-reviews-no-key": [("missing_required_metadata", "grain")],
 }
 
 
@@ -717,7 +714,7 @@ def _violations(con, query: str) -> int | None:
 
 
 def optional_findings(project: str, scope: Sequence[str], start_files: Mapping[str, str], start_build: Built,
-                      base_warehouse: Path, required: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+                      base_warehouse: Path, required: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Tolerated findings: catalog grain/column claims violated in the start state but holding in the base
     warehouse, plus registered inherited issues on in-scope assets; never a required finding."""
 
@@ -750,8 +747,23 @@ def optional_findings(project: str, scope: Sequence[str], start_files: Mapping[s
             continue
         for uid in sorted(set(issue.get("assets") or []) & set(scope)):
             for issue_type, field in INHERITED_OPTIONAL[issue["id"]]:
-                found.setdefault((uid, issue_type, field), f"inherited:{issue['id']}")
-    return [{"issue_type": t, "asset": a, "field": f, "source": src}
+                if not (assets.get(uid) or {}).get("grain"):
+                    found.setdefault((uid, issue_type, field), f"inherited:{issue['id']}")
+    for uid in scope:
+        node, asset = nodes.get(uid, {}), assets.get(uid, {})
+        if node.get("config", {}).get("materialized") != "view":
+            continue
+        if not re.search(r"\bincremental runs? append\b", asset.get("description") or "", re.I):
+            continue
+        sql = start_files.get(node.get("original_file_path"), "")
+        if not re.search(r"\bselect\s+\*\s+from\s+\{\{\s*ref\([^)]+\)\s*\}\}\s*;?\s*$", sql, re.I):
+            continue
+        parents = node.get("depends_on", {}).get("nodes", [])
+        if len(parents) == 1 and nodes.get(parents[0], {}).get("config", {}).get("materialized") == "incremental":
+            found.setdefault((uid, "sql_metadata_drift", "description"), "view_declared_incremental")
+    return [{"issue_type": t, "asset": a, "field": f, "source": src,
+             **({"evidence_requirements": ["catalog_metadata", "dbt_model_sql", "dbt_manifest"]}
+                if src == "view_declared_incremental" else {})}
             for (a, t, f), src in sorted(found.items()) if (a, t, f) not in taken]
 
 

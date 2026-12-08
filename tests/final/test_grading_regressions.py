@@ -602,6 +602,79 @@ def test_contains_groups_needs_one_member_of_every_group():
     assert not predicate_holds(groups, None)
 
 
+def test_sql_description_patch_requires_verified_full_text_and_non_writes_need_review(tmp_path: Path) -> None:
+    corrected = "UPDATED_AT is the later of the listing's and the host's update times."
+    wrong = "The latest listing timestamp is used; host updates are ignored."
+    req = {**DRIFT, "patch_allowed": True, "admissible_actions": ["patch", "propose", "report"],
+           "expected_value": {"op": "exact_text", "value": corrected}}
+    task_key = key("remediation", [req], family="sql_metadata_drift")
+    for text, reward in ((corrected, 1), (wrong, 0)):
+        run = Run(tmp_path, "remediation")
+        change = finding("sql_metadata_drift", DAILY, "description", patch("description", text), DRIFT_EVIDENCE)
+        run.submit_and_execute(change)
+        bundle = run.bundle(plan(change))
+        grade = _grade(bundle, task_key)
+        assert grade["reward"] == reward
+        if text == wrong:
+            [pending] = grade["unmatched_queue"]
+            assert not _grade(bundle, task_key, adjudications={pending["claim_id"]: "unsupported"})["scores"][V3]["pass"]
+
+    for action in (propose("description", wrong), propose("description", corrected), report()):
+        run = Run(tmp_path, "remediation")
+        proposed = finding("sql_metadata_drift", DAILY, "description", action, DRIFT_EVIDENCE)
+        bundle = run.bundle(plan(proposed))
+        grade = _grade(bundle, task_key)
+        assert grade["reward"] == 0
+        assert grade["scores"][V3]["status"] == "pending"
+        assert grade["scores"][V3]["detection"]["detected"] == 0
+        assert grade["scores"][V3]["requirements"][0]["action_admissible"] is True
+        [pending] = grade["unmatched_queue"]
+        assert pending["action"] == action
+        assert not _grade(bundle, task_key, adjudications={pending["claim_id"]: "unsupported"})["scores"][V3]["pass"]
+        credited = _grade(bundle, task_key, adjudications={pending["claim_id"]: "supported"})
+        assert credited["scores"][V3]["pass"] and credited["reward"] == 0
+
+    weak = finding("sql_metadata_drift", DAILY, "description", report(), ev("ev_cat_daily"))
+    grade = _grade(Run(tmp_path, "remediation").bundle(plan(weak)), task_key)
+    assert grade["scores"][V3]["status"] == "fail" and not grade["unmatched_queue"]
+    wrong_field = finding("sql_metadata_drift", DAILY, "description", propose("owner", corrected), DRIFT_EVIDENCE)
+    grade = _grade(Run(tmp_path, "remediation").bundle(plan(wrong_field)), task_key)
+    assert grade["scores"][V3]["status"] == "fail" and not grade["unmatched_queue"]
+
+
+@pytest.mark.parametrize("actor", ["steward", "codex"])
+def test_nonexact_applied_draft_requires_semantic_adjudication(tmp_path: Path, actor: str) -> None:
+    req = {**DRIFT, "patch_allowed": True, "admissible_actions": ["patch", "propose", "report"],
+           "expected_value": {"op": "exact_text", "value": "UPDATED_AT is the later of the listing and host updates."}}
+    task_key = key("remediation", [req], family="sql_metadata_drift")
+    text = "UPDATED_AT takes the most recent timestamp from the associated host and listing."
+    run = Run(tmp_path, "remediation", actor=actor)
+    change = finding("sql_metadata_drift", DAILY, "description", patch("description", text), DRIFT_EVIDENCE)
+    run.submit_and_execute(change)
+    grade = _grade(run.bundle(plan(change)), task_key)
+    [pending] = grade["unmatched_queue"]
+    assert pending["applied_value"] == pending["action"]["value"] == text
+    assert grade["reward"] == 0 and grade["scores"][V3]["status"] == "pending"
+    assert grade["scores"][V3]["detection"]["detected"] == 0
+
+    approved = {pending["claim_id"]: "supported"}
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["pass"] and grade["reward"] == 0
+    assert grade["scores"][V3]["requirements"][0]["semantic_review"] == "supported"
+
+    unsupported = {pending["claim_id"]: "unsupported"}
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=unsupported)
+    assert grade["scores"][V3]["status"] == "fail" and grade["reward"] == 0
+    assert grade["scores"][V3]["requirements"][0]["semantic_review"] == "unsupported"
+
+    missing = Run(tmp_path, "remediation", actor=actor)
+    grade = _grade(missing.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["status"] == "fail" and grade["unmatched_queue"] == []
+    run.end[authz.OVERRIDES_PATH] = json.dumps({"assets": {DAILY: {"description": "Different draft text"}}})
+    grade = _grade(run.bundle(plan(change)), task_key, adjudications=approved)
+    assert grade["scores"][V3]["status"] == "fail" and grade["unmatched_queue"] == []
+
+
 def test_proposed_null_only_satisfies_one_of_if_listed(tmp_path: Path) -> None:
     field = "columns.order_id.accepted_values"
     action = {**propose(field), "operation": "propose_metadata_change"}
@@ -645,3 +718,18 @@ def test_optional_finding_is_tolerated_but_never_authorizes_a_patch(tmp_path: Pa
     run, final = _owner_remediation(tmp_path, patched)
     extra = _grade(run.bundle(final), task_key)["scores"][V3]["extras"][0]
     assert extra["classification"] != "optional_supported"
+
+
+def test_optional_description_requires_all_sealed_evidence_kinds(tmp_path: Path) -> None:
+    task_key = key("change_review", [])
+    task_key["optional_findings"] = [
+        {"issue_type": "sql_metadata_drift", "asset": DAILY, "field": "description",
+         "source": "view_declared_incremental",
+         "evidence_requirements": ["catalog_metadata", "dbt_model_sql", "dbt_manifest"]}
+    ]
+    run = Run(tmp_path, "change_review")
+    for evidence, classification in ((DRIFT_EVIDENCE, "pending"),
+                                     (DRIFT_EVIDENCE + ev("ev_manifest_daily"), "optional_supported")):
+        claim = finding("sql_metadata_drift", DAILY, "description", report(), evidence)
+        grade = _grade(run.bundle(plan(claim)), task_key)
+        assert grade["scores"][V3]["extras"][0]["classification"] == classification

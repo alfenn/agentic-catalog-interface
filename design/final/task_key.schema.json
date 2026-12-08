@@ -232,6 +232,13 @@
           "source": {
             "type": "string",
             "minLength": 1
+          },
+          "evidence_requirements": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/required_finding/properties/evidence_requirements/items"
+            }
           }
         }
       }
@@ -365,11 +372,14 @@
                 "one_of",
                 "contains_all",
                 "any",
-                "contains_groups"
+                "contains_groups",
+                "exact_text"
               ]
             },
             "value": true
-          }
+          },
+          "if": {"properties": {"op": {"const": "exact_text"}}},
+          "then": {"required": ["value"], "properties": {"value": {"type": "string", "minLength": 1}}}
         },
         "evidence_requirements": {
           "type": "array",
