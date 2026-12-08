@@ -1,0 +1,79 @@
+name: historical-regrade
+on:
+  workflow_dispatch:
+    inputs:
+      source_runs:
+        description: Comma-separated completed heldout-matrix run IDs
+        required: true
+      slot_manifest:
+        description: Repository path to an explicit historical-regrade-slots/1 manifest
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  regrade:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/heldout-setup
+        with:
+          github-token: ${{ github.token }}
+          bundle-tag: heldout-bundle-taskbank5-c4fix2-8a63d19f
+      - name: Verify corrected verifier asset and pin host grading runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_TAG: heldout-bundle-taskbank5-c4fix2-8a63d19f
+        run: |
+          set -euo pipefail
+          gha=experiments/ade_suite/gha
+          "$gha/fetch_bundle.sh" "$RUNNER_TEMP/verifier" verifier-image-id.txt verifier-8a63d19f.tar.gz
+          expected=sha256:8a63d19f107c503e3425e6a69afd48aa69e32270226773594e4697079d826259
+          read -r actual arch < "$RUNNER_TEMP/verifier/verifier-image-id.txt"
+          [ "$actual" = "$expected" ] && [ "$arch" = arm64 ]
+          echo "64dd44ce43d3bca2d8d1a7bc9a8f755b03cbc0b63e360b3dd33fdbba333603fa  $RUNNER_TEMP/verifier/verifier-8a63d19f.tar.gz" | sha256sum -c -
+          test "$(sha256sum /opt/heldout/taskbank-5/candidate-seal.json | cut -d' ' -f1)" = 70f3d2bd7404b93dc39bba1355b2d7b5be33ae6c5df9c330e8c26edaa6455ee6
+          manifest=$(tar -xzOf "$RUNNER_TEMP/verifier/verifier-8a63d19f.tar.gz" index.json | jq -r '.manifests[0].digest')
+          [ "$manifest" = "$expected" ]
+          # The image's mapping pins this runtime; refuse host grader drift rather than claiming parity.
+          uv run --locked --group harbor python - <<'PY'
+          import subprocess
+          from catalog_steward.fingerprints import GRADER_FILES
+          paths = list(GRADER_FILES) + ["src/catalog_steward/evidence.py", "src/catalog_steward/harbor/snapshot.py"]
+          subprocess.run(["git", "diff", "--exit-code", "31c24df2a0b53ef3d67b7967302784ba3fca898d", "--", *paths], check=True)
+          PY
+      - name: Download verified sources and regrade selected slots offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUNS: ${{ inputs.source_runs }}
+          SLOT_MANIFEST: ${{ inputs.slot_manifest }}
+        run: |
+          set -euo pipefail
+          # Inputs are repository-relative; no external manifest or untrusted shell interpolation.
+          python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); assert not p.is_absolute() and ".." not in p.parts and p.is_file()' "$SLOT_MANIFEST"
+          uv run --locked --group harbor --group gx python experiments/ade_suite/gha/historical_regrade.py \
+            --source-runs "$SOURCE_RUNS" --manifest "$SLOT_MANIFEST" \
+            --dataset /opt/heldout/taskbank-5/harbor/airbnb \
+            --dataset /opt/heldout/taskbank-5/harbor/helixops_saas \
+            --out "$RUNNER_TEMP/regrade"
+      - name: Scan output before publication
+        id: scan
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/regrade/report.json" ]; then
+            experiments/ade_suite/gha/scan_secrets.sh "$RUNNER_TEMP/regrade" || { rm -rf "$RUNNER_TEMP/regrade"; exit 1; }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "$RUNNER_TEMP/regrade"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.scan.outputs.publish == 'true'
+        with:
+          name: historical-regrade-${{ github.run_id }}
+          path: ${{ runner.temp }}/regrade
+          if-no-files-found: warn
