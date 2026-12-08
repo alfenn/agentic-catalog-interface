@@ -15,6 +15,7 @@ import re
 import secrets
 import ssl
 import threading
+import traceback
 from contextlib import contextmanager
 from collections.abc import Callable
 from decimal import Decimal
@@ -29,12 +30,18 @@ UPSTREAM_ROUTE = "/api/v1/responses"
 KEY_ENV = "OPENROUTER_API_KEY"
 LOOPBACK = "127.0.0.1"
 WILDCARD_BINDS = frozenset({"0.0.0.0", "::", ""})
-LOCAL_FUNCTIONS = frozenset({"exec_command", "write_stdin", "apply_patch", "update_plan"})
+LITE_NAMESPACES = frozenset({"functions", "clock", "collaboration"})
+LITE_FUNCTIONS = frozenset({
+    "wait", "request_user_input", "request_user_input_async", "sleep", "followup_task", "interrupt_agent",
+    "list_agents", "send_message", "spawn_agent", "wait_agent",
+})
+LOCAL_FUNCTIONS = frozenset({"exec_command", "write_stdin", "apply_patch", "update_plan"}) | LITE_FUNCTIONS
+LOCAL_CUSTOM = frozenset({"apply_patch", "exec"})
 REQUEST_FIELDS = frozenset({
     "model", "stream", "store", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls",
-    "reasoning", "include", "text", "max_output_tokens", "prompt_cache_key",
+    "reasoning", "include", "text", "max_output_tokens", "prompt_cache_key", "client_metadata",
 })
-DROPPED_FIELDS = ("prompt_cache_key",)
+DROPPED_FIELDS = ("prompt_cache_key", "client_metadata")
 MAX_EVENT = 2 * 1024 * 1024
 MAX_STREAM = 16 * 1024 * 1024
 EVENTS = frozenset({
@@ -74,15 +81,40 @@ def _loads(data, *, parse_float=float):
     return json.loads(data, object_pairs_hook=_object, parse_constant=_invalid_constant, parse_float=parse_float)
 
 
-def _local_tool(tool):
+def _local_tool(tool, *, namespaced=False):
     if not isinstance(tool, dict):
         return False
     if tool.get("type") == "function":
-        return (tool.get("name") in LOCAL_FUNCTIONS
+        return (tool.get("name") in (LITE_FUNCTIONS if namespaced else LOCAL_FUNCTIONS)
                 and tool.keys() <= {"type", "name", "description", "parameters", "strict"}
                 and isinstance(tool.get("parameters"), dict))
-    return (tool.get("type") == "custom" and tool.get("name") == "apply_patch"
+    return (tool.get("type") == "custom" and tool.get("name") in LOCAL_CUSTOM
             and tool.keys() <= {"type", "name", "description", "format"})
+
+
+def _lite_tools(item):
+    """The `additional_tools` input item Codex sends for catalog models flagged `use_responses_lite`."""
+    tools = item.get("tools")
+    return (item.keys() <= {"type", "id", "role", "tools"} and item.get("role") == "developer"
+            and isinstance(tools, list) and bool(tools)
+            and all(isinstance(space, dict) and space.get("type") == "namespace"
+                    and space.get("name") in LITE_NAMESPACES and space.keys() <= {"type", "name", "description", "tools"}
+                    and isinstance(space.get("tools"), list)
+                    and all(_local_tool(tool, namespaced=True) for tool in space["tools"])
+                    for space in tools))
+
+
+def _lite_exec(inputs):
+    return any(isinstance(item, dict) and item.get("type") == "additional_tools" and _lite_tools(item)
+               and any(tool.get("type") == "custom" and tool.get("name") == "exec"
+                       for space in item["tools"] if space["name"] == "functions" for tool in space["tools"])
+               for item in inputs)
+
+
+def _output_ok(output):
+    return isinstance(output, str) or (isinstance(output, list) and all(
+        isinstance(part, dict) and part.get("type") == "input_text" and part.keys() <= {"type", "text"}
+        and isinstance(part.get("text"), str) for part in output))
 
 
 def _local_item(item):
@@ -107,14 +139,17 @@ def _local_item(item):
                 and all(isinstance(part, dict) and part.get("type") in ("summary_text", "reasoning_text")
                         and part.keys() <= {"type", "text"} and isinstance(part.get("text"), str)
                         for key in ("summary", "content") for part in (item.get(key) or [])))
+    if kind == "additional_tools":
+        return _lite_tools(item)
     if kind in ("function_call", "custom_tool_call"):
         field = "arguments" if kind == "function_call" else "input"
-        return (item.keys() <= {"type", "name", field, "call_id", "id", "status"}
-                and (item.get("name") in LOCAL_FUNCTIONS if kind == "function_call" else item.get("name") == "apply_patch")
+        return (item.keys() <= {"type", "name", field, "call_id", "id", "status", "namespace"}
+                and item.get("namespace") in (None, *LITE_NAMESPACES)
+                and (item.get("name") in LOCAL_FUNCTIONS if kind == "function_call" else item.get("name") in LOCAL_CUSTOM)
                 and isinstance(item.get(field), str))
     return (kind in ("function_call_output", "custom_tool_call_output")
-            and item.keys() <= {"type", "call_id", "id", "status", "output"}
-            and isinstance(item.get("output"), str))
+            and item.keys() <= {"type", "call_id", "id", "status", "output", "name"}
+            and _output_ok(item.get("output")))
 
 
 class Relay:
@@ -141,6 +176,7 @@ class Relay:
         self._left, self._output_max = max_requests, max_output_tokens
         self._active = Lock()
         self._token = token
+        self.diagnostics: list[str] = []
 
     def _payload(self, data: bytes) -> bytes:
         payload = _loads(data)
@@ -150,7 +186,8 @@ class Relay:
             raise BadRequest
         reason = payload.get("reasoning")
         if (not isinstance(reason, dict) or reason.get("effort") != self.effort
-                or not reason.keys() <= {"effort", "summary"}
+                or not reason.keys() <= {"effort", "summary", "context"}
+                or reason.get("context") not in (None, "all_turns", "current_turn")
                 or reason.get("summary") not in (None, "auto", "concise", "detailed", "none")):
             raise BadRequest
         if (payload.get("store", False) is not False
@@ -160,9 +197,13 @@ class Relay:
                 or not isinstance(payload.get("instructions", ""), str)):
             raise BadRequest
         tools, inputs = payload.get("tools"), payload.get("input")
-        if (not codex_mock.advertises_exec(tools) or not all(_local_tool(tool) for tool in tools)
+        tools = tools if tools is not None else []
+        if (not isinstance(tools, list) or not isinstance(inputs, list) or not all(_local_item(item) for item in inputs)
+                or not all(_local_tool(tool) for tool in tools)
                 or len({tool["name"] for tool in tools}) != len(tools)
-                or not isinstance(inputs, list) or not all(_local_item(item) for item in inputs)):
+                or not (codex_mock.advertises_exec(tools) or _lite_exec(inputs))):
+            raise BadRequest
+        if not isinstance(payload.get("client_metadata", {}), dict):
             raise BadRequest
         output = payload.get("max_output_tokens", self._output_max)
         if type(output) is not int or not 1 <= output <= self._output_max:
@@ -203,7 +244,8 @@ class Relay:
             return start(415)
         try:
             body = self._payload(data)
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError) as exc:
+            self._note("request", exc)
             return start(422)
         if not self._active.acquire(blocking=False):
             return start(429)
@@ -222,6 +264,11 @@ class Relay:
             self._forward(body, key, start, emit)
         finally:
             self._active.release()
+
+    def _note(self, stage, exc):
+        """Record where a request or stream was refused (code line and event name only, never content)."""
+        line = traceback.extract_tb(exc.__traceback__)[-1].lineno if exc.__traceback__ else 0
+        self.diagnostics.append(f"{stage}:{type(exc).__name__}:line{line}" + (f":{exc.args[0]}" if exc.args and isinstance(exc.args[0], str) and re.fullmatch(r"[a-z_.:0-9]{1,80}", exc.args[0]) else ""))
 
     def _forward(self, body, key, start, emit):
         cost, started = None, False
@@ -251,7 +298,8 @@ class Relay:
                 emit(frame)
                 if completed:
                     break
-        except Exception:
+        except Exception as exc:
+            self._note("stream" if started else "upstream", exc)
             if not started:
                 start(502)
         finally:
@@ -290,7 +338,7 @@ def _frames(response, deadline, key, model):
             event = value.get("type") if isinstance(value, dict) else None
             event_names = [line[6:].strip() for line in lines if line.startswith(b"event:")]
             if not isinstance(event, str) or event not in EVENTS or event_names not in ([], [event.encode()]):
-                raise UpstreamFailure
+                raise UpstreamFailure(f"event:{event}" if isinstance(event, str) and re.fullmatch(r"[a-z_.]{1,60}", event) else "event")
             if "item" in value and not _local_item(value["item"]):
                 raise UpstreamFailure
             if "response" in value:

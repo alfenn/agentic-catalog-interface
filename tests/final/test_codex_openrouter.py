@@ -291,3 +291,60 @@ def test_host_key_comes_only_from_the_process_environment(monkeypatch):
     monkeypatch.delenv(relay_mod.KEY_ENV)
     with pytest.raises(KeyError):
         relay_mod.host_key()
+
+
+LITE_TOOLS = {"type": "additional_tools", "id": "at_1", "role": "developer", "tools": [
+    {"type": "namespace", "name": "functions", "description": "", "tools": [
+        {"type": "custom", "name": "exec", "description": "Run JavaScript",
+         "format": {"type": "grammar", "syntax": "lark", "definition": "start: /.+/"}},
+        {"type": "function", "name": "wait", "description": "", "strict": False,
+         "parameters": {"type": "object", "properties": {"cell_id": {"type": "string"}}}}]},
+    {"type": "namespace", "name": "collaboration", "description": "", "tools": [
+        {"type": "function", "name": "spawn_agent", "description": "", "strict": False,
+         "parameters": {"type": "object", "properties": {"message": {"type": "string"}}}}]},
+]}
+LITE = {**{k: v for k, v in VALID.items() if k != "tools"}, "input": [LITE_TOOLS, *VALID["input"]],
+        "reasoning": {"effort": "low", "context": "all_turns"},
+        "client_metadata": {"thread_id": "t", "x-codex-turn-metadata": "{}"}}
+
+
+def test_codex_responses_lite_shape_is_accepted_and_metadata_is_not_forwarded(harness):
+    relay, upstream, _ = harness()
+    assert call(relay, LITE)[0] == [200] and relay.diagnostics == []
+    sent = upstream.calls[0]["body"]
+    assert "client_metadata" not in sent and "prompt_cache_key" not in sent and "tools" not in sent
+    assert sent["input"][0]["type"] == "additional_tools" and sent["reasoning"]["context"] == "all_turns"
+
+
+def _lite(mutate):
+    payload = json.loads(json.dumps(LITE))
+    mutate(payload["input"][0]["tools"])
+    return payload
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda tools: tools[0]["tools"].append({"type": "custom", "name": "web_fetch", "format": {"type": "text"}}),
+    lambda tools: tools[0]["tools"].append({"type": "function", "name": "fetch_url", "parameters": {}}),
+    lambda tools: tools.append({"type": "namespace", "name": "mcp__github", "tools": []}),
+    lambda tools: tools[0]["tools"].__setitem__(0, {"type": "function", "name": "exec", "parameters": {}}),
+    lambda tools: tools[:] .clear(),
+    lambda tools: tools[0]["tools"].remove(tools[0]["tools"][0]),
+])
+def test_lite_tool_surface_rejects_unknown_namespaces_tools_and_missing_exec(harness, mutate):
+    relay, upstream, log = harness()
+    assert call(relay, _lite(mutate))[0] == [422]
+    assert upstream.calls == [] and log["reads"] == 0 and relay.diagnostics
+
+
+def test_lite_exec_call_and_output_items_round_trip(harness):
+    custom = {"type": "custom_tool_call", "name": "exec", "namespace": "functions", "call_id": "c", "input": "text(1)"}
+    done = {"type": "response.completed", "response": {**DONE["response"], "output": [custom]}}
+    relay, upstream, log = harness(FakeResponse(sse({"type": "response.output_item.done", "item": custom}, done)))
+    payload = {**LITE, "input": [*LITE["input"], custom,
+                                 {"type": "custom_tool_call_output", "call_id": "c",
+                                  "output": [{"type": "input_text", "text": "1"}]}]}
+    statuses, body = call(relay, payload)
+    assert statuses == [200] and b"custom_tool_call" in body and log["settled"] == [Decimal("0.0123")]
+    bad = {**custom, "name": "fetch"}
+    relay, _, log = harness(FakeResponse(sse({"type": "response.output_item.done", "item": bad}, done)))
+    assert call(relay, LITE)[0] == [200] and log["settled"] == [None] and relay.diagnostics
