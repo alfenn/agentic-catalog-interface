@@ -1,4 +1,6 @@
-# Held-out results (stage 0, provisional)
+# Held-out results
+
+[Raw model trajectories](trajectories/README.md) are committed as JSONL, with source-run and SHA-256 provenance in the archive manifest. Complete trial bundles remain GitHub Actions artifacts.
 
 | Directory | GitHub run | Contents |
 |---|---|---|
@@ -31,4 +33,3 @@ All stage-0 rewards come from the verifier before the owner-evidence fix. They m
 | Directory | GitHub run | Contents |
 |---|---|---|
 | `stage1_gha_47987954835/` | 47987954835 | All 8 arms on the 14 stage-1 tasks (Codex canary on `heldout_canary_11_24.json`, then the rest). 112 trials replayed offline with 0 mismatches. Ledger $2.1649. Pre-verifier-fix, so it must be regraded. |
-
