@@ -174,7 +174,7 @@
     steward selective; Codex & \texttt{gpt-6.1-sol}, medium\\
     \texttt{ci-rules}, \texttt{gx-only} & no model\\
   \end{tabular}}\\[0.6em]
-  6 model arms $\times$ 52 tasks, one replicate each $=$ \textbf{312} model trials, plus 104 deterministic executions (\textbf{416} total). A seeded half of the 104-task bank. Stage 0 (10 tasks; 80 runs) goes first, then stage 1 (24) and the full 52. Early results are first-look partial coverage: no per-project, mode or family estimates, no confirmatory contrasts.
+  6 model arms $\times$ 52 tasks, one replicate each $=$ \textbf{312} model trials, plus 104 deterministic executions (\textbf{416} total). Order: 1-task smoke, 5-task draft (40 runs), then 10, 24, 52. Draft results: first look only, no subgroup estimates, contrasts or selectivity decision.
   \end{columns}
   \vspace{0.4em}
   \centering\footnotesize Task success (v3): every required finding, no unsupported extra, postconditions hold, \textbf{no forbidden write}.
@@ -230,7 +230,7 @@
   \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
 \end{frame}
 
-\begin{frame}{Headline result: held-out matrix (stage 0 first look)}
+\begin{frame}{Headline result: held-out matrix (5-task draft: first look)}
   \begin{tbd}
   \scriptsize
   \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
@@ -272,7 +272,7 @@
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
     \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
-    \item \textbf{Pending:} the 312-trial model matrix (plus 104 deterministic executions); stage 0 (10 tasks, 80 runs) runs first and is reported as a partial first look \todo{status / coverage as completed over planned}.
+    \item \textbf{Pending:} the 312-trial model matrix (plus 104 deterministic executions); a 1-task setup smoke and a 5-task draft (40 runs) run first and are reported as a first look only \todo{status / coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
