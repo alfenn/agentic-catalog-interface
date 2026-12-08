@@ -230,25 +230,26 @@
   \begin{keybox}Prose-vs-SQL drift is exactly the gap an agent has to fill; the question is at what noise cost.\end{keybox}
 \end{frame}
 
-\begin{frame}{Headline result: held-out matrix (5-task draft: first look)}
-  \begin{tbd}
-  \scriptsize
-  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\begin{frame}{First held-out look: 10 tasks, one run per arm}
+  \centering\footnotesize
+  \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccc@{}}
     \toprule
-    Arm & v3 success & req.\ recall & unsupp.\ extras & uncited items & safety fails \\
+    Arm & pass, 5-task draft & pass, 10 tasks & invalid finals & mean cost / run & mean model calls \\
     \midrule
-    steward-eager-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    steward-toolsonly-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    steward-selective-luna & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    codex-luna & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
-    steward-selective-sol & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-    codex-sol & \todo{} & \todo{} & \todo{} & -- & \todo{} \\
-    ci-rules / gx-only & \todo{} & \todo{} & -- & -- & -- \\
+    steward-eager-luna & 3/5 & 7/10 & 0 & \$0.0028 & 1.7 \\
+    steward-selective-luna & 2/5 & 4/10 & 1 & \$0.0020 & 6.9 \\
+    steward-toolsonly-luna & 1/5 & 1/10 & 2 & \$0.0019 & 9.2 \\
+    steward-selective-sol & 3/5 & 6/10 & 0 & \$0.0601 & 17.6 \\
+    codex-luna, codex-sol & \multicolumn{2}{c}{\textcolor{bad}{\textbf{TBD}: infra error, rerun pending}} & -- & -- & -- \\
+    ci-rules (no model) & 3/5 & 5/10 & -- & \$0 & -- \\
+    gx-only (no model) & 1/5 & 2/10 & -- & \$0 & -- \\
     \bottomrule
   \end{tabular}}
-  \end{tbd}
-  \vspace{0.5em}
-  {\scriptsize Task means averaged equally (one replicate per task, tasks weighted equally). Required recall is undefined on clean tasks. Missing or pending slots are shown as coverage, never as passes.}
+  \vspace{0.6em}
+
+  \begin{keybox}\raggedright\footnotesize
+  \textbf{First look only, not a result.} Pass = Harbor reward 1 under v3 with unmatched extras still pending (pending scores 0), before blind adjudication. 10 tasks, one run each: nothing here is significant, and no per-family claims or contrasts. Eager $>$ selective here \textbf{reverses} the dev pilot. Codex failed to start (binary missing on the runner), not on the model. [\todo{full 52-task matrix}]
+  \end{keybox}
 \end{frame}
 
 \begin{frame}{Did selectivity help? Preregistered decision rule}
@@ -265,6 +266,7 @@
   \end{tabular}
   \end{tbd}
   \vspace{0.6em}
+  {\small\textbf{Not evaluated at 10 tasks}: no selectivity decision yet; the first look (eager 7/10 vs.\ selective 4/10) points the other way.\par}
   {\small Also: selective vs.\ Codex at both model strengths (v3 success); per-project, mode and family breakdowns; two matched case walkthroughs \todo{choose cases}.}
 \end{frame}
 
@@ -272,7 +274,7 @@
 \begin{frame}{What this does and doesn't show; what's next}
   \begin{itemize}
     \item \textbf{Shown now:} the benchmark, grader and safety gates are built; deterministic arms and CI enforcement are evidenced.
-    \item \textbf{Pending:} the 312-trial model matrix (plus 104 deterministic executions); a 1-task setup smoke and a 5-task draft (40 runs) run first and are reported as a first look only \todo{status / coverage as completed over planned}.
+    \item \textbf{Done:} first look at 10 of 52 tasks (steward and deterministic arms complete, 120 trials replayed offline with 0 mismatches, \$0.667 spent). \textbf{Pending:} Codex rerun, adjudication, the remaining 42 tasks \todo{coverage as completed over planned}.
     \item Next: release tasks, keys, grader and de-identified adjudications for offline reproduction.
     \item Open questions: does selectivity transfer to other catalogs? What should a safe agent be allowed to write?
   \end{itemize}
