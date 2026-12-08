@@ -140,6 +140,23 @@ def plan_slots(dataset: Path | Sequence[Path], condition: str, replicates: int, 
     return slots
 
 
+def parse_shard(spec: str) -> tuple[int, int]:
+    try:
+        index, count = (int(part) for part in spec.split("/"))
+    except ValueError:
+        raise ValueError(f"--shard must look like i/N, got {spec!r}") from None
+    if count < 1 or not 0 <= index < count:
+        raise ValueError(f"--shard {spec!r} needs 0 <= i < N")
+    return index, count
+
+
+def shard_slots(slots: list[Slot], shard: str, offset: int = 0) -> list[Slot]:
+    """Slot k belongs to shard (k + offset) % N; the offset lets a caller deal several arms round-robin as one list."""
+
+    index, count = parse_shard(shard)
+    return [slot for position, slot in enumerate(slots) if (position + offset) % count == index]
+
+
 def _key_meta(task_dir: Path) -> tuple[str, str]:
     from catalog_steward import records
 
@@ -421,6 +438,9 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
                        load_task_list(args.task_list) if args.task_list else None)
     if args.limit:
         slots = slots[: args.limit]
+    shard = getattr(args, "shard", None)
+    if shard:
+        slots = shard_slots(slots, shard, getattr(args, "shard_offset", 0))
     if not slots:
         raise ValueError("no Harbor tasks were selected")
     if args.command == "preflight" or (args.condition in records.MODEL_CONDITIONS and not args.allow_held_out):
@@ -459,7 +479,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
                     or turn_reservation_usd * max_turns > reservation_usd + 1e-9):
                 raise ValueError("the matrix projection has no per-turn reserve for this Codex arm")
         if budget is None:
-            budget = MatrixBudget(args.budget_path, cap_usd=headroom)
+            budget = MatrixBudget(args.budget_path, cap_usd=headroom / parse_shard(shard)[1] if shard else headroom)
     (out / "plan.json").write_text(json.dumps({"seed": args.seed, "condition": args.condition, "replicates": args.replicates,
                                                "slots": [asdict(slot) for slot in slots]}, indent=2) + "\n", encoding="utf-8")
     launcher = Launcher(out, overlay=overlay, harbor=args.harbor, extra_args=args.harbor_arg or [], budget=budget,
@@ -475,6 +495,7 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
             write_accounting(out, accounting(slots, results))
     table = accounting(slots, results)
     write_accounting(out, table)
+    (out / "results.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return {"out": str(out), "slots": len(slots), "accounting": table, "results": results, "disk_stop": launcher.disk_stop}
 
 
@@ -516,6 +537,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--seed", type=int, default=SEED)
         command.add_argument("--limit", type=int, default=0)
         command.add_argument("--task-list", type=Path, help="JSON {tasks: {project: [task_id, ...]}} restricting the planned tasks")
+        command.add_argument("--shard", help="i/N: run only slots k with (k + --shard-offset) %% N == i; a shard's ledger cap is headroom/N")
+        command.add_argument("--shard-offset", type=int, default=0)
         command.add_argument("--out", type=Path, default=REPO_ROOT / ".runs/harbor" / time.strftime("%Y%m%dT%H%M%S"))
         command.add_argument("--harbor", default=shutil.which("harbor") or str(Path(sys.executable).with_name("harbor")))
         command.add_argument("--harbor-arg", action="append", help="extra argument passed to harbor run")
@@ -535,11 +558,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("replicates and concurrency must be positive, and limit nonnegative")
     if args.min_free_gib < 1:
         parser.error("min-free-gib must be positive")
+    if args.shard:
+        try:
+            parse_shard(args.shard)
+        except ValueError as exc:
+            parser.error(str(exc))
+    if args.shard_offset < 0:
+        parser.error("shard-offset must be nonnegative")
     if args.command == "plan":
         slots = plan_slots([Path(root).resolve() for root in args.dataset], args.condition, args.replicates, args.seed,
                        load_task_list(args.task_list) if args.task_list else None)
         if args.limit:
             slots = slots[:args.limit]
+        if args.shard:
+            slots = shard_slots(slots, args.shard, args.shard_offset)
         print(json.dumps([asdict(slot) for slot in slots], indent=2))
         return 0
     summary = execute(args)
