@@ -327,7 +327,7 @@ def _lite(mutate):
     lambda tools: tools[0]["tools"].append({"type": "function", "name": "fetch_url", "parameters": {}}),
     lambda tools: tools.append({"type": "namespace", "name": "mcp__github", "tools": []}),
     lambda tools: tools[0]["tools"].__setitem__(0, {"type": "function", "name": "exec", "parameters": {}}),
-    lambda tools: tools[:] .clear(),
+    lambda tools: tools.clear(),
     lambda tools: tools[0]["tools"].remove(tools[0]["tools"][0]),
 ])
 def test_lite_tool_surface_rejects_unknown_namespaces_tools_and_missing_exec(harness, mutate):
