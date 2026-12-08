@@ -38,9 +38,9 @@ Evidence (provisional, 24 held-out tasks = stage 0 + stage 1, one replicate, pre
 | 4:30 | 9 Enforcement | Ruleset blocks owner deletion and review-time write, stale approval, merges the clean change. |
 | 5:00 | 10 Comparators | Rules vs. data tests catch different defects; neither catches prose-only drift. |
 | 5:20 | 11 Mechanism (fig0, cumulative 24) | Codex gets the citation contract up front; steward gets stable IDs and validation. This tests rapid verifiability, not reasoning alone. Both diagnose `t_8af6dc1f77b0`, but Codex's quote and command do not resolve and the diff is uncited. Audit pending. State the shared-contract fairness caveat. |
-| 5:30 | 11 24 tasks | Stage-0 table (10 of 52 tasks, one run each): eager 7/10 beats selective-luna 4/10, reversing the dev pilot; selective-sol 6/10; ci-rules 5/10; gx-only 2/10. Say plainly: n=10, nothing significant, extras still pending adjudication, Codex: luna 3/10, sol 3/10 (all 20 completed; the first attempt hit a runner error and was rerun; Codex ran with seccomp/apparmor unconfined, a protocol deviation). All rewards are provisional until the verifier owner-evidence fix regrade and C4. Honest message: the selectivity hypothesis is not supported in this first look. |
-| 6:10 | 12 Selectivity rule | Four preregistered criteria, decided before results. |
-| 6:40 | 13 Next | Pending status, release plan, open questions. Stop at 7:00. |
+| 5:30 | 12 Results | Provisional 24-task table, one run per arm and task: selective-Sol 18/24, eager-Luna 16/24, selective-Luna and ci-rules 10/24 each, Codex Sol 9/24 and Codex Luna 6/24. Note the gap between eager and selective on Luna and the zero-model-cost rules baseline. No confirmatory claim; regrade and adjudication pending. |
+| 6:10 | 13 Selectivity rule | Four preregistered criteria, decided before results. |
+| 6:40 | 14 Next | Pending status, release plan, open questions. Stop at 7:00. |
 
 Suggested split if presenting with others: slides 1-5 / 6-10 / 11-13 (but the repo has one listed author; adjust).
 

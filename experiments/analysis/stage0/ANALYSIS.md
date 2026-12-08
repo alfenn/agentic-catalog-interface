@@ -1,5 +1,7 @@
 # Trajectories across 24 held-out tasks
 
+**Cost and behavior extension:** [publication and slide figures, trace taxonomy, and reproducibility appendix](cost_behavior/APPENDIX.md).
+
 **Selective-sol now leads, 18/24 versus eager-luna 16/24 and codex-sol 9/24.** The 14 new stage-1 tasks reversed the stage-0 eager lead: selective-sol went 12/14 versus eager 9/14. This is a descriptive result from one run per arm and task, **not a significance or causal claim**. All scores remain provisional: stages 0 and 1 were run before the owner-evidence verifier fix, and v3 extras and some description repairs await adjudication.
 
 ![Mechanism comparison](figures/fig0_mechanism.png)

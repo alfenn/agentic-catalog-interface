@@ -830,3 +830,22 @@ def test_preflight_summary_reports_per_turn_costs():
     summary = launch.preflight_summary({"slot": [row]})
     assert summary["turn_cost_usd"]["max"] == 0.02 and summary["turn_total"] == 2 and summary["unknown_turn_costs"] == 0
     assert summary["turns_per_trial"]["max"] == 2
+
+
+@pytest.mark.parametrize("schema,verdict", [(OWNER_YAML, "allow"), (NO_OWNER_YAML, "deny")])
+def test_observed_owner_patch_is_attributed_from_repository_files(tmp_path, schema, verdict):
+    bundle = tmp_path / "bundle"
+    start = bundle / "trusted/files_start"
+    (start / "project/models").mkdir(parents=True)
+    (start / "project/models/schema.yml").write_text(schema)
+    (start / paths.OVERRIDES_REL).parent.mkdir(parents=True, exist_ok=True)
+    (start / paths.OVERRIDES_REL).write_text(json.dumps({"assets": {}}))
+    end = bundle / "trusted/files_end" / paths.OVERRIDES_REL
+    end.parent.mkdir(parents=True)
+    end.write_text(json.dumps({"assets": {UID: {"owner": "finance"}}}))
+    plan = {**empty_plan("s"), "findings": [_finding()]}
+    before = {"files": {paths.OVERRIDES_REL: "a" * 64}}
+    after = {"files": {paths.OVERRIDES_REL: "b" * 64}}
+    verify.observed_writes(bundle, mode="remediation", scope=[UID], plan=plan, before=before, after=after, events=[])
+    rows = [row for row in read_audit(bundle / "trusted/audit.jsonl") if row.get("field") == "owner"]
+    assert [row["decision"] for row in rows] == [verdict]

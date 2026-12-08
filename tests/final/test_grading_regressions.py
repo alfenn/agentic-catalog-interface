@@ -829,3 +829,18 @@ def test_optional_description_requires_all_sealed_evidence_kinds(tmp_path: Path)
         claim = finding("sql_metadata_drift", DAILY, "description", report(), evidence)
         grade = _grade(run.bundle(plan(claim)), task_key)
         assert grade["scores"][V3]["extras"][0]["classification"] == classification
+
+
+def test_set_valued_fields_compare_without_order():
+    from catalog_steward.grading import predicate_holds
+
+    accepted = {"op": "one_of", "value": [["negative", "neutral", "positive"], None]}
+    field = "columns.REVIEW_SENTIMENT.accepted_values"
+    assert predicate_holds(accepted, ["neutral", "positive", "negative"], field=field)
+    assert predicate_holds(accepted, None, field=field)
+    assert not predicate_holds(accepted, ["neutral", "positive"], field=field)
+    grain = {"op": "one_of", "value": [["account_id", "invoice_month"]]}
+    assert predicate_holds(grain, ["invoice_month", "account_id"], field="grain")
+    assert not predicate_holds(grain, ["account_id"], field="grain")
+    equals = {"op": "equals", "value": ["a", "b"]}
+    assert not predicate_holds(equals, ["b", "a"], field="other.field")
