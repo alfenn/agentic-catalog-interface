@@ -149,6 +149,7 @@ def build_run_record(
     retry_of: str | None = None,
     extra_versions: dict[str, str | None] | None = None,
     regrade: dict[str, Any] | None = None,
+    task_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Run record for one trial from Harbor's result plus the trusted harness and verifier outputs."""
 
@@ -167,7 +168,7 @@ def build_run_record(
         reward = grade["reward"] if regrade is not None else trial_reward(result)
     else:
         reward = 0
-    task_dir = task_dir_of(trial_dir)
+    task_dir = task_dir or task_dir_of(trial_dir)
     key = _json(task_dir / "tests/key.json") or {}
     public = _json(public_task_path(task_dir))
     run_key = {
