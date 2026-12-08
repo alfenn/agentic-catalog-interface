@@ -10,6 +10,7 @@ Each completed run below has its own folder with the run summaries, matrix plan,
 | [Stage 1](stage1_gha_47987954835/) | 47987954835 | Tasks 11–24, all eight arms. |
 | [Wave 25–52](wave_25_52_gha_48003294178/) | 48003294178 | 28 new tasks, all eight arms, corrected verifier. |
 | [Wave 53–78](wave_53_78_gha_48009385301/) | 48009385301 | 26 new tasks, all eight arms, corrected verifier. |
+| Wave 79–104 | 48013867618 | 26 new tasks, all eight arms, corrected verifier; 208 slots, 0 replay mismatches, ledger $4.2863. Raw artifact 16148606122 is not committed; see the [104-task summary](full104/README.md). |
 
 Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap namespaces). See the protocol Deviations.
 
