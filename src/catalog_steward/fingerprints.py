@@ -25,6 +25,8 @@ current verifier; any other mismatch, or a record without fingerprints, means a 
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import difflib
 import functools
 import json
 import re
@@ -418,8 +420,54 @@ def materialize(commit: str, names: Iterable[str], dest: Path, repo: Path = REPO
 ALL_FILES = tuple(sorted(set(GRADER_FILES + STEWARD_FILES + CODEX_FILES + COMPARATOR_FILES + ACCEPTANCE_FILES + HARNESS_FILES)))
 
 
+def _codex_transport_guard(record: Mapping[str, Any], trial: Path) -> str | None:
+    """Refuse a record whose own Codex events trigger the post-run transport classification.
+
+    Non-Codex arms never run that code path, so the guard has nothing to check for them.
+    """
+    from catalog_steward.harbor import codex
+
+    if not record["run_key"]["condition"].startswith("codex-"):
+        return None
+
+    path = trial / "trusted" / "codex_events.jsonl"
+    if not path.is_file():
+        return "no trusted/codex_events.jsonl to check for transport failures"
+    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    failures = codex.transport_failures(events)
+    return f"codex events contain {len(failures)} transport failure(s)" if failures else None
+
+
+GUARDS = {"codex-transport": _codex_transport_guard}
+
+
+@dataclasses.dataclass(frozen=True)
+class AgentDiffOverride:
+    """An explicit, audited acceptance that agent files changed since ``sha`` without changing the agent's behaviour."""
+
+    sha: str
+    reason: str
+    guards: tuple[str, ...] = ()
+
+    def covers(self, commit: str) -> bool:
+        return commit.startswith(self.sha) or self.sha.startswith(commit)
+
+
+def agent_diff(condition: str, old_root: Path, current_root: Path) -> dict[str, Any]:
+    old, new = agent_spec(condition, old_root), agent_spec(condition, current_root)
+    other = sorted(key for key in set(old) | set(new) if key != "files" and old.get(key) != new.get(key))
+    names = sorted(name for name in set(old["files"]) | set(new["files"]) if old["files"].get(name) != new["files"].get(name))
+    text = ""
+    for name in names:
+        before = (Path(old_root) / name).read_text(encoding="utf-8").splitlines(keepends=True) if (Path(old_root) / name).is_file() else []
+        after = (Path(current_root) / name).read_text(encoding="utf-8").splitlines(keepends=True) if (Path(current_root) / name).is_file() else []
+        text += "".join(difflib.unified_diff(before, after, f"a/{name}", f"b/{name}"))
+    return {"non_file_fields": other, "changed_files": names, "diff_sha256": records.sha256_of(text),
+            "old_agent_fp": records.sha256_of(old), "current_agent_fp": records.sha256_of(new)}
+
+
 def _stamp_one(record: Mapping[str, Any], task_dir: Path | None, trial: Path | None, current_root: Path,
-               repo: Path, old_roots: dict[str, Path | None]) -> tuple[dict[str, Any] | None, list[str]]:
+               repo: Path, old_roots: dict[str, Path | None], override: AgentDiffOverride | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     condition = record["run_key"]["condition"]
     sha = record["versions"]["git_sha"]
     if task_dir is None:
@@ -447,8 +495,21 @@ def _stamp_one(record: Mapping[str, Any], task_dir: Path | None, trial: Path | N
             old_agent = agent_fp(condition, old_root)
         except (FingerprintError, OSError, KeyError) as exc:
             return None, [f"agent files at {sha[:10]} cannot be fingerprinted: {exc}"]
+        accepted_diff = None
         if old_agent != agent_fp(condition, current_root):
-            reasons.append(f"agent_fp at {sha[:10]} differs from the current one: rerun")
+            if override is None or not override.covers(sha):
+                reasons.append(f"agent_fp at {sha[:10]} differs from the current one: rerun")
+            else:
+                diff = agent_diff(condition, old_root, current_root)
+                if diff["non_file_fields"]:
+                    reasons.append(f"agent spec fields changed since {sha[:10]} ({', '.join(diff['non_file_fields'])}): rerun")
+                for name in override.guards:
+                    refusal = GUARDS[name](record, trial)
+                    if refusal:
+                        reasons.append(f"agent-diff override refused by guard {name}: {refusal}")
+                accepted_diff = {**diff, "reason": override.reason, "guards": list(override.guards),
+                                 "accepted_for_commit": override.sha}
+                old_agent = diff["current_agent_fp"]
         if reasons:
             return None, reasons
         try:
@@ -469,13 +530,13 @@ def _stamp_one(record: Mapping[str, Any], task_dir: Path | None, trial: Path | N
     stamped["diagnostics"] = {**(record.get("diagnostics") or {}), "stamped_from_commit": sha,
                               "stamp_evidence": {"task_fp": "environment input_hash equals the run's; instruction.md and "
                                                             "task.toml cannot be attested from the record",
-                                                 "agent_fp": f"agent files at {sha} equal the current ones",
+                                                 "agent_fp": accepted_diff or f"agent files at {sha} equal the current ones",
                                                  "grade_fp": evidence}}
     return stamped, []
 
 
 def stamp(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Path = REPO_ROOT,
-          trial_roots: Iterable[Path] = ()) -> dict[str, Any]:
+          trial_roots: Iterable[Path] = (), override: AgentDiffOverride | None = None) -> dict[str, Any]:
     """Attest fingerprints of pre-fingerprint records; refuse (leave for rerun) when the evidence does not hold."""
     results, trial_roots = list(results), list(trial_roots)
     index = task_index(datasets)
@@ -495,7 +556,7 @@ def stamp(results: Iterable[Path], datasets: Iterable[Path], out: Path, root: Pa
             raise
         except FingerprintError:
             trial = None
-        stamped, reasons = _stamp_one(record, index.get((project, task_id)), trial, Path(root), REPO_ROOT, old_roots)
+        stamped, reasons = _stamp_one(record, index.get((project, task_id)), trial, Path(root), REPO_ROOT, old_roots, override)
         if stamped is not None:
             (out / "records" / f"{record['run_id']}.json").write_text(json.dumps(stamped, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         rows.append({"condition": condition, "replicate": replicate, "project": project, "task_id": task_id,
@@ -527,6 +588,11 @@ def main(argv: list[str] | None = None) -> int:
     stamping.add_argument("--dataset", type=Path, nargs="+", required=True)
     stamping.add_argument("--out", type=Path, required=True)
     stamping.add_argument("--trial-root", type=Path, nargs="+", default=[])
+    stamping.add_argument("--accept-agent-diff", metavar="OLD_SHA",
+                          help="accept agent-file changes since this commit as behaviour-neutral (needs --reason)")
+    stamping.add_argument("--reason", help="why the accepted agent diff does not change behaviour; recorded in the stamp")
+    stamping.add_argument("--guard", action="append", choices=sorted(GUARDS), default=[],
+                          help="per-record check that the record's own events do not hit the changed code path")
     showing = sub.add_parser("show", help="print the current fingerprints for one task and arm")
     showing.add_argument("--task-dir", type=Path, required=True)
     showing.add_argument("--condition", required=True)
@@ -535,7 +601,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(compute(args.task_dir, args.condition), indent=2, sort_keys=True))
         return 0
     if args.command == "stamp":
-        summary = stamp(args.results, args.dataset, args.out, trial_roots=args.trial_root)
+        override = None
+        if args.accept_agent_diff:
+            if not args.reason:
+                parser.error("--accept-agent-diff needs --reason")
+            override = AgentDiffOverride(args.accept_agent_diff, args.reason, tuple(args.guard))
+        summary = stamp(args.results, args.dataset, args.out, trial_roots=args.trial_root, override=override)
         for row in summary["records"]:
             where = f"{row['condition']} r{row['replicate']} {row['project']}/{row['task_id']}"
             print(f"{'STAMPED ' if row['stamped'] else 'REFUSED '} {where}" + (f": {'; '.join(row['reasons'])}" if row["reasons"] else ""))

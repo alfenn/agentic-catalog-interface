@@ -386,3 +386,95 @@ def test_stamp_leaves_fingerprinted_records_alone(tmp_path, capsys):
     write(tmp_path / "old", record(task, current(task)))
     code, out = run_stamp(tmp_path, capsys)
     assert code == 0 and "already=1" in out
+
+
+@pytest.fixture
+def older_agents(tmp_path, monkeypatch):
+    """Make 'the run's commit' an older tree whose agents.py differs from the current one."""
+    fake = tmp_path / "older"
+    for name in fingerprints.ALL_FILES:
+        source = records.REPO_ROOT / name
+        if source.is_file():
+            (fake / name).parent.mkdir(parents=True, exist_ok=True)
+            (fake / name).write_bytes(source.read_bytes())
+    agents = fake / "src/catalog_steward/harbor/agents.py"
+    agents.write_text(agents.read_text() + "\n# older\n")
+
+    def materialize(commit, names, dest, repo=None):
+        for name in names:
+            if (fake / name).is_file():
+                (dest / name).parent.mkdir(parents=True, exist_ok=True)
+                (dest / name).write_bytes((fake / name).read_bytes())
+
+    monkeypatch.setattr(fingerprints, "materialize", materialize)
+
+
+def override_args(sha, *extra):
+    return ["--accept-agent-diff", sha[:10], "--reason", "classification only", *extra]
+
+
+def test_stamp_refuses_a_changed_agent_without_the_override(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), git_repo_commit()))
+    code, out = run_stamp(tmp_path, capsys)
+    assert code == 1 and "differs from the current one" in out
+
+
+def test_override_stamps_and_records_the_exact_diff(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    sha = git_repo_commit()
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), sha))
+    code, out = run_stamp(tmp_path, capsys, *override_args(sha))
+    assert code == 0 and "stamped=1" in out
+    (path,) = (tmp_path / "stamped/records").glob("*.json")
+    evidence = json.loads(path.read_text())["diagnostics"]["stamp_evidence"]["agent_fp"]
+    assert evidence["changed_files"] == ["src/catalog_steward/harbor/agents.py"]
+    assert evidence["reason"] == "classification only" and len(evidence["diff_sha256"]) == 64
+    assert evidence["old_agent_fp"] != evidence["current_agent_fp"] == fingerprints.agent_fp(CONDITION)
+    assert fingerprints.main(["check", "--results", str(tmp_path / "stamped"), "--dataset", str(tmp_path / "ds")]) == 0
+
+
+def test_override_only_covers_the_named_commit_and_needs_a_reason(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), git_repo_commit()))
+    code, out = run_stamp(tmp_path, capsys, *override_args("f" * 10))
+    assert code == 1 and "REFUSED" in out
+    with pytest.raises(SystemExit):
+        run_stamp(tmp_path, capsys, "--accept-agent-diff", git_repo_commit())
+
+
+def codex_trial(tmp_path, task, events):
+    trial = make_trial(tmp_path / "old", task)
+    (trial / "trusted").mkdir()
+    (trial / "trusted/codex_events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+    return trial
+
+
+def test_transport_guard_refuses_records_that_hit_the_changed_path(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    sha = git_repo_commit()
+    trial = codex_trial(tmp_path, task, [{"type": "turn.failed", "error": {"message": "stream disconnected before completion"}}])
+    write(tmp_path / "old", old_record(task, trial, sha, condition="codex-luna"))
+    code, out = run_stamp(tmp_path, capsys, *override_args(sha, "--guard", "codex-transport"))
+    assert code == 1 and "transport failure" in out and not list((tmp_path / "stamped/records").glob("*.json"))
+
+
+def test_transport_guard_passes_clean_codex_records_and_ignores_other_arms(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    sha = git_repo_commit()
+    trial = codex_trial(tmp_path, task, [{"type": "turn.completed"}, {"type": "turn.failed", "error": {"message": "bad plan"}}])
+    write(tmp_path / "old", old_record(task, trial, sha, condition="codex-luna"))
+    code, out = run_stamp(tmp_path, capsys, *override_args(sha, "--guard", "codex-transport"))
+    assert code == 0 and "stamped=1" in out
+    shutil.rmtree(tmp_path / "old")
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), sha))
+    code, out = run_stamp(tmp_path, capsys, *override_args(sha, "--guard", "codex-transport"))
+    assert code == 0 and "stamped=1" in out
+
+
+def test_transport_guard_refuses_when_events_are_missing(tmp_path, capsys, older_agents):
+    task = make_task(tmp_path / "ds")
+    sha = git_repo_commit()
+    write(tmp_path / "old", old_record(task, make_trial(tmp_path / "old", task), sha, condition="codex-luna"))
+    code, out = run_stamp(tmp_path, capsys, *override_args(sha, "--guard", "codex-transport"))
+    assert code == 1 and "no trusted/codex_events.jsonl" in out
