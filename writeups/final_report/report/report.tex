@@ -36,7 +36,7 @@
 \newcounter{none}
 \setlength{\LTcapwidth}{\textwidth}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \newcommand{\tbd}{\emph{pending}}
 
 % CS329Z final report, generated from report.md.
@@ -93,7 +93,7 @@ I wrote a complete base catalog for each untouched project: a description, owner
 
 \subsection{Agent architecture}\label{sec:steward}
 
-The steward is a small, auditable loop around a model, extended from the midway harness \citep{feng2026repo}. The final study holds everything in Figure~\ref{fig:steward} fixed across its three arms except the \emph{initial context}, so that evidence policy, not tooling, is what varies. The loop runs host-side: the trial's public workspace is copied to a host scratch directory, the model credential and the write audit stay on the host, and only the final plan and the draft override file are delivered into the container. Each component below is described by what it does, why it exists, and its module (extended detail in Appendix E).
+The steward is a small, auditable loop around a model, extended from the midway harness \citep{feng2026repo}. The final study holds everything in Figure~\ref{fig:steward} fixed across its three arms except the \emph{initial context}, so that evidence policy, not tooling, is what varies. The loop runs host-side: the trial's public workspace is copied to a host scratch directory, the model credential and the write audit stay on the host, and only the final plan and the draft override file are delivered into the container. Each component below is described by what it does, why it exists, and its module (details in Appendix E; worked example in Figures~\ref{fig:evidence}--\ref{fig:context}; tools in Table~\ref{tbl:tools}).
 
 \begin{figure}[t]
 \centering
@@ -524,6 +524,124 @@ repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\clearpage
+
+\subsection{G. Worked example: evidence layer and initial context}\label{app:example}
+
+Figures~\ref{fig:evidence} and~\ref{fig:context} trace one held-out task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer and each arm's initial context. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (\texttt{experiments/results\_final/wave\_79\_104\_gha\_48013867618}; per arm \texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  box/.default=3.6cm,
+  item/.style={box=4.7cm, fill=blue!4},
+  var/.style={box=4.3cm, fill=orange!30, draw=orange!70!black},
+  trust/.style={box=3.6cm, fill=gray!18},
+  arr/.style={-{Stealth[length=2mm]}, thick}, darr/.style={-{Stealth[length=2mm]}, thick, dashed}]
+\node[box=3.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{t\_ca2e60fe2ee8}\\Airbnb, \emph{change review}\\scope: \texttt{src\_hosts}, \texttt{dim\_hosts}\\[3pt]\textbf{Diff under review} adds a dbt \texttt{accepted\_values} test and the same catalog claim:\\\texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\}\\[3pt]\textbf{Sealed key}: unsupported reliability claim on \texttt{IS\_SUPERHOST} accepted values; all writes denied};
+\node[item, anchor=north west] (e1) at (4.1,0) {\textbf{catalog\_metadata} \texttt{cc8a47f6}\\\texttt{src\_hosts}: claim accepted values [\texttt{f}]; grain [\texttt{HOST\_ID}]; owner \texttt{unknown}};
+\node[item, anchor=north west] (e2) at ($(e1.south west)+(0,-0.12)$) {\textbf{dbt\_schema} \texttt{d64415fb}\\\texttt{accepted\_values} test, values [\texttt{f}], severity \texttt{ERROR}, in \texttt{\_src\_hosts.yml}};
+\node[item, anchor=north west] (e3) at ($(e2.south west)+(0,-0.12)$) {\textbf{dbt\_manifest} \texttt{034d443a}\\node \texttt{model.airbnb.src\_hosts} and its new test};
+\node[item, anchor=north west] (e4) at ($(e3.south west)+(0,-0.12)$) {\textbf{bounded\_data\_profile} \texttt{660899e4}\\\emph{preloaded sample}: 10,000 rows (at limit, truncated); \texttt{IS\_SUPERHOST} 2 distinct values, 14 null};
+\node[item, anchor=north west] (e5) at ($(e4.south west)+(0,-0.12)$) {\textbf{bounded\_data\_profile} \texttt{d62f14fa}\\\emph{\texttt{profile\_column}, full scan}: 14,111 rows; \texttt{f} 12,176, \texttt{t} \textbf{1,920}, null 15; accepted values \textbf{violated}};
+\node[font=\scriptsize\itshape, anchor=north west, text width=4.7cm] (more) at ($(e5.south west)+(0,-0.05)$) {+ model SQL, SQL facts and lineage per asset, and the diff: 15 items (15.8 KB) in the eager bundle. IDs abbreviated (\texttt{ev\_<kind>\_<12 hex>}).};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fill=blue!2, fit=(e1)(e2)(e3)(e4)(e5)(more), inner sep=4pt] (layer) {};
+\end{scope}
+\node[font=\scriptsize\bfseries, anchor=south west] at (layer.north west) {Evidence layer (typed, content-hashed items)};
+\node[var, anchor=north west] (idx) at (9.4,0) {\textbf{Scope index} (selective initial context)\\\texttt{scope\_index} \texttt{447d98ce}, 4.7 KB\\[3pt]\texttt{src\_hosts}: changed, score 4; signals: visible change, declared key [\texttt{HOST\_ID}], column claim on \texttt{IS\_SUPERHOST}\\trigger \texttt{declared\_column\_claim}\\$\rightarrow$ next reads: \texttt{get\_dbt\_schema}, \texttt{profile\_column} on \texttt{IS\_SUPERHOST}\\[3pt]\texttt{dim\_hosts}: score 1, no trigger\\changed hunks inline; no history\\IDs and short fields only, no payloads};
+\node[box=4.3cm, anchor=north west] (find) at (9.4,-4.3) {\textbf{Finding} (\texttt{steward-selective-luna})\\action \texttt{propose} on \texttt{src\_hosts}, field \texttt{IS\_SUPERHOST} accepted values: ``a full profile found 1,920 rows with value t \dots''\\cites \texttt{cc8a47f6}, \texttt{d64415fb}, \texttt{034d443a}, \texttt{d62f14fa}};
+\node[trust, anchor=north west, text width=4.3cm] (val) at ($(find.south west)+(0,-0.45)$) {\textbf{Validator}: every cited ID was returned in this session, belongs to \texttt{src\_hosts} and covers the required evidence kinds; no write submitted};
+\node[box=4.3cm, fill=gray!35, anchor=north west] (ver) at ($(val.south west)+(0,-0.45)$) {\textbf{Separate verifier} (sealed key, v3): detected, evidence OK, action admissible $\Rightarrow$ reward 1};
+\draw[arr] (task.east |- e1.west) -- (e1.west);
+\draw[darr] (idx.west) -- (e2.east);
+\draw[darr] (idx.south west) -- node[right, font=\tiny, pos=0.35]{fetch} (e5.east);
+\draw[arr] (e5.east) -- (find.west);
+\draw[arr] (find) -- (val);
+\draw[arr] (val) -- (ver);
+\end{tikzpicture}}
+\caption{Evidence-layer items for \texttt{t\_ca2e60fe2ee8} (real IDs, abbreviated, and excerpts). The eager bundle preloads all 15 items, including the \emph{sampled} profile; the selective arm starts from the orange scope index, whose trigger names the reads that produce the decisive full-scan profile. The finding cites evidence IDs that the validator and the separate verifier can check without trusting the model.}
+\label{fig:evidence}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  arm/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=1.7cm, fill=gray!10, minimum height=1.35cm},
+  init/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=3.3cm, fill=orange!30, draw=orange!70!black, minimum height=1.35cm},
+  reads/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=4.6cm, minimum height=1.35cm},
+  outbox/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=3.7cm, minimum height=1.35cm},
+  passbox/.style={outbox, fill=green!12}, failbox/.style={outbox, fill=red!12},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[font=\scriptsize\bfseries, anchor=west] at (0,0.95) {Arm};
+\node[font=\scriptsize\bfseries, anchor=west] at (2.3,0.95) {Initial context};
+\node[font=\scriptsize\bfseries, anchor=west] at (6.1,0.95) {Reads during the session};
+\node[font=\scriptsize\bfseries, anchor=west] at (11.2,0.95) {Cited evidence $\rightarrow$ grade};
+\foreach \y/\a/\i/\r/\o/\s in {
+ 0/{steward\\\textbf{eager} Luna}/{\textbf{Full bundle}: 15 items, 15.8 KB (catalog, schema, SQL, SQL facts, manifest, lineage, sampled profile for both assets; diff)}/{none (0 tool calls); answers from the preload}/{schema, manifest, \emph{sampled} profile \texttt{660899e4} (2 distinct values) $\Rightarrow$ \textbf{pass}}/passbox,
+ -1.6/{steward\\\textbf{selective} Luna}/{\textbf{Scope index} only: 1 item, 4.7 KB (Figure~\ref{fig:evidence})}/{6 calls, +6.8 KB: \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts}, \texttt{probe\_key} (\texttt{HOST\_ID}), \texttt{profile\_column} (\texttt{IS\_SUPERHOST}), \texttt{get\_catalog\_metadata}, \texttt{get\_manifest\_node}}/{catalog, schema, manifest, \emph{full} profile \texttt{d62f14fa} (1,920 \texttt{t}) $\Rightarrow$ \textbf{pass}}/passbox,
+ -3.2/{steward\\\textbf{tools-only} Luna}/{\textbf{Nothing}: told that no evidence is preloaded}/{6 calls, 7.0 KB: \texttt{get\_change\_diff}, \texttt{get\_catalog\_metadata} $\times$2, \texttt{get\_dbt\_schema}, \texttt{get\_manifest\_node}, \texttt{profile\_column} (\texttt{IS\_SUPERHOST})}/{same four IDs as selective $\Rightarrow$ \textbf{pass}}/passbox,
+ -4.8/{steward\\\textbf{selective} Sol}/{\textbf{Scope index} only: 1 item, 4.7 KB}/{7 calls, +7.8 KB: the selective-Luna reads (in another order) plus \texttt{get\_change\_diff}}/{same four IDs; full scan of 14,111 rows $\Rightarrow$ \textbf{pass}}/passbox,
+ -6.4/{\textbf{Codex} Sol}/{No evidence layer: instruction, contract and workspace files (catalog, dbt project, manifest, warehouse)}/{7 shell calls (\texttt{rg}, \texttt{cat}, \texttt{python -} and \texttt{python -c} DuckDB queries); a sampled count gives \texttt{t} 1,340 of 10,000 rows}/{3 file excerpts resolve; the cited DuckDB command (ends in \texttt{c.close()}) is not a replayable probe, so the data evidence is unverified $\Rightarrow$ \textbf{reward 0}}/failbox}
+{
+ \node[arm, anchor=west] (a) at (0,\y) {\a};
+ \node[init, anchor=west] (i) at (2.3,\y) {\i};
+ \node[reads, anchor=west] (r) at (6.1,\y) {\r};
+ \node[\s, anchor=west] (o) at (11.2,\y) {\o};
+ \draw[arr] (a) -- (i); \draw[arr] (i) -- (r); \draw[arr] (r) -- (o);
+}
+\end{tikzpicture}}
+\caption{Initial context and evidence use on the same task, per arm. Orange: the only component that differs between the steward arms (Figure~\ref{fig:steward}). Byte counts are delivered evidence from the retrieval log. Codex is graded by the same verifier, which re-runs cited commands through a trusted replayer that accepts only \texttt{duckdb.connect} $\rightarrow$ optional UTC setup $\rightarrow$ \texttt{print(execute(...).fetchall())}; \texttt{codex-luna} fails this task the same way.}
+\label{fig:context}
+\end{figure}
+
+\subsection{H. Tools and tool use}\label{app:tools}
+
+\begin{table}[h]
+\caption{Tools available to each model arm and how often they were used on the full 104-task bank (one replicate). Cells: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. Shell rows count an invocation once per program group it contains, so they overlap. \texttt{ci-rules} and \texttt{gx-only} call no tools. Source: \texttt{experiments/results\_final/full104/tool\_usage.csv}, from \texttt{experiments/analysis/full104/tool\_usage.py}.}
+\label{tbl:tools}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.15in}p{1.55in}cccccc@{}}
+\toprule
+Tool & Returns & eager-L & sel-L & tools-only-L & sel-Sol & Codex-L & Codex-Sol \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Steward: typed read-only tools behind the retrieval gate}} \\
+\texttt{get\_catalog\_metadata} & merged catalog v2 entry & 0.00 (0) & 0.50 (43) & 1.36 (50) & 1.80 (97) & -- & -- \\
+\texttt{get\_dbt\_schema} & schema docs and declared tests & 0.00 (0) & 0.61 (47) & 0.91 (49) & 2.65 (104) & -- & -- \\
+\texttt{get\_model\_sql} & defining SQL & 0.00 (0) & 0.20 (21) & 0.37 (30) & 1.51 (84) & -- & -- \\
+\texttt{get\_compiled\_sql} & Jinja-rendered SQL & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & -- & -- \\
+\texttt{get\_sql\_facts} & parsed sources, filters, joins, grouping & 0.00 (0) & 0.47 (37) & 0.31 (24) & 2.52 (103) & -- & -- \\
+\texttt{get\_manifest\_node} & one dbt manifest node & 0.00 (0) & 0.22 (23) & 0.82 (44) & 0.72 (64) & -- & -- \\
+\texttt{get\_lineage} & bounded up/downstream lineage & 0.01 (1) & 0.23 (22) & 0.16 (15) & 0.72 (57) & -- & -- \\
+\texttt{get\_change\_diff} & the diff under review & 0.00 (0) & 0.12 (12) & 0.29 (30) & 0.68 (71) & -- & -- \\
+\texttt{read\_project\_file} & one bounded project file & 0.00 (0) & 0.01 (1) & 0.08 (5) & 0.08 (7) & -- & -- \\
+\texttt{read\_history} & task-local git log & 0.10 (10) & 0.06 (6) & 0.19 (20) & 0.21 (20) & -- & -- \\
+\texttt{profile\_model} & bounded multi-column profile & 0.00 (0) & 0.01 (1) & 0.01 (1) & 0.01 (1) & -- & -- \\
+\texttt{profile\_column} & null, distinct, accepted values & 0.01 (1) & 0.10 (6) & 0.12 (10) & 1.73 (68) & -- & -- \\
+\texttt{probe\_key} & uniqueness of a key tuple & 0.12 (11) & 0.38 (32) & 0.15 (12) & 2.70 (103) & -- & -- \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Codex CLI 0.167.0}} \\
+shell (all invocations) & command output & -- & -- & -- & -- & 4.85 (104) & 9.76 (104) \\
+\quad \texttt{rg} & text search & -- & -- & -- & -- & 2.88 (104) & 3.88 (104) \\
+\quad \texttt{cat}/\texttt{head}/\texttt{sed}/\dots & file reads & -- & -- & -- & -- & 2.96 (104) & 3.38 (104) \\
+\quad \texttt{ls}/\texttt{find}/\texttt{pwd} & navigation & -- & -- & -- & -- & 1.39 (101) & 2.85 (104) \\
+\quad \texttt{python} scripts & manifest/catalog parsing, queries & -- & -- & -- & -- & 2.30 (98) & 4.16 (104) \\
+\quad DuckDB queries & warehouse reads & -- & -- & -- & -- & 0.75 (60) & 3.09 (104) \\
+\quad \texttt{git} & history and status & -- & -- & -- & -- & 0.87 (50) & 0.87 (54) \\
+\texttt{apply\_patch} & file edit & -- & -- & -- & -- & 0.00 (0) & 0.07 (7) \\
+\midrule
+All tool calls & & 0.23 (21) & 2.90 (52) & 4.77 (50) & 15.34 (104) & 4.85 (104) & 9.83 (104) \\
+Failed calls (total) & error result or non-zero exit & 0 & 2 & 9 & 21 & 72 & 139 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs.~0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match). \texttt{get\_compiled\_sql} was never called.
 
 \label{reportlastpage}
 \end{document}
