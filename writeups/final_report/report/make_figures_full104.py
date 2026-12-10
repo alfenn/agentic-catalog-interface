@@ -15,22 +15,28 @@ A = S["arms_summary"]
 short = {"steward-selective-sol": "selective-Sol", "steward-selective-luna": "selective-Luna", "steward-eager-luna": "eager-Luna",
          "steward-toolsonly-luna": "tools-only-Luna", "codex-sol": "Codex-Sol", "codex-luna": "Codex-Luna", "ci-rules": "ci-rules", "gx-only": "gx-only"}
 
-fig, (ax, az) = plt.subplots(1, 2, figsize=(7.2, 3.2), gridspec_kw={"width_ratios": [4, 1]}, sharey=True)
+fig, ax = plt.subplots(figsize=(6.0, 3.6))
+style = {"steward": ("tab:blue", "s", "steward harness"), "codex": ("tab:orange", "^", "Codex harness"), "rules": ("gray", "o", "rule-based check (no model)")}
+label_at = {"steward-selective-sol": (5.85, 75), "codex-sol": (7.2, 48), "steward-selective-luna": (1.4, 57),
+            "steward-eager-luna": (1.4, 49.5), "ci-rules": (1.4, 42), "steward-toolsonly-luna": (1.4, 35),
+            "codex-luna": (1.4, 28), "gx-only": (1.4, 21)}
+seen = set()
 for k, v in A.items():
-    c = v["cost_usd_mean"]
-    mk = "s" if k.startswith("steward") else ("^" if k.startswith("codex") else "o")
-    if v.get("model_arm", True) and c > 0:
-        ax.scatter(c, v["passes"], marker=mk, s=40, color="tab:blue" if k.startswith("steward") else "tab:orange")
-        ax.annotate(short[k] + ("*" if k.startswith("codex") else ""), (c, v["passes"]), textcoords="offset points", xytext=(4, 4), fontsize=7)
-    else:
-        az.scatter(0, v["passes"], marker=mk, s=40, color="gray")
-        az.annotate(short[k], (0, v["passes"]), textcoords="offset points", xytext=(-4, 4), fontsize=7, ha="right")
-ax.set_xscale("log")
-ax.set_xlabel("mean model/relay USD per trial (log; * covers 50/104 trials)", fontsize=8)
-ax.set_ylabel("reward-1 trials of 104", fontsize=8)
-az.set_xlim(-0.5, 0.5); az.set_xticks([0]); az.set_xticklabels(["$0"], fontsize=8)
+    g = "steward" if k.startswith("steward") else ("codex" if k.startswith("codex") else "rules")
+    color, mk, lab = style[g]
+    x, y = 100 * v["cost_usd_mean"], 100 * v["passes"] / v["n"]
+    ax.scatter(x, y, marker=mk, s=55, color=color, zorder=3, label=None if g in seen else lab)
+    seen.add(g)
+    lx, ly = label_at[k]
+    arrow = dict(arrowstyle="-", color="gray", lw=0.5) if k != "steward-selective-sol" else None
+    star = "*" if g == "codex" else ""
+    ax.annotate(f"{short[k]}{star} ({v['passes']})", (x, y), xytext=(lx, ly), fontsize=8, va="center", arrowprops=arrow)
+ax.set_xlim(-0.3, 10.5); ax.set_ylim(15, 85)
+ax.set_xlabel("model cost per task (US cents)", fontsize=9)
+ax.set_ylabel("tasks passed (%, of 104)", fontsize=9)
 ax.tick_params(labelsize=8)
-fig.suptitle("Full 104 tasks, one replicate, provisional (pre-adjudication)", fontsize=8)
+ax.grid(alpha=0.3, lw=0.5)
+ax.legend(fontsize=7, loc="lower right", frameon=False)
 fig.tight_layout()
 fig.savefig(OUT / "full104_cost_passes.pdf")
 

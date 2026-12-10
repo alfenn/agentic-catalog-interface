@@ -183,7 +183,7 @@ Both projects are packaged as flat Harbor datasets \citep{harbor} of 52 tasks ea
 \textbf{Status.} All 104 held-out tasks have an accepted slot for each of eight arms (832 slots; coverage and verifier lineage in Appendix D). All numbers are provisional: pending extras and description reviews score 0 until blind adjudication, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm. Per-family, per-mode and per-project readings are descriptive, and no selectivity decision is made.
 
 \begin{table}[t]
-\caption{\textbf{Full 104-task held-out bank, one replicate, provisional (pending extras and description reviews score 0; before adjudication).} Reward-1 trials of 104 (80 seeded, 24 clean), invalid final plans, safety-gate failures (two denied owner patches, none applied), mean model/relay USD per trial (\emph{Codex covers 50 of 104 trials}) and mean agent seconds. Per-range passes (24/28/26/26 tasks) are in the text. No intervals or confirmatory contrasts yet.}
+\caption{\textbf{Full 104-task held-out bank, one replicate, provisional (pending extras and description reviews score 0; before adjudication).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. *Codex cost covers only 50 of 104 trials. Per-range passes (24/28/26/26 tasks) are in the text. No intervals or confirmatory contrasts yet.}
 \label{tbl:main}
 \centering\small
 \begin{tabular}{@{}lccccccc@{}}
@@ -446,7 +446,7 @@ Six model arms (each) & 24 & 28 & 26 & 26 & 104 \\
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/full104_cost_passes.pdf}
-\caption{Full 104-task cost versus reward-1 trials (provisional, one replicate, pre-adjudication). Cost is mean realized model/relay spend per trial and excludes compute; Codex means cover 50 of 104 trials. Deterministic arms are at exactly \$0 model cost.}
+\caption{\textbf{Accuracy versus cost on the 104 held-out tasks.} Each point is one arm: the $y$-axis is the share of tasks it passed (reward 1), the $x$-axis its mean model/relay spend per task in US cents (compute excluded). Labels give tasks passed out of 104. Up and to the left is better. The rule-based checks cost nothing; the Luna steward arms pass 12--13 more tasks for under half a cent per task, and Sol in the steward harness reaches 75\% for 5.5 cents. Codex costs more than the steward at the same model and passes fewer tasks. *Codex cost is averaged over the 50 of 104 trials with cost telemetry. Provisional: one replicate, before adjudication.}
 \label{fig:costpasses}
 \end{figure}
 
