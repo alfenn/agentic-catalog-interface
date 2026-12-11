@@ -49,6 +49,10 @@ All scores are provisional: pending extras and pending description reviews score
 | selective-sol - codex-sol | 0.750 | 0.423 | +0.327 | [+0.211, +0.442] | 41 / 7 | 1e-06 |
 | selective-luna - toolsonly-luna | 0.500 | 0.356 | +0.144 | [+0.038, +0.250] | 25 / 10 | 0.01667 |
 | eager-luna - toolsonly-luna | 0.490 | 0.356 | +0.135 | [+0.010, +0.269] | 31 / 17 | 0.05946 |
+| selective-sol - selective-luna | 0.750 | 0.500 | +0.250 | [+0.144, +0.356] | 32 / 6 | 2.4e-05 |
+| codex-sol - codex-luna | 0.423 | 0.288 | +0.135 | [+0.048, +0.221] | 19 / 5 | 0.006611 |
+
+Harness x model interaction, (selective-sol - selective-luna) - (codex-sol - codex-luna), per task: +0.115 [-0.019, +0.250] (paired bootstrap over tasks; McNemar n/a)
 
 ## Sensitivity: HelixOps clock-affected controls (PENDING SEALED LIST)
 

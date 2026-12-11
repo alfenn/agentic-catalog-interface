@@ -28,7 +28,9 @@ ARMS = S.ARMS
 SEALED_SHA = "19687a1398bcddd68b46feb35c06c52e6746cc1a7351dfbe5f9eb5d64637bf5d"
 PROTOCOL = "design/final_evaluation_protocol.md line 327 (commit 1a854f90)"
 CONTRASTS = [("steward-selective-luna", "steward-eager-luna"), ("steward-selective-luna", "codex-luna"), ("steward-eager-luna", "codex-luna"),
-             ("steward-selective-sol", "codex-sol"), ("steward-selective-luna", "steward-toolsonly-luna"), ("steward-eager-luna", "steward-toolsonly-luna")]
+             ("steward-selective-sol", "codex-sol"), ("steward-selective-luna", "steward-toolsonly-luna"), ("steward-eager-luna", "steward-toolsonly-luna"),
+             ("steward-selective-sol", "steward-selective-luna"), ("codex-sol", "codex-luna")]
+INTERACTION = (("steward-selective-sol", "steward-selective-luna"), ("codex-sol", "codex-luna"))
 SEED, B = 20261208, 10000
 
 
@@ -107,6 +109,20 @@ def contrast(rows, a, b, seed=SEED):
             "mcnemar_exact_p": round(mcnemar_exact(only_a, only_b), 6)}
 
 
+def interaction(rows, seed=SEED):
+    (a1, a2), (b1, b2) = INTERACTION
+    r = defaultdict(dict)
+    for x in rows:
+        r[x["arm"]][x["task"]] = x["reward"]
+    ts = sorted(r[a1])
+    d = [(r[a1][t] - r[a2][t]) - (r[b1][t] - r[b2][t]) for t in ts]
+    n = len(ts)
+    rng = random.Random(seed)
+    boots = sorted(sum(d[rng.randrange(n)] for _ in range(n)) / n for _ in range(B))
+    return {"definition": f"({a1} - {a2}) - ({b1} - {b2}), per task", "n_tasks": n, "diff": round(sum(d) / n, 4),
+            "ci95": [round(boots[int(0.025 * B)], 4), round(boots[int(0.975 * B) - 1], 4)], "mcnemar_exact_p": "n/a"}
+
+
 def tables(rows):
     g = lambda key: {k: {a: cell([r for r in rows if r[key] == k and r["arm"] == a]) for a in ARMS} for k in sorted({r[key] for r in rows})}
     out = {"overall": {a: cell([r for r in rows if r["arm"] == a]) for a in ARMS},
@@ -181,7 +197,8 @@ def render(res):
               "| contrast | rate 1 | rate 2 | diff | 95% CI | only 1 / only 2 | McNemar p |", "|---|---:|---:|---:|---|---:|---:|"]
         for c in s["contrasts"]:
             L.append(f"| {c['first'].replace('steward-','')} - {c['second'].replace('steward-','')} | {c['rate_first']:.3f} | {c['rate_second']:.3f} | {c['diff']:+.3f} | [{c['ci95'][0]:+.3f}, {c['ci95'][1]:+.3f}] | {c['only_first']} / {c['only_second']} | {c['mcnemar_exact_p']:.4g} |")
-        L.append("")
+        i = s["interaction"]
+        L += ["", f"Harness x model interaction, {i['definition'].replace('steward-','')}: {i['diff']:+.3f} [{i['ci95'][0]:+.3f}, {i['ci95'][1]:+.3f}] (paired bootstrap over tasks; McNemar n/a)", ""]
     sen = res["sensitivity"]
     if sen["status"] != "computed":
         L += ["## Sensitivity: HelixOps clock-affected controls (PENDING SEALED LIST)", "",
@@ -221,7 +238,7 @@ def main():
     def analysis(rs, n):
         t = tables(rs)
         check_denoms(t, n)
-        return {"n_tasks": n, "tables": t, "contrasts": [contrast(rs, a, b) for a, b in CONTRASTS]}
+        return {"n_tasks": n, "tables": t, "contrasts": [contrast(rs, a, b) for a, b in CONTRASTS], "interaction": interaction(rs)}
 
     res = {"status": "PROVISIONAL, pending adjudication; pending extras scored 0", "seed": SEED, "bootstrap_resamples": B,
            "main": analysis(rows, 104), "failure_modes": failure_modes(rows, cats)}
