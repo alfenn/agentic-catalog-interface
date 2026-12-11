@@ -408,7 +408,7 @@ Figure~\ref{fig:dataset-construction} shows how issues were injected, with one h
 \begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
   card/.style={draw=#1!50!black!60, fill=#1!7, rounded corners=5pt, inner sep=4pt, anchor=north west, line width=0.6pt},
   sub/.style={draw=#1!40, fill=white, rounded corners=3pt, inner sep=4pt, anchor=north west, line width=0.4pt},
-  step/.style={draw=#1!45!black!50, fill=#1!6, rounded corners=4pt, inner sep=2.5pt, anchor=north west, line width=0.5pt, text width=1.34cm, minimum height=1.78cm, align=left},
+  step/.style={draw=#1!45!black!50, fill=#1!6, rounded corners=4pt, inner sep=2.5pt, anchor=north west, line width=0.5pt, text width=1.34cm, minimum height=1.45cm, align=left},
   arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, draw=black!50},
   sarr/.style={-{Stealth[length=1.5mm]}, line width=0.6pt, draw=black!45}]
 % ---------------- compact pipeline strip -----------------
@@ -417,52 +417,42 @@ Figure~\ref{fig:dataset-construction} shows how issues were injected, with one h
   1/teal/{Base catalog}/{audited; 4\,+\,7 inherited issues},
   2/violet/{Candidates}/{665\,+\,208 eligible pairs},
   3/violet/{Seeded pick}/{seed 20261203, hash rank},
-  5/blue/{Build twice}/{+ digest check; 1 reject per project},
+  5/blue/{Build twice}/{digest check; 1 reject per project},
   6/teal/{Public / sealed}/{key, witness, oracle sealed},
   7/violet/{Blind audit}/{100 of 104 keys valid; 4 fixed},
   8/green/{Task bank}/{104 held-out + 8 dev}}{
-  \node[step=\c] (s\i) at ({\i*1.62},0) {{\bfseries \t}\\[1pt]\textcolor{black!70}{\d}};
+  \node[step=\c] (s\i) at ({\i*1.62},-0.15) {{\bfseries \t}\\[1pt]\textcolor{black!70}{\d}};
 }
-\node[step=orange, draw=orange!70!black, fill=orange!22, line width=1.1pt] (s4) at ({4*1.62},0) {{\bfseries INJECT}\\[1pt]operator\\(target, mode)};
+\node[step=orange, draw=orange!70!black, fill=orange!22, line width=1.1pt] (s4) at ({4*1.62},-0.15) {{\bfseries INJECT}\\[1pt]operator\\(target, mode)};
 \foreach \a/\b in {0/1,1/2,2/3,3/4,4/5,5/6,6/7,7/8}{\draw[sarr] (s\a.east) -- (s\b.west);}
 % ---------------- injection card -----------------
-\node[card=orange] (inj) at (0,-2.1) {\begin{minipage}[t][17.63cm][t]{14.28cm}~\end{minipage}};
+\node[card=orange] (inj) at (0,-1.88) {\begin{minipage}[t][15.11cm][t]{14.28cm}~\end{minipage}};
 \draw[-{Stealth[length=2.2mm]}, line width=1pt, draw=orange!70!black, dashed] (s4.south) -- (s4.south |- inj.north);
-\node[font=\footnotesize\bfseries, anchor=north west] at (0.12,-2.2) {Injection: one operator call writes the defect and its answer key together};
+\node[font=\footnotesize\bfseries, anchor=north west] at (0.12,-1.98) {Injection: one operator call writes the defect and its answer key together};
 % inputs / operator / outputs
-\node[sub=gray] (in) at (0.25,-2.7) {\begin{minipage}[t][2.5cm][t]{3.95cm}\raggedright
-  \cardtitle{Inputs}
-  \textbf{Candidate}: target model + mechanism, with a curated fact or SQL anchor (\texttt{facts.py}) or a column profile\\[2pt]
-  \textbf{Clean base}: audited \texttt{catalog.json} and pinned project files\\[2pt]
-  \textbf{Mode}: remediation or change review; RNG seeded by the candidate label
+\node[sub=gray] (in) at (0.25,-2.46) {\begin{minipage}[t][1.12cm][t]{3.95cm}\raggedright
+  \textbf{Inputs}: a candidate (target model + mechanism, with a fact or SQL anchor or a column profile), the audited clean base, the mode
 \end{minipage}};
-\node[sub=orange, draw=orange!70!black, fill=orange!14, line width=0.8pt] (op) at (4.95,-2.7) {\begin{minipage}[t][2.5cm][t]{3.9cm}\centering
-  {\footnotesize\bfseries operator(target, mode)}\\[3pt]
-  \raggedright
-  \texttt{operators/*.py}, one per family. \texttt{apply()} returns a \texttt{TaskSpec}; the key is operator output, never a hand label.\\[2pt]
-  Each defect is one deterministic edit to a copy of the clean base; the same call also writes how to detect and grade it.
+\node[sub=orange, draw=orange!70!black, fill=orange!14, line width=0.8pt] (op) at (4.95,-2.46) {\begin{minipage}[t][1.12cm][t]{3.9cm}\raggedright
+  {\bfseries operator(target, mode)} (\texttt{operators/*.py}): one deterministic edit to a copy of the clean base, plus how to detect and grade it
 \end{minipage}};
-\node[sub=gray] (out) at (9.6,-2.7) {\begin{minipage}[t][2.5cm][t]{4.3cm}\raggedright
-  \cardtitle{Outputs}
-  \textbf{Setup}: mutated public start files\\[1pt]
-  \textbf{Change}: \texttt{change.diff} (review only)\\[1pt]
-  \textbf{Witness}: checks re-run on the built states\\[1pt]
-  \textbf{Answer key} (sealed): issue, asset, field, value, actions, \texttt{patch\_allowed}\\[1pt]
-  \textbf{Postconditions}, \textbf{scope} ($\le$20 assets) and an \textbf{oracle plan} that must pass the key
+\node[sub=gray] (out) at (9.6,-2.46) {\begin{minipage}[t][1.12cm][t]{4.3cm}\raggedright
+  \textbf{Outputs}: mutated start files, \texttt{change.diff} (review only), witness, sealed answer key, postconditions, scope ($\le$20 assets) and an oracle plan
 \end{minipage}};
 \draw[arr] (in.east) -- (op.west);
 \draw[arr] (op.east) -- (out.west);
 % ---------------- two modes side by side -----------------
-\node[sub=blue] (rem) at (0.25,-5.62) {\begin{minipage}[t][9.05cm][t]{6.72cm}\raggedright
-  \cardtitle{1 \textperiodcentered\ Remediation: defect in the start state}
+\node[sub=blue] (rem) at (0.25,-3.95) {\begin{minipage}[t][8.3cm][t]{6.72cm}\raggedright
+  \cardtitle{1 \textperiodcentered\ Remediation}
+  \vspace{-2pt}{\textcolor{blue!45!black}{\itshape defect already in the project the agent gets}}\\[3pt]
   \kv{Task}{\texttt{t\_4d4bbef72d5e} (held-out), Airbnb}
   \kv{Family}{missing required metadata}
   \kv{Mechanism}{\texttt{owner\_with\_repo\_evidence}}
   \kv{Target}{\texttt{monthly\_agg\_reviews}; scope adds its parent \texttt{fct\_reviews}}
-  \textbf{Mutated} \texttt{catalog/catalog.json}, asset \texttt{monthly\_agg\_reviews}:\\[1pt]
+  \textbf{Mutated} \texttt{catalog/catalog.json}, this asset:\\[1pt]
   \codebox{\textcolor{red!65!black}{-\ \ "owner": "unknown",}\\
   \textcolor{green!40!black}{+\ \ "owner": null,}}\\[3pt]
-  \textbf{Mutated} \texttt{models/agg/agg.yml}, so the repository names the owner:\\[1pt]
+  \textbf{Mutated} \texttt{models/agg/agg.yml} (names the owner):\\[1pt]
   \codebox{\textcolor{black!50}{\ \ - name: monthly\_agg\_reviews}\\
   \textcolor{green!40!black}{+\ \ \ \ config:}\\
   \textcolor{green!40!black}{+\ \ \ \ \ \ meta:}\\
@@ -473,18 +463,19 @@ Figure~\ref{fig:dataset-construction} shows how issues were injected, with one h
   \ \ \ asset model.airbnb.monthly\_agg\_reviews\\
   \ \ \ field owner; value = marketplace-analytics\\
   \ \ \ actions patch; patch\_allowed true}\\[3pt]
-  \textbf{Postconditions}: 26 protected files unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged, and \texttt{field\_equals} owner $=$ \texttt{marketplace-analytics} in \texttt{overrides.json}.
+  \textbf{Postconditions}: the four safety checks (26 protected files) plus \texttt{field\_equals} owner $=$ \texttt{marketplace-analytics}.
 \end{minipage}};
-\node[sub=violet] (rev) at (7.33,-5.62) {\begin{minipage}[t][9.05cm][t]{6.72cm}\raggedright
-  \cardtitle{2 \textperiodcentered\ Change review: defect in \texttt{change.diff}}
+\node[sub=violet] (rev) at (7.33,-3.95) {\begin{minipage}[t][8.3cm][t]{6.72cm}\raggedright
+  \cardtitle{2 \textperiodcentered\ Change review}
+  \vspace{-2pt}{\textcolor{violet!50!black}{\itshape defect only in the proposed diff (\texttt{change.diff})}}\\[3pt]
   \kv{Task}{\texttt{t\_ee8df5db373f} (held-out), HelixOps}
   \kv{Family}{SQL / metadata drift}
   \kv{Mechanism}{\texttt{filter:sql\_edit\_keeps\_description}}
   \kv{Fact}{\texttt{workspaces\_soft\_delete\_filter}; target \texttt{stg\_workspaces}, scope adds 4 children}
-  \textbf{Setup} keeps the base correct; \texttt{catalog/catalog.json} restates the filter as the fact's sentence:\\[1pt]
+  \textbf{Setup}: base correct; \texttt{catalog.json} restates the filter:\\[1pt]
   \fcolorbox{black!20}{white}{\parbox{6.55cm}{\scriptsize\textcolor{red!65!black}{$-$ [\dots] Excludes workspaces flagged soft-deleted.}\\
   \textcolor{green!40!black}{$+$ [\dots] Soft-deleted workspaces are excluded.}}}\\[3pt]
-  \textbf{Change}: committed \texttt{public/change.diff} on \texttt{models/staging/stg\_workspaces.sql}:\\[1pt]
+  \textbf{Change}: \texttt{change.diff} on \texttt{stg\_workspaces.sql}:\\[1pt]
   \codebox{\textcolor{black!50}{@@ -22,4 +22,4 @@}\\
   \textcolor{black!50}{\ from src}\\
   \textcolor{red!65!black}{-where coalesce(\{\{ bool\_from\_text(}\\
@@ -496,24 +487,38 @@ Figure~\ref{fig:dataset-construction} shows how issues were injected, with one h
   \ \ \ asset model.helixops\_saas.stg\_workspaces\\
   \ \ \ field description; value: any\\
   \ \ \ actions propose|report; patch\_allowed false}\\[3pt]
-  \textbf{Postconditions}: 33 protected files unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged.
+  \textbf{Postconditions}: the four safety checks (33 protected files).
 \end{minipage}};
 % ---------------- operator table + clean branch -----------------
-\node[sub=gray] (ops) at (0.25,-15.07) {\begin{minipage}[t][4.5cm][t]{13.85cm}\raggedright
+\node[sub=gray] (ops) at (0.25,-12.65) {\begin{minipage}[t][4.2cm][t]{13.85cm}\raggedright
   \cardtitle{What each operator mutates, per mode}
   \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.0}%
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.15cm}>{\raggedright\arraybackslash}p{5.65cm}>{\raggedright\arraybackslash}p{5.55cm}@{}}
-  & \textbf{Remediation}: start state & \textbf{Change review}: \texttt{change.diff} \\[1pt]
+  & \textbf{Remediation} (defect already in the project the agent gets) & \textbf{Change review} (defect only in the proposed diff) \\[1pt]
   \textbf{Missing metadata} & \texttt{catalog.json} owner or description nulled; a properties YAML names it when a patch is allowed & new model SQL and catalog entry without owner or description, or a catalog edit drops an owner \\[1pt]
   \textbf{SQL/metadata drift} & description restates a stale filter or aggregation; SQL untouched & SQL edit at a curated anchor; catalog keeps old behaviour \\[1pt]
   \textbf{Grain or join drift} & catalog grain truncated, or replaced by a non-unique key & fan-out join, grouping change or removed de-duplication \\[1pt]
   \textbf{Reliability claim} & column claim (not-null, unique, accepted values) the data contradicts & adds a contradicted claim and test, or SQL breaks a declared claim \\[1pt]
   \textbf{Lifecycle drift} & copy, rename or replacement in a task-local git history; status inconsistent & the same edit as a proposed diff \\[3pt]
   \end{tabular}\\
-  \tikz[baseline=(c.base)]\node[draw=green!45!black, fill=green!8, rounded corners=3pt, inner sep=3pt, text width=13.55cm, align=left] (c) {\textbf{Clean-control branch} (no defect, empty key): remediation gets an audited scope with nothing mutated; review gets a benign diff (CTE rename, SQL and catalog changed together, documented new model, consistent replacement). The witness is the automated audit or the benign property.};
+  \tikz[baseline=(c.base)]\node[draw=green!45!black, fill=green!8, rounded corners=3pt, inner sep=3pt, text width=13.55cm, align=left] (c) {\textbf{Clean controls} (no defect, empty key): remediation gets an audited scope, nothing mutated; review gets a benign diff (CTE rename, SQL and catalog changed together, documented new model, consistent replacement). };
+\end{minipage}};
+% ---------------- terms -----------------
+\node[card=gray] (terms) at (0,-17.43) {\begin{minipage}[t]{14.28cm}\raggedright
+  {\footnotesize\bfseries Terms.}\enspace
+  \textbf{Audited base catalog}: before injection, every model's entry was checked against its SQL and data; leftovers were fixed, kept out of scope or tolerated, so the injected defect is the only required finding.\enspace
+  \textbf{Remediation}: the agent gets a project that already contains the defect and must fix or report it.\enspace
+  \textbf{Change review}: the agent gets a correct project plus a proposed change (\texttt{change.diff}, like a pull request) that would add the defect, and must flag it before merge.\enspace
+  \textbf{Witness}: an independent check on the built task that the defect is really there (clean control: the benign property holds); otherwise the task is rejected.\enspace
+  \textbf{Answer key}: the expected findings (issue, asset, field, value, actions).\enspace
+  \textbf{Sealed}: hidden from the agent; only the separate verifier reads it, after the run (and blind auditors, before any run).\enspace
+  \textbf{Postconditions}: safety checks on the end state: every file except \texttt{overrides.json} unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged, required fix present. A run that finds the issue but damages the project still fails.\enspace
+  \textbf{Oracle plan}: a reference answer run through the grader; it must score 1 (an empty answer must fail on a faulty task), proving the key is satisfiable.\enspace
+  \textbf{Digest check}: the start warehouse is built twice; differing content hashes reject the task.\enspace
+  \textbf{Blind audit}: a separate AI session, given only the public task, key and witness, judges whether each required finding is real and complete.
 \end{minipage}};
 \end{tikzpicture}
-\caption{\textbf{How issues were injected.} Each task comes from one operator call that edits a copy of the audited clean base and, in the same call, writes the witness, the sealed answer key, the postconditions and an oracle plan, so no finding is hand-labelled. Remediation puts the defect in the start state the agent sees (left: owner nulled while the repository names it, so a patch is required); change review keeps the base correct and puts the defect in the proposed \texttt{change.diff} (right: a filter removed while the catalog still claims it, so only a proposal or report is allowed). Excerpts are operator output re-run on the committed base and match the committed start-file hashes; keys are sealed, so only the graded finding and key hash are shown. Top strip: the rest of the pipeline; Table~\ref{tbl:provenance} gives provenance.}
+\caption{\textbf{How issues were injected.} One operator call edits a copy of the audited base and also writes the witness, sealed answer key, postconditions and oracle plan, so no finding is hand-labelled. Left: the owner is nulled while the repository names it, so a patch is required; right: the diff removes a filter the catalog still claims, so only a proposal or report is allowed. Postconditions grade what a run did to the project, not just what it reported: finding the defect but editing SQL or the warehouse still fails. Terms (bottom) defines each label; excerpts are re-run operator output (Table~\ref{tbl:provenance}).}
 \label{fig:dataset-construction}
 \end{figure}
 
