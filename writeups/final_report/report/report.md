@@ -928,8 +928,8 @@ Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness
 \node[rlab] (l2) at (0,\rb) {\textbf{2. During the run}\\tool calls and responses};
 \node[rlab] (l3) at (0,\rc) {\textbf{3. What it cited}\\$\rightarrow$ verifier result};
 % ---- row 1
-\node[tag=cP] (e1t) at (\xa,\ra) {EVIDENCE BUNDLE (preloaded)};
-\node[body=cP] (e1) at (e1t.south west) {first message: 17,629 chars\\
+\node[body=cP] (e1) at (\xa,\ra) {\textcolor{cP}{\textbf{EVIDENCE BUNDLE (preloaded)}}\\
+first message: 17,629 chars\\
 items: 15 (15,802 B) for \texttt{src\_hosts}, \texttt{dim\_hosts} and the diff\\
 per asset: catalog, schema, SQL, SQL facts, manifest, lineage, profile\\
 \texttt{src\_hosts} profile \texttt{660899e4}:\\
@@ -937,41 +937,41 @@ per asset: catalog, schema, SQL, SQL facts, manifest, lineage, profile\\
 \hl{hA}{\texttt{IS\_SUPERHOST}: 2 distinct}\\
 14 null; no count of violating rows};
 \node[note=orange!50!black] (e1n) at ($(e1.south west)+(0,-0.05)$) {A sample: no count of the rows that break the claim.};
-\node[tag=cP] (s1t) at (\xb,\ra) {SCOPE INDEX (preloaded)};
-\node[body=cP] (s1) at (s1t.south west) {first message: 7,496 chars\\
+\node[body=cP] (s1) at (\xb,\ra) {\textcolor{cP}{\textbf{SCOPE INDEX (preloaded)}}\\
+first message: 7,496 chars\\
 index \texttt{447d98ce}: 4.7 KB; IDs, claims and triggers, no payloads\\
 \texttt{src\_hosts}: changed, score 4, claim: accepted values on \texttt{IS\_SUPERHOST}\\
 \texttt{dim\_hosts}: score 1, no trigger\\
 trigger: \hl{hV}{\texttt{declared\_column\_claim}}\\
 next read: \hl{hV}{\texttt{profile\_column}} on \texttt{IS\_SUPERHOST}};
-\node[tag=cS] (c1t) at (\xc,\ra) {TASK FILES (workspace)};
-\node[body=cS] (c1) at (c1t.south west) {\texttt{change.diff}, \texttt{project/} (dbt YAML and SQL, \texttt{catalog.json}, \texttt{manifest.json}), \texttt{warehouse.duckdb}\\
+\node[body=cS] (c1) at (\xc,\ra) {\textcolor{cS}{\textbf{TASK FILES (workspace)}}\\
+\texttt{change.diff}, \texttt{project/} (dbt YAML and SQL, \texttt{catalog.json}, \texttt{manifest.json}), \texttt{warehouse.duckdb}\\
 no evidence layer, no index\\
 explores with 7 shell commands (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB)};
 % ---- row 2
 \node[body=cS, dashed, fill=gray!5] (e2) at (\xa,\rb) {\textbf{No tool calls} (0)\\answers from the preloaded bundle};
-\node[tag=cT] (s2t) at (\xb,\rb) {TOOL CALL};
-\node[body=cT] (s2) at (s2t.south west) {\texttt{profile\_column}\\
+\node[body=cT] (s2) at (\xb,\rb) {\textcolor{cT}{\textbf{TOOL CALL}}\\
+\texttt{profile\_column}\\
 asset: \texttt{src\_hosts}\\
 column: \texttt{IS\_SUPERHOST}\\
 accepted values: [\texttt{f}]\\
 reason: ``Check whether the proposed accepted-values claim matches observed values.''};
-\node[tag=cT] (s3t) at ($(s2.south west)+(0,-0.45)$) {TOOL RESPONSE};
-\node[body=cT] (s3) at (s3t.south west) {id: \texttt{d62f14fa} (836 B)\\
+\node[body=cT] (s3) at ($(s2.south west)+(0,-0.45)$) {\textcolor{cT}{\textbf{TOOL RESPONSE}}\\
+id: \texttt{d62f14fa} (836 B)\\
 mode: full, truncated: false\\
 \hl{hG}{rows scanned: 14,111}\\
 \hl{hG}{violating rows: 1,920 (value \texttt{t})}\\
 verdict: accepted values \textbf{violated}};
 \node[note=green!40!black] (s3n) at ($(s3.south west)+(0,-0.05)$) {Logged by the retrieval gate: verifiable evidence.};
 \node[note=black, font=\scriptsize] (s4) at ($(s3n.south west)+(0,-0.08)$) {Other fetches (6 calls in all): dbt schema, SQL facts, key probe, catalog entry, manifest node.};
-\node[tag=cS] (c2t) at (\xc,\rb) {SHELL COMMAND};
-\node[body=cS] (c2) at (c2t.south west) {DuckDB query via \texttt{python -c}, command 7 of 7, exit 0:\\
+\node[body=cS] (c2) at (\xc,\rb) {\textcolor{cS}{\textbf{SHELL COMMAND}}\\
+DuckDB query via \texttt{python -c}, command 7 of 7, exit 0:\\
 \texttt{SELECT IS\_SUPERHOST, COUNT(*)}\\
 \texttt{FROM (SELECT IS\_SUPERHOST}\\
 \texttt{FROM main.src\_hosts}\\
 \hl{hR}{\texttt{LIMIT 10000}}\texttt{) s GROUP BY ...}};
-\node[tag=cS] (c3t) at ($(c2.south west)+(0,-0.45)$) {SHELL OUTPUT};
-\node[body=cS] (c3) at (c3t.south west) {\texttt{f}: 8,646\quad \texttt{t}: 1,340\quad null: 14\\
+\node[body=cS] (c3) at ($(c2.south west)+(0,-0.45)$) {\textcolor{cS}{\textbf{SHELL OUTPUT}}\\
+\texttt{f}: 8,646\quad \texttt{t}: 1,340\quad null: 14\\
 \hl{hR}{a 10,000-row sample, as shell text}};
 \node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {No evidence ID: the verifier must re-run the command to check it.};
 % ---- row 3
@@ -988,12 +988,12 @@ verdict: accepted values \textbf{violated}};
 \draw[arr] (e1n.south -| e1.south) -- (e2.north);
 \draw[arr] (e2.south) -- (e4.north);
 \draw[arr] (e4.south) -- (e5.north); \draw[arr] (s5.south) -- (s6.north); \draw[arr] (c5.south) -- (c6.north);
-\draw[arr] (s2.south) -- (s3t.north);
+\draw[arr] (s2.south) -- (s3.north);
 \draw[arr] (s4.south -| s3.south) -- (s5.north);
-\draw[arr] (c1.south) -- (c2t.north);
-\draw[arr] (c2.south) -- (c3t.north);
+\draw[arr] (c1.south) -- (c2.north);
+\draw[arr] (c2.south) -- (c3.north);
 \draw[arr] (c3n.south -| c3.south) -- (c5.north);
-\draw[-{Stealth[length=2mm]}, very thick, violet!70!black] (s1.south) -- node[right, font=\scriptsize\itshape, text=violet!70!black, align=left]{trigger names\\this read} (s2t.north);
+\draw[-{Stealth[length=2mm]}, very thick, violet!70!black] (s1.south) -- node[right, font=\scriptsize\itshape, text=violet!70!black, align=left]{trigger names\\this read} (s2.north);
 % ---- row bands
 \begin{scope}[on background layer]
 \fill[gray!6, rounded corners=2pt] ($(l1.north west)+(-0.1,0.1)$) rectangle ($(c1.south east |- e1n.south)+(0.1,-0.15)$);
