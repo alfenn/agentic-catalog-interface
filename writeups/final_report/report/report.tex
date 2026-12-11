@@ -682,8 +682,102 @@ Six model arms (each) & 24 & 28 & 26 & 26 & 104 \\
 \textbf{Figures and reproducibility.} Regenerate the cost and Luna figures with \texttt{writeups/final\_report/report/make\_figures\_full104.py}. It uses \texttt{summary.json} for cost and joins accepted \texttt{per\_trial.csv} rows to \texttt{task\_meta.csv} for Luna outcomes, all from \texttt{experiments/results\_final/full104}. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex means cover tasks 1--24 and 79--104 only. The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets (\texttt{experiments/analysis/stage0}); exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items are not adjudicated false positives.
 
 \begin{figure}[p]
+\centering
+\begin{tikzpicture}[font=\scriptsize\def\ttdefault{lmtt},
+  hd/.style={anchor=north west, inner sep=3pt, font=\scriptsize\bfseries\def\ttdefault{lmtt}, text=#1!55!black},
+  body/.style={anchor=north west, inner sep=3pt, align=left, text width=#1},
+  step/.style={draw=gray!55, fill=white, rounded corners=2pt, anchor=north west, inner sep=3pt, align=left, text width=#1, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\raggedright}},
+  bg/.style={draw=#1!40!gray, fill=#1!6, rounded corners=4pt, line width=0.5pt},
+  arr/.style={-{Stealth[length=1.6mm]}, thick, draw=gray!55!black}]
+\newcommand{\chip}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{\textbf{#2}}}}
+% ---------- task ----------
+\node[hd=blue] (tt) at (0,0) {TASK \texttt{t\_a61cdf16df32} \quad (stage 1, run 47987954835; same task for every example below)};
+\node[body=6.55cm] (t1) at ($(tt.south west)+(0,0.05)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{5.1cm}@{}}
+project, mode & Airbnb, change review\\
+diff under review & \texttt{dim\_hosts.sql}: \texttt{-\,COALESCE(HOST\_NAME,'anonymous') AS HOST\_NAME ,} \texttt{+\,HOST\_NAME ,}\\
+stale claim & catalog description still says nameless hosts become \texttt{'anonymous'}
+\end{tabular}};
+\node[body=6.6cm] (t2) at ($(t1.north east)+(0.25,0)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+sealed key & SQL--metadata drift on \texttt{model.airbnb.dim\_hosts} \texttt{description}\\
+required kinds & \texttt{catalog\_metadata}, \texttt{dbt\_model\_sql}, \texttt{parsed\_sql\_facts}\\
+both runs & find this issue and propose a new description (finding 0, matched to the key)
+\end{tabular}};
+\path let \p1=(t1.south), \p2=(t2.south) in coordinate (tb) at (0,{min(\y1,\y2)});
+\begin{scope}[on background layer]\draw[bg=blue] ($(tt.north west)+(-0.1,0.1)$) rectangle ($(tb)+(13.95,-0.05)$);\end{scope}
+% ---------- (i) steward ----------
+\node[hd=violet] (st) at ($(tb)+(0,-0.3)$) {(i) STEWARD CITATION \quad \texttt{steward-selective-sol}: cites an evidence ID};
+\node[step=4.1cm] (s1) at ($(st.south west)+(0.05,0)$) {\textbf{1 \ Agent cites an ID} (\texttt{agent/plan.json})\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
+kind & \texttt{evidence\_id}\\
+ref & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
+fact & ``The description promises that hosts without a name receive 'anonymous' in HOST\_NAME.''
+\end{tabular}\\[1pt]
+\textcolor{gray!55!black}{At run time \texttt{final\_steward.py} already rejects a plan that cites an ID never returned in the run.}};
+\node[step=4.1cm] (s2) at ($(s1.north east)+(0.42,0)$) {\textbf{2 \ Grader looks the ID up}\\[1pt]
+\texttt{trusted/evidence.json} is written on the host by \texttt{final\_steward.py}: one \{\texttt{id}, \texttt{kind}, \texttt{asset}\} per item the retrieval log delivered (preloaded or fetched; 8 in this run). The matching entry:\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
+id & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
+kind & \texttt{catalog\_metadata}\\
+asset & \texttt{model.airbnb.dim\_hosts}
+\end{tabular}};
+\node[step=4.1cm] (s3) at ($(s2.north east)+(0.42,0)$) {\textbf{3 \ Result} (\texttt{verifier/grade.json})\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+status & \chip{green!20}{resolved}\\
+reason & ``trusted evidence item''\\
+kinds & \texttt{catalog\_metadata}
+\end{tabular}\\[1pt]
+Rule (\texttt{grading.\allowbreak resolve\_citation}): ID in the list $\Rightarrow$ resolved with the item's kind, else unresolved; content is not re-read. The other three IDs resolve to \texttt{repository\_diff\_or\_history}, \texttt{dbt\_model\_sql}, \texttt{parsed\_sql\_facts}.};
+\path let \p1=(s1.south), \p2=(s2.south), \p3=(s3.south) in coordinate (sb) at (0,{min(\y1,\y2,\y3)});
+\draw[arr] ($(s1.north east)+(0,-0.25)$) -- ($(s2.north west)+(0,-0.25)$);
+\draw[arr] ($(s2.north east)+(0,-0.25)$) -- ($(s3.north west)+(0,-0.25)$);
+\begin{scope}[on background layer]\draw[bg=violet] ($(st.north west)+(-0.1,0.1)$) rectangle ($(sb)+(13.95,-0.12)$);\end{scope}
+% ---------- (ii) codex ----------
+\node[hd=orange] (ct) at ($(sb)+(0,-0.4)$) {(ii) CODEX CITATIONS \quad \texttt{codex-sol}: cites a file or a command, with the supporting text quoted in \texttt{fact}};
+\node[step=3.7cm] (c1) at ($(ct.south west)+(0.05,0)$) {\chip{green!20}{resolved}\ \ file + excerpt\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+ref & \texttt{project/catalog/\allowbreak catalog.json}\\
+fact & The description states: ``\texttt{Incremental model keyed on HOST\_ID. Hosts without a name are labelled 'anonymous' in HOST\_NAME.}''
+\end{tabular}\\[2pt]
+\textbf{Checked against:} the host's snapshot of the file (\texttt{trusted/files\_start} or \texttt{files\_end}): every quoted span of $\geq$4 characters must occur in it, whitespace-normalised. It does.\\[2pt]
+\textbf{Result:} ``excerpt found in file''; the kind comes from the path: \texttt{catalog\_metadata}.};
+\node[step=4.0cm] (c2) at ($(c1.north east)+(0.42,0)$) {\chip{yellow!35}{exists}\ \ file exists, excerpt not found\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+ref & \texttt{project/models/dim/\allowbreak dim\_hosts.sql}\\
+fact & The model specifies \texttt{"unique\_key="HOST\_ID""} and reads \texttt{"FROM \{\{ref('src\_hosts')\}\}"} while selecting \texttt{"HOST\_NAME ,"} directly.
+\end{tabular}\\[2pt]
+\textbf{Checked against:} the same file. The nested quotes split the fact, so the grader's quoted spans are \texttt{unique\_key=}, \texttt{\textvisiblespace and\textvisiblespace reads\textvisiblespace}, \texttt{src\_hosts} and \texttt{\textvisiblespace while\textvisiblespace selecting\textvisiblespace}; two are the agent's prose and are not in the file.\\[2pt]
+\textbf{Result:} ``file exists but no cited excerpt resolves in it''; \texttt{dbt\_model\_sql} is not credited.};
+\node[step=4.55cm] (c3) at ($(c2.north east)+(0.42,0)$) {\chip{red!20}{unresolved}\ \ command not replayable\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.85cm}@{}}
+ref & \texttt{python - <<'PY'}\\
+ & \texttt{from pathlib import Path}\\
+ & \texttt{import sqlglot}\\
+ & \texttt{q=sqlglot.parse\_one(}\ldots\texttt{)}\\
+ & \texttt{print('projections:',}\ldots\texttt{)}\\
+ & \texttt{print('coalesce\_count:',}\ldots\texttt{)}\\
+ & \texttt{PY}\\
+fact & quotes ``\texttt{projections: HOST\_ID, HOST\_NAME, IS\_SUPERHOST, CREATED\_AT, UPDATED\_AT}'' and ``\texttt{coalesce\_count: 0}''
+\end{tabular}\\[2pt]
+\textbf{Checked against:} \texttt{trusted/command\_replay.json}, not the agent's own log. \texttt{probe\_replay.py} re-runs only a single-line DuckDB \texttt{SELECT} (\texttt{python -c} or \texttt{duckdb} CLI) or the fixed \texttt{git log}, and refuses this heredoc: ``citation is too long or is not a single line''.\\[2pt]
+\textbf{Result:} ``command was not run successfully''; \texttt{parsed\_sql\_facts} is not credited, although \texttt{trajectory.jsonl} (\texttt{item\_10}) shows it exited 0 and printed both strings.};
+\path let \p1=(c1.south), \p2=(c2.south), \p3=(c3.south) in coordinate (cb) at (0,{min(\y1,\y2,\y3)});
+\begin{scope}[on background layer]\draw[bg=orange] ($(ct.north west)+(-0.1,0.1)$) rectangle ($(cb)+(13.95,-0.12)$);\end{scope}
+% ---------- (iii) feeds the panels ----------
+\node[hd=teal] (ft) at ($(cb)+(0,-0.4)$) {(iii) HOW THESE RESULTS FEED FIGURE~\ref{fig:mech} (this task only; the panels sum such rows)};
+\node[body=13.7cm] (f1) at ($(ft.south west)+(0,0.05)$) {\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{3.45cm}>{\raggedright\arraybackslash}p{3.75cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}
+\textcolor{gray!55!black}{arm} & \textcolor{gray!55!black}{panel (b): each cited item counts once} & \textcolor{gray!55!black}{panel (c): required $\to$ obtained/seen $\to$ cited \& verified $\to$ in the matched finding} & \textcolor{gray!55!black}{panel (a): outcome class}\\[2pt]
+\texttt{steward-selective-sol} & 4 items: 4 \chip{green!20}{resolved} & 3 $\to$ 3 $\to$ 3 $\to$ 3 & pass (reward 1)\\[2pt]
+\texttt{codex-sol} & 4 items: 2 \chip{green!20}{resolved} (\texttt{catalog.json}, \texttt{change.diff}), 1 \chip{yellow!35}{exists}, 1 \chip{red!20}{unresolved} & 3 $\to$ 3 $\to$ 1 $\to$ 1: only \texttt{catalog\_metadata}; \texttt{change.diff} resolves to \texttt{repository\_diff\_or\_history}, which the key does not require & detected, required evidence kinds not verified (reward 0)
+\end{tabular}};
+\begin{scope}[on background layer]\draw[bg=teal] ($(ft.north west)+(-0.1,0.1)$) rectangle ($(f1.south west)+(13.95,-0.05)$);\end{scope}
+\end{tikzpicture}
+\caption{\textbf{How a cited item is verified, on one real task (\texttt{t\_a61cdf16df32}, stage 1).} \texttt{grading.resolve\_citation} checks each item of a finding's evidence list outside the agent's container. (i) A steward ID is looked up in the host-written list of delivered items (as in steps 3--4 of Figure~\ref{fig:catalog-interface}, for a \texttt{profile\_column} ID on \texttt{t\_ca2e60fe2ee8}). (ii) A Codex quote must occur in the snapshotted file, or in the trusted replay's output of the cited command. In the stage-0/1 runs, the replay refused all 44 unresolved Codex command citations, and the 3 that resolved were single-line \texttt{python -c} DuckDB \texttt{SELECT}s. (iii) Each status is one item in Figure~\ref{fig:mech}(b). Resolved kinds, intersected with the key's required kinds, give (c). Sources: \texttt{experiments/results\_final/stage1\_gha\_47987954835} trial records and \texttt{experiments/analysis/stage0/data/funnel.csv}. Spans and refusal recomputed with \texttt{grading.\_excerpts} and \texttt{probe\_replay.plan\_command}.}
+\label{fig:evidence-verification}
+\end{figure}
+
+\begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/fig0_mechanism.png}
-\caption{Historical pre-regrade stage-0 and stage-1 mechanism (20 seeded tasks): outcome class, citation resolution and required-evidence-kind funnel for the eager, selective and Codex arms (\texttt{experiments/analysis/stage0}).}
+\caption{\textbf{Historical pre-regrade stage-0 and stage-1 mechanism: counts from a single trial per task and arm, not averages.} 24 held-out tasks (20 seeded), one replicate, original run-time grades (\texttt{experiments/analysis/stage0}). Figure~\ref{fig:evidence-verification} walks one task through (b) and (c). \textbf{(a)} Number of the 20 seeded tasks in each outcome class (first match): \emph{pass}; \emph{pending only}, the required findings are complete but an extra finding or description review is unadjudicated; \emph{value mismatch}, the matched finding has the evidence but the wrong value; \emph{required evidence kinds not verified}, the issue is found (or a finding names the right asset and field) but a required kind lacks a resolved citation; \emph{wrong asset / field / family}, or the right family with the wrong issue type; \emph{no finding on the target}, an empty plan; \emph{invalid final}, a missing or schema-invalid plan. \textbf{(b)} Share of the arm's cited items over all findings on all 24 tasks (labels: count / total). \emph{Resolved}: the steward ID was delivered, or the Codex quote occurs in the file or in the trusted replay's output. \emph{File exists, quoted excerpt not found}: no quoted span occurs in the file. \emph{Command not replayable}: the replay re-runs only single-line read-only DuckDB probes and a fixed \texttt{git log}, and the recorded reason is ``command was not run successfully''. \textbf{(c)} (Task, required kind) pairs, 68 over the 20 seeded tasks. The bars are: required by the key; obtained (steward: delivered IDs) or seen (Codex: an upper bound from successful shell commands and file paths); kinds of resolved citations in any finding; and kinds of resolved citations in the finding matched to the key, which is what scoring uses.}
 \label{fig:mech}
 \end{figure}
 
