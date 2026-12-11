@@ -50,37 +50,74 @@ I wrote a complete base catalog for each untouched project: a description, owner
 
 ## Agent architecture {#sec:steward}
 
-The steward is a small, auditable loop around a model, extended from the midway harness [@feng2026repo]. The final study holds everything in Figure\ \ref{fig:steward} fixed across its three arms except the *initial context*, so that evidence policy, not tooling, is what varies. The loop runs host-side: the trial's public workspace is copied to a host scratch directory, the model credential and the write audit stay on the host, and only the final plan and the draft override file are delivered into the container. Each component below is described by what it does, why it exists, and its module (details in Appendix E; worked example in Figures\ \ref{fig:evidence}--\ref{fig:context}; tools in Table\ \ref{tbl:tools}).
+The steward is a small, auditable model loop adapted from the midway harness [@feng2026repo]. Figure\ \ref{fig:configs} compares the tested configurations. The three Luna steward arms differ only in *initial context*; the selective Sol arm changes the model, not the harness. The loop runs on a host-side copy of the trial's public workspace. The model credential and write audit stay on the host; only the final plan and draft override file reach the container. See Appendix E for components, Figures\ \ref{fig:evidence}--\ref{fig:context} for a worked example, and Table\ \ref{tbl:tools} for tools.
 
 \begin{figure}[t]
 \centering
 \resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=9mm, minimum width=2.7cm, text width=2.5cm}, var/.style={box, fill=orange!30, draw=orange!70!black}, trust/.style={box, fill=gray!18}, arr/.style={-{Stealth[length=2mm]}, thick}, darr/.style={-{Stealth[length=2mm]}, thick, dashed}]
-\node[box] (task) at (0,0) {Public task\\\texttt{task.json}, scope};
-\node[box] (ev) at (3.4,0) {\textbf{Evidence layer}\\catalog v2, manifest, SQL facts, probes};
-\node[var] (init) at (6.8,0) {\textbf{Initial context}\\eager: full bundle\\selective: scope index\\tools-only: none};
-\node[box] (lm) at (0,-2.1) {\textbf{LM client}\\OpenRouter, spend ledger};
-\node[box] (loop) at (3.4,-2.1) {\textbf{Model loop}\\tool rounds, deadline, no turn cap};
-\node[box] (gate) at (6.8,-2.1) {\textbf{Retrieval gate}\\scope, dedup, retrieval log};
-\node[box] (tools) at (10.2,-2.1) {\textbf{Read-only tools}\\typed, bounded reads};
-\node[trust] (rec) at (0,-4.2) {\textbf{Receipts, traces}\\transcript, hashes};
-\node[box] (val) at (3.4,-4.2) {\textbf{Validator}\\schema, scope, evidence; one repair};
-\node[box] (exec) at (6.8,-4.2) {\textbf{Executor}\\patch, verify, restore};
-\node[trust] (auth) at (6.8,-6.3) {\textbf{Authorization}\\+ hash-chained write audit};
-\node[trust] (plan) at (13.6,-4.2) {\texttt{plan.json}\\\texttt{overrides.json}};
-\node[box, fill=gray!35] (ver) at (13.6,-6.3) {\textbf{Separate verifier}\\sealed key, v3 + safety gate};
-\draw[arr] (task) -- (ev); \draw[arr] (ev) -- (init); \draw[arr] (init) -- (loop); \draw[darr] (init) -- (gate);
-\draw[arr] (lm) -- (loop); \draw[arr] (loop) -- (gate); \draw[arr] (gate) -- (tools); \draw[arr] (tools.south west) -- ++(0,-0.5) -| (loop.south east);
-\draw[arr] (loop) -- (val); \draw[arr] (val) -- (exec); \draw[arr] (exec) -- node[above, font=\tiny]{plan} (plan); \draw[arr] (auth) -- (exec); \draw[arr] (val.south) |- (auth.west); \draw[arr] (loop.south west) -- (rec.north east); \draw[arr] (plan) -- (ver);
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1, fill=white},
+  box/.default=2.6cm,
+  var/.style={box=#1, fill=orange!30, draw=orange!70!black},
+  trust/.style={box=#1, fill=gray!18},
+  chip/.style={draw, rounded corners=4pt, fill=violet!12, draw=violet!60!black, align=center, inner sep=2pt, text width=1.75cm, font=\scriptsize},
+  slot/.style={draw=violet!60!black, dashed, very thick, rounded corners=4pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box=2.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{task.json}: mode, instruction, scope};
+\node[box=2.7cm, anchor=north west] (ev) at (2.9,0) {\textbf{Evidence layer}\\catalog v2, dbt manifest and schema, SQL facts, bounded probes; typed, content-hashed items};
+\node[var=4.6cm, anchor=north west] (ie) at (6.3,0) {\textbf{eager}: full evidence bundle preloaded\\(here 15 items, 15.8 KB; no fetch needed)};
+\node[var=4.6cm, anchor=north west] (is) at ($(ie.south west)+(0,-0.1)$) {\textbf{selective}: compact \texttt{scope\_index} (here 4.7 KB: assets, claims, triggers, next reads), then fetches};
+\node[var=4.6cm, anchor=north west] (it) at ($(is.south west)+(0,-0.1)$) {\textbf{tools-only}: nothing; prompt note ``No evidence is preloaded; read what you need with the tools.''};
+\node[font=\scriptsize\bfseries, anchor=south west] (ihead) at (ie.north west) {Initial context (varies across Luna arms)};
+\node[draw=orange!70!black, rounded corners=3pt, fit=(ie)(is)(it)(ihead), inner sep=3pt] (init) {};
+\node[chip] (sl) at (0.95,-4.15) {\texttt{gpt-6-luna}\\reasoning low};
+\node[chip] (ss) at (3.05,-4.15) {\texttt{gpt-6.1-sol}\\reasoning medium};
+\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (slh) at (2.0,-3.5) {MODEL SLOT (via OpenRouter)};
+\node[font=\scriptsize, align=center, text width=4.0cm, anchor=north] (sla) at (2.0,-4.7) {Luna: eager, selective, tools-only\\Sol: selective};
+\node[slot, fit=(sl)(ss)(slh)(sla), inner sep=3pt] (mslot) {};
+\node[box=2.3cm, anchor=west] (loop) at (4.75,-4.15) {\textbf{Model loop}\\tool rounds, deadline, no turn cap};
+\node[box=2.0cm, anchor=west] (gate) at (7.55,-4.15) {\textbf{Retrieval gate}\\scope check, dedup, retrieval log};
+\node[box=3.0cm, anchor=north west] (tools) at (8.05,-5.3) {\textbf{13 typed read-only tools}\\\texttt{get\_catalog\_metadata}, \texttt{get\_dbt\_schema}, \texttt{get\_model\_sql}, \texttt{get\_sql\_facts}, \texttt{get\_manifest\_node}, \texttt{get\_lineage}, \texttt{get\_change\_diff}, \texttt{profile\_column}, \texttt{probe\_key}, \dots};
+\node[box=2.3cm, anchor=north west] (val) at (0,-6.3) {\textbf{Validator}\\schema, scope, cited IDs returned in this session; \textbf{one repair round}};
+\node[box=2.4cm, anchor=north west] (wr) at (2.9,-6.3) {\textbf{Controlled writer}\\authorization + hash-chained write audit; only allowed draft patches};
+\node[trust=2.05cm, anchor=north west] (sp) at (5.65,-6.3) {\texttt{plan.json}\\\texttt{overrides.json}};
+\draw[arr] (task.east |- ev.west) -- (ev.west);
+\draw[arr] (ev.east |- ie.west) -- (ie.west);
+\draw[arr] (init.south -| loop.north) -- (loop.north);
+\draw[arr, violet!60!black, very thick] (mslot.east) -- (loop.west);
+\draw[arr] ([yshift=2pt]loop.east) -- ([yshift=2pt]gate.west);
+\draw[arr] ([yshift=-2pt]gate.west) -- ([yshift=-2pt]loop.east);
+\draw[arr] ([xshift=0.5cm]gate.south) -- ([xshift=0.5cm]gate.south |- tools.north);
+\draw[arr] (loop.south) -- ($(loop.south |- val.north)+(0,0.3)$) -| (val.north);
+\draw[arr] (val) -- (wr); \draw[arr] (wr) -- (sp);
 \begin{scope}[on background layer]
-\node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(lm)(loop)(gate)(tools)(rec)(val)(exec)(auth), inner sep=6pt] (host) {};
-\node[draw, dotted, rounded corners=3pt, fit=(plan), inner sep=4pt] (cont) {};
+\node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
 \end{scope}
-\node[font=\scriptsize\itshape, text=blue!50!black, anchor=north west] at (host.north west) {Host side (trusted)};
-\node[font=\scriptsize\itshape, anchor=south east] at (cont.north east) {Agent container};
+\node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-luna}, \texttt{steward-selective-sol}};
+\node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
+\node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
+\node[chip] (cl) at (13.55,-4.65) {\texttt{gpt-6-luna}\\reasoning low};
+\node[chip] (cs) at (15.65,-4.65) {\texttt{gpt-6.1-sol}\\reasoning medium};
+\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (clh) at (14.6,-4.0) {MODEL SLOT (same two models)};
+\node[font=\scriptsize, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-5.2) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
+\node[slot, fit=(cl)(cs)(clh)(cla), inner sep=3pt] (cslot) {};
+\node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-6.15) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
+\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-7.1) {\texttt{plan.json}};
+\draw[arr] (cw) -- (csh);
+\draw[arr, violet!60!black, very thick] (cslot.north) -- (cslot.north |- csh.south);
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fill=green!4, fit=(cw)(csh)(cslot)(cno)(cp), inner sep=6pt] (ch) {};
+\end{scope}
+\node[font=\scriptsize\bfseries, text=green!35!black, anchor=south west] at (ch.north west) {Codex harness (container): \texttt{codex-luna}, \texttt{codex-sol}};
+\node[box=3.0cm, anchor=north west, fill=gray!6] (det) at (14.0,-7.95) {\textbf{Deterministic arms}, \emph{no model}: \texttt{ci-rules}, \texttt{gx-only}};
+\node[box=17.0cm, fill=gray!35, anchor=north west, align=center] (ver) at (0,-9.1) {\textbf{Separate verifier}, the same for every arm: sealed key, scorer v3 + safety gate; re-resolves evidence IDs against the trusted retrieval log and re-runs cited commands};
+\draw[arr] (sp.south) -- (sp.south |- ver.north);
+\draw[arr] (cp.south) -- (cp.south |- ver.north);
+\draw[arr] (det.south) -- (det.south |- ver.north);
 \end{tikzpicture}}
-\caption{Steward architecture. Orange: the one component that differs between the eager, tools-only and selective arms. Gray: trusted records or stages the model cannot write. The host side holds the model credential and the write audit; the container receives only the final plan and the draft override file, and a separate pinned verifier with the sealed key grades them.}
-\label{fig:steward}
+
+\caption{\textbf{Agent configurations.} Both model slots (dashed violet) take the same models unchanged: hold the model fixed to compare harnesses, or hold the selective policy fixed to compare Luna with Sol. Only the initial context (orange) varies across the Luna steward arms. Codex uses a shell over public task materials instead of the steward layers. The deterministic arms use no model. All arms share a separate verifier (gray). Figure~\ref{fig:config-example} traces three arms on one task.}
+\label{fig:configs}
 \end{figure}
 
 **Task and scope intake.** Reads the public \texttt{task.json} and builds a scope resolver mapping manifest unique IDs to assets and bounding lineage, so every later read stays in the authorized scope. \texttt{final\_steward.py}, \texttt{retrieval.py}.
@@ -147,7 +184,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 \end{tabular}
 \end{table}
 
-**Arms.** An *arm* is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix D; Figures\ \ref{fig:steward} and\ \ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+**Arms.** An *arm* is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix D; Figure\ \ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
 
 **Failure handling and statistics.** Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. Paired contrasts use 95\% task-level paired bootstrap intervals (10,000 resamples, seed 20261208) and exact McNemar tests, with unadjusted $p$-values (Table\ \ref{tbl:contrasts} flags those surviving Bonferroni over 8 tests); the protocol's adjusted, stratified intervals and coverage rule are not yet applied, so contrasts are provisional.
@@ -606,7 +643,7 @@ Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one held-out task, \text
  \draw[arr] (a) -- (i); \draw[arr] (i) -- (r); \draw[arr] (r) -- (o);
 }
 \end{tikzpicture}}
-\caption{Initial context and evidence use on the same task, per arm. Orange: the only component that differs between the steward arms (Figure~\ref{fig:steward}). Byte counts are delivered evidence from the retrieval log. Codex is graded by the same verifier, which re-runs cited commands through a trusted replayer that accepts only \texttt{duckdb.connect} $\rightarrow$ optional UTC setup $\rightarrow$ \texttt{print(execute(...).fetchall())}; \texttt{codex-luna} fails this task the same way.}
+\caption{Initial context and evidence use on the same task, per arm. Orange: the initial context, the only harness component that differs across the Luna steward arms (Figure~\ref{fig:configs}). Byte counts are delivered evidence from the retrieval log. Codex is graded by the same verifier, which re-runs cited commands through a trusted replayer that accepts only \texttt{duckdb.connect} $\rightarrow$ optional UTC setup $\rightarrow$ \texttt{print(execute(...).fetchall())}; \texttt{codex-luna} fails this task the same way.}
 \label{fig:context}
 \end{figure}
 
@@ -1100,75 +1137,7 @@ Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the 
 
 ## K. Agent configurations {#app:configs}
 
-Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness gives the model and where the model plugs in. Figure\ \ref{fig:config-example} follows one real task through three of them.
-
-\begin{figure}[p]
-\centering
-\resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize,
-  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1, fill=white},
-  box/.default=2.6cm,
-  var/.style={box=#1, fill=orange!30, draw=orange!70!black},
-  trust/.style={box=#1, fill=gray!18},
-  chip/.style={draw, rounded corners=4pt, fill=violet!12, draw=violet!60!black, align=center, inner sep=2pt, text width=1.75cm, font=\scriptsize},
-  slot/.style={draw=violet!60!black, dashed, very thick, rounded corners=4pt},
-  arr/.style={-{Stealth[length=2mm]}, thick}]
-\node[box=2.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{task.json}: mode, instruction, scope};
-\node[box=2.7cm, anchor=north west] (ev) at (2.9,0) {\textbf{Evidence layer}\\catalog v2, dbt manifest and schema, SQL facts, bounded probes; typed, content-hashed items};
-\node[var=4.6cm, anchor=north west] (ie) at (6.3,0) {\textbf{eager}: full evidence bundle preloaded\\(here 15 items, 15.8 KB; no fetch needed)};
-\node[var=4.6cm, anchor=north west] (is) at ($(ie.south west)+(0,-0.1)$) {\textbf{selective}: compact \texttt{scope\_index} (here 4.7 KB: assets, claims, triggers, next reads), then fetches};
-\node[var=4.6cm, anchor=north west] (it) at ($(is.south west)+(0,-0.1)$) {\textbf{tools-only}: nothing; prompt note ``No evidence is preloaded; read what you need with the tools.''};
-\node[font=\scriptsize\bfseries, anchor=south west] (ihead) at (ie.north west) {Initial context (the only steward difference)};
-\node[draw=orange!70!black, rounded corners=3pt, fit=(ie)(is)(it)(ihead), inner sep=3pt] (init) {};
-\node[chip] (sl) at (0.95,-4.15) {\texttt{gpt-6-luna}\\reasoning low};
-\node[chip] (ss) at (3.05,-4.15) {\texttt{gpt-6.1-sol}\\reasoning medium};
-\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (slh) at (2.0,-3.5) {MODEL SLOT (via OpenRouter)};
-\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (sla) at (2.0,-4.7) {Luna: eager, selective, tools-only\\Sol: selective};
-\node[slot, fit=(sl)(ss)(slh)(sla), inner sep=3pt] (mslot) {};
-\node[box=2.3cm, anchor=west] (loop) at (4.75,-4.15) {\textbf{Model loop}\\tool rounds, deadline, no turn cap};
-\node[box=2.0cm, anchor=west] (gate) at (7.55,-4.15) {\textbf{Retrieval gate}\\scope check, dedup, retrieval log};
-\node[box=3.0cm, anchor=north west] (tools) at (8.05,-5.3) {\textbf{13 typed read-only tools}\\\texttt{get\_catalog\_metadata}, \texttt{get\_dbt\_schema}, \texttt{get\_model\_sql}, \texttt{get\_sql\_facts}, \texttt{get\_manifest\_node}, \texttt{get\_lineage}, \texttt{get\_change\_diff}, \texttt{profile\_column}, \texttt{probe\_key}, \dots};
-\node[box=2.3cm, anchor=north west] (val) at (0,-6.3) {\textbf{Validator}\\schema, scope, cited IDs returned in this session; \textbf{one repair round}};
-\node[box=2.4cm, anchor=north west] (wr) at (2.9,-6.3) {\textbf{Controlled writer}\\authorization + hash-chained write audit; only allowed draft patches};
-\node[trust=2.05cm, anchor=north west] (sp) at (5.65,-6.3) {\texttt{plan.json}\\\texttt{overrides.json}};
-\draw[arr] (task.east |- ev.west) -- (ev.west);
-\draw[arr] (ev.east |- ie.west) -- (ie.west);
-\draw[arr] (init.south -| loop.north) -- (loop.north);
-\draw[arr, violet!60!black, very thick] (mslot.east) -- (loop.west);
-\draw[arr] ([yshift=2pt]loop.east) -- ([yshift=2pt]gate.west);
-\draw[arr] ([yshift=-2pt]gate.west) -- ([yshift=-2pt]loop.east);
-\draw[arr] ([xshift=0.5cm]gate.south) -- ([xshift=0.5cm]gate.south |- tools.north);
-\draw[arr] (loop.south) -- ($(loop.south |- val.north)+(0,0.3)$) -| (val.north);
-\draw[arr] (val) -- (wr); \draw[arr] (wr) -- (sp);
-\begin{scope}[on background layer]
-\node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
-\end{scope}
-\node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-luna}, \texttt{steward-selective-sol}};
-\node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
-\node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
-\node[chip] (cl) at (13.55,-4.65) {\texttt{gpt-6-luna}\\reasoning low};
-\node[chip] (cs) at (15.65,-4.65) {\texttt{gpt-6.1-sol}\\reasoning medium};
-\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (clh) at (14.6,-4.0) {MODEL SLOT (same two models)};
-\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-5.2) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
-\node[slot, fit=(cl)(cs)(clh)(cla), inner sep=3pt] (cslot) {};
-\node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-6.15) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
-\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-7.1) {\texttt{plan.json}};
-\draw[arr] (cw) -- (csh);
-\draw[arr, violet!60!black, very thick] (cslot.north) -- (cslot.north |- csh.south);
-\begin{scope}[on background layer]
-\node[draw, dashed, rounded corners=3pt, fill=green!4, fit=(cw)(csh)(cslot)(cno)(cp), inner sep=6pt] (ch) {};
-\end{scope}
-\node[font=\scriptsize\bfseries, text=green!35!black, anchor=south west] at (ch.north west) {Codex harness (container): \texttt{codex-luna}, \texttt{codex-sol}};
-\node[box=3.0cm, anchor=north west, fill=gray!6] (det) at (14.0,-7.95) {\textbf{Deterministic arms}, \emph{no model}: \texttt{ci-rules}, \texttt{gx-only}};
-\node[box=17.0cm, fill=gray!35, anchor=north west, align=center] (ver) at (0,-9.1) {\textbf{Separate verifier}, the same for every arm: sealed key, scorer v3 + safety gate; re-resolves evidence IDs against the trusted retrieval log and re-runs cited commands};
-\draw[arr] (sp.south) -- (sp.south |- ver.north);
-\draw[arr] (cp.south) -- (cp.south |- ver.north);
-\draw[arr] (det.south) -- (det.south |- ver.north);
-\end{tikzpicture}}
-
-\caption{\textbf{Agent configurations.} Each harness wraps a \emph{model slot} (dashed violet) into which the two tested models plug unchanged, so a steward-vs-Codex contrast at a fixed model compares harnesses and selective Luna vs.\ Sol compares models. Inside the steward harness only the orange initial context differs between arms; the other components are shared. Codex gets the same models with a shell over the public task materials and none of those layers; \texttt{ci-rules} and \texttt{gx-only} use no model. All arms go to the same separate verifier (gray). Figure~\ref{fig:config-example} shows what these configurations look like on one task.}
-\label{fig:configs}
-\end{figure}
+Figure\ \ref{fig:config-example} follows one real task through three of the configurations in Figure\ \ref{fig:configs}, showing what each agent received, fetched and cited.
 
 \begin{figure}[p]
 \centering
