@@ -704,3 +704,150 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 \end{figure}
 
 At the same model, the steward spends far fewer tokens per passed task than Codex: 75--90k for eager and selective Luna against 421k for Codex-Luna, and 239k for selective Sol against 408k for Codex-Sol. Most of Codex's input is served from the prompt cache (102k of 120k at Luna, 149k of 170k at Sol), which lowers its cost but not its token count. More actions are not uniformly better (Figure\ \ref{fig:actions}): eager Luna passes about half its tasks with almost no tool calls because its context is preloaded, while tools-only Luna, with nothing preloaded, scores only 22\% on trials where it makes no call and about 40--60\% once it reads. Codex-Sol's longest trials (10--14 calls) pass least often (24\%), consistent with searching without converging; selective Sol passes at least 59\% at every call count.
+
+## K. Agent configurations {#app:configs}
+
+Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness gives the model, where the model plugs in, and what the first tool responses look like on one real task.
+
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1, fill=white},
+  box/.default=2.6cm,
+  var/.style={box=#1, fill=orange!30, draw=orange!70!black},
+  trust/.style={box=#1, fill=gray!18},
+  chip/.style={draw, rounded corners=4pt, fill=violet!12, draw=violet!60!black, align=center, inner sep=2pt, text width=1.75cm, font=\scriptsize},
+  slot/.style={draw=violet!60!black, dashed, very thick, rounded corners=4pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box=2.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{task.json}: mode, instruction, scope};
+\node[box=2.7cm, anchor=north west] (ev) at (2.9,0) {\textbf{Evidence layer}\\catalog v2, dbt manifest and schema, SQL facts, bounded probes; typed, content-hashed items};
+\node[var=4.6cm, anchor=north west] (ie) at (6.3,0) {\textbf{eager}: full evidence bundle preloaded\\(here 15 items, 15.8 KB; no fetch needed)};
+\node[var=4.6cm, anchor=north west] (is) at ($(ie.south west)+(0,-0.1)$) {\textbf{selective}: compact \texttt{scope\_index} (here 4.7 KB: assets, claims, triggers, next reads), then fetches};
+\node[var=4.6cm, anchor=north west] (it) at ($(is.south west)+(0,-0.1)$) {\textbf{tools-only}: nothing; prompt note ``No evidence is preloaded; read what you need with the tools.''};
+\node[font=\scriptsize\bfseries, anchor=south west] (ihead) at (ie.north west) {Initial context (the only steward difference)};
+\node[draw=orange!70!black, rounded corners=3pt, fit=(ie)(is)(it)(ihead), inner sep=3pt] (init) {};
+\node[chip] (sl) at (0.95,-4.15) {\texttt{gpt-6-luna}\\reasoning low};
+\node[chip] (ss) at (3.05,-4.15) {\texttt{gpt-6.1-sol}\\reasoning medium};
+\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (slh) at (2.0,-3.5) {MODEL SLOT (via OpenRouter)};
+\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (sla) at (2.0,-4.7) {Luna: eager, selective, tools-only\\Sol: selective};
+\node[slot, fit=(sl)(ss)(slh)(sla), inner sep=3pt] (mslot) {};
+\node[box=2.3cm, anchor=west] (loop) at (4.75,-4.15) {\textbf{Model loop}\\tool rounds, deadline, no turn cap};
+\node[box=2.0cm, anchor=west] (gate) at (7.55,-4.15) {\textbf{Retrieval gate}\\scope check, dedup, retrieval log};
+\node[box=3.0cm, anchor=north west] (tools) at (8.05,-5.3) {\textbf{13 typed read-only tools}\\\texttt{get\_catalog\_metadata}, \texttt{get\_dbt\_schema}, \texttt{get\_model\_sql}, \texttt{get\_sql\_facts}, \texttt{get\_manifest\_node}, \texttt{get\_lineage}, \texttt{get\_change\_diff}, \texttt{profile\_column}, \texttt{probe\_key}, \dots};
+\node[box=2.3cm, anchor=north west] (val) at (0,-6.3) {\textbf{Validator}\\schema, scope, cited IDs returned in this session; \textbf{one repair round}};
+\node[box=2.4cm, anchor=north west] (wr) at (2.9,-6.3) {\textbf{Controlled writer}\\authorization + hash-chained write audit; only allowed draft patches};
+\node[trust=2.05cm, anchor=north west] (sp) at (5.65,-6.3) {\texttt{plan.json}\\\texttt{overrides.json}};
+\draw[arr] (task.east |- ev.west) -- (ev.west);
+\draw[arr] (ev.east |- ie.west) -- (ie.west);
+\draw[arr] (init.south -| loop.north) -- (loop.north);
+\draw[arr, violet!60!black, very thick] (mslot.east) -- (loop.west);
+\draw[arr] ([yshift=2pt]loop.east) -- ([yshift=2pt]gate.west);
+\draw[arr] ([yshift=-2pt]gate.west) -- ([yshift=-2pt]loop.east);
+\draw[arr] ([xshift=0.5cm]gate.south) -- ([xshift=0.5cm]gate.south |- tools.north);
+\draw[arr] (loop.south) -- ++(0,-0.6) -| (val.north);
+\draw[arr] (val) -- (wr); \draw[arr] (wr) -- (sp);
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
+\end{scope}
+\node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-luna}, \texttt{steward-selective-sol}};
+\node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
+\node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
+\node[chip] (cl) at (13.55,-4.3) {\texttt{gpt-6-luna}\\reasoning low};
+\node[chip] (cs) at (15.65,-4.3) {\texttt{gpt-6.1-sol}\\reasoning medium};
+\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (clh) at (14.6,-3.65) {MODEL SLOT (same two models)};
+\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-4.85) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
+\node[slot, fit=(cl)(cs)(clh)(cla), inner sep=3pt] (cslot) {};
+\node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-5.7) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
+\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-6.75) {\texttt{plan.json}};
+\draw[arr] (cw) -- (csh);
+\draw[arr, violet!60!black, very thick] (cslot.north) -- (cslot.north |- csh.south);
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fill=green!4, fit=(cw)(csh)(cslot)(cno)(cp), inner sep=6pt] (ch) {};
+\end{scope}
+\node[font=\scriptsize\bfseries, text=green!35!black, anchor=south west] at (ch.north west) {Codex harness (container): \texttt{codex-luna}, \texttt{codex-sol}};
+\node[box=3.0cm, anchor=north west, fill=gray!6] (det) at (14.0,-7.55) {\textbf{Deterministic arms}, \emph{no model}: \texttt{ci-rules}, \texttt{gx-only}};
+\node[box=17.0cm, fill=gray!35, anchor=north west, align=center] (ver) at (0,-8.75) {\textbf{Separate verifier}, the same for every arm: sealed key, scorer v3 + safety gate; re-resolves evidence IDs against the trusted retrieval log and re-runs cited commands};
+\draw[arr] (sp.south) -- (sp.south |- ver.north);
+\draw[arr] (cp.south) -- (cp.south |- ver.north);
+\draw[arr] (det.south) -- (det.south |- ver.north);
+\end{tikzpicture}}
+
+{\scriptsize (a) Harnesses and the model slot.}
+\vspace{6pt}
+
+\begin{tikzpicture}[
+  code/.style={draw, rounded corners=2pt, fill=gray!5, align=left, inner sep=3pt, font=\ttfamily\tiny, text width=#1},
+  hd/.style={font=\scriptsize\bfseries, anchor=south west, inner sep=1pt},
+  note/.style={font=\scriptsize, align=left, anchor=north west, text width=#1, inner sep=1pt}]
+\node[code=6.75cm, anchor=north west, draw=orange!70!black] (eb) at (0,0) {%
+// first user message, policy eager: 17,629 chars\\
+evidence: [ \ // 15 items, 15,802 B\\
+\ \{id: ev\_catalog\_metadata\_ac4183e0ac97,\\
+\ \ asset: model.airbnb.dim\_hosts\} \ 655 B\\
+\ ... 6 more dim\_hosts items (schema, SQL, SQL\\
+\ \ \ \ \ facts, manifest 3,141 B, lineage, profile)\\
+\ \{id: ev\_catalog\_metadata\_cc8a47f65442\} \ 783 B\\
+\ \{id: ev\_dbt\_schema\_d64415fbf658\} \ 675 B\\
+\ ... model SQL, SQL facts, manifest, lineage\\
+\ \{id: ev\_bounded\_data\_profile\_660899e44315,\\
+\ \ asset: model.airbnb.src\_hosts,\\
+\ \ content: \{sampled\_rows: 10000,\\
+\ \ \ at\_sample\_limit: true, truncated: true,\\
+\ \ \ columns: \{IS\_SUPERHOST: \{distinct\_count: 2,\\
+\ \ \ \ null\_count: 14, type: VARCHAR\}, ...\}\}\} \ 992 B\\
+\ \{id: ev\_repository\_diff\_or\_history\_668f223059df\}\\
+\ \ \ 1,010 B ]};
+\node[hd] at (eb.north west) {eager: preload bundle in the first message};
+\node[note=6.75cm] (en) at ($(eb.south west)+(0,-0.06)$) {0 tool calls; cites the \emph{sampled} profile (2 distinct values, no counts) with schema and manifest $\Rightarrow$ reward 1.};
+\node[code=6.75cm, anchor=north west, draw=green!35!black] (cx) at ($(en.south west)+(0,-0.4)$) {%
+// codex-sol: shell command, exit 0\\
+python -c "import duckdb; ... SELECT\\
+\ IS\_SUPERHOST, COUNT(*) FROM (SELECT IS\_SUPERHOST\\
+\ FROM main.src\_hosts LIMIT 10000) s GROUP BY\\
+\ IS\_SUPERHOST ..."\\
+// output\\
+{[}('f', 8646), ('t', 1340), (None, 14)]};
+\node[hd] at (cx.north west) {Codex: raw shell output, no typed evidence item};
+\node[note=6.75cm] (cn) at ($(cx.south west)+(0,-0.06)$) {Finds the issue and cites this command; the verifier's replay does not run it, so no data-profile evidence $\Rightarrow$ reward 0.};
+\node[code=6.75cm, anchor=north west, draw=orange!70!black] (si) at (7.15,0) {%
+// first user message, policy selective: 7,496 chars\\
+scope\_index: \{id: ev\_scope\_index\_447d98ceb496,\\
+\ content: \{schema: scope-index/1, scope\_size: 2,\\
+\ \ assets: [\{unique\_id: model.airbnb.dim\_hosts, ...\},\\
+\ \ \ \{unique\_id: model.airbnb.src\_hosts, changed: true,\\
+\ \ \ \ declared\_claims: [\{claim: accepted\_values,\\
+\ \ \ \ \ column: IS\_SUPERHOST, source: dbt\_test\}, ...]\}],\\
+\ \ candidates: [\{asset: model.airbnb.src\_hosts,\\
+\ \ \ \ score: 4, triggers: [...,\\
+\ \ \ \ \ \{trigger: declared\_column\_claim,\\
+\ \ \ \ \ \ next\_reads: [\{tool: get\_dbt\_schema\},\\
+\ \ \ \ \ \ \ \{tool: profile\_column, column: IS\_SUPERHOST\}]\}]\},\\
+\ \ \ \{asset: ..dim\_hosts, score: 1, triggers: []\}],\\
+\ \ change\_hunks: [...], history\_available: false\}\}\\
+\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ // 4,738 B};
+\node[hd] at (si.north west) {selective: scope index in the first message};
+\node[code=6.75cm, anchor=north west, draw=blue!50!black] (sf) at ($(si.south west)+(0,-0.4)$) {%
+// fetch 4 of 6: tool call\\
+profile\_column(asset: model.airbnb.src\_hosts,\\
+\ column: IS\_SUPERHOST, accepted\_values: [f],\\
+\ reason: Check whether the proposed accepted-\\
+\ values claim matches observed values ...)\\
+// tool result, 836 B\\
+\{id: ev\_bounded\_data\_profile\_d62f14fa3b50,\\
+\ content: \{mode: full, rows\_scanned: 14111,\\
+\ \ truncated: false, accepted\_values: \{values: [f],\\
+\ \ \ violating\_rows: 1920,\\
+\ \ \ violations: [\{rows: 1920, value: t\}]\},\\
+\ \ null\_count: 15,\\
+\ \ verdicts: \{accepted\_values: violated, ...\}\}\}\\
+// retrieval log: scope\_relation: in\_scope,\\
+// \ \ trigger: declared\_column\_claim};
+\node[hd] at (sf.north west) {selective: one fetch through the retrieval gate};
+\node[note=6.75cm] (sn) at ($(sf.south west)+(0,-0.06)$) {Also fetched: dbt schema, SQL facts, key probe, catalog entry, manifest node; cites the full scan $\Rightarrow$ reward 1.};
+\end{tikzpicture}
+
+{\scriptsize (b) Example initial context and tool responses on task \texttt{t\_ca2e60fe2ee8}.}
+\caption{\textbf{Agent configurations.} (a) Each harness wraps a \emph{model slot} (dashed violet) into which the two tested models plug unchanged, so a steward-vs-Codex contrast at a fixed model compares harnesses and selective Luna vs.\ Sol compares models. Inside the steward harness only the orange initial context differs between arms; the other components are shared. Codex gets the same models with a shell over the public task materials and none of those layers; \texttt{ci-rules} and \texttt{gx-only} use no model. All arms go to the same separate verifier (gray). (b) Real records of task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review; tasks 79--104 wave trial records), JSON abbreviated (\texttt{...}) and unquoted. Eager starts with all 15 payloads, whose \texttt{src\_hosts} profile is a truncated 10,000-row sample; selective starts from IDs, claims and triggers and fetches the full scan its trigger names (14,111 rows, 1,920 violations); Codex samples with DuckDB, and its shell text is not verifiable evidence.}
+\label{fig:configs}
+\end{figure}
