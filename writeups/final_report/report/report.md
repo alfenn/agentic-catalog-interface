@@ -704,8 +704,180 @@ required evidence & \texttt{dbt\_schema}, \texttt{dbt\_manifest},\\
 
 ## H. Tools and tool use {#app:tools}
 
+Figure\ \ref{fig:catalog-interface} shows what each steward tool returns on one asset and which part of the project it reads; Table\ \ref{tbl:tools} gives every tool's bound and output size.
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[font=\scriptsize\def\ttdefault{lmtt},
+  src/.style={draw=#1!55!black, fill=white, rounded corners=2pt, align=left, inner sep=2.5pt, text width=2.6cm},
+  card/.style={draw=gray!60!black, fill=white, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  card/.default=5.05cm,
+  env/.style={draw=gray!60!black, fill=gray!12, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  grp/.style={fill=#1, rounded corners=2pt, inner sep=3pt},
+  hd/.style={font=\scriptsize\bfseries\def\ttdefault{lmtt}, anchor=south west, inner sep=1pt},
+  arr/.style={-{Stealth[length=1.6mm]}, thick, draw=gray!55!black}]
+\def\gap{0.26}
+% ---------- envelope strip ----------
+\node[env=5.05cm, anchor=north west] (env) at (0,0) {\textbf{EVERY EVIDENCE ITEM} has one envelope\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.05cm}@{}}
+\texttt{id} & \texttt{ev\_<kind>\_<hash>}, hash of the rest\\
+\texttt{kind} & \texttt{bounded\_uniqueness\_probe}\\
+\texttt{asset} & \texttt{model.airbnb.src\_hosts}\\
+\texttt{source} & \texttt{episode/warehouse.duckdb}\\
+\texttt{content} & payload (cards below) with its bounds
+\end{tabular}};
+\node[env=4.15cm, anchor=north west] (gate) at ($(env.north east)+(0.35,0)$) {\textbf{GATE LOGS IT} in \texttt{retrieval.jsonl}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\texttt{tool} & \texttt{probe\_key}\\
+\texttt{bytes} & 608\\
+\texttt{evidence\_id} & \texttt{ev\_bounded\_\ldots\allowbreak\_cb266d9b}\ldots\\
+\multicolumn{2}{@{}l@{}}{\texttt{scope\_relation}\ \texttt{in\_scope}}
+\end{tabular}};
+\node[env=3.45cm, anchor=north west] (ver) at ($(gate.north east)+(0.35,0)$) {\textbf{VERIFIER RE-RESOLVES IT} against the trusted \texttt{evidence.json}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{2.4cm}@{}}
+\texttt{status} & \texttt{resolved}\\
+\texttt{reason} & ``trusted evidence item''
+\end{tabular}};
+\draw[arr] (env.east |- gate.west) -- (gate.west);
+\draw[arr] (gate.east |- ver.west) -- (ver.west);
+% ---------- repository files ----------
+\node[card, anchor=north west] (sql) at ($(env.south west)+(2.95,-0.7)$) {\textbf{MODEL SQL}\hfill\texttt{get\_model\_sql}\\\emph{What does the model's code say?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.45cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_dbt\_model\_sql\_c5e18db2}\ldots}\\
+\texttt{path} & \texttt{models/source/src\_hosts.sql}\\
+\texttt{sql} & \texttt{FROM \{\{source('airbnb','hosts')\}\}}\\
+ & \texttt{\ldots\ SELECT ID AS HOST\_ID, \ldots}
+\end{tabular}};
+\node[card, anchor=north west] (facts) at ($(sql.north east)+(0.25,0)$) {\textbf{SQL FACTS}\hfill\texttt{get\_sql\_facts}\\\emph{What does the SQL read, filter, join, group by?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.95cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_parsed\_sql\_facts\_4dd09fe7}\ldots}\\
+\texttt{sources} & \texttt{["source.airbnb.airbnb.hosts"]}\\
+\texttt{ctes} & \texttt{["RAW\_HOSTS"]}\\
+\texttt{filters} & \texttt{[]}; \texttt{joins} \texttt{[]}; \texttt{group\_by} \texttt{[]}
+\end{tabular}};
+\path let \p1=(sql.south), \p2=(facts.south) in coordinate (r1) at (0,{min(\y1,\y2)});
+\node[card, anchor=north west] (schema) at ($(r1 -| sql.west)+(0,-\gap)$) {\textbf{DBT SCHEMA}\hfill\texttt{get\_dbt\_schema}\\\emph{Which docs and tests does the YAML declare?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.95cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_dbt\_schema\_d64415fb}\ldots}\\
+\texttt{test} & \texttt{accepted\_values} on \texttt{IS\_SUPERHOST}\\
+\texttt{kwargs} & \texttt{\{"values": ["f"]\}}
+\end{tabular}};
+\node[card, anchor=north west] (pfile) at (schema.north -| facts.west) {\textbf{PROJECT FILE}\hfill\texttt{read\_project\_file}\\\emph{What does a project file say, verbatim?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_project\_file\_982609a5}\ldots}\\
+\texttt{path} & \texttt{dbt\_project.yml}\\
+\texttt{text} & \texttt{name: 'airbnb'} \ldots\\ & \texttt{models: +materialized: table} \ldots
+\end{tabular}};
+\path let \p1=(schema.south), \p2=(pfile.south) in coordinate (r2) at (0,{min(\y1,\y2)});
+\node[card, anchor=north west] (diff) at ($(r2 -| sql.west)+(0,-\gap)$) {\textbf{CHANGE DIFF}\hfill\texttt{get\_change\_diff}\\\emph{What does the change under review add?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_repository\_diff\_or\_\allowbreak history\_668f2230}\ldots}\\
+\texttt{diff} & \texttt{+++ b/catalog/catalog.json}\\
+ & \texttt{+ "IS\_SUPERHOST": \{\ldots\ ["f"]\}}\\
+ & \texttt{+++ b/models/source/\_src\_hosts.yml}\\
+ & \texttt{+ - accepted\_values: \ldots\ - f}
+\end{tabular}};
+\node[card, anchor=north west] (hist) at (diff.north -| facts.west) {\textbf{HISTORY}\hfill\texttt{read\_history}\\\emph{What changed in the project, and when?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_repository\_diff\_or\_\allowbreak history\_52f733c8}\ldots}\\
+\texttt{log} & \texttt{commit d9bad62 2025-11-17\ldots}\\
+ & \texttt{Deprecate src\_hosts}\\
+ & \texttt{commit c5f481d} \ldots\ \texttt{8966cea} \ldots\\
+\end{tabular}\\\texttt{max\_commits} 50, \texttt{truncated} \texttt{false}};
+% ---------- compiled dbt artifacts ----------
+\path let \p1=(diff.south), \p2=(hist.south) in coordinate (r3) at (0,{min(\y1,\y2)});
+\node[card, anchor=north west] (man) at ($(r3 -| sql.west)+(0,-0.64)$) {\textbf{MANIFEST NODE}\hfill\texttt{get\_manifest\_node}\\\emph{How did dbt configure and compile the model?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.65cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_dbt\_manifest\_034d443a}\ldots}\\
+\texttt{config} & \texttt{materialized} \texttt{"table"}, \texttt{unique\_key} \texttt{"HOST\_ID"}\\
+\texttt{depends\_on} & \texttt{["source.airbnb.\allowbreak airbnb.hosts"]}
+\end{tabular}};
+\node[card, anchor=north west] (lin) at (man.north -| facts.west) {\textbf{LINEAGE}\hfill\texttt{get\_lineage}\\\emph{What feeds this model, and what reads it?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.75cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_lineage\_aae1c2ff}\ldots}\\
+\texttt{upstream} & \texttt{source.airbnb.airbnb.hosts}\\
+\texttt{downstream} & \texttt{model.airbnb.dim\_hosts}\\
+\texttt{distance} & 1 (both); \texttt{max\_hops} 1 ($\le$\,2)
+\end{tabular}};
+% ---------- catalog ----------
+\node[src=violet, anchor=north west] (sman) at (man.north -| env.west) {\texttt{target/manifest.json}\\nodes and \texttt{depends\_on}};
+\node[draw=violet!55!black, fill=white, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l1) at ($(sman.south west)+(0.05,-0.1)$) {\texttt{source hosts}};
+\node[draw=violet!55!black, fill=violet!12, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l2) at ($(l1.south west)+(0.3,-0.14)$) {\textbf{\texttt{src\_hosts}}};
+\node[draw=violet!55!black, fill=white, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l3) at ($(l2.south west)+(0.3,-0.14)$) {\texttt{dim\_hosts}};
+\draw[-{Stealth[length=1.2mm]}, draw=violet!55!black] (l1.south -| l2.140) -- (l2.140);
+\draw[-{Stealth[length=1.2mm]}, draw=violet!55!black] (l2.south -| l3.140) -- (l3.140);
+\node[anchor=west, inner sep=1pt] at (l1.east) {parent};
+\node[anchor=west, inner sep=1pt] at (l3.east) {child};
+\path let \p1=(man.south), \p2=(lin.south), \p3=(l3.south) in coordinate (r4) at (0,{min(\y1,\y2,\y3)});
+\node[card=10.56cm, anchor=north west] (cat) at ($(r4 -| sql.west)+(0,-0.64)$) {\textbf{CATALOG METADATA}\hfill\texttt{get\_catalog\_metadata}\\\emph{What does the catalog claim: owner, status, grain, column guarantees?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.0cm}@{\quad}l@{\ }>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\texttt{id} & \texttt{ev\_catalog\_metadata\_cc8a47f6}\ldots & \texttt{grain} & \texttt{["HOST\_ID"]}\\
+\texttt{owner} & \texttt{"unknown"} & \texttt{HOST\_ID} & claims \texttt{unique}, \texttt{not\_null}: \texttt{true}\\
+\texttt{lifecycle} & \texttt{"active"}; \texttt{canonical} \texttt{true} & \texttt{IS\_SUPERHOST} & claims \texttt{accepted\_values ["f"]}\\
+\multicolumn{4}{@{}>{\raggedright\arraybackslash}p{10.5cm}@{}}{\texttt{description} ``Source-conformed copy of raw\_hosts with one row per raw host record: ID is renamed HOST\_ID and NAME HOST\_NAME, \ldots\ No rows are filtered.''}
+\end{tabular}};
+% ---------- warehouse ----------
+\node[card, anchor=north west] (prof) at ($(cat.south west)+(0,-0.64)$) {\textbf{DATA PROFILE}\hfill\texttt{profile\_column}\\\emph{Do the column's values back the claim?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.85cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_bounded\_data\_profile\_d62f14fa}\ldots}\\
+\texttt{column} & \texttt{IS\_SUPERHOST}; \texttt{mode} \texttt{"full"}\\
+\texttt{rows\_scanned} & 14,111; \texttt{null\_count} 15\\
+\texttt{violations} & \texttt{"t"} in 1,920 rows (claim \texttt{["f"]})\\
+\texttt{verdicts} & \texttt{accepted\_values: "violated"}
+\end{tabular}};
+\node[card, anchor=north west] (probe) at (prof.north -| facts.west) {\textbf{KEY PROBE}\hfill\texttt{probe\_key}\\\emph{Is this key unique? If not, where not?}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{3.35cm}@{}}
+\multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_bounded\_uniqueness\_\allowbreak probe\_cb266d9b}\ldots}\\
+\texttt{columns} & \texttt{["HOST\_ID"]}; \texttt{mode} \texttt{"full"}\\
+\texttt{distinct\_keys} & 14,111 of 14,111 rows scanned\\
+\texttt{duplicate\_rows} & 0; \texttt{counterexamples} \texttt{[]}\\
+\texttt{verdict} & \texttt{"holds\_full\_relation"}
+\end{tabular}};
+\path let \p1=(prof.south), \p2=(probe.south) in coordinate (r6) at (0,{min(\y1,\y2)});
+\node[card=10.56cm, anchor=north west] (pmod) at ($(r6 -| sql.west)+(0,-\gap)$) {\textbf{DATA PROFILE (sampled)}\hfill\texttt{profile\_model}\\\emph{What do all of a model's columns look like? Here \texttt{dim\_hosts}, larger than the row bound.}\\[1pt]
+\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.4cm}@{\quad}l@{\ }>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\texttt{id} & \texttt{ev\_bounded\_data\_profile\_98b73da8}\ldots & \texttt{sampled\_rows} & 10,000 (limit 10,000)\\
+\texttt{IS\_SUPERHOST} & \texttt{distinct\_count} 2, \texttt{null\_count} 14 & \texttt{at\_sample\_limit} & \texttt{true}
+\end{tabular}};
+% ---------- project set-up spine ----------
+\node[hd] (h1) at ($(sql.north west -| env.west)+(0,0.15)$) {FROM REPOSITORY FILES\quad\normalfont the dbt project at the state under review, plus the task's diff and history};
+\node[src=blue, anchor=north west] (ssql) at (sql.north -| env.west) {\texttt{models/source/\allowbreak src\_hosts.sql}\\a dbt model (SQL + Jinja); parsed via its compiled SQL};
+\node[src=blue, anchor=north west] (syml) at (schema.north -| env.west) {\texttt{models/source/\allowbreak \_src\_hosts.yml}\\schema YAML: docs, declared tests};
+\node[src=blue, anchor=north west] (sproj) at ($(syml.south west)+(0,-0.12)$) {\texttt{dbt\_project.yml}\\name, profile, paths};
+\node[src=blue, anchor=north west] (sdiff) at (diff.north -| env.west) {\texttt{change.diff}\\the change under review};
+\node[src=blue, anchor=north west] (shist) at ($(sdiff.south west)+(0,-0.12)$) {\texttt{history/}\\task-local git log, lifecycle tasks only};
+\node[hd] (h2) at ($(man.north west -| env.west)+(0,0.15)$) {FROM COMPILED DBT ARTIFACTS\quad\normalfont written by \texttt{dbt compile} from the files above};
+\node[hd] (h3) at ($(cat.north west -| env.west)+(0,0.15)$) {FROM THE CATALOG\quad\normalfont catalog v2: one entry per dbt asset};
+\node[src=green, anchor=north west] (scat) at (cat.north -| env.west) {\texttt{catalog/catalog.json} (base, read-only) + \texttt{overrides.json} (draft); reads see the merge};
+\node[hd] (h4) at ($(prof.north west -| env.west)+(0,0.15)$) {FROM THE WAREHOUSE\quad\normalfont bounded read-only DuckDB queries over the tables \texttt{dbt run} builds};
+\node[src=orange, anchor=north west] (swh) at (prof.north -| env.west) {\texttt{warehouse.duckdb}\\\texttt{main.raw\_hosts}\\$\to$ \texttt{main.src\_hosts}\\\phantom{$\to$} (14,111 rows)\\$\to$ \texttt{main.dim\_hosts}};
+% ---------- arrows ----------
+\draw[arr] (ssql.east) -- (ssql.east -| sql.west);
+\draw[arr] (ssql.east) -- ++(0.08,0) |- ($(facts.north)+(0,0.09)$) -- (facts.north);
+\draw[arr] (syml.east) -- (syml.east -| schema.west);
+\draw[arr] (sproj.east) -- ++(0.08,0) |- ($(pfile.north)+(0,0.09)$) -- (pfile.north);
+\draw[arr] (sdiff.east) -- (sdiff.east -| diff.west);
+\draw[arr] (shist.east) -- ++(0.08,0) |- ($(hist.north)+(0,0.09)$) -- (hist.north);
+\draw[arr] (sman.east) -- (sman.east -| man.west);
+\draw[arr] (sman.east) -- ++(0.08,0) |- ($(lin.north)+(0,0.09)$) -- (lin.north);
+\draw[arr] (scat.east) -- (scat.east -| cat.west);
+\draw[arr] (swh.east) -- (swh.east -| prof.west);
+\draw[arr] (swh.east) -- ++(0.08,0) |- ($(probe.north)+(0,0.09)$) -- (probe.north);
+\draw[arr] (swh.east) -- ++(0.08,0) |- ($(pmod.west)+(0,0)$);
+% ---------- group tints ----------
+\begin{scope}[on background layer]
+\node[grp=blue!8, fit=(h1)(ssql)(shist)(sql)(facts)(diff)(hist)(pfile)] {};
+\node[grp=violet!10, fit=(h2)(sman)(l3)(man)(lin)] {};
+\node[grp=green!15, fit=(h3)(scat)(cat)] {};
+\node[grp=orange!12, fit=(h4)(swh)(prof)(pmod)(probe)] {};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{The catalog interface on one asset: what each typed tool returns, and where it reads it.} Each band is one source; its left column shows how that part of the dbt project is set up for \texttt{model.airbnb.src\_hosts} (task \texttt{t\_ca2e60fe2ee8}, Figures~\ref{fig:evidence}--\ref{fig:verifier}), and arrows lead to one card per evidence kind: its tool, the question it answers, and fields of a real payload (\ldots\ marks cuts; IDs keep 8 of 12 hex digits). Payloads: \texttt{steward-selective-sol} on that task, except model SQL, project file, lineage, history (\texttt{t\_5111bf4a36fd}) and sampled profile (\texttt{t\_7627e4f6a152}). Top: the shared envelope, as the gate logs it and the verifier resolves it. Unlike raw files, typed items are small, bounded, content-addressed and exactly checkable.}
+\label{fig:catalog-interface}
+\end{figure}
+
 \begin{table}[h]
-\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from \texttt{design/hygiene\_contract.yaml} (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}.}
+\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from \texttt{design/hygiene\_contract.yaml} (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}; example payloads are in Figure~\ref{fig:catalog-interface}.}
 \label{tbl:tools}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
