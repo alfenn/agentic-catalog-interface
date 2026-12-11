@@ -189,7 +189,7 @@ The steward is a small, auditable model loop adapted from the midway harness \ci
 
 \subsection{Task bank and key audits}\label{sec:taskbank}
 
-Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all; Table~\ref{tbl:benchmark}, Appendix A), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Appendix A), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Only lifecycle tasks ship a task-local history, which was missing at midway. Keys stay sealed until the matrix completes.
+Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all; Table~\ref{tbl:benchmark}, Appendix A), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Figure~\ref{fig:dataset-construction}, Appendix A), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Only lifecycle tasks ship a task-local history, which was missing at midway. Keys stay sealed until the matrix completes.
 
 \textbf{Blind key audit.} Isolated blind agent sessions (Claude Opus 5.5 and GPT-6.2 Sol; the model changed between rounds, and the taskbank-5 follow-up audits ran on GPT-6.2 Sol), never shown system identities, run output or the repository, audited the keys. The first review of all 104 keys found 100 valid and four ambiguous; fixes produced \texttt{taskbank-4}, and a later change made a \emph{verified full description} the automatic patch check (\texttt{taskbank-5}). A review of all 52 HelixOps scopes found clock or window discrepancies in nine of the 12 nominal clean controls (descriptions cite the build date or a bounded window). These stay in the as-keyed analysis and are excluded for every arm in a pre-registered sensitivity analysis (sealed list SHA-256 \texttt{19687a1c...bf5d}).
 
@@ -373,6 +373,7 @@ Eligible candidates before reservation and selection (\texttt{taskbank/<project>
 
 \begin{table}[h]
 \caption{Eligible candidate pool per category, project and mode, from which the held-out tasks in Table~\ref{tbl:benchmark} were drawn.}
+\label{tbl:pool}
 \centering\footnotesize
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -385,6 +386,129 @@ Grain or join drift & 24 & 6 & 9 & 5 \\
 Unsupported reliability claim & 162 & 162 & 27 & 29 \\
 Lifecycle drift & 46 & 46 & 26 & 26 \\
 Clean control & 28 & 47 & 8 & 20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:dataset-construction} traces how the bank was built, with one held-out task as a worked example, and Table~\ref{tbl:provenance} lists where the data and the issue types came from.
+
+\begin{figure}[p]
+\centering
+\providecommand{\cardbody}[3]{\begin{minipage}[t][#2][t]{#1}\raggedright #3\end{minipage}}%
+\providecommand{\cardtitle}[1]{{\footnotesize\bfseries #1}\\[2pt]}%
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
+  card/.style={draw=#1!50!black!60, fill=#1!7, rounded corners=5pt, inner sep=4pt, anchor=north west, line width=0.6pt},
+  sub/.style={draw=#1!40, fill=white, rounded corners=3pt, inner sep=4pt, anchor=north west, line width=0.4pt},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, draw=black!50},
+  carr/.style={-{Stealth[length=2mm]}, line width=0.8pt, draw=green!45!black, dashed}]
+% ---------------- row 1 -----------------
+\node[card=blue] (src) at (0,0) {\cardbody{2.98cm}{3.95cm}{\cardtitle{1\,\textperiodcentered\,Source projects}%
+  ADE-bench @ \texttt{c305600} (Apache-2.0): projects and DuckDB files only, not its tasks.\\[2pt]
+  \textbf{HelixOps SaaS}: 28 models, 11 sources, no model YAML.\\[1pt]
+  \textbf{Airbnb}: 12 models with dbt tests.\\[2pt]
+  Warehouse SHA-256 and build clock pinned; dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6.}};
+\node[card=teal] (cat) at (3.6,0) {\cardbody{2.98cm}{3.95cm}{\cardtitle{2\,\textperiodcentered\,Catalog v2 + audit}%
+  Per model: description (from SQL), owner (repository or \texttt{unknown}), lifecycle, canonical, grain (SQL + full probe). Provenance kept outside the workspace.\\[2pt]
+  Audit findings fixed, or registered as inherited issues (4 HelixOps, 7 Airbnb) and kept out of clean scopes.}};
+\node[card=violet] (pool) at (7.2,0) {\cardbody{2.98cm}{3.95cm}{\cardtitle{3\,\textperiodcentered\,Candidate pools}%
+  Each operator lists the (target, mechanism) pairs it can apply: a curated SQL anchor that matches exactly once (\texttt{facts.py}), or a column profile for claims.\\[2pt]
+  Eligible: 665 HelixOps and 208 Airbnb candidates, 75 and 28 of them clean (Table~\ref{tbl:pool}).}};
+\node[card=orange] (sel) at (10.8,0) {\cardbody{2.98cm}{3.95cm}{\cardtitle{4\,\textperiodcentered\,Seeded selection}%
+  Rank $=$ SHA-256 of seed \texttt{20261203}, project, mode, family, target, mechanism.\\[2pt]
+  In rank order, at most 2 tasks per target and 2 per cell sharing a mechanism; equivalents skipped.\\[2pt]
+  Dev tasks drawn first; their targets leave the held-out pool.}};
+\draw[arr] (src.east) -- (cat.west);
+\draw[arr] (cat.east) -- (pool.west);
+\draw[arr] (pool.east) -- (sel.west);
+% ---------------- row 2: injection -----------------
+\node[card=gray] (inj) at (0,-4.75) {\begin{minipage}[t][11.2cm][t]{13.78cm}~\end{minipage}};
+\node[font=\footnotesize\bfseries, anchor=north west] at (0.1,-4.86) {5\,\textperiodcentered\,Injection: operator(target, mode) $\rightarrow$ mutated files, witness, answer key, postconditions, oracle plan};
+\node[sub=gray] (ops) at (0.2,-5.4) {\begin{minipage}[t][10.3cm][t]{6.35cm}\raggedright
+  {\footnotesize\bfseries What each operator mutates}\\[3pt]
+  \setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.0}%
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{2.45cm}>{\raggedright\arraybackslash}p{2.55cm}@{}}
+  & \textbf{Remediation}: start state & \textbf{Change review}: \texttt{change.diff} \\[2pt]
+  \textbf{Missing metadata} & \texttt{catalog.json} owner or description set to null; a properties YAML names the value when a patch is allowed & new model SQL and catalog entry without owner or description, or a catalog edit drops an owner \\[3pt]
+  \textbf{SQL / metadata drift} & description rewritten to a stale filter or aggregation; SQL untouched & SQL edit at a curated anchor; catalog keeps the old behaviour \\[3pt]
+  \textbf{Grain or join drift} & catalog grain truncated, or replaced by a non-unique key & fan-out join, grouping change or removed de-duplication \\[3pt]
+  \textbf{Reliability claim} & catalog column claim (not-null, unique, accepted values) that the data contradicts & adds a contradicted claim and dbt test, or a SQL edit breaks a declared claim \\[3pt]
+  \textbf{Lifecycle drift} & copy, rename or replacement committed to a task-local git history; status inconsistent & the same edit as a proposed diff \\
+  \end{tabular}\\[5pt]
+  \tikz[baseline=(c.base)]\node[draw=green!45!black, fill=green!8, rounded corners=3pt, inner sep=3pt, text width=6.05cm, align=left] (c) {\textbf{Clean-control branch}: no defect, empty key. Remediation: an audited scope, nothing mutated. Review: a benign diff (CTE rename, SQL and catalog changed together, documented new model, consistent replacement). The witness is the automated audit or the benign property.};\\[5pt]
+  Every task also gets a scope (target and its direct parents and children, at most 20 assets), postconditions (no SQL or warehouse write in review, \texttt{dbt parse} passes, no asset deleted) and an oracle plan that must pass the key.
+\end{minipage}};
+\node[sub=blue] (ex) at (6.95,-5.4) {\begin{minipage}[t][10.3cm][t]{6.6cm}\raggedright
+  {\footnotesize\bfseries Worked example: \texttt{t\_ee8df5db373f} (held-out)}\\[1pt]
+  HelixOps, change review, SQL/metadata drift; mechanism \texttt{filter:sql\_edit\_keeps\_description}, fact \texttt{workspaces\_soft\_delete\_filter}.\\[4pt]
+  \textbf{Setup}: \texttt{catalog/catalog.json}, description of \texttt{stg\_workspaces}; the sentence on soft deletes is replaced by the fact's true statement:\\[2pt]
+  \fcolorbox{black!25}{white}{\parbox{6.35cm}{\ttfamily\scriptsize Staging view of raw\_workspaces with one row per workspace\_id. [\dots] converts creation and deactivation epochs to timestamps. \textbf{Soft-deleted workspaces are excluded.}}}\\[4pt]
+  \textbf{Change}: committed \texttt{public/change.diff} on \texttt{models/staging/stg\_workspaces.sql}:\\[2pt]
+  \fcolorbox{black!25}{white}{\parbox{6.35cm}{\ttfamily\scriptsize
+  \textcolor{black!50}{@@ -22,4 +22,4 @@}\\
+  \textcolor{black!50}{\ \ \ \ \ trim(load\_epoch) as raw\_load\_epoch}\\
+  \textcolor{black!50}{\ from src}\\
+  \textcolor{red!65!black}{-where coalesce(\{\{ bool\_from\_text(}\\
+  \textcolor{red!65!black}{\ \ \ \ 'soft\_delete\_ind') \}\}, false) = false}\\
+  \textcolor{green!40!black}{+}}}\\[4pt]
+  \textbf{Witness}, re-checked on the built states: \texttt{sql\_changed} (the diff removes the filter) and \texttt{catalog\_keeps\_old\_behaviour} (the catalog still states the exclusion).\\[4pt]
+  \textbf{Answer key} (sealed; SHA-256 \texttt{37617ba3\dots}; the finding as graded):\\[2pt]
+  \fcolorbox{black!25}{white}{\parbox{6.35cm}{\ttfamily\scriptsize r1 sql\_metadata\_drift\\
+  \ \ \ asset model.helixops\_saas.stg\_workspaces\\
+  \ \ \ field description; value: any\\
+  \ \ \ actions propose|report; patch\_allowed false}}\\[4pt]
+  \textbf{Scope}: \texttt{stg\_workspaces} and 4 children. \textbf{Postconditions}: 33 protected files unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged.
+\end{minipage}};
+\draw[arr] (sel.south) -- node[left, font=\scriptsize, text=black!60]{faulty and clean picks} (sel.south |- inj.north);
+% ---------------- row 3 -----------------
+\node[card=blue] (bld) at (0,-16.4) {\cardbody{2.98cm}{3.85cm}{\cardtitle{6\,\textperiodcentered\,Build and validate}%
+  The start state is built with dbt twice; a different warehouse content digest rejects the candidate (1 per project).\\[2pt]
+  Witnesses are re-checked on the built states. A rejected candidate is replaced by the next in rank.}};
+\node[card=teal] (seal) at (3.6,-16.4) {\cardbody{2.98cm}{3.85cm}{\cardtitle{7\,\textperiodcentered\,Public / sealed split}%
+  \textbf{Public}: project at the start state, \texttt{task.json} (opaque ID, mode, scope, instruction), \texttt{change.diff}, \texttt{history/}.\\[2pt]
+  \textbf{Sealed}: key, witness, oracle plan, \texttt{spec.json}; only the verifier container receives them.}};
+\node[card=violet] (aud) at (7.2,-16.4) {\cardbody{2.98cm}{3.85cm}{\cardtitle{8\,\textperiodcentered\,Blind key audit}%
+  Isolated sessions, blind to systems, runs and repository. All 104 keys: 100 valid, 4 ambiguous, fixed in \texttt{taskbank-4}; \texttt{taskbank-5} checks patches against a verified description.\\[2pt]
+  9 of 12 HelixOps clean controls: clock or window discrepancies, dropped in a sensitivity analysis.}};
+\node[card=orange] (bank) at (10.8,-16.4) {\cardbody{2.98cm}{3.85cm}{\cardtitle{9\,\textperiodcentered\,Task bank}%
+  \textbf{104 held-out}: per project, 5 families $\times$ (4 remediation + 4 review) + 6 + 6 clean $=$ 52.\\[2pt]
+  \textbf{8 dev} (4 per project), never reported.\\[2pt]
+  Bank hash and cell counts committed; keys sealed until the matrix completes.}};
+\draw[arr] (inj.south -| bld.north) -- (bld.north);
+\draw[arr] (bld.east) -- (seal.west);
+\draw[arr] (seal.east) -- (aud.west);
+\draw[arr] (aud.east) -- (bank.west);
+\end{tikzpicture}
+\caption{\textbf{How the task bank was built.} Two pinned ADE-bench projects get an audited base catalog. Each injection operator lists the targets it can apply to, a seeded hash ranking picks them, and the operator writes the mutated files together with the answer key, so no finding is hand-labelled. In the worked example, the setup and change are operator output and the diff is the committed public file; the key is sealed, so only its graded finding and hash are shown. Table~\ref{tbl:provenance} lists where each input and issue type came from.}
+\label{fig:dataset-construction}
+\end{figure}
+
+\begin{table}[p]
+\caption{\textbf{Provenance of the data and of the issue types.} Top: where each input and artifact came from. Bottom: where each issue type and its injection mechanisms came from. \emph{Source} names what the type or mechanism was actually taken from; \emph{related evidence} is published work, checked for this table, that documents the same kind of problem but was not used to design the operators. No issue type or mechanism was taken from an external taxonomy, bug corpus or dataset. AI tools drafted the operators, facts and catalogs under the author's direction (AI-Use Statement).}
+\label{tbl:provenance}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.05in}>{\raggedright\arraybackslash}p{2.6in}>{\raggedright\arraybackslash}p{1.75in}@{}}
+\toprule
+\multicolumn{3}{@{}l}{\textbf{Data and artifacts}} \\
+Item & Source & Committed record \\
+\midrule
+dbt projects & ADE-bench \citep{adebench} at commit \texttt{c305600}, Apache-2.0: \texttt{helixops\_saas} (28 models, 11 sources, no model YAML) and \texttt{airbnb} (12 models with tests, \texttt{dbt\_utils} 1.3.2). ADE-bench does not say where the two projects come from; its SQL-repair tasks were not used. & \texttt{experiments/ade\_suite/ resources.yaml} (commit, licence, git tree hashes) \\
+DuckDB warehouses & ADE-bench \texttt{databases} release: \texttt{helixops\_saas.duckdb} (3,420,160 bytes) and \texttt{airbnb.duckdb} (110,374,912 bytes); build clocks pinned to 2025-07-01 and 2021-10-23. & SHA-256 in \texttt{resources.yaml} \\
+Toolchain & dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6. & \texttt{uv.lock} \\
+Base catalog v2 & Written for this study: descriptions derived from SQL, owners from repository evidence or \texttt{unknown}, grain from SQL and a full uniqueness probe. Audited on the untouched projects; findings fixed or registered as inherited issues (4 HelixOps, 7 Airbnb). & \texttt{experiments/ade\_suite/ catalogs/<project>/} (catalog, \texttt{provenance.json}, \texttt{audit.md}, \texttt{inherited\_issues.yaml}) \\
+Task files & Generated by the operators and \texttt{taskbank.py} (\texttt{taskbank-5}, seed 20261203): 52 held-out and 4 dev tasks per project. & \texttt{experiments/final\_harbor\_eval/ tasks/}; full package in release \texttt{heldout-bundle-}\allowbreak\texttt{taskbank5-c4fix2-8a63d19f} \\
+Answer keys, witnesses & Operator output, not hand labels; audited by blind AI sessions (Section~\ref{sec:taskbank}). Sealed: only the verifier container reads them. & Per-project bank hash in \texttt{taskbank/<project>/ counts.json}; key SHA-256 in each grade \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Issue types and injection mechanisms}} \\
+Issue type & Source of the type and of its mechanisms & Related evidence (not a source) \\
+\midrule
+All five types & Author-defined in the hygiene contract (\texttt{design/hygiene\_contract.yaml}, v0.1.0, commit \texttt{2882b938}), narrowed from an AI-generated brainstorm written after proposal feedback (\texttt{design\_docs/proposal\_feedback/ agent\_ideas\_2\_\_codex.md}), whose seeded-defect and diff lists match the five types. The project proposal cited stale descriptions at Meta and planned a lake made messy with duplicated and deprecated tables and stale comments. & Meta reports that classifications made outside developer workflows arrived late and caused confusion and rework \citep{lakafosis2025meta}. \\
+Missing required metadata & Author-designed: null an owner or description in the catalog (a properties YAML names the value when a patch is allowed); a new model lands without owner or description; a catalog edit drops an owner. & dbt Project Evaluator flags models without a description \citep{dbtprojectevaluator}. \\
+SQL/metadata drift & Author-designed. The 20 filter and aggregation statements and their SQL edits were hand-curated from the two projects' SQL (\texttt{operators/facts.py}). & As for all five types \citep{lakafosis2025meta}. \\
+Grain or join drift & Author-designed: truncated composite or non-unique single grain, found by probe; 11 curated SQL edits (fan-out join, grouping change, removed de-duplication) in \texttt{facts.py}. & An undeclared grain is the most frequent dimensional-design error Kimball reports \citep{kimball2003grain}. \\
+Unsupported reliability claim & Author-designed: not-null, unique and accepted-values claims chosen from column profiles; 4 curated SQL edits that break a declared claim. & Data validation checks data against expected properties \citep{breck2019validation}; Great Expectations and dbt tests check declared constraints \citep{greatexpectations}. \\
+Lifecycle drift & Author-designed: a duplicate marked canonical, a rename without a lifecycle change, a replacement left active, a deprecated model with consumers. & dbt models declare a \texttt{deprecation\_date} \citep{dbtdeprecation}; Metadata Reasoner is tested on a lake with injected redundant duplicate tables \citep{zhang2026metadata}. \\
+Clean controls & Author-designed: audited scopes and benign diffs (CTE rename, synchronized SQL and catalog, documented new model, consistent replacement). & none \\
 \bottomrule
 \end{tabular}
 \end{table}
