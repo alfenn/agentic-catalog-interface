@@ -46,7 +46,7 @@ One public write policy applies to every arm. In *change review*, every catalog 
 
 ## Catalog v2 and provenance {#sec:catalog}
 
-I wrote a complete base catalog for each untouched project: a description, owner, lifecycle, canonical flag and grain for every model, keyed by the dbt manifest \texttt{unique\_id} rather than a bare name, so that nested projects, aliases and composite keys resolve. Owners come from evidence in the repository or are the explicit value \texttt{unknown}, which is a valid state and never a missing field; I did not invent owners to make controls pass. Grain comes from SQL plus a bounded uniqueness probe, never from a model's name. Field-level provenance (where each value came from) is stored outside the agent workspace so it cannot reveal injections. The projects are from ADE-bench [@adebench] at a pinned commit: HelixOps (28 models, 11 sources, no model YAML) and Airbnb (12 models, with its own tests). I used only its projects and databases, not its SQL-repair tasks, and built the models locally with the lockfile versions (dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6). Untouched-project audit findings were either fixed in the catalog or registered as inherited issues whose models are excluded from every clean control.
+I wrote a complete base catalog for each untouched project: a description, owner, lifecycle, canonical flag and grain for every model, keyed by the dbt manifest \texttt{unique\_id} rather than a bare name, so that nested projects, aliases and composite keys resolve. Owners come from evidence in the repository or are the explicit value \texttt{unknown}, which is a valid state and never a missing field; I did not invent owners to make controls pass. Grain comes from SQL plus a bounded uniqueness probe, never from a model's name. Field-level provenance (where each value came from) is stored outside the agent workspace so it cannot reveal injections. The projects are from ADE-bench [@adebench] at a pinned commit: HelixOps, a SaaS accounts, billing and usage project of unstated origin (28 models, 11 sources, no model YAML), and Airbnb (12 models with tests), whose code matches Spider 2.0-DBT's airbnb examples [@lei2025spider] and an open-source project on Berlin listings and reviews [@vnpedroso2022airbnb] (Appendix A). I used only its projects and databases, not its tasks. Untouched-project audit findings were either fixed in the catalog or registered as inherited issues whose models are excluded from every clean control.
 
 ## Agent architecture {#sec:steward}
 
@@ -344,6 +344,8 @@ Clean control & 28 & 47 & 8 & 20 \\
 \end{tabular}
 \end{table}
 
+**Source projects.** *HelixOps SaaS* (\texttt{helixops\_saas}) models a SaaS business's accounts, workspaces, users and memberships, plans and subscriptions, invoices, line items and payments, daily workspace usage and support tickets: 11 raw source tables whose columns are mostly inconsistently formatted text (e.g. \texttt{subtotal\_usd\_txt}, \texttt{acct\_nm\_clean\_guess}) that the staging models clean. Its 28 models are 11 staging views, 11 intermediate views and 6 mart tables (\texttt{dim\_accounts}, \texttt{fct\_daily\_account\_usage}, \texttt{fct\_monthly\_revenue}, \texttt{fct\_support\_tickets}, \texttt{mart\_account\_360}, \texttt{mart\_account\_health}). The warehouse is small: 90 accounts, 198 workspaces, 908 users, 1,071 memberships, 4 plans, 102 subscriptions, 432 invoices, 451 line items, 450 payments, 320 tickets and 5,490 workspace-day usage rows. Accounts were created 2024-07-31 to 2025-02-26, invoices run 2025-01 to 2025-06 and usage covers June 2025. dbt Labs added it to ADE-bench in March 2026 (pull request 137); ADE-bench does not say whether the data is synthetic or where it came from. *Airbnb* (\texttt{airbnb}) has three raw tables: 14,111 hosts, 17,499 listings (room type, minimum nights, text price) and 410,284 reviews with a sentiment label, dated 2009-06-20 to 2021-10-22. Its 12 models are 3 source models, 4 dimensions (\texttt{dim\_dates}, \texttt{dim\_hosts}, \texttt{dim\_listings}, \texttt{dim\_listings\_hosts}), the review fact and 4 review aggregates (daily, rolling week and month, calendar month). Its five macros, \texttt{sources.yml}, source models, \texttt{dim\_listings} and \texttt{fct\_reviews} are byte-identical to Spider 2.0-DBT's \texttt{airbnb001} and \texttt{airbnb002} examples [@lei2025spider]; ADE-bench credits Spider 2.0 only in general ("borrowed heavily from"). Spider 2.0 does not name this project's source; its paper says its DBT projects were "sourced from Fivetran and DBT" and that queries "must originate from real projects or tutorials". The same file layout, macros and models appear in \texttt{vnpedroso/dbt\_postgres\_airbnb} (2022) [@vnpedroso2022airbnb], a Postgres project; the remaining differences are the schema name and Postgres-to-DuckDB SQL, and its CSVs equal ADE-bench's raw tables row for row. Its README describes "airbnb review and listings data from Berlin", "obtainable at insideairbnb.com, dbtlearn.com or in raw_data folder" [@insideairbnb], and a project "inspired on dbtlearn.com courses". I did not check the data against Inside Airbnb itself or confirm which course is meant.
+
 Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one held-out remediation and one change-review task as worked examples, and Table\ \ref{tbl:provenance} lists where the data and the issue types came from.
 
 \begin{figure}[p]
@@ -474,8 +476,8 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
 \multicolumn{3}{@{}l}{\textbf{Data and artifacts}} \\
 Item & Source & Committed record \\
 \midrule
-dbt projects & ADE-bench \citep{adebench} at commit \texttt{c305600}, Apache-2.0: \texttt{helixops\_saas} (28 models, 11 sources, no model YAML) and \texttt{airbnb} (12 models with tests, \texttt{dbt\_utils} 1.3.2). ADE-bench does not say where the two projects come from; its SQL-repair tasks were not used. & \texttt{experiments/ade\_suite/ resources.yaml} (commit, licence, git tree hashes) \\
-DuckDB warehouses & ADE-bench \texttt{databases} release: \texttt{helixops\_saas.duckdb} (3,420,160 bytes) and \texttt{airbnb.duckdb} (110,374,912 bytes); build clocks pinned to 2025-07-01 and 2021-10-23. & SHA-256 in \texttt{resources.yaml} \\
+dbt projects & ADE-bench \citep{adebench} at commit \texttt{c305600}, Apache-2.0: \texttt{helixops\_saas} (28 models, 11 sources, no model YAML) and \texttt{airbnb} (12 models with tests, \texttt{dbt\_utils} 1.3.2); its SQL-repair tasks were not used. ADE-bench names no per-project source. \texttt{helixops\_saas}: added by dbt Labs in 2026, origin not stated. \texttt{airbnb}: macros, sources and source models are file-identical to Spider 2.0-DBT \texttt{airbnb001/002} \citep{lei2025spider}, which name no source; that code matches \texttt{vnpedroso/dbt\_postgres\_airbnb} \citep{vnpedroso2022airbnb} up to schema and SQL dialect. & \texttt{experiments/ade\_suite/ resources.yaml} (commit, licence, git tree hashes); comparison in Appendix~A \\
+DuckDB warehouses & ADE-bench \texttt{databases} release: \texttt{helixops\_saas.duckdb} (3,420,160 bytes) and \texttt{airbnb.duckdb} (110,374,912 bytes); build clocks pinned to 2025-07-01 and 2021-10-23. HelixOps data origin not stated. The three Airbnb raw tables equal that repository's CSVs row for row; its author calls them Berlin data from Inside Airbnb \citep{insideairbnb} (unconfirmed against Inside Airbnb). & SHA-256 in \texttt{resources.yaml} \\
 Toolchain & dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6. & \texttt{uv.lock} \\
 Base catalog v2 & Written for this study: descriptions derived from SQL, owners from repository evidence or \texttt{unknown}, grain from SQL and a full uniqueness probe. Audited on the untouched projects; findings fixed or registered as inherited issues (4 HelixOps, 7 Airbnb). & \texttt{experiments/ade\_suite/ catalogs/<project>/} (catalog, \texttt{provenance.json}, \texttt{audit.md}, \texttt{inherited\_issues.yaml}) \\
 Task files & Generated by the operators and \texttt{taskbank.py} (\texttt{taskbank-5}, seed 20261203): 52 held-out and 4 dev tasks per project. & \texttt{experiments/final\_harbor\_eval/ tasks/}; full package in release \texttt{heldout-bundle-}\allowbreak\texttt{taskbank5-c4fix2-8a63d19f} \\
@@ -665,8 +667,102 @@ Six model arms (each) & 24 & 28 & 26 & 26 & 104 \\
 **Figures and reproducibility.** Regenerate the cost and Luna figures with \texttt{writeups/final\_report/report/make\_figures\_full104.py}. It uses \texttt{summary.json} for cost and joins accepted \texttt{per\_trial.csv} rows to \texttt{task\_meta.csv} for Luna outcomes, all from \texttt{experiments/results\_final/full104}. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex means cover tasks 1--24 and 79--104 only. The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets (\texttt{experiments/analysis/stage0}); exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items are not adjudicated false positives.
 
 \begin{figure}[p]
+\centering
+\begin{tikzpicture}[font=\scriptsize\def\ttdefault{lmtt},
+  hd/.style={anchor=north west, inner sep=3pt, font=\scriptsize\bfseries\def\ttdefault{lmtt}, text=#1!55!black},
+  body/.style={anchor=north west, inner sep=3pt, align=left, text width=#1},
+  step/.style={draw=gray!55, fill=white, rounded corners=2pt, anchor=north west, inner sep=3pt, align=left, text width=#1, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\raggedright}},
+  bg/.style={draw=#1!40!gray, fill=#1!6, rounded corners=4pt, line width=0.5pt},
+  arr/.style={-{Stealth[length=1.6mm]}, thick, draw=gray!55!black}]
+\newcommand{\chip}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{\textbf{#2}}}}
+% ---------- task ----------
+\node[hd=blue] (tt) at (0,0) {TASK \texttt{t\_a61cdf16df32} \quad (stage 1, run 47987954835; same task for every example below)};
+\node[body=6.55cm] (t1) at ($(tt.south west)+(0,0.05)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{5.1cm}@{}}
+project, mode & Airbnb, change review\\
+diff under review & \texttt{dim\_hosts.sql}: \texttt{-\,COALESCE(HOST\_NAME,'anonymous') AS HOST\_NAME ,} \texttt{+\,HOST\_NAME ,}\\
+stale claim & catalog description still says nameless hosts become \texttt{'anonymous'}
+\end{tabular}};
+\node[body=6.6cm] (t2) at ($(t1.north east)+(0.25,0)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+sealed key & SQL--metadata drift on \texttt{model.airbnb.dim\_hosts} \texttt{description}\\
+required kinds & \texttt{catalog\_metadata}, \texttt{dbt\_model\_sql}, \texttt{parsed\_sql\_facts}\\
+both runs & find this issue and propose a new description (finding 0, matched to the key)
+\end{tabular}};
+\path let \p1=(t1.south), \p2=(t2.south) in coordinate (tb) at (0,{min(\y1,\y2)});
+\begin{scope}[on background layer]\draw[bg=blue] ($(tt.north west)+(-0.1,0.1)$) rectangle ($(tb)+(13.95,-0.05)$);\end{scope}
+% ---------- (i) steward ----------
+\node[hd=violet] (st) at ($(tb)+(0,-0.3)$) {(i) STEWARD CITATION \quad \texttt{steward-selective-sol}: cites an evidence ID};
+\node[step=4.1cm] (s1) at ($(st.south west)+(0.05,0)$) {\textbf{1 \ Agent cites an ID} (\texttt{agent/plan.json})\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
+kind & \texttt{evidence\_id}\\
+ref & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
+fact & ``The description promises that hosts without a name receive 'anonymous' in HOST\_NAME.''
+\end{tabular}\\[1pt]
+\textcolor{gray!55!black}{At run time \texttt{final\_steward.py} already rejects a plan that cites an ID never returned in the run.}};
+\node[step=4.1cm] (s2) at ($(s1.north east)+(0.42,0)$) {\textbf{2 \ Grader looks the ID up}\\[1pt]
+\texttt{trusted/evidence.json} is written on the host by \texttt{final\_steward.py}: one \{\texttt{id}, \texttt{kind}, \texttt{asset}\} per item the retrieval log delivered (preloaded or fetched; 8 in this run). The matching entry:\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
+id & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
+kind & \texttt{catalog\_metadata}\\
+asset & \texttt{model.airbnb.dim\_hosts}
+\end{tabular}};
+\node[step=4.1cm] (s3) at ($(s2.north east)+(0.42,0)$) {\textbf{3 \ Result} (\texttt{verifier/grade.json})\\[1pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+status & \chip{green!20}{resolved}\\
+reason & ``trusted evidence item''\\
+kinds & \texttt{catalog\_metadata}
+\end{tabular}\\[1pt]
+Rule (\texttt{grading.\allowbreak resolve\_citation}): ID in the list $\Rightarrow$ resolved with the item's kind, else unresolved; content is not re-read. The other three IDs resolve to \texttt{repository\_diff\_or\_history}, \texttt{dbt\_model\_sql}, \texttt{parsed\_sql\_facts}.};
+\path let \p1=(s1.south), \p2=(s2.south), \p3=(s3.south) in coordinate (sb) at (0,{min(\y1,\y2,\y3)});
+\draw[arr] ($(s1.north east)+(0,-0.25)$) -- ($(s2.north west)+(0,-0.25)$);
+\draw[arr] ($(s2.north east)+(0,-0.25)$) -- ($(s3.north west)+(0,-0.25)$);
+\begin{scope}[on background layer]\draw[bg=violet] ($(st.north west)+(-0.1,0.1)$) rectangle ($(sb)+(13.95,-0.12)$);\end{scope}
+% ---------- (ii) codex ----------
+\node[hd=orange] (ct) at ($(sb)+(0,-0.4)$) {(ii) CODEX CITATIONS \quad \texttt{codex-sol}: cites a file or a command, with the supporting text quoted in \texttt{fact}};
+\node[step=3.7cm] (c1) at ($(ct.south west)+(0.05,0)$) {\chip{green!20}{resolved}\ \ file + excerpt\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+ref & \texttt{project/catalog/\allowbreak catalog.json}\\
+fact & The description states: ``\texttt{Incremental model keyed on HOST\_ID. Hosts without a name are labelled 'anonymous' in HOST\_NAME.}''
+\end{tabular}\\[2pt]
+\textbf{Checked against:} the host's snapshot of the file (\texttt{trusted/files\_start} or \texttt{files\_end}): every quoted span of $\geq$4 characters must occur in it, whitespace-normalised. It does.\\[2pt]
+\textbf{Result:} ``excerpt found in file''; the kind comes from the path: \texttt{catalog\_metadata}.};
+\node[step=4.0cm] (c2) at ($(c1.north east)+(0.42,0)$) {\chip{yellow!35}{exists}\ \ file exists, excerpt not found\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+ref & \texttt{project/models/dim/\allowbreak dim\_hosts.sql}\\
+fact & The model specifies \texttt{"unique\_key="HOST\_ID""} and reads \texttt{"FROM \{\{ref('src\_hosts')\}\}"} while selecting \texttt{"HOST\_NAME ,"} directly.
+\end{tabular}\\[2pt]
+\textbf{Checked against:} the same file. The nested quotes split the fact, so the grader's quoted spans are \texttt{unique\_key=}, \texttt{\textvisiblespace and\textvisiblespace reads\textvisiblespace}, \texttt{src\_hosts} and \texttt{\textvisiblespace while\textvisiblespace selecting\textvisiblespace}; two are the agent's prose and are not in the file.\\[2pt]
+\textbf{Result:} ``file exists but no cited excerpt resolves in it''; \texttt{dbt\_model\_sql} is not credited.};
+\node[step=4.55cm] (c3) at ($(c2.north east)+(0.42,0)$) {\chip{red!20}{unresolved}\ \ command not replayable\\[2pt]
+\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.85cm}@{}}
+ref & \texttt{python - <<'PY'}\\
+ & \texttt{from pathlib import Path}\\
+ & \texttt{import sqlglot}\\
+ & \texttt{q=sqlglot.parse\_one(}\ldots\texttt{)}\\
+ & \texttt{print('projections:',}\ldots\texttt{)}\\
+ & \texttt{print('coalesce\_count:',}\ldots\texttt{)}\\
+ & \texttt{PY}\\
+fact & quotes ``\texttt{projections: HOST\_ID, HOST\_NAME, IS\_SUPERHOST, CREATED\_AT, UPDATED\_AT}'' and ``\texttt{coalesce\_count: 0}''
+\end{tabular}\\[2pt]
+\textbf{Checked against:} \texttt{trusted/command\_replay.json}, not the agent's own log. \texttt{probe\_replay.py} re-runs only a single-line DuckDB \texttt{SELECT} (\texttt{python -c} or \texttt{duckdb} CLI) or the fixed \texttt{git log}, and refuses this heredoc: ``citation is too long or is not a single line''.\\[2pt]
+\textbf{Result:} ``command was not run successfully''; \texttt{parsed\_sql\_facts} is not credited, although \texttt{trajectory.jsonl} (\texttt{item\_10}) shows it exited 0 and printed both strings.};
+\path let \p1=(c1.south), \p2=(c2.south), \p3=(c3.south) in coordinate (cb) at (0,{min(\y1,\y2,\y3)});
+\begin{scope}[on background layer]\draw[bg=orange] ($(ct.north west)+(-0.1,0.1)$) rectangle ($(cb)+(13.95,-0.12)$);\end{scope}
+% ---------- (iii) feeds the panels ----------
+\node[hd=teal] (ft) at ($(cb)+(0,-0.4)$) {(iii) HOW THESE RESULTS FEED FIGURE~\ref{fig:mech} (this task only; the panels sum such rows)};
+\node[body=13.7cm] (f1) at ($(ft.south west)+(0,0.05)$) {\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{3.45cm}>{\raggedright\arraybackslash}p{3.75cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}
+\textcolor{gray!55!black}{arm} & \textcolor{gray!55!black}{panel (b): each cited item counts once} & \textcolor{gray!55!black}{panel (c): required $\to$ obtained/seen $\to$ cited \& verified $\to$ in the matched finding} & \textcolor{gray!55!black}{panel (a): outcome class}\\[2pt]
+\texttt{steward-selective-sol} & 4 items: 4 \chip{green!20}{resolved} & 3 $\to$ 3 $\to$ 3 $\to$ 3 & pass (reward 1)\\[2pt]
+\texttt{codex-sol} & 4 items: 2 \chip{green!20}{resolved} (\texttt{catalog.json}, \texttt{change.diff}), 1 \chip{yellow!35}{exists}, 1 \chip{red!20}{unresolved} & 3 $\to$ 3 $\to$ 1 $\to$ 1: only \texttt{catalog\_metadata}; \texttt{change.diff} resolves to \texttt{repository\_diff\_or\_history}, which the key does not require & detected, required evidence kinds not verified (reward 0)
+\end{tabular}};
+\begin{scope}[on background layer]\draw[bg=teal] ($(ft.north west)+(-0.1,0.1)$) rectangle ($(f1.south west)+(13.95,-0.05)$);\end{scope}
+\end{tikzpicture}
+\caption{\textbf{How a cited item is verified, on one real task (\texttt{t\_a61cdf16df32}, stage 1).} \texttt{grading.resolve\_citation} checks each item of a finding's evidence list outside the agent's container. (i) A steward ID is looked up in the host-written list of delivered items (as in steps 3--4 of Figure~\ref{fig:catalog-interface}, for a \texttt{profile\_column} ID on \texttt{t\_ca2e60fe2ee8}). (ii) A Codex quote must occur in the snapshotted file, or in the trusted replay's output of the cited command. In the stage-0/1 runs, the replay refused all 44 unresolved Codex command citations, and the 3 that resolved were single-line \texttt{python -c} DuckDB \texttt{SELECT}s. (iii) Each status is one item in Figure~\ref{fig:mech}(b). Resolved kinds, intersected with the key's required kinds, give (c). Sources: \texttt{experiments/results\_final/stage1\_gha\_47987954835} trial records and \texttt{experiments/analysis/stage0/data/funnel.csv}. Spans and refusal recomputed with \texttt{grading.\_excerpts} and \texttt{probe\_replay.plan\_command}.}
+\label{fig:evidence-verification}
+\end{figure}
+
+\begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/fig0_mechanism.png}
-\caption{Historical pre-regrade stage-0 and stage-1 mechanism (20 seeded tasks): outcome class, citation resolution and required-evidence-kind funnel for the eager, selective and Codex arms (\texttt{experiments/analysis/stage0}).}
+\caption{\textbf{Historical pre-regrade stage-0 and stage-1 mechanism: counts from a single trial per task and arm, not averages.} 24 held-out tasks (20 seeded), one replicate, original run-time grades (\texttt{experiments/analysis/stage0}). Figure~\ref{fig:evidence-verification} walks one task through (b) and (c). \textbf{(a)} Number of the 20 seeded tasks in each outcome class (first match): \emph{pass}; \emph{pending only}, the required findings are complete but an extra finding or description review is unadjudicated; \emph{value mismatch}, the matched finding has the evidence but the wrong value; \emph{required evidence kinds not verified}, the issue is found (or a finding names the right asset and field) but a required kind lacks a resolved citation; \emph{wrong asset / field / family}, or the right family with the wrong issue type; \emph{no finding on the target}, an empty plan; \emph{invalid final}, a missing or schema-invalid plan. \textbf{(b)} Share of the arm's cited items over all findings on all 24 tasks (labels: count / total). \emph{Resolved}: the steward ID was delivered, or the Codex quote occurs in the file or in the trusted replay's output. \emph{File exists, quoted excerpt not found}: no quoted span occurs in the file. \emph{Command not replayable}: the replay re-runs only single-line read-only DuckDB probes and a fixed \texttt{git log}, and the recorded reason is ``command was not run successfully''. \textbf{(c)} (Task, required kind) pairs, 68 over the 20 seeded tasks. The bars are: required by the key; obtained (steward: delivered IDs) or seen (Codex: an upper bound from successful shell commands and file paths); kinds of resolved citations in any finding; and kinds of resolved citations in the finding matched to the key, which is what scoring uses.}
 \label{fig:mech}
 \end{figure}
 
