@@ -955,29 +955,33 @@ Figure~\ref{fig:catalog-interface} shows what each steward tool returns on one a
   hd/.style={font=\scriptsize\bfseries\def\ttdefault{lmtt}, anchor=south west, inner sep=1pt},
   arr/.style={-{Stealth[length=1.6mm]}, thick, draw=gray!55!black}]
 \def\gap{0.26}
-% ---------- envelope strip ----------
-\node[env=5.05cm, anchor=north west] (env) at (0,0) {\textbf{EVERY EVIDENCE ITEM} has one envelope\\[1pt]
-\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.05cm}@{}}
-\texttt{id} & \texttt{ev\_<kind>\_<hash>}, hash of the rest\\
-\texttt{kind} & \texttt{bounded\_uniqueness\_probe}\\
-\texttt{asset} & \texttt{model.airbnb.src\_hosts}\\
-\texttt{source} & \texttt{episode/warehouse.duckdb}\\
-\texttt{content} & payload (cards below) with its bounds
-\end{tabular}};
-\node[env=4.15cm, anchor=north west] (gate) at ($(env.north east)+(0.35,0)$) {\textbf{GATE LOGS IT} in \texttt{retrieval.jsonl}\\[1pt]
-\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{2.6cm}@{}}
-\texttt{tool} & \texttt{probe\_key}\\
-\texttt{bytes} & 608\\
-\texttt{evidence\_id} & \texttt{ev\_bounded\_\ldots\allowbreak\_cb266d9b}\ldots\\
-\multicolumn{2}{@{}l@{}}{\texttt{scope\_relation}\ \texttt{in\_scope}}
-\end{tabular}};
-\node[env=3.45cm, anchor=north west] (ver) at ($(gate.north east)+(0.35,0)$) {\textbf{VERIFIER RE-RESOLVES IT} against the trusted \texttt{evidence.json}\\[1pt]
-\begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{2.4cm}@{}}
-\texttt{status} & \texttt{resolved}\\
-\texttt{reason} & ``trusted evidence item''
-\end{tabular}};
-\draw[arr] (env.east |- gate.west) -- (gate.west);
-\draw[arr] (gate.east |- ver.west) -- (ver.west);
+% ---------- evidence flow strip ----------
+\tikzset{step/.style={align=left, inner sep=2.5pt, text width=#1, anchor=north west, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  stepbox/.style={draw=#1!40!gray, fill=#1!6, rounded corners=4pt, line width=0.5pt}}
+\newcommand{\stepno}[1]{{\setlength{\fboxsep}{1pt}\colorbox{gray!60!black}{\textcolor{white}{\textbf{\,#1\,}}}}\ }
+\node[step=2.93cm] (s1) at (0,0) {\stepno{1}\textbf{Agent asks for evidence}\\[1pt]
+\texttt{profile\_column(}\\
+\texttt{\ asset=model.airbnb.}\\
+\texttt{\ \ \ \ \ \ \ src\_hosts,}\\
+\texttt{\ column=IS\_SUPERHOST,}\\
+\texttt{\ accepted\_values=["f"])}};
+\node[step=4.46cm] (s2) at ($(s1.north east)+(0.13,0)$) {\stepno{2}\textbf{Retrieval gate checks and records it}\\[1pt]
+Checks scope (\texttt{in\_scope}), runs the tool, returns \{\texttt{id}, \texttt{kind}, \texttt{asset}, \texttt{source}, \texttt{content}\}, \texttt{id}\,=\,\texttt{ev\_<kind>\_<hash>}, and logs it in \texttt{retrieval.jsonl}, which the agent cannot write (tool, ID, 836 bytes).};
+\node[step=2.1cm] (s3) at ($(s2.north east)+(0.13,0)$) {\stepno{3}\textbf{Agent cites the ID in its final plan}\\[1pt]
+\texttt{ev\_bounded\_\allowbreak data\_profile\_\allowbreak d62f14fa}\ldots\ for 1,920 violations};
+\node[step=2.97cm] (s4) at ($(s3.north east)+(0.13,0)$) {\stepno{4}\textbf{Verifier looks the ID up}\\[1pt]
+Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivered items: \texttt{resolved}, ``trusted evidence item''. Other IDs fail.};
+\path let \p1=(s1.south), \p2=(s2.south), \p3=(s3.south), \p4=(s4.south) in coordinate (sb) at (0,{min(\y1,\y2,\y3,\y4)});
+\begin{scope}[on background layer]
+\draw[stepbox=blue] (s1.north west) rectangle (s1.east |- sb);
+\draw[stepbox=teal] (s2.north west) rectangle (s2.east |- sb);
+\draw[stepbox=blue] (s3.north west) rectangle (s3.east |- sb);
+\draw[stepbox=violet] (s4.north west) rectangle (s4.east |- sb);
+\end{scope}
+\draw[arr] ($(s1.north east)+(0,-0.2)$) -- ($(s2.north west)+(0,-0.2)$);
+\draw[arr] ($(s2.north east)+(0,-0.2)$) -- ($(s3.north west)+(0,-0.2)$);
+\draw[arr] ($(s3.north east)+(0,-0.2)$) -- ($(s4.north west)+(0,-0.2)$);
+\node[fit=(s1.north west)(sb), inner sep=0pt] (env) {};
 % ---------- repository files ----------
 \node[card, anchor=north west] (sql) at ($(env.south west)+(2.95,-0.7)$) {\textbf{MODEL SQL}\hfill\texttt{get\_model\_sql}\\\emph{What does the model's code say?}\\[1pt]
 \begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.45cm}@{}}
@@ -1110,7 +1114,7 @@ Figure~\ref{fig:catalog-interface} shows what each steward tool returns on one a
 \node[grp=orange!12, fit=(h4)(swh)(prof)(pmod)(probe)] {};
 \end{scope}
 \end{tikzpicture}
-\caption{\textbf{The catalog interface on one asset: what each typed tool returns, and where it reads it.} Each band is one source; its left column shows how that part of the dbt project is set up for \texttt{model.airbnb.src\_hosts} (task \texttt{t\_ca2e60fe2ee8}, Figures~\ref{fig:evidence}--\ref{fig:verifier}), and arrows lead to one card per evidence kind: its tool, the question it answers, and fields of a real payload (\ldots\ marks cuts; IDs keep 8 of 12 hex digits). Payloads: \texttt{steward-selective-sol} on that task, except model SQL, project file, lineage, history (\texttt{t\_5111bf4a36fd}) and sampled profile (\texttt{t\_7627e4f6a152}). Top: the shared envelope, as the gate logs it and the verifier resolves it. Unlike raw files, typed items are small, bounded, content-addressed and exactly checkable.}
+\caption{\textbf{The catalog interface on one asset: what each typed tool returns, and where it reads it.} Each band is one source; its left column shows how that part of the dbt project is set up for \texttt{model.airbnb.src\_hosts} (task \texttt{t\_ca2e60fe2ee8}, Figures~\ref{fig:evidence}--\ref{fig:verifier}), and arrows lead to one card per evidence kind: its tool, the question it answers, and fields of a real payload (\ldots\ marks cuts; IDs keep 8 of 12 hex digits). Payloads: \texttt{steward-selective-sol} on that task, except model SQL, project file, lineage, history (\texttt{t\_5111bf4a36fd}) and sampled profile (\texttt{t\_7627e4f6a152}). Top: the gate between model and tools checks, runs and logs calls; the verifier looks cited IDs up in the host's delivered-item list, so items are checkable by ID (delivery and kind, not content).}
 \label{fig:catalog-interface}
 \end{figure}
 
