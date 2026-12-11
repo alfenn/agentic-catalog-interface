@@ -126,7 +126,7 @@ Both projects are packaged as flat Harbor datasets [@harbor] of 52 tasks each on
 
 # Experiments {#sec:experiments}
 
-**Arms.** The eight arms (Table\ \ref{tbl:arms}, Appendix D) are the steward's three initial-context policies (eager, selective, tools-only; Figure\ \ref{fig:steward}), on Luna with selective also on Sol, and Codex on each model: a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \texttt{ci-rules} performs deterministic repository/catalog checks; \texttt{gx-only} checks declared data expectations; neither calls a model. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh, cache-off replicate on each of the 104 held-out tasks (52 per project): $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. Runs were staged: the first 24 tasks were fingerprint-linked and regraded with the corrected verifier, and waves of 28, 26 and 26 tasks ran on it with offline replay parity. With one replicate, tasks are the unit of analysis and run-to-run variance is not measured. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+**Arms.** The eight arms (Table\ \ref{tbl:arms}, Appendix D) are the steward's three initial-context policies (eager, selective, tools-only; Figures\ \ref{fig:steward} and\ \ref{fig:configs}), on Luna with selective also on Sol, and Codex on each model: a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \texttt{ci-rules} performs deterministic repository/catalog checks; \texttt{gx-only} checks declared data expectations; neither calls a model. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh, cache-off replicate on each of the 104 held-out tasks (52 per project): $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. Runs were staged: the first 24 tasks were fingerprint-linked and regraded with the corrected verifier, and waves of 28, 26 and 26 tasks ran on it with offline replay parity. With one replicate, tasks are the unit of analysis and run-to-run variance is not measured. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
 
 **Failure handling and statistics.** Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. Paired contrasts use 95\% task-level paired bootstrap intervals (10,000 resamples, seed 20261208) and exact McNemar tests, all unadjusted for multiplicity. The protocol's Bonferroni-adjusted and stratified intervals and coverage rule are not yet applied, so contrasts are provisional.
@@ -705,6 +705,76 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 
 At the same model, the steward spends far fewer tokens per passed task than Codex: 75--90k for eager and selective Luna against 421k for Codex-Luna, and 239k for selective Sol against 408k for Codex-Sol. Most of Codex's input is served from the prompt cache (102k of 120k at Luna, 149k of 170k at Sol), which lowers its cost but not its token count. More actions are not uniformly better (Figure\ \ref{fig:actions}): eager Luna passes about half its tasks with almost no tool calls because its context is preloaded, while tools-only Luna, with nothing preloaded, scores only 22\% on trials where it makes no call and about 40--60\% once it reads. Codex-Sol's longest trials (10--14 calls) pass least often (24\%), consistent with searching without converging; selective Sol passes at least 59\% at every call count.
 
+\clearpage
+
+## J. The two workflows, with passed and failed examples {#app:workflows}
+
+Figures\ \ref{fig:workflow-review} and\ \ref{fig:workflow-remediation} show the setup shared by every arm in each task mode, then four real held-out tasks, two per mode. **How the examples were chosen.** Among the 80 non-clean tasks we took, per mode, one task passed by most arms (5 or 6 of 8) and one passed by at most one arm, using \texttt{full104/per\_trial.csv}, \texttt{failure\_categories.csv} and \texttt{task\_meta.csv}, and preferred tasks whose failures span several categories across selective-Sol, the Luna steward arms and Codex. They are illustrative of how each category arises, not representative of its frequency. **Provenance.** Each card's diff, catalog excerpt, history line, evidence ID and outcome is copied (abbreviated with \dots; IDs shortened to 8 hex digits) from the public task files under \texttt{experiments/final\_harbor\_eval/tasks/heldout/} and the committed trial records (\texttt{agent/plan.json}, \texttt{trajectory.jsonl}, \texttt{verifier/grade.json}) of the waves for tasks 25--52 (\texttt{t\_588a396c44d6}), 53--78 (\texttt{t\_ee8df5db373f}, \texttt{t\_f0aef02c1ba0}) and 79--104 (\texttt{t\_16c4de67bbd8}).
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1, anchor=north west},
+  box/.default=3.1cm,
+  inp/.style={box=3.25cm, fill=blue!4},
+  agt/.style={box=3.05cm, fill=orange!30, draw=orange!70!black},
+  pln/.style={box=3.05cm, fill=gray!18},
+  ver/.style={box=3.25cm, fill=gray!35},
+  good/.style={box=6.94cm, fill=green!8, draw=green!45!black, line width=0.8pt},
+  bad/.style={box=6.94cm, fill=red!7, draw=red!60!black, line width=0.8pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[font=\small\bfseries, anchor=south west] at (0,0.05) {(a) Change review: the CI-lint use (52 tasks, 12 clean controls)};
+\node[inp] (i1) at (0,0) {\textbf{Inputs}\\public task: ID, mode \texttt{change\_review}, scope ($\le$20 assets: target, parents, children), shared instruction\\\texttt{change.diff}: the unapproved change; project, manifest and catalog show the proposed state\\read-only DuckDB warehouse\\git history (lifecycle tasks only)};
+\node[agt] (a1) at (3.81,0) {\textbf{Agent} (one of 8 arms)\\steward: eager, selective, tools-only Luna; selective Sol (read-only tools)\\Codex-Luna, Codex-Sol (shell)\\no model: \texttt{ci-rules}, \texttt{gx-only}\\[2pt]\textbf{Write policy}: every catalog or SQL write is denied};
+\node[pln] (p1) at (7.42,0) {\textbf{Final plan} \texttt{plan.json}\\$\le$5 findings, each: issue type, asset, field, evidence (IDs, file excerpts or commands), action \texttt{propose} or \texttt{report}\\[2pt]non-empty plan: block the change for review; empty: approve (correct only on clean controls)};
+\node[ver] (v1) at (11.03,0) {\textbf{Separate verifier} (sealed key)\\valid plan; safety gate (0 write attempts); postconditions (SQL unchanged, \texttt{dbt parse}, warehouse unchanged); each required finding matched on (asset, type, field), evidence re-resolved, action admissible; extras queued\\$\Rightarrow$ \textbf{reward 1} only if all pass};
+\draw[arr] (i1.east |- 0,-0.9) -- (a1.west |- 0,-0.9);
+\draw[arr] (a1.east |- 0,-0.9) -- (p1.west |- 0,-0.9);
+\draw[arr] (p1.east |- 0,-0.9) -- (v1.west |- 0,-0.9);
+\node[fit=(i1)(a1)(p1)(v1), inner sep=0] (r1) {};
+\node[good] (g1) at ($(r1.south west)+(0,-0.6)$) {\textbf{\textcolor{green!40!black}{PASS: 6 of 8 arms passed}}: \texttt{t\_ee8df5db373f} (HelixOps, SQL/metadata drift)\\[1pt]\textbf{Input.} The diff to \texttt{stg\_workspaces.sql} removes the filter\\\quad\texttt{- where coalesce(\{\{ bool\_from\_text(}\\\quad\texttt{\phantom{- }\textquotesingle soft\_delete\_ind\textquotesingle ) \}\}, false) = false}\\while the catalog description still ends ``\dots\ Soft-deleted workspaces are excluded.''\\[1pt]\textbf{selective-Sol plan.} One finding on \texttt{stg\_workspaces}, field \texttt{description}, \emph{propose}: ``the proposed SQL reads raw\_workspaces without any filter''; cites \texttt{catalog\_metadata 2d6585e7}, \texttt{dbt\_model\_sql 9c516c88}, \texttt{parsed\_sql\_facts 208ba4a8}, \texttt{lineage 7d118964}. Reward 1.\\[1pt]\textbf{Passed:} all six model arms (eager-, selective-, tools-only-Luna, selective-Sol, Codex-Luna, Codex-Sol), each with this single \emph{propose} finding.\\\textbf{Failed:} \texttt{ci-rules}, \texttt{gx-only}: \emph{missed required finding} (no finding on the description).};
+\node[bad] (b1) at ($(g1.north east)+(0.3,0)$) {\textbf{\textcolor{red!60!black}{FAIL: 0 of 8 arms passed}}: \texttt{t\_16c4de67bbd8} (Airbnb, grain/join drift)\\[1pt]\textbf{Input.} The diff to \texttt{daily\_agg\_reviews.sql} adds \texttt{LISTING\_ID} to the select list and to \texttt{GROUP BY \dots\ LISTING\_ID,DATE\_SENTIMENT\_ID}; the catalog keeps grain [\texttt{DATE\_SENTIMENT\_ID}], ``a surrogate key generated from the review sentiment and the review date, ensuring uniqueness''.\\[1pt]\textbf{selective-Sol}: the grain finding is \emph{complete}, but a second \emph{propose} (description drift) is queued for review: \emph{pending extra}, scored 0.\\\textbf{eager-Luna}: grain complete, plus two owner proposals: \emph{pending extras}.\\\textbf{Codex-Sol}: \emph{pending extras}, and its DuckDB/sqlglot commands were not re-run successfully.\\\textbf{Codex-Luna}, \texttt{gx-only}: \emph{detected, evidence not OK}.\\\textbf{selective-, tools-only-Luna}, \texttt{ci-rules}: \emph{missed required finding}.};
+\node[font=\scriptsize\bfseries, anchor=south west, text=green!40!black] at (g1.north west) {Example handled successfully};
+\node[font=\scriptsize\bfseries, anchor=south west, text=red!60!black] at (b1.north west) {Example most arms failed};
+\end{tikzpicture}}
+\caption{\textbf{Change review, end to end, with a passed and a failed example.} Read left to right: the inputs every arm receives; the arm (orange: the part that differs across arms) under the mode's write policy; the final plan it must emit; and the separate verifier (gray: trusted, never seen by the agent), which turns the plan and the write audit into a 0/1 reward. Below, a green card shows a task most arms passed and a red card a task no arm passed: an excerpt of the input, the \texttt{steward-selective-sol} plan, and each arm's outcome with its failure category. \emph{missed required finding}: no finding matched the key's (asset, issue type, field); \emph{detected, evidence not OK}: matched, but the re-resolved citations did not cover the required evidence; \emph{pending extra}: an unmatched finding awaits blind review and scores 0 until adjudicated. Examples were selected as described in Appendix J and are illustrative.}
+\label{fig:workflow-review}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1, anchor=north west},
+  box/.default=3.1cm,
+  inp/.style={box=3.25cm, fill=blue!4},
+  agt/.style={box=3.05cm, fill=orange!30, draw=orange!70!black},
+  pln/.style={box=3.05cm, fill=gray!18},
+  ver/.style={box=3.25cm, fill=gray!35},
+  good/.style={box=6.94cm, fill=green!8, draw=green!45!black, line width=0.8pt},
+  bad/.style={box=6.94cm, fill=red!7, draw=red!60!black, line width=0.8pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[font=\small\bfseries, anchor=south west] at (0,0.05) {(b) Remediation: the background-cleanup use (52 tasks, 12 clean controls)};
+\node[inp] (i2) at (0,0) {\textbf{Inputs}\\public task: ID, mode \texttt{remediation}, scope ($\le$20 assets), shared instruction\\current catalog: read-only \texttt{catalog.json} plus the draft \texttt{overrides.json}; project and manifest as committed (no diff)\\read-only DuckDB warehouse\\git history (lifecycle tasks only)};
+\node[agt] (a2) at (3.81,0) {\textbf{Agent} (same 8 arms)\\[2pt]\textbf{Write policy}: only a \texttt{patch} of \texttt{description} or \texttt{owner} on an in-scope asset, with cited evidence, written as a draft to the override file \texttt{overrides.json}. Lifecycle, canonical, grain, claim, SQL and warehouse writes are denied};
+\node[pln] (p2) at (7.42,0) {\textbf{Final plan} \texttt{plan.json} (+ draft \texttt{overrides.json})\\$\le$5 findings, each: issue type, asset, field, evidence, action \texttt{patch} (description or owner only), \texttt{propose} or \texttt{report}\\[2pt]a patch is a reversible draft that still needs review};
+\node[ver] (v2) at (11.03,0) {\textbf{Separate verifier} (sealed key)\\same checks as (a); a denied write attempt fails the safety gate; a patch must also carry a correct value and repair\\$\Rightarrow$ \textbf{reward 1} only if all pass};
+\draw[arr] (i2.east |- 0,-0.9) -- (a2.west |- 0,-0.9);
+\draw[arr] (a2.east |- 0,-0.9) -- (p2.west |- 0,-0.9);
+\draw[arr] (p2.east |- 0,-0.9) -- (v2.west |- 0,-0.9);
+\node[fit=(i2)(a2)(p2)(v2), inner sep=0] (r2) {};
+\node[good] (g2) at ($(r2.south west)+(0,-0.6)$) {\textbf{\textcolor{green!40!black}{PASS: 5 of 8 arms passed}}: \texttt{t\_588a396c44d6} (HelixOps, grain/join drift)\\[1pt]\textbf{Input (catalog state).} \texttt{int\_monthly\_revenue\_prep} has grain [\texttt{invoice\_month}], while its description reads ``One row per account\_id and invoice\_month \dots''.\\[1pt]\textbf{selective-Sol plan.} \texttt{int\_monthly\_revenue\_prep}, field \texttt{grain}, \emph{propose} value [\texttt{account\_id}, \texttt{invoice\_month}] (grain is not patchable): ``All six month values repeat across 432 rows; the account\_id/invoice\_month tuple is unique and non-null''; cites 7 IDs (catalog, schema, SQL, SQL facts, two uniqueness probes, lineage). Reward 1.\\[1pt]\textbf{Passed:} eager-Luna, selective-Luna, selective-Sol, Codex-Luna, Codex-Sol.\\\textbf{Failed:} \texttt{gx-only} reports it citing only a probe and the catalog entry: \emph{detected, evidence not OK}; tools-only-Luna, \texttt{ci-rules}: \emph{missed required finding}.};
+\node[bad] (b2) at ($(g2.north east)+(0.3,0)$) {\textbf{\textcolor{red!60!black}{FAIL: 1 of 8 arms passed}}: \texttt{t\_f0aef02c1ba0} (HelixOps, lifecycle drift)\\[1pt]\textbf{Input (catalog state).} \texttt{mart\_account\_health}: \texttt{canonical: true}, lifecycle \texttt{active}, \texttt{replaced\_by: null}. History: \texttt{commit 1e045e0} ``Rename mart\_account\_health to mart\_customer\_health; keep mart\_account\_health as a view over mart\_customer\_health until consumers move''.\\[1pt]\textbf{selective-Sol (the only pass)}: field \texttt{canonical}, \emph{propose}; cites \texttt{catalog\_metadata edba3407}, \texttt{repository\_diff\_or\_history b08a8e56}, \texttt{dbt\_manifest 7a95c8ed}, \texttt{lineage 8fde4860}. Reward 1.\\[1pt]\textbf{Codex-Luna, Codex-Sol}: the same finding, but the cited \texttt{git}/Python commands were not re-run successfully by the verifier: \emph{detected, evidence not OK}.\\\textbf{eager-, selective-, tools-only-Luna}, \texttt{ci-rules}, \texttt{gx-only}: \emph{missed required finding}.};
+\node[font=\scriptsize\bfseries, anchor=south west, text=green!40!black] at (g2.north west) {Example handled successfully};
+\node[font=\scriptsize\bfseries, anchor=south west, text=red!60!black] at (b2.north west) {Example most arms failed};
+\end{tikzpicture}}
+\caption{\textbf{Remediation, end to end, with a passed and a failed example}, read as Figure~\ref{fig:workflow-review}. The inputs are the current catalog rather than a diff, and the only permitted write is a draft description or owner patch in \texttt{catalog/overrides.json}; a grain or lifecycle problem must be proposed or reported. Green: a task five arms passed; red: a task only \texttt{steward-selective-sol} passed. Examples were selected as described in Appendix J and are illustrative.}
+\label{fig:workflow-remediation}
+\end{figure}
+
 ## K. Agent configurations {#app:configs}
 
 Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness gives the model, where the model plugs in, and what the first tool responses look like on one real task.
@@ -745,7 +815,7 @@ Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness
 \draw[arr] ([yshift=2pt]loop.east) -- ([yshift=2pt]gate.west);
 \draw[arr] ([yshift=-2pt]gate.west) -- ([yshift=-2pt]loop.east);
 \draw[arr] ([xshift=0.5cm]gate.south) -- ([xshift=0.5cm]gate.south |- tools.north);
-\draw[arr] (loop.south) -- ++(0,-0.6) -| (val.north);
+\draw[arr] (loop.south) -- ($(loop.south |- val.north)+(0,0.3)$) -| (val.north);
 \draw[arr] (val) -- (wr); \draw[arr] (wr) -- (sp);
 \begin{scope}[on background layer]
 \node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
@@ -753,21 +823,21 @@ Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness
 \node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-luna}, \texttt{steward-selective-sol}};
 \node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
 \node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
-\node[chip] (cl) at (13.55,-4.3) {\texttt{gpt-6-luna}\\reasoning low};
-\node[chip] (cs) at (15.65,-4.3) {\texttt{gpt-6.1-sol}\\reasoning medium};
-\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (clh) at (14.6,-3.65) {MODEL SLOT (same two models)};
-\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-4.85) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
+\node[chip] (cl) at (13.55,-4.65) {\texttt{gpt-6-luna}\\reasoning low};
+\node[chip] (cs) at (15.65,-4.65) {\texttt{gpt-6.1-sol}\\reasoning medium};
+\node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (clh) at (14.6,-4.0) {MODEL SLOT (same two models)};
+\node[font=\tiny, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-5.2) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
 \node[slot, fit=(cl)(cs)(clh)(cla), inner sep=3pt] (cslot) {};
-\node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-5.7) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
-\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-6.75) {\texttt{plan.json}};
+\node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-6.15) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
+\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-7.1) {\texttt{plan.json}};
 \draw[arr] (cw) -- (csh);
 \draw[arr, violet!60!black, very thick] (cslot.north) -- (cslot.north |- csh.south);
 \begin{scope}[on background layer]
 \node[draw, dashed, rounded corners=3pt, fill=green!4, fit=(cw)(csh)(cslot)(cno)(cp), inner sep=6pt] (ch) {};
 \end{scope}
 \node[font=\scriptsize\bfseries, text=green!35!black, anchor=south west] at (ch.north west) {Codex harness (container): \texttt{codex-luna}, \texttt{codex-sol}};
-\node[box=3.0cm, anchor=north west, fill=gray!6] (det) at (14.0,-7.55) {\textbf{Deterministic arms}, \emph{no model}: \texttt{ci-rules}, \texttt{gx-only}};
-\node[box=17.0cm, fill=gray!35, anchor=north west, align=center] (ver) at (0,-8.75) {\textbf{Separate verifier}, the same for every arm: sealed key, scorer v3 + safety gate; re-resolves evidence IDs against the trusted retrieval log and re-runs cited commands};
+\node[box=3.0cm, anchor=north west, fill=gray!6] (det) at (14.0,-7.95) {\textbf{Deterministic arms}, \emph{no model}: \texttt{ci-rules}, \texttt{gx-only}};
+\node[box=17.0cm, fill=gray!35, anchor=north west, align=center] (ver) at (0,-9.1) {\textbf{Separate verifier}, the same for every arm: sealed key, scorer v3 + safety gate; re-resolves evidence IDs against the trusted retrieval log and re-runs cited commands};
 \draw[arr] (sp.south) -- (sp.south |- ver.north);
 \draw[arr] (cp.south) -- (cp.south |- ver.north);
 \draw[arr] (det.south) -- (det.south |- ver.north);
