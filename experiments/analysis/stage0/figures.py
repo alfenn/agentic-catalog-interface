@@ -63,56 +63,72 @@ def fig_mechanism():
     arms = ["eager-luna", "selective-sol", "selective-luna", "codex-sol", "codex-luna"]
     nc = [r for r in TRIALS if r["clean"] == "0"]
     g = by_arm(nc)
-    fig, ax = plt.subplots(1, 3, figsize=(17, 4.6), gridspec_kw={"width_ratios": [1.15, 1, 1.25]})
-    # (a) outcomes on the 8 non-clean tasks
+    fig, ax = plt.subplots(3, 1, figsize=(8.2, 9.9), gridspec_kw={"height_ratios": [1, 1, 1.2], "hspace": 1.08})
+    fig.subplots_adjust(top=0.93)
+    y = np.arange(len(arms))
+    # (a) outcome class: one trial per seeded task and arm, so each segment is a count of tasks
     left = np.zeros(len(arms))
     for i, name in enumerate(OUTCOME):
         vals = np.array([sum(CAT_TO_OUT[r["failure_category"]] == i for r in g[a]) for a in arms])
-        ax[0].barh(arms, vals, left=left, color=OUT_COLOR[i], label=name)
-        for y, (v, l) in enumerate(zip(vals, left)):
+        ax[0].barh(y, vals, left=left, color=OUT_COLOR[i], label=name)
+        for yi, (v, l) in enumerate(zip(vals, left)):
             if v:
-                ax[0].text(l + v / 2, y, int(v), ha="center", va="center", fontsize=8, color="white" if i in (0, 3, 4, 5, 6) else "black")
+                ax[0].text(l + v / 2, yi, int(v), ha="center", va="center", fontsize=9, color="white" if i in (0, 3, 4, 5, 6) else "black")
         left += vals
-    ax[0].invert_yaxis(); ax[0].set_xlim(0, NS)
-    ax[0].set_title(f"(a) outcome on the {NS} tasks with a seeded issue", fontsize=10)
-    ax[0].legend(fontsize=6.5, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2)
-    # (b) citation resolution
+    ax[0].set_xlim(0, NS)
+    ax[0].set_xticks(range(0, NS + 1, 2))
+    ax[0].set_xlabel(f"number of seeded tasks (of {NS}; one trial per task per arm)", fontsize=9.5)
+    ax[0].set_title(f"(a) outcome class on the {NS} tasks with a seeded issue", fontsize=11, loc="left")
+    ax[0].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.33), ncol=3, frameon=False)
+    # (b) citation resolution, pooled over every cited item in every finding on all N tasks
     cg = by_arm(CITES)
     left = np.zeros(len(arms))
+    labels = {"resolved": "resolved (ID delivered, or excerpt found in file / replayed output)",
+              "exists": "file exists, quoted excerpt not found in it",
+              "unresolved": "command not replayable (not a bounded read-only probe)"}
     for st, col in (("resolved", "#3a9a4a"), ("exists", "#e3c14a"), ("unresolved", "#c0504d")):
         vals = np.array([sum(c["status"] == st for c in cg[a]) for a in arms], dtype=float)
         tot = np.array([len(cg[a]) for a in arms], dtype=float)
         pct = 100 * vals / tot
-        ax[1].barh(arms, pct, left=left, color=col, label={"resolved": "resolved", "exists": "file exists, excerpt not found",
-                                                           "unresolved": "command text not matched / not run"}[st])
-        for y, (p, l, v, t) in enumerate(zip(pct, left, vals, tot)):
+        ax[1].barh(y, pct, left=left, color=col, label=labels[st])
+        for yi, (p, l, v, t) in enumerate(zip(pct, left, vals, tot)):
             if v:
-                ax[1].text(l + p / 2, y, f"{int(v)}/{int(t)}", ha="center", va="center", fontsize=7.5)
+                ax[1].text(l + p / 2, yi, f"{int(v)}/{int(t)}", ha="center", va="center", fontsize=8.5,
+                           color="white" if st == "unresolved" else "black")
         left += pct
-    ax[1].invert_yaxis(); ax[1].set_xlim(0, 100); ax[1].set_yticklabels([])
-    ax[1].set_title("(b) do the cited items verify? (% of citations)", fontsize=10)
-    ax[1].legend(fontsize=6.5, loc="upper center", bbox_to_anchor=(0.5, -0.1))
-    # (c) required evidence kinds funnel
+    ax[1].set_xlim(0, 100)
+    ax[1].set_xlabel(f"% of the arm's cited items (all {N} tasks; bar labels: items / all items cited)", fontsize=9.5)
+    ax[1].set_title("(b) do the cited items verify?", fontsize=11, loc="left")
+    ax[1].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.33), ncol=1, frameon=False)
+    for a_ in ax[:2]:
+        a_.set_yticks(y); a_.set_yticklabels(arms, fontsize=9.5); a_.invert_yaxis()
+    # (c) required evidence kinds funnel: (task, required kind) pairs summed over the seeded tasks
     fg = by_arm([r for r in FUNNEL if r["clean"] == "0"])
     n = lambda s: len([x for x in s.split("|") if x])
-    stages = [("required by key", "n_required_kinds"), ("obtained / seen*", "obtained_kinds"), ("cited & verified (any finding)", "cited_kinds"),
-              ("cited & verified in the matched finding", "matched_cited_kinds")]
+    stages = [("required by the key", "n_required_kinds"),
+              ("obtained / seen (steward: delivered IDs; Codex: upper bound)", "obtained_kinds"),
+              ("cited and verified (in any finding)", "cited_kinds"),
+              ("cited and verified in the finding matched to the key", "matched_cited_kinds")]
     w = 0.2
-    x = np.arange(len(arms))
     shades = ["#d0d0d0", "#9ecae1", "#4292c6", "#08519c"]
     for k, (lab, key) in enumerate(stages):
         vals = [sum(f(r, key) if key == "n_required_kinds" else n(r[key]) for r in fg[a]) for a in arms]
-        ax[2].bar(x + (k - 1.5) * w, vals, w, color=shades[k], label=lab)
-        for xi, v in zip(x, vals):
-            ax[2].text(xi + (k - 1.5) * w, v + 0.4, int(v), ha="center", fontsize=7)
-    ax[2].set_xticks(x); ax[2].set_xticklabels(arms, rotation=20, fontsize=8)
-    ax[2].set_title(f"(c) required evidence kinds ({NK} over {NS} tasks)", fontsize=10)
-    ax[2].legend(fontsize=6.5, loc="upper right", bbox_to_anchor=(1.0, 1.0))
-    ax[2].set_ylim(0, NK * 1.28)
-    fig.suptitle("Steward and Codex: similar detection for Sol, different evidence verification", fontsize=11, y=1.03)
-    fig.text(0.62, -0.1, "*Codex 'seen' is an upper bound from shell command/file patterns; steward 'obtained' counts evidence IDs returned or preloaded.",
-             fontsize=6.5, color="#444")
-    save(fig, "fig0_mechanism.png")
+        ax[2].bar(y + (k - 1.5) * w, vals, w, color=shades[k], label=lab)
+        for xi, v in zip(y, vals):
+            ax[2].text(xi + (k - 1.5) * w, v + 0.6, int(v), ha="center", fontsize=8.5)
+    ax[2].set_xticks(y); ax[2].set_xticklabels(arms, fontsize=9.5)
+    ax[2].set_ylabel(f"required kinds (task, kind pairs;\n{NK} over {NS} seeded tasks)", fontsize=9.5)
+    ax[2].set_title(f"(c) required evidence kinds: from the key to a verified citation", fontsize=11, loc="left")
+    ax[2].set_ylim(0, NK * 1.12)
+    ax[2].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.13), ncol=2, frameon=False)
+    for a_ in ax:
+        a_.tick_params(labelsize=9)
+        a_.spines[["top", "right"]].set_visible(False)
+    fig.suptitle("Steward and Codex: similar detection for Sol, different evidence verification", fontsize=12, y=0.985)
+    FIGS.mkdir(exist_ok=True)
+    fig.text(0.5, 0.0, NOTE, ha="center", va="top", fontsize=8, color="#666")
+    fig.savefig(FIGS / "fig0_mechanism.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
 
 
 def fig_effort():
