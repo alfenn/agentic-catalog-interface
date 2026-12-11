@@ -59,7 +59,7 @@ for arm in ARMS:
 fig = plt.figure(figsize=(5.5, 7.1))
 gs = fig.add_gridspec(2, 1, height_ratios=[1.1, 2.5], hspace=0.28)
 sub = gs[1].subgridspec(6, 1, hspace=0.12)
-fig.subplots_adjust(left=0.25, right=0.83, top=0.965, bottom=0.06)
+fig.subplots_adjust(left=0.25, right=0.775, top=0.965, bottom=0.06)
 a1 = fig.add_subplot(gs[0])
 p1 = a1.get_position(); a1.set_position([0.12, p1.y0, 0.86, p1.height])
 for arm in ARMS:
@@ -77,6 +77,7 @@ a1.tick_params(labelsize=7); a1.grid(alpha=0.3, lw=0.5)
 rng = np.random.default_rng(0)
 xmax = max(x for s in stats.values() for x, _ in s["pts"])
 axes = []
+iqr = {}
 for i, arm in enumerate(ARMS):
     ax = fig.add_subplot(sub[i], sharex=axes[0] if axes else None)
     axes.append(ax)
@@ -85,10 +86,17 @@ for i, arm in enumerate(ARMS):
     y = pts[:, 1] + rng.uniform(-0.3, 0.3, len(pts))
     ax.scatter(x, y, s=8, color=COLOR[arm], alpha=0.45, lw=0, marker="s" if arm.startswith("steward") else "^")
     for w in (0, 1):
-        med = np.median(pts[pts[:, 1] == w, 0])
-        ax.plot([med, med], [w - 0.42, w + 0.42], color="black", lw=1.1)
-        zero = int(((pts[:, 0] == 0) & (pts[:, 1] == w)).sum())
-        ax.text(1.02, 0.75 if w else 0.25, f"median {med:g}" + (f"\n{zero} at 0 calls" if zero else ""), fontsize=7, ha="left", va="center",
+        band = pts[pts[:, 1] == w, 0]
+        p10, q1, med, q3, p90 = np.percentile(band, [10, 25, 50, 75, 90])
+        ax.plot([p10, q1], [w, w], color="black", lw=0.7, alpha=0.8)
+        ax.plot([q3, p90], [w, w], color="black", lw=0.7, alpha=0.8)
+        ax.plot([p10, p10], [w - 0.08, w + 0.08], color="black", lw=0.7, alpha=0.8)
+        ax.plot([p90, p90], [w - 0.08, w + 0.08], color="black", lw=0.7, alpha=0.8)
+        ax.add_patch(plt.Rectangle((q1, w - 0.15), max(q3 - q1, 0.15), 0.3, fc="dimgray", ec="black", lw=0.6, alpha=0.35, zorder=3))
+        ax.plot([med, med], [w - 0.42, w + 0.42], color="black", lw=1.1, zorder=4)
+        zero = int((band == 0).sum())
+        iqr[(arm, w)] = (q1, med, q3, p10, p90)
+        ax.text(1.02, 0.75 if w else 0.25, f"med {med:g}, IQR {q1:.3g}\u2013{q3:.3g}" + (f"\n{zero} at 0 calls" if zero else ""), fontsize=7, ha="left", va="center",
                 transform=ax.transAxes, linespacing=1.0)
     ax.axhline(0.5, color="gray", lw=0.5)
     ax.axvline(stats[arm]["actions"], color="dimgray", lw=0.9, ls="--")
@@ -101,6 +109,8 @@ for i, arm in enumerate(ARMS):
     if i < len(ARMS) - 1:
         ax.tick_params(labelbottom=False)
 axes[0].set_xlim(-1.5, xmax + 1.5)
-axes[0].set_title("(b-g) One dot per trial (task run); top-left = passed with few actions\nsolid tick = median of passed / failed trials; dashed = arm mean (x of a)", fontsize=7.5)
+axes[0].set_title("(b-g) One dot per trial (task run); top-left = passed with few actions\ntick = median, bar = IQR, whiskers = 10th-90th pct.; dashed = arm mean (x of a)", fontsize=7.5)
 axes[-1].set_xlabel("actions (tool calls) in the trial", fontsize=7.5)
 fig.savefig(OUT / "full104_actions_score.pdf")
+for (arm, w), (q1, med, q3, p10, p90) in iqr.items():
+    print(f"   {LABEL[arm]} {'pass' if w else 'fail'}: median {med:g}, IQR {q1:g}-{q3:g}, P10-P90 {p10:g}-{p90:g}")
