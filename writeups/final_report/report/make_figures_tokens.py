@@ -56,47 +56,51 @@ for arm in ARMS:
     pa = sorted(x for x, w in s["pts"] if w); fa = sorted(x for x, w in s["pts"] if not w)
     print(f"   {LABEL[arm]}: {len(pa)}/{s['n']} passed, median actions passed {np.median(pa):g}, failed {np.median(fa):g}")
 
-fig = plt.figure(figsize=(7.2, 6.8))
-gs = fig.add_gridspec(2, 1, height_ratios=[1.1, 2.35], hspace=0.52)
-sub = gs[1].subgridspec(2, 3, hspace=0.55, wspace=0.12)
-fig.subplots_adjust(left=0.08, right=0.98, top=0.96, bottom=0.07)
+fig = plt.figure(figsize=(5.5, 7.1))
+gs = fig.add_gridspec(2, 1, height_ratios=[1.1, 2.5], hspace=0.28)
+sub = gs[1].subgridspec(6, 1, hspace=0.12)
+fig.subplots_adjust(left=0.25, right=0.83, top=0.965, bottom=0.06)
 a1 = fig.add_subplot(gs[0])
+p1 = a1.get_position(); a1.set_position([0.12, p1.y0, 0.86, p1.height])
 for arm in ARMS:
     s = stats[arm]
-    a1.scatter(s["actions"], 100 * s["passes"] / s["n"], s=55, color=COLOR[arm], marker="s" if arm.startswith("steward") else "^", zorder=3)
-    dx, dy, ha = {"steward-eager-luna": (4, -14, "left"), "steward-selective-luna": (5, 8, "left"),
-                  "steward-selective-sol": (-8, 0, "right"), "steward-toolsonly-luna": (6, 6, "left"), "codex-luna": (6, -8, "left")}.get(arm, (6, 0, "left"))
+    a1.scatter(s["actions"], 100 * s["passes"] / s["n"], s=45, color=COLOR[arm], marker="s" if arm.startswith("steward") else "^", zorder=3)
+    dx, dy, ha = {"steward-eager-luna": (5, -13, "left"), "steward-selective-luna": (5, 9, "left"),
+                  "steward-selective-sol": (-8, 0, "right"), "steward-toolsonly-luna": (6, 6, "left"), "codex-luna": (6, -9, "left")}.get(arm, (6, 0, "left"))
     a1.annotate(f"{LABEL[arm]}\n{s['tok_per_pass'] / 1000:.0f}k tokens/pass", (s["actions"], 100 * s["passes"] / s["n"]),
-                textcoords="offset points", xytext=(dx, dy), fontsize=6.5, ha=ha, va="center")
-a1.set_xlim(-1, 18); a1.set_ylim(20, 85)
-a1.set_xlabel("mean actions (tool calls) per task", fontsize=8)
-a1.set_ylabel("tasks passed (%, of 104)", fontsize=8)
+                textcoords="offset points", xytext=(dx, dy), fontsize=7, ha=ha, va="center", linespacing=1.0)
+a1.set_xlim(-1, 18); a1.set_ylim(17, 85)
+a1.set_xlabel("mean actions (tool calls) per task", fontsize=7.5)
+a1.set_ylabel("tasks passed (%, of 104)", fontsize=7.5)
 a1.set_title("(a) Per arm: effort vs. score (top-left is best)", fontsize=8)
 a1.tick_params(labelsize=7); a1.grid(alpha=0.3, lw=0.5)
 rng = np.random.default_rng(0)
 xmax = max(x for s in stats.values() for x, _ in s["pts"])
+axes = []
 for i, arm in enumerate(ARMS):
-    ax = fig.add_subplot(sub[i // 3, i % 3])
+    ax = fig.add_subplot(sub[i], sharex=axes[0] if axes else None)
+    axes.append(ax)
     pts = np.array(stats[arm]["pts"], dtype=float)
     x = pts[:, 0] + rng.uniform(-0.25, 0.25, len(pts))
     y = pts[:, 1] + rng.uniform(-0.3, 0.3, len(pts))
-    ax.scatter(x, y, s=9, color=COLOR[arm], alpha=0.45, lw=0, marker="s" if arm.startswith("steward") else "^")
+    ax.scatter(x, y, s=8, color=COLOR[arm], alpha=0.45, lw=0, marker="s" if arm.startswith("steward") else "^")
     for w in (0, 1):
         med = np.median(pts[pts[:, 1] == w, 0])
         ax.plot([med, med], [w - 0.42, w + 0.42], color="black", lw=1.1)
         zero = int(((pts[:, 0] == 0) & (pts[:, 1] == w)).sum())
-        ax.text(xmax + 1.5, w + 0.3, f"median {med:g}" + (f"; {zero} at 0 calls" if zero else ""), fontsize=6, ha="right", va="center",
-                bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none", alpha=0.85))
+        ax.text(1.02, 0.75 if w else 0.25, f"median {med:g}" + (f"\n{zero} at 0 calls" if zero else ""), fontsize=7, ha="left", va="center",
+                transform=ax.transAxes, linespacing=1.0)
     ax.axhline(0.5, color="gray", lw=0.5)
     ax.axvline(stats[arm]["actions"], color="dimgray", lw=0.9, ls="--")
-    ax.set_xlim(-1.5, xmax + 2); ax.set_ylim(-0.5, 1.5)
-    ax.set_yticks([0, 1]); ax.set_yticklabels(["fail", "pass"] if i % 3 == 0 else [])
-    ax.set_title(f"{'bcdefg'[i]}) {LABEL[arm]}: {stats[arm]['passes']}/{stats[arm]['n']} passed\nmean {stats[arm]['actions']:.1f} actions", fontsize=7, linespacing=1.1, color=COLOR[arm])
+    ax.set_ylim(-0.5, 1.5)
+    ax.set_yticks([0, 1]); ax.set_yticklabels(["fail", "pass"])
     ax.tick_params(labelsize=7); ax.grid(axis="x", alpha=0.3, lw=0.5)
-    if i == 0:
-        top = ax.get_position().y1
-    if i // 3 == 1:
-        ax.set_xlabel("actions (tool calls) in the trial", fontsize=7.5)
-fig.text(0.5, top + 0.062, "(b-g) Within arm: one dot per trial (task run); top-left = passed with few actions\nsolid tick = median actions of passed / of failed trials; dashed line = arm mean, the x of (a)",
-         ha="center", fontsize=7.5)
+    pos = ax.get_position()
+    fig.text(0.005, (pos.y0 + pos.y1) / 2, f"({'bcdefg'[i]}) {LABEL[arm]}\n{stats[arm]['passes']}/{stats[arm]['n']} passed\nmean {stats[arm]['actions']:.1f}",
+             fontsize=7.5, color=COLOR[arm], ha="left", va="center", linespacing=1.15)
+    if i < len(ARMS) - 1:
+        ax.tick_params(labelbottom=False)
+axes[0].set_xlim(-1.5, xmax + 1.5)
+axes[0].set_title("(b-g) One dot per trial (task run); top-left = passed with few actions\nsolid tick = median of passed / failed trials; dashed = arm mean (x of a)", fontsize=7.5)
+axes[-1].set_xlabel("actions (tool calls) in the trial", fontsize=7.5)
 fig.savefig(OUT / "full104_actions_score.pdf")
