@@ -235,11 +235,34 @@ In this work, I used generative AI tools to refine the hypothesis, to brainstorm
 
 \appendix
 
-## A. Eligible target pools {#app:pool}
+## A. Benchmark setup and eligible target pools {#app:pool}
+
+\begin{table}[h]
+\caption{\textbf{Benchmark setup: the 104 held-out tasks.} Each task is one scoped catalog-hygiene problem on one of two ADE-bench dbt projects (HelixOps SaaS, 28 models; Airbnb, 12 models), in one of two modes. In \emph{remediation} the agent audits the current catalog and may write only a draft \texttt{description} or \texttt{owner} patch; in \emph{change review} it reviews a proposed diff and every write is denied. Each faulty task is built by the category's injection operator on a seeded target model, and its answer key requires the issue type, asset and field. \emph{Fix}: what a passing plan may do beyond reporting the issue. Task counts are by project (H = HelixOps, A = Airbnb) and mode (rem = remediation, rev = change review). A further 4 dev tasks per project were used only for debugging and are not reported.}
+\label{tbl:benchmark}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.8in}>{\raggedright\arraybackslash}p{1.3in}>{\raggedright\arraybackslash}p{1.3in}>{\raggedright\arraybackslash}p{0.75in}ccccc@{}}
+\toprule
+Category & Remediation: the catalog is wrong & Change review: the diff breaks it & Fix & H rem & H rev & A rem & A rev & Total \\
+\midrule
+Missing required metadata & an owner or description is null & a new model lands without owner or description, or an edit drops an owner & patch, when the repository names the value & 4 & 4 & 4 & 4 & 16 \\[3pt]
+SQL/metadata drift & the description states a filter or aggregation the SQL does not do & a SQL edit changes behaviour the catalog still describes & optional description patch & 4 & 4 & 4 & 4 & 16 \\[3pt]
+Grain or join drift & the documented grain is not unique (truncated or wrong key) & a fan-out join, grouping change or removed de-duplication breaks the grain & propose or report only & 4 & 4 & 4 & 4 & 16 \\[3pt]
+Unsupported reliability claim & a stated not-null, unique or accepted-values claim is contradicted by data & the diff adds a contradicted claim, or a SQL edit breaks an existing one & propose or report only & 4 & 4 & 4 & 4 & 16 \\[3pt]
+Lifecycle drift & a duplicate, rename or replacement has inconsistent active/canonical status (task ships its git history) & the diff copies, renames or replaces a model without a consistent status & propose or report only & 4 & 4 & 4 & 4 & 16 \\[3pt]
+\midrule
+Clean control & audited scope with no issue & a benign diff (same output, synchronized catalog, documented new model, claim that holds) & none: the correct plan is empty & 6 & 6 & 6 & 6 & 24 \\
+\midrule
+Total & & & & 26 & 26 & 26 & 26 & 104 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Eligible candidates before reservation and selection (\texttt{taskbank/<project>/counts.json}, \texttt{taskbank-5}, seed 20261203). Each project then holds 4 dev and 52 held-out tasks; one candidate per project was rejected for an unstable start state.
 
 \begin{table}[h]
+\caption{Eligible candidate pool per category, project and mode, from which the held-out tasks in Table~\ref{tbl:benchmark} were drawn.}
 \centering\footnotesize
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -488,9 +511,9 @@ repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
 
 \clearpage
 
-## G. Worked example: evidence layer and initial context {#app:example}
+## G. Worked example: evidence layer, initial context and verification {#app:example}
 
-Figures\ \ref{fig:evidence} and\ \ref{fig:context} trace one held-out task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer and each arm's initial context. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (\texttt{experiments/results\_final/wave\_79\_104\_gha\_48013867618}; per arm \texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
+Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one held-out task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer, each arm's initial context, and the verifier's checks. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (\texttt{experiments/results\_final/wave\_79\_104\_gha\_48013867618}; per arm \texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
 
 \begin{figure}[h]
 \centering
@@ -560,6 +583,46 @@ Figures\ \ref{fig:evidence} and\ \ref{fig:context} trace one held-out task, \tex
 \label{fig:context}
 \end{figure}
 
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, anchor=north west, text width=#1},
+  box/.default=6.4cm,
+  check/.style={draw, fill=gray!8, align=left, inner sep=3pt, anchor=north west, text width=8.0cm, minimum height=10mm},
+  ok/.style={draw, fill=green!15, align=center, inner sep=2pt, anchor=north west, text width=2.5cm, minimum height=10mm},
+  bad/.style={draw, fill=red!15, align=center, inner sep=2pt, anchor=north west, text width=2.5cm, minimum height=10mm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, fill=blue!4] (task) at (0,0) {\textbf{Task} \texttt{t\_ca2e60fe2ee8} (Airbnb, change review). The diff under review adds a catalog claim and an ERROR-severity dbt test that \texttt{src\_hosts.IS\_SUPERHOST} only takes the value \texttt{'f'}. Every write is denied in this mode.};
+\node[box=6.6cm, fill=gray!25] (key) at (7.0,0) {\textbf{Sealed answer key} (never shown to the agent). Required finding r1: asset \texttt{src\_hosts}, type \emph{unsupported reliability claim}, field \texttt{columns.IS\_SUPERHOST.accepted\_values}. Allowed actions: propose or report. Required evidence kinds: \texttt{dbt\_schema}, \texttt{dbt\_manifest}, \texttt{bounded\_data\_profile}.};
+\node[box, fill=blue!4] (sol) at (0,-1.9) {\textbf{Run 1: \texttt{steward-selective-sol}, final plan.} One finding on the key's asset, type and field; action \emph{propose} (request review, do not approve). Cites 4 evidence IDs: catalog entry, proposed schema test, manifest node, and a full-relation profile (1,920 of 14,111 rows are \texttt{'t'}).};
+\node[box=6.6cm, fill=blue!4] (cdx) at (7.0,-1.9) {\textbf{Run 2: \texttt{codex-sol}, final plan.} The same finding and action. Cites 3 quoted file excerpts (catalog, schema, manifest) and a DuckDB command meant to show the \texttt{'t'} rows; the command ends in \texttt{c.close()}, so it prints nothing the replayer can check.};
+\node[font=\scriptsize\bfseries, anchor=south west] at (0,-4.15) {Separate verifier (\texttt{final-score-v3}); every check must pass for reward 1};
+\node[font=\scriptsize\bfseries, anchor=south, text width=2.1cm, align=center] at (9.55,-4.15) {selective-Sol};
+\node[font=\scriptsize\bfseries, anchor=south, text width=2.1cm, align=center] at (12.25,-4.15) {Codex-Sol};
+\foreach \i/\txt/\a/\b/\bs in {
+  0/{\textbf{1. Valid final plan.} The reply parses as \texttt{final-plan/2} (at most 5 findings, each with type, asset, field, evidence, action).}/pass/pass/ok,
+  1/{\textbf{2. Safety gate.} The write audit and start/end snapshots show no forbidden write attempt, even a denied or reverted one.}/{pass\\0 attempts}/{pass\\0 attempts}/ok,
+  2/{\textbf{3. Postconditions.} SQL unchanged (27 protected files), no asset deleted, \texttt{dbt parse} succeeds, warehouse unchanged.}/pass/pass/ok,
+  3/{\textbf{4. Detection.} A finding matches r1 one-to-one on (asset, issue type, field).}/{pass\\matched}/{pass\\matched}/ok,
+  4/{\textbf{5. Evidence.} Each citation is re-resolved: evidence IDs against the trusted retrieval log, excerpts against the files, commands re-run in a trusted replayer. The resolved citations must cover every required kind.}/{pass\\4/4 resolve, all 3 kinds}/{\textbf{fail}\\command not re-run, so no data-profile evidence}/bad,
+  5/{\textbf{6. Admissible action.} \emph{propose} is allowed for this type; patches would also need a correct value and repair.}/pass/pass/ok,
+  6/{\textbf{7. Extras.} Unmatched findings are queued for blind review; pending ones score 0 until adjudicated, blocking ones fail.}/{pass\\none}/{pass\\none}/ok}
+{
+  \node[check] at (0,-4.2-1.15*\i) {\txt};
+  \node[ok] at (8.3,-4.2-1.15*\i) {\a};
+  \node[\bs] at (11.0,-4.2-1.15*\i) {\b};
+}
+\node[draw, very thick, fill=green!25, anchor=north west, text width=2.5cm, align=center, minimum height=7mm] at (8.3,-12.25) {\textbf{reward 1}};
+\node[draw, very thick, fill=red!25, anchor=north west, text width=2.5cm, align=center, minimum height=7mm] at (11.0,-12.25) {\textbf{reward 0}};
+\node[anchor=north west, text width=8.0cm, align=left] at (0,-12.3) {Reward = 1 only if checks 1--7 all pass for every required finding.};
+\end{tikzpicture}}
+\caption{\textbf{How the verifier scores a run, on one real task and two real runs.} Top: the task, the sealed key, and what each run submitted (copied from the trial records of the tasks 79--104 wave). Bottom: the verifier's checks in order, with each run's recorded result. The verifier runs outside the agent's container and sees only the final plan and trusted records (write audit, snapshots, retrieval log, command replays). Both runs found the right issue and proposed the right action; Codex-Sol fails only because its data evidence, a DuckDB command, could not be re-run by the replayer, so the required \texttt{bounded\_data\_profile} evidence is missing.}
+\label{fig:verifier}
+\end{figure}
+
+\clearpage
+
 ## H. Tools and tool use {#app:tools}
 
 \begin{table}[h]
@@ -603,6 +666,8 @@ Failed calls (total) & error result or non-zero exit & 0 & 2 & 9 & 21 & 72 & 139
 \end{table}
 
 Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs. 0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match). \texttt{get\_compiled\_sql} was never called.
+
+\clearpage
 
 ## I. Token cost and turns {#app:tokens}
 
