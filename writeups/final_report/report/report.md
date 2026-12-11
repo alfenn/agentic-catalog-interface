@@ -705,45 +705,45 @@ required evidence & \texttt{dbt\_schema}, \texttt{dbt\_manifest},\\
 ## H. Tools and tool use {#app:tools}
 
 \begin{table}[h]
-\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from \texttt{design/hygiene\_contract.yaml} (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{KB/call}: mean (median) of the UTF-8 bytes of the tool output as logged in the trajectory (1 KB = 1000 bytes); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}.}
+\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from \texttt{design/hygiene\_contract.yaml} (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}.}
 \label{tbl:tools}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.3}
 \begin{tabular}{@{}p{1.12in}p{1.42in}p{1.62in}p{0.78in}@{}}
 \toprule
-Tool & Returns & Built-in bound & KB/call \\
+Tool & Returns & Built-in bound & Tokens/call \\
 \midrule
 \multicolumn{4}{@{}p{5.1in}@{}}{\emph{Steward: typed read-only tools behind the retrieval gate. Every read must name an asset in the task's scope or its 2-hop lineage, at most 20 distinct assets per session; an identical repeat returns a short pointer to the earlier evidence ID.}} \\
-\texttt{get\_catalog\_metadata} & merged catalog v2 entry & none (one asset) & 1.0 (0.9) \\
-\texttt{get\_dbt\_schema} & schema docs and declared tests & none (one asset) & 0.6 (0.3) \\
-\texttt{get\_model\_sql} & defining SQL & none (one file) & 1.1 (1.0) \\
+\texttt{get\_catalog\_metadata} & merged catalog v2 entry & none (one asset) & 270 (226) \\
+\texttt{get\_dbt\_schema} & schema docs and declared tests & none (one asset) & 183 (84) \\
+\texttt{get\_model\_sql} & defining SQL & none (one file) & 340 (306) \\
 \texttt{get\_compiled\_sql} & Jinja-rendered SQL & none (one file) & -- \\
-\texttt{get\_sql\_facts} & parsed sources, filters, joins, grouping & none (one asset) & 1.7 (1.3) \\
-\texttt{get\_manifest\_node} & one dbt manifest node & none (whole node) & 4.4 (3.9) \\
-\texttt{get\_lineage} & up/downstream lineage & $\le$2 hops & 0.7 (0.6) \\
-\texttt{get\_change\_diff} & the diff under review & none (whole diff) & 1.0 (0.7) \\
-\texttt{read\_project\_file} & one project file & files over 50 KB refused & 0.9 (0.5) \\
-\texttt{read\_history} & task-local git log with changed files & $\le$50 commits, log cut at 20 KB & 0.8 (0.4) \\
-\texttt{profile\_model} & multi-column profile & 10,000-row sample, $\le$20 columns & 0.5 (0.5) \\
-\texttt{profile\_column} & null, distinct, accepted-value counts & full-relation scan; $\le$20 counterexamples; 30\,s / 2\,GB guard & 0.8 (0.7) \\
-\texttt{probe\_key} & uniqueness of a key tuple & full-relation scan; $\le$8 key columns; $\le$20 counterexamples; 30\,s / 2\,GB guard & 0.8 (0.6) \\
+\texttt{get\_sql\_facts} & parsed sources, filters, joins, grouping & none (one asset) & 505 (402) \\
+\texttt{get\_manifest\_node} & one dbt manifest node & none (whole node) & 1,318 (1,179) \\
+\texttt{get\_lineage} & up/downstream lineage & $\le$2 hops & 224 (199) \\
+\texttt{get\_change\_diff} & the diff under review & none (whole diff) & 306 (214) \\
+\texttt{read\_project\_file} & one project file & files over 50 KB refused & 230 (181) \\
+\texttt{read\_history} & task-local git log with changed files & $\le$50 commits, log cut at 20 KB & 249 (148) \\
+\texttt{profile\_model} & multi-column profile & 10,000-row sample, $\le$20 columns & 146 (145) \\
+\texttt{profile\_column} & null, distinct, accepted-value counts & full-relation scan; $\le$20 counterexamples; 30\,s / 2\,GB guard & 226 (198) \\
+\texttt{probe\_key} & uniqueness of a key tuple & full-relation scan; $\le$8 key columns; $\le$20 counterexamples; 30\,s / 2\,GB guard & 232 (183) \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Codex CLI 0.167.0: shell output, Luna / Sol}} \\
-shell (all invocations) & command output (stdout and stderr) & none in the harness; the prompt asks for data queries of $\le$10,000 rows & L 167 (6.2)\newline S 51 (2.1) \\
-\quad \texttt{rg}/\texttt{grep} & text search & none & L 276 (9.9)\newline S 121 (4.6) \\
-\quad \texttt{cat}/\texttt{head}/\texttt{sed}/\dots & file reads & none & L 182 (8.7)\newline S 95 (6.7) \\
-\quad \texttt{ls}/\texttt{find}/\texttt{pwd} & navigation & none & L 67 (6.5)\newline S 56 (4.8) \\
-\quad \texttt{python} scripts & manifest/catalog parsing, queries & none & L 189 (4.3)\newline S 2.7 (0.9) \\
-\quad DuckDB queries & warehouse reads & none & L 239 (2.8)\newline S 11 (0.4) \\
-\quad \texttt{git} & history and status & none & L 118 (3.8)\newline S 85 (2.2) \\
+shell (all invocations) & command output (stdout and stderr) & none in the harness; the prompt asks for data queries of $\le$10,000 rows & L 50.1k (1.6k)\newline S 16.6k (0.6k) \\
+\quad \texttt{rg}/\texttt{grep} & text search & none & L 83.2k (2.4k)\newline S 39.9k (1.4k) \\
+\quad \texttt{cat}/\texttt{head}/\texttt{sed}/\dots & file reads & none & L 54.2k (2.2k)\newline S 30.6k (1.8k) \\
+\quad \texttt{ls}/\texttt{find}/\texttt{pwd} & navigation & none & L 19.9k (1.6k)\newline S 18.1k (1.4k) \\
+\quad \texttt{python} scripts & manifest/catalog parsing, queries & none & L 57.7k (1.2k)\newline S 0.8k (0.3k) \\
+\quad DuckDB queries & warehouse reads & none & L 73.5k (0.8k)\newline S 3.5k (0.1k) \\
+\quad \texttt{git} & history and status & none & L 36.6k (1.0k)\newline S 27.5k (0.6k) \\
 \texttt{apply\_patch} & file edit & -- & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[h]
-\caption{\textbf{Tool use and returned volume per model arm on the full 104-task bank (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials: \emph{Initial context} is the UTF-8 size of the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the UTF-8 size of the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model (per-arm means agree with the evidence bytes logged in \texttt{retrieval.jsonl} to within 0.02 KB), and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it, which reaches about 1.05 MB on the largest calls and may be more than the CLI forwards to the model. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools. Source: \texttt{experiments/analysis/full104/tool\_usage.py}, which writes \texttt{tool\_usage.csv}, \texttt{tool\_volume.csv} and \texttt{tool\_volume\_summary.csv} to \texttt{experiments/results\_final/full104/}.}
+\caption{\textbf{Tool use and returned volume per model arm on the full 104-task bank (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials. \emph{Initial context} is the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model, and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it. Tokens are counted with tiktoken \texttt{o200k\_base} as a proxy for the unpublished gpt-6 tokenizer; on the steward it reproduces the provider's \texttt{input\_tokens}: the first call is exactly the tiktoken count of the first message plus 3,775 (system prompt and tool schemas) in all 416 trials, and 83\% of the 2,924 call-to-call increments equal the tiktoken count of the added reply and tool result plus 10 framing tokens. \emph{Content cost} prices initial plus returned tokens once at the realized fresh-input price of the arm's model, fitted by least squares to the 3,340 steward ledger rows (\texttt{cost\_usd} on fresh, cached and output tokens, max residual \$0.0000015 per call): gpt-6-luna \$0.125, \$0.01 and \$0.50 per million fresh-input, cached-input and output tokens; gpt-6.1-sol \$2.50, \$0.10 and \$10. Content that stays in context is re-read on each later call, mostly at the cached price. Codex content is not priced: Codex-Luna's logged output (243k tokens per trial) is twice its billed input over all calls (120k), so the CLI forwards only part of it to the model. \emph{Billed input} is the provider-reported input summed over all model calls (as in Table~\ref{tbl:tokens}), with the share served from cache. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools. Source: \texttt{experiments/analysis/full104/tool\_usage.py}, which writes \texttt{tool\_usage.csv}, \texttt{tool\_volume.csv} and \texttt{tool\_volume\_summary.csv} to \texttt{experiments/results\_final/full104/}.}
 \label{tbl:toolvolume}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -775,22 +775,24 @@ shell (all invocations) & -- & -- & -- & -- & 4.85 (104) & 9.76 (104) \\
 \quad \texttt{git} & -- & -- & -- & -- & 0.87 (50) & 0.87 (54) \\
 \texttt{apply\_patch} & -- & -- & -- & -- & 0.00 (0) & 0.07 (7) \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Per trial, all 104 trials}} \\
-All tool calls, mean (trials using) & 0.23 (21) & 2.90 (52) & 4.77 (50) & 15.34 (104) & 4.85 (104) & 9.83 (104) \\
+\multicolumn{7}{@{}l}{\emph{Per trial, all 104 trials; paired values are mean (median)}} \\
+All tool calls (trials using) & 0.23 (21) & 2.90 (52) & 4.77 (50) & 15.34 (104) & 4.85 (104) & 9.83 (104) \\
 Tool calls, median & 0 & 0.5 & 0 & 14 & 4 & 10 \\
 Failed calls, total (share) & 0 (0\%) & 2 (0.7\%) & 9 (1.8\%) & 21 (1.3\%) & 72 (14.3\%) & 139 (13.6\%) \\
-Initial context, KB: mean (median) & 48.5 (36.0) & 11.0 (9.6) & 2.0 (2.0) & 11.0 (9.6) & n/l & n/l \\
-Returned per call, KB: mean (median) & 0.8 (0.6) & 1.2 (0.8) & 1.6 (0.9) & 1.2 (0.7) & 167 (6.2) & 51 (2.0) \\
-Returned per trial, KB: mean (median) & 0.2 (0.0) & 3.5 (1.2) & 7.4 (0.0) & 17.7 (17.0) & 807 (915) & 498 (66) \\
-Initial + returned per trial, KB & 48.7 & 14.5 & 9.5 & 28.7 & n/l & n/l \\
-Calls returning $\ge$1 MB & 0 & 0 & 0 & 0 & 44 & 43 \\
+Initial context, k tokens & 14.3 (10.9) & 2.9 (2.5) & 0.5 (0.4) & 2.9 (2.5) & n/l & n/l \\
+Returned per call, k tokens & 0.24 (0.19) & 0.35 (0.25) & 0.45 (0.25) & 0.34 (0.22) & 50.1 (1.6) & 16.5 (0.6) \\
+Returned per trial, k tokens & 0.06 (0) & 1.0 (0.3) & 2.2 (0) & 5.2 (5.1) & 243 (258) & 162 (17) \\
+Initial + returned, k tokens (KB) & 14.4 (48.7) & 3.9 (14.5) & 2.6 (9.5) & 8.1 (28.7) & n/l & n/l \\
+Content cost, \textcent{} per trial & 0.18 & 0.05 & 0.03 & 2.02 & -- & -- \\
+Billed input, k tokens (cached) & 35.3 (58\%) & 43.6 (90\%) & 55.3 (94\%) & 177.8 (95\%) & 119.5 (85\%) & 169.7 (88\%) \\
+Calls logging $\ge$1 MB of output & 0 & 0 & 0 & 0 & 44 & 43 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs. 0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match).
 
-Volume shows what each design puts in front of the model. Eager preloads 48.5 KB on average (17.6 KB on \texttt{t\_ca2e60fe2ee8}) and fetches 0.2 KB per trial, so over 99\% of its evidence arrives up front. Selective starts from an 11.0 KB message, 9.0 KB more than the bare tools-only instruction, and fetches 3.5 KB with Luna and 17.7 KB with Sol; even selective Sol thus sees 28.7 KB in total, about 40\% less than eager, and tools-only Luna 9.5 KB. A typed call returns about 1.2 KB (\texttt{get\_manifest\_node} is the largest at 4.4 KB), while a Codex shell call returns a median of 6.2 KB (Luna) or 2.1 KB (Sol) but a mean of 167 or 51 KB: 87 calls print about 1 MB each, 64 of them reading or searching dbt's \texttt{manifest.json} or a \texttt{catalog.json}, so Codex logs 807 KB (Luna) and 498 KB (Sol) of shell output per trial.
+Volume shows what each design puts in front of the model. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's \texttt{manifest.json} or a \texttt{catalog.json}, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
 
 \clearpage
 

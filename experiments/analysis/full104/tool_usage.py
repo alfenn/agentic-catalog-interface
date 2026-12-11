@@ -1,6 +1,6 @@
 """Per-arm tool use over the 104-task held-out bank, from the committed trial trajectories (read-only).
 
-    PYTHONPATH=. uv run python -m experiments.analysis.full104.tool_usage
+    PYTHONPATH=. uv run --group report python -m experiments.analysis.full104.tool_usage
 
 Each of the 832 accepted slots in experiments/results_final/full104/per_trial.csv is matched to its committed trial
 directory (by run_id where the run record carries it, otherwise by the unique arm/task directory). Steward calls are
@@ -16,6 +16,12 @@ Initial context is the UTF-8 byte length of the first user message for steward a
 selective scope index, or nothing); the Codex prompt is not in its trajectory. The steward cross-check column
 `retrieval_fetch_bytes` sums `bytes` of fetch events in trusted/steward/retrieval.jsonl (canonical JSON of the
 evidence item, sort_keys, without the transport wrapper).
+
+Token columns count the same strings with tiktoken o200k_base (the gpt-6 tokenizer is not public). tool_token_check.json
+checks it against provider input_tokens in the steward LM ledgers and fits each model's realized price per million
+fresh, cached and output tokens by least squares of ledger cost_usd on those token counts; the *_usd_per_trial columns
+price the measured tokens once at the fresh-input price of the arm's model. billed_* columns are provider-reported input
+over all model calls (steward ledger rows; Codex turn.completed usage).
 """
 from __future__ import annotations
 
@@ -25,11 +31,14 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import tiktoken
+
 from experiments.analysis.trajectories import shell_patterns
 
 REPO = Path(__file__).resolve().parents[3]
 RF = REPO / "experiments/results_final"
 OUT = RF / "full104"
+ENCODING = tiktoken.get_encoding("o200k_base")
 MODEL_ARMS = ["steward-eager-luna", "steward-selective-luna", "steward-toolsonly-luna", "steward-selective-sol",
               "codex-luna", "codex-sol"]
 STEWARD_TOOLS = ["get_catalog_metadata", "get_dbt_schema", "get_model_sql", "get_compiled_sql", "get_sql_facts",
@@ -104,36 +113,42 @@ def trial_calls(arm: str, trial: Path) -> tuple[Counter, int]:
     return calls, failed
 
 
-def nbytes(text: str | None) -> int:
-    return len((text or "").encode("utf-8"))
+def measure(text: str | None) -> tuple[int, int]:
+    text = text or ""
+    return len(text.encode("utf-8")), len(ENCODING.encode(text, disallowed_special=()))
 
 
-def trial_volume(arm: str, trial: Path) -> tuple[dict[str, list[int]], int | None, int | None]:
-    sizes: dict[str, list[int]] = defaultdict(list)
+def trial_volume(arm: str, trial: Path) -> dict:
+    sizes: dict[str, list[tuple[int, int]]] = defaultdict(list)
     initial = None
+    billed = {"input": 0, "cached": 0}
     for line in (trial / "trajectory.jsonl").read_text().splitlines():
         event = json.loads(line)
         if arm.startswith("steward"):
             if event.get("type") == "user" and initial is None:
-                initial = nbytes(event.get("content"))
+                initial = measure(event.get("content"))
             elif event.get("type") == "tool_result":
-                size = nbytes(event.get("content"))
+                size = measure(event.get("content"))
                 sizes[event.get("name")].append(size)
                 sizes["(all tools)"].append(size)
             continue
+        if event.get("type") == "turn.completed":
+            usage = event.get("usage") or {}
+            billed["input"] += int(usage.get("input_tokens") or 0)
+            billed["cached"] += int(usage.get("cached_input_tokens") or 0)
         if event.get("type") != "item.completed":
             continue
         item = event.get("item", {})
         kind = item.get("type")
         if kind == "command_execution":
-            size = nbytes(item.get("aggregated_output"))
+            size = measure(item.get("aggregated_output"))
             sizes["shell"].append(size)
             sizes["(all tools)"].append(size)
             for name in {group(p) for p in shell_patterns(item.get("command", ""))} - {None}:
                 sizes[f"shell:{name}"].append(size)
         elif kind == "file_change":
-            sizes["apply_patch"].append(0)
-            sizes["(all tools)"].append(0)
+            sizes["apply_patch"].append((0, 0))
+            sizes["(all tools)"].append((0, 0))
     fetched = None
     log = trial / "trusted/steward/retrieval.jsonl"
     if arm.startswith("steward") and log.exists():
@@ -142,43 +157,128 @@ def trial_volume(arm: str, trial: Path) -> tuple[dict[str, list[int]], int | Non
             event = json.loads(line)
             if event.get("phase") == "fetch":
                 fetched += int(event.get("bytes") or 0)
-    return sizes, initial, fetched
+    for row in ledger(trial):
+        billed["input"] += int(row.get("input_tokens") or 0)
+        billed["cached"] += int(row.get("cached_tokens") or 0)
+    return {"sizes": sizes, "initial": initial, "fetched": fetched, "billed": billed}
+
+
+def ledger(trial: Path) -> list[dict]:
+    path = trial / "trusted/lm/ledger.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
+    n = len(vector)
+    rows = [matrix[i][:] + [vector[i]] for i in range(n)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(rows[r][col]))
+        rows[col], rows[pivot] = rows[pivot], rows[col]
+        for r in range(n):
+            if r != col:
+                factor = rows[r][col] / rows[col][col]
+                rows[r] = [a - factor * b for a, b in zip(rows[r], rows[col])]
+    return [rows[i][n] / rows[i][i] for i in range(n)]
+
+
+def token_check(slots: list[tuple[str, str, Path]]) -> dict:
+    """Realized prices per model (least squares of ledger cost_usd on fresh, cached and output tokens) and a check of
+    the o200k_base proxy against provider input_tokens on steward calls."""
+
+    by_model: dict[str, list[dict]] = defaultdict(list)
+    offsets: list[int] = []
+    pairs: list[tuple[int, int]] = []
+    for arm, _task, trial in slots:
+        if not arm.startswith("steward"):
+            continue
+        rows = ledger(trial)
+        for row in rows:
+            by_model[row["model"]].append(row)
+        events = [json.loads(line) for line in (trial / "trajectory.jsonl").read_text().splitlines()]
+        if not rows or events[0].get("type") != "user":
+            continue
+        offsets.append(rows[0]["input_tokens"] - measure(events[0]["content"])[1])
+        added: list[int] = []
+        for event in events[1:]:
+            if event["type"] == "assistant":
+                added.append(measure(event["content"])[1])
+            elif event["type"] == "tool_result" and added:
+                added[-1] += measure(f"TOOL_RESULT {event['name']} [{event['status']}]\n{event['content']}")[1]
+            elif event["type"] == "user" and added:
+                added[-1] += measure(event["content"])[1]
+        if len(rows) == len(added):
+            pairs += [(added[k], rows[k + 1]["input_tokens"] - rows[k]["input_tokens"]) for k in range(len(rows) - 1)]
+    prices = {}
+    for model, rows in sorted(by_model.items()):
+        features = [[r["input_tokens"] - r.get("cached_tokens", 0), r.get("cached_tokens", 0), r["output_tokens"]]
+                    for r in rows]
+        costs = [float(r["cost_usd"]) for r in rows]
+        gram = [[sum(f[i] * f[j] for f in features) for j in range(3)] for i in range(3)]
+        moment = [sum(f[i] * c for f, c in zip(features, costs)) for i in range(3)]
+        coef = solve(gram, moment)
+        residual = max(abs(c - sum(a * b for a, b in zip(coef, f))) for f, c in zip(features, costs))
+        input_tokens = sum(f[0] + f[1] for f in features)
+        prices[model.rsplit("/", 1)[-1]] = {
+            "ledger_rows": len(rows), "fresh_input_usd_per_mtok": round(coef[0] * 1e6, 4),
+            "cached_input_usd_per_mtok": round(coef[1] * 1e6, 4), "output_usd_per_mtok": round(coef[2] * 1e6, 4),
+            "max_abs_residual_usd": residual, "cached_share_of_input": round(sum(f[1] for f in features) / input_tokens, 3)}
+    return {
+        "tokenizer": "tiktoken o200k_base",
+        "first_call": {"trials": len(offsets), "provider_minus_tiktoken_min": min(offsets),
+                       "provider_minus_tiktoken_max": max(offsets),
+                       "note": "constant offset = system prompt with tool schemas plus message framing"},
+        "later_calls": {"pairs": len(pairs), "provider_delta_tokens": sum(p[1] for p in pairs),
+                        "tiktoken_tokens": sum(p[0] for p in pairs),
+                        "median_overhead_per_pair": statistics.median(p[1] - p[0] for p in pairs),
+                        "share_of_pairs_with_overhead_10": round(sum(p[1] - p[0] == 10 for p in pairs) / len(pairs), 3),
+                        "note": "delta of provider input_tokens between consecutive calls vs tiktoken of the assistant "
+                                "reply plus the TOOL_RESULT message added between them"},
+        "prices": prices}
+
+
+def arm_model(arm: str) -> str:
+    return "gpt-6.1-sol" if arm.endswith("sol") else "gpt-6-luna"
+
+
+def stats(values: list[tuple[int, int]], n: int, index: int) -> dict:
+    items = [v[index] for v in values]
+    return {"mean": round(statistics.mean(items)) if items else "", "median": round(statistics.median(items)) if items else "",
+            "max": max(items) if items else "", "per_trial": round(sum(items) / n) if n else ""}
 
 
 def write_volume(slots: list[tuple[str, str, Path]]) -> None:
-    sizes: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
-    per_trial: dict[str, list[dict[str, int]]] = defaultdict(list)
+    check = token_check(slots)
+    (OUT / "tool_token_check.json").write_text(json.dumps(check, indent=2) + "\n")
+    prices = check["prices"]
+    sizes: dict[str, dict[str, list[tuple[int, int]]]] = defaultdict(lambda: defaultdict(list))
+    per_trial: dict[str, list[dict]] = defaultdict(list)
     for arm, _task, trial in slots:
         if arm not in MODEL_ARMS:
             continue
         calls, fails = trial_calls(arm, trial)
-        volume, initial, fetched = trial_volume(arm, trial)
-        for tool, values in volume.items():
+        volume = trial_volume(arm, trial)
+        for tool, values in volume["sizes"].items():
             sizes[arm][tool].extend(values)
+        returned = volume["sizes"]["(all tools)"]
         per_trial[arm].append({
             "calls": sum(v for k, v in calls.items() if not k.startswith("shell:")), "failed": fails,
-            "initial": initial, "returned": sum(volume["(all tools)"]), "fetched": fetched})
-    rows = []
-    for tool in ["(all tools)", *STEWARD_TOOLS, *CODEX_TOOLS]:
-        for arm in MODEL_ARMS:
-            values = sizes[arm].get(tool, [])
-            n = len(per_trial[arm])
-            rows.append({
-                "tool": tool, "arm": arm, "trials": n, "calls": len(values),
-                "mean_bytes_per_call": round(statistics.mean(values)) if values else "",
-                "median_bytes_per_call": round(statistics.median(values)) if values else "",
-                "max_bytes_per_call": max(values) if values else "",
-                "mean_bytes_per_trial": round(sum(values) / n) if n else ""})
+            "initial": volume["initial"], "returned": sum(v[0] for v in returned),
+            "returned_tokens": sum(v[1] for v in returned), "fetched": volume["fetched"], "billed": volume["billed"]})
+
+    def row(tool: str, arm: str, values: list[tuple[int, int]], n: int) -> dict:
+        b, t = stats(values, n, 0), stats(values, n, 1)
+        return {"tool": tool, "arm": arm, "trials": n, "calls": len(values),
+                "mean_bytes_per_call": b["mean"], "median_bytes_per_call": b["median"],
+                "max_bytes_per_call": b["max"], "mean_bytes_per_trial": b["per_trial"],
+                "mean_tokens_per_call": t["mean"], "median_tokens_per_call": t["median"],
+                "max_tokens_per_call": t["max"], "mean_tokens_per_trial": t["per_trial"]}
+
+    rows = [row(tool, arm, sizes[arm].get(tool, []), len(per_trial[arm]))
+            for tool in ["(all tools)", *STEWARD_TOOLS, *CODEX_TOOLS] for arm in MODEL_ARMS]
     steward_arms = [arm for arm in MODEL_ARMS if arm.startswith("steward")]
     for tool in ["(all tools)", *STEWARD_TOOLS]:
-        values = [v for arm in steward_arms for v in sizes[arm].get(tool, [])]
-        n = sum(len(per_trial[arm]) for arm in steward_arms)
-        rows.append({
-            "tool": tool, "arm": "steward-pooled", "trials": n, "calls": len(values),
-            "mean_bytes_per_call": round(statistics.mean(values)) if values else "",
-            "median_bytes_per_call": round(statistics.median(values)) if values else "",
-            "max_bytes_per_call": max(values) if values else "",
-            "mean_bytes_per_trial": round(sum(values) / n) if n else ""})
+        rows.append(row(tool, "steward-pooled", [v for arm in steward_arms for v in sizes[arm].get(tool, [])],
+                        sum(len(per_trial[arm]) for arm in steward_arms)))
     with (OUT / "tool_volume.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -188,10 +288,16 @@ def write_volume(slots: list[tuple[str, str, Path]]) -> None:
         trials = per_trial[arm]
         n = len(trials)
         calls = [t["calls"] for t in trials]
-        initial = [t["initial"] for t in trials if t["initial"] is not None]
+        initial = [t["initial"][0] for t in trials if t["initial"] is not None]
+        initial_tokens = [t["initial"][1] for t in trials if t["initial"] is not None]
         fetched = [t["fetched"] for t in trials if t["fetched"] is not None]
         returned = sum(t["returned"] for t in trials) / n
+        returned_tokens = sum(t["returned_tokens"] for t in trials) / n
         initial_mean = statistics.mean(initial) if initial else None
+        initial_tokens_mean = statistics.mean(initial_tokens) if initial_tokens else None
+        price = prices[arm_model(arm)]["fresh_input_usd_per_mtok"]
+        billed_input = sum(t["billed"]["input"] for t in trials)
+        billed_trials = sum(t["billed"]["input"] > 0 for t in trials)
         summary.append({
             "arm": arm, "trials": n,
             "initial_bytes_mean": round(initial_mean) if initial else "",
@@ -203,9 +309,23 @@ def write_volume(slots: list[tuple[str, str, Path]]) -> None:
             "total_bytes_per_trial": round(initial_mean + returned) if initial else "",
             "failed_calls": sum(t["failed"] for t in trials),
             "failed_share": round(sum(t["failed"] for t in trials) / sum(calls), 3) if sum(calls) else "",
-            "calls_returning_over_1mb": sum(v >= 1_000_000 for v in sizes[arm]["(all tools)"]),
+            "calls_returning_over_1mb": sum(v[0] >= 1_000_000 for v in sizes[arm]["(all tools)"]),
             "retrieval_fetch_bytes_per_trial": round(sum(fetched) / len(fetched)) if fetched else "",
-            "retrieval_logs": len(fetched)})
+            "retrieval_logs": len(fetched),
+            "initial_tokens_mean": round(initial_tokens_mean) if initial_tokens else "",
+            "initial_tokens_median": round(statistics.median(initial_tokens)) if initial_tokens else "",
+            "returned_tokens_per_call": round(returned_tokens * n / sum(calls)) if sum(calls) else "",
+            "returned_tokens_per_call_median": stats(sizes[arm]["(all tools)"], n, 1)["median"],
+            "returned_tokens_per_trial": round(returned_tokens),
+            "returned_tokens_per_trial_median": round(statistics.median(t["returned_tokens"] for t in trials)),
+            "total_tokens_per_trial": round(initial_tokens_mean + returned_tokens) if initial_tokens else "",
+            "model": arm_model(arm), "fresh_input_usd_per_mtok": price,
+            "initial_usd_per_trial": round(initial_tokens_mean * price / 1e6, 5) if initial_tokens else "",
+            "returned_usd_per_trial": round(returned_tokens * price / 1e6, 5),
+            "total_usd_per_trial": round((initial_tokens_mean + returned_tokens) * price / 1e6, 5) if initial_tokens else "",
+            "billed_input_tokens_per_trial": round(billed_input / billed_trials) if billed_trials else "",
+            "billed_cached_share": round(sum(t["billed"]["cached"] for t in trials) / billed_input, 3) if billed_input else "",
+            "billed_trials": billed_trials})
     with (OUT / "tool_volume_summary.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(summary[0]))
         writer.writeheader()
@@ -215,23 +335,30 @@ def write_volume(slots: list[tuple[str, str, Path]]) -> None:
         return "--" if value == "" else f"{value / 1000:.1f}"
 
     columns = [*MODEL_ARMS, "steward-pooled"]
-    lines = ["| tool | " + " | ".join(columns) + " |", "|---|" + "---:|" * len(columns)]
+    lines = ["| tool: KB / k tokens per call (mean) | " + " | ".join(columns) + " |", "|---|" + "---:|" * len(columns)]
     for tool in dict.fromkeys(r["tool"] for r in rows):
         cells = [next((x for x in rows if x["tool"] == tool and x["arm"] == arm), None) for arm in columns]
         if not any(c and c["calls"] for c in cells):
             continue
-        lines.append(f"| {tool} | " + " | ".join(kb(c["mean_bytes_per_call"]) if c else "--" for c in cells) + " |")
+        lines.append(f"| {tool} | " + " | ".join(
+            f"{kb(c['mean_bytes_per_call'])} / {kb(c['mean_tokens_per_call'])}" if c else "--" for c in cells) + " |")
     lines += ["", "| per arm | " + " | ".join(MODEL_ARMS) + " |", "|---|" + "---:|" * len(MODEL_ARMS)]
     for key in ["initial_bytes_mean", "returned_bytes_per_trial", "returned_bytes_per_trial_median", "total_bytes_per_trial",
                 "retrieval_fetch_bytes_per_trial", "returned_bytes_per_call"]:
         lines.append(f"| {key} (KB) | " + " | ".join(kb(s[key]) for s in summary) + " |")
+    for key in ["initial_tokens_mean", "initial_tokens_median", "returned_tokens_per_call",
+                "returned_tokens_per_call_median", "returned_tokens_per_trial", "returned_tokens_per_trial_median",
+                "total_tokens_per_trial", "billed_input_tokens_per_trial"]:
+        lines.append(f"| {key} (k) | " + " | ".join(kb(s[key]) for s in summary) + " |")
     for key in ["calls_per_trial_mean", "calls_per_trial_median", "failed_calls", "failed_share",
-                "calls_returning_over_1mb"]:
+                "calls_returning_over_1mb", "fresh_input_usd_per_mtok", "initial_usd_per_trial",
+                "returned_usd_per_trial", "total_usd_per_trial", "billed_cached_share", "billed_trials"]:
         lines.append(f"| {key} | " + " | ".join(str(s[key]) for s in summary) + " |")
     (OUT / "tool_volume.md").write_text(
-        "Mean KB (1 KB = 1000 UTF-8 bytes) returned per call, by tool, over calls that happened; then per-arm volume "
-        "over all 104 trials. Generated by experiments/analysis/full104/tool_usage.py (definitions in its docstring)."
-        "\n\n" + "\n".join(lines) + "\n")
+        "Mean KB (1 KB = 1000 UTF-8 bytes) and k tokens (tiktoken o200k_base) returned per call, by tool, over calls "
+        "that happened; then per-arm volume over all 104 trials, priced at the realized fresh-input price of the arm's "
+        "model (tool_token_check.json). Generated by experiments/analysis/full104/tool_usage.py (definitions in its "
+        "docstring).\n\n" + "\n".join(lines) + "\n")
     print("\n".join(lines))
 
 

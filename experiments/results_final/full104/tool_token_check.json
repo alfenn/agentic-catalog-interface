@@ -1,0 +1,35 @@
+{
+  "tokenizer": "tiktoken o200k_base",
+  "first_call": {
+    "trials": 416,
+    "provider_minus_tiktoken_min": 3775,
+    "provider_minus_tiktoken_max": 3775,
+    "note": "constant offset = system prompt with tool schemas plus message framing"
+  },
+  "later_calls": {
+    "pairs": 2924,
+    "provider_delta_tokens": 1150307,
+    "tiktoken_tokens": 1094102,
+    "median_overhead_per_pair": 10.0,
+    "share_of_pairs_with_overhead_10": 0.827,
+    "note": "delta of provider input_tokens between consecutive calls vs tiktoken of the assistant reply plus the TOOL_RESULT message added between them"
+  },
+  "prices": {
+    "gpt-6-luna": {
+      "ledger_rows": 1603,
+      "fresh_input_usd_per_mtok": 0.125,
+      "cached_input_usd_per_mtok": 0.01,
+      "output_usd_per_mtok": 0.5,
+      "max_abs_residual_usd": 2.374256192509347e-07,
+      "cached_share_of_input": 0.83
+    },
+    "gpt-6.1-sol": {
+      "ledger_rows": 1737,
+      "fresh_input_usd_per_mtok": 2.4997,
+      "cached_input_usd_per_mtok": 0.0999,
+      "output_usd_per_mtok": 10.0,
+      "max_abs_residual_usd": 1.5394733065172972e-06,
+      "cached_share_of_input": 0.948
+    }
+  }
+}
