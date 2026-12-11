@@ -89,7 +89,7 @@ The steward is a small, auditable loop around a model, extended from the midway 
 
 **Read-only tools.** Typed, schema-checked reads (catalog, SQL facts, lineage, bounded profiles, \texttt{probe\_key}, \texttt{read\_history}); write-capable tools are disabled and errors return as results. \texttt{tools.py}, \texttt{evidence.py}.
 
-**Model loop and LM client.** One session runs tool rounds until a final answer, repeated protocol errors or the 1,800 s deadline, with no turn cap. The OpenRouter client runs at temperature 0, cache off, and logs tokens and cost; a preflight against the shared spend ledger gates a run but never cuts one off. \texttt{agent.py}, \texttt{llm.py}, \texttt{matrix\_budget.py}.
+**Model loop and LM client.** One session runs tool rounds until a final answer, repeated protocol errors or the 1,800 s deadline, with no turn cap. The OpenRouter client runs at temperature 0 with no response cache, and logs tokens and cost; a preflight against the shared spend ledger gates a run but never cuts one off. \texttt{agent.py}, \texttt{llm.py}, \texttt{matrix\_budget.py}.
 
 **Final-plan schema and validator.** The reply must match \texttt{final-plan/2}. A deterministic validator rejects findings that are out of scope, use a disallowed action, cite evidence IDs never returned or unrelated to the asset, or lack the issue's required evidence kinds; a rejected plan returns once for repair. This is the rapid-verifiability mechanism: accepted findings cite checkable evidence. \texttt{final\_steward.py}.
 
@@ -145,7 +145,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 \end{tabular}
 \end{table}
 
-**Arms.** An *arm* is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix D; Figures\ \ref{fig:steward} and\ \ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh, cache-off replicate per task: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+**Arms.** An *arm* is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix D; Figures\ \ref{fig:steward} and\ \ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
 
 **Failure handling and statistics.** Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. Paired contrasts use 95\% task-level paired bootstrap intervals (10,000 resamples, seed 20261208) and exact McNemar tests, with unadjusted $p$-values (Table\ \ref{tbl:contrasts} flags those surviving Bonferroni over 8 tests); the protocol's adjusted, stratified intervals and coverage rule are not yet applied, so contrasts are provisional.
@@ -488,7 +488,7 @@ Extended notes on the steward's components (all paths under \texttt{src/catalog\
 
 \textbf{Retrieval gate and tools.} \texttt{RetrievalGate} wraps each evidence tool: it resolves the asset, rejects assets outside scope and lineage or beyond the asset budget, deduplicates identical payloads, and writes a retrieval log with initial, fetched and cited evidence and, for selective runs, the trigger that suggested each read. Extra tools are \texttt{probe\_key} (full aggregate or bounded sample on a named tuple) and \texttt{read\_history} (bounded git log of the task-local history). \texttt{ToolRegistry} (\texttt{tools.py}) validates arguments against JSON Schema, denies non-read-only tools and turns exceptions into results.
 
-\textbf{Loop and client.} \texttt{AgentSession} (\texttt{agent.py}) enforces the deadline and cancellation by polling while a call is outstanding, ends after three consecutive protocol errors, and allows one bounded repair of a final answer that fails the validator, which does not count as a turn. \texttt{LM} (\texttt{llm.py}) wraps the OpenRouter client with retries, a 32,768-token output cap, finish-reason accounting and per-call cost; the final config requires the response cache off, and \texttt{matrix\_budget.py} admits attempts against the shared \$150 ledger.
+\textbf{Loop and client.} \texttt{AgentSession} (\texttt{agent.py}) enforces the deadline and cancellation by polling while a call is outstanding, ends after three consecutive protocol errors, and allows one bounded repair of a final answer that fails the validator, which does not count as a turn. \texttt{LM} (\texttt{llm.py}) wraps the OpenRouter client with retries, a 32,768-token output cap, finish-reason accounting and per-call cost; the final config requires our response cache off (\texttt{response\_cache: false}), so no reply is reused within or across trials, while OpenRouter's automatic prompt caching still applies and is billed at the cached price (ledger \texttt{cached\_tokens}); and \texttt{matrix\_budget.py} admits attempts against the shared \$150 ledger.
 
 \textbf{Validator and authorization.} Besides the checks in Section\ \ref{sec:steward}, the validator requires cited evidence of a key probe to name its columns in a grain claim and refuses a confident or patch finding that rests on history reported absent. \texttt{decide} (\texttt{authorization.py}) is shared with the grader, and the verifier replays the same decision, so runtime and scoring cannot disagree about permission. \texttt{WriteAudit} chains each row to the previous row's hash so edits and gaps are detectable.
 
@@ -964,14 +964,14 @@ Calls logging $\ge$1 MB of output & 0 & 0 & 0 & 0 & 44 & 43 \\
 
 Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs. 0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match).
 
-Volume shows what each design puts in front of the model. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's \texttt{manifest.json} or a \texttt{catalog.json}, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
+Volume shows what each design puts in front of the model. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's \texttt{manifest.json} or a \texttt{catalog.json}, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
 
 \clearpage
 
 ## I. Token cost and turns {#app:tokens}
 
 \begin{table}[h]
-\caption{\textbf{Token use and cost per model arm on the 104 held-out tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input served from the prompt cache; Codex reports it, the steward ran cache-off (--). \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. *Codex turns and cost come from relay ledgers that cover only 50 of 104 trials, so these two cells are over that subset. Deterministic arms use no model and are omitted.}
+\caption{\textbf{Token use and cost per model arm on the 104 held-out tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. *Codex turns and cost come from relay ledgers that cover only 50 of 104 trials, so these two cells are over that subset. Deterministic arms use no model and are omitted.}
 \label{tbl:tokens}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -979,12 +979,12 @@ Volume shows what each design puts in front of the model. Eager preloads 14.3k t
 \toprule
 Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k) & \textcent/pass \\
 \midrule
-\texttt{steward-eager-luna} & 51 & 35.3 & -- & 1.26 & 1.9 & 0.2 & 75 & 0.55 \\
-\texttt{steward-selective-luna} & 52 & 43.6 & -- & 1.28 & 5.6 & 2.9 & 90 & 0.32 \\
-\texttt{steward-toolsonly-luna} & 37 & 55.3 & -- & 1.50 & 8.0 & 4.8 & 160 & 0.47 \\
+\texttt{steward-eager-luna} & 51 & 35.3 & 20.3 & 1.26 & 1.9 & 0.2 & 75 & 0.55 \\
+\texttt{steward-selective-luna} & 52 & 43.6 & 39.1 & 1.28 & 5.6 & 2.9 & 90 & 0.32 \\
+\texttt{steward-toolsonly-luna} & 37 & 55.3 & 51.9 & 1.50 & 8.0 & 4.8 & 160 & 0.47 \\
 \texttt{codex-luna} & 30 & 119.5 & 102.1 & 1.97 & 5.7* & 4.8 & 421 & 1.34* \\
 \midrule
-\texttt{steward-selective-sol} & 78 & 177.8 & -- & 1.53 & 16.7 & 15.3 & 239 & 7.38 \\
+\texttt{steward-selective-sol} & 78 & 177.8 & 168.5 & 1.53 & 16.7 & 15.3 & 239 & 7.38 \\
 \texttt{codex-sol} & 44 & 169.7 & 149.0 & 2.82 & 7.1* & 9.8 & 408 & 22.69* \\
 \bottomrule
 \end{tabular}
@@ -996,7 +996,7 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 \label{fig:actions}
 \end{figure}
 
-At the same model, the steward spends far fewer tokens per passed task than Codex: 75--90k for eager and selective Luna against 421k for Codex-Luna, and 239k for selective Sol against 408k for Codex-Sol. Most of Codex's input is served from the prompt cache (102k of 120k at Luna, 149k of 170k at Sol), which lowers its cost but not its token count. More actions are not uniformly better (Figure\ \ref{fig:actions}): eager Luna makes no call in 83 of 104 trials and still passes 42 of them, because its context is preloaded, while tools-only Luna, with nothing preloaded, passes only 12 of the 54 trials (22\%) in which it makes no call against 25 of 50 (50\%) once it reads, so its passed trials make a median of 8 calls and its failed ones 0. Selective Luna shows the same split (35\% with no call, 65\% with at least one). Codex-Sol's failed trials run slightly longer than its passed ones (median 10 against 9 calls); it passes 32 of 50 trials (64\%) with at most 9 calls but 12 of 54 (22\%) with 10 or more and none of the 7 with 14 or more, consistent with searching without converging. Selective Sol uses the most calls (median 13.5 passed, 14 failed) and keeps passing at long lengths: 88\% of trials with at most 9 calls, 71\% with 10 or more, and 77\% with 20 or more.
+At the same model, the steward spends far fewer tokens per passed task than Codex: 75--90k for eager and selective Luna against 421k for Codex-Luna, and 239k for selective Sol against 408k for Codex-Sol. Both scaffolds get most of their input from the provider's prompt cache (steward 58--95\%, lowest for eager, whose 1.9 calls per trial re-send little context; Codex 102k of 120k at Luna and 149k of 170k at Sol), which lowers cost but not token count. More actions are not uniformly better (Figure\ \ref{fig:actions}): eager Luna makes no call in 83 of 104 trials and still passes 42 of them, because its context is preloaded, while tools-only Luna, with nothing preloaded, passes only 12 of the 54 trials (22\%) in which it makes no call against 25 of 50 (50\%) once it reads, so its passed trials make a median of 8 calls and its failed ones 0. Selective Luna shows the same split (35\% with no call, 65\% with at least one). Codex-Sol's failed trials run slightly longer than its passed ones (median 10 against 9 calls); it passes 32 of 50 trials (64\%) with at most 9 calls but 12 of 54 (22\%) with 10 or more and none of the 7 with 14 or more, consistent with searching without converging. Selective Sol uses the most calls (median 13.5 passed, 14 failed) and keeps passing at long lengths: 88\% of trials with at most 9 calls, 71\% with 10 or more, and 77\% with 20 or more.
 
 \clearpage
 
@@ -1237,7 +1237,12 @@ programs & \texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB}};
 \node[rlab] (l2) at (r2) {\textbf{2. During the run}\\tool calls and responses};
 \node[body=cS, dashed, fill=gray!5] (e2) at (\xa,0 |- r2) {\kv{cS}{NO TOOL CALLS}{
 calls & 0\\
-answers & from the preloaded bundle}};
+answers & from the preloaded bundle\\
+\sh{Cost of the bundle}\\
+tokens & 5,337\\
+sent & call 1 of 2 (fresh)\\
+resent & call 2 (cached)\\
+eff.\ cost & \textbf{0.072\textcent}}};
 \node[body=cT] (s2) at (\xb,0 |- r2) {\kv{cT}{TOOL CALL}{
 tool & \texttt{profile\_column}\\
 asset & \texttt{src\_hosts}\\
@@ -1250,9 +1255,14 @@ mode & full\\
 truncated & false\\
 rows & \hl{hG}{14,111 scanned}\\
 violating & \hl{hG}{1,920 (value \texttt{t})}\\
-verdict & \textbf{violated}}};
+verdict & \textbf{violated}\\
+\sh{Cost of this call}\\
+tokens & 259\\
+sent & call 6 of 8 (fresh)\\
+resent & calls 7--8 (cached)\\
+eff.\ cost & \textbf{0.0038\textcent}}};
 \node[note=green!40!black] (s3n) at ($(s3.south west)+(0,-0.05)$) {Verifiable: logged by the gate.};
-\node[note=black, font=\scriptsize] (s4) at ($(s3n.south west)+(0,-0.08)$) {Also fetched (6 calls): schema, SQL facts, key probe, catalog, manifest.};
+\coordinate (s4) at (s3n.south);
 \node[body=cS] (c2) at (\xc,0 |- r2) {\kv{cS}{SHELL COMMAND}{
 runner & \texttt{python -c}, DuckDB\\
 command & 7 of 7, exit 0\\
@@ -1268,7 +1278,10 @@ query & \\
 \texttt{t} & 1,340\\
 null & 14\\
 source & \hl{hR}{10,000-row sample}\\
-form & \hl{hR}{shell text, no ID}}};
+form & \hl{hR}{shell text, no ID}\\
+\sh{Cost of this command}\\
+tokens & 21 (as logged)\\
+eff.\ cost & n/a (see Table~\ref{tbl:config-cost})}};
 \node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {Checkable only by re-running it.};
 \path let \p1=(e2.south), \p2=(s4.south), \p3=(c3n.south) in coordinate (r3) at (0,{min(\y1,\y2,\y3)-0.4cm});
 % ---- row 3
@@ -1319,6 +1332,87 @@ command & \hl{hR}{not run on replay}}};
 {\setlength{\fboxsep}{1.5pt}\fcolorbox{cS}{cS!12}{\textcolor{cS}{\textbf{gray}}}} task files / shell\\
 \textbf{Highlights:} \hl{hG}{verifiable evidence} \quad \hl{hA}{weaker: sampled} \quad \hl{hV}{trigger $\rightarrow$ fetch} \quad \hl{hR}{not replayable}};
 \end{tikzpicture}
-\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} \emph{Preloaded} (eager): the harness pastes every evidence item for the task's scope into the first message, so the model can answer without calling a tool. \emph{Index, then fetch} (selective): the first message holds only a compact index of the scope (assets, declared claims, and triggers naming the reads that would test them), and the model fetches the evidence it needs through the steward's tools. Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff adds an \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\} claim and test, but the data contain \texttt{t}. \emph{Takeaway}: eager and selective both pass, but selective reaches the decisive full-scan evidence (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its data evidence is a sampled shell command the verifier does not replay, so it scores 0. Values from the tasks 79--104 wave trial records; IDs shortened to 8 hex digits.}
+\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} \emph{Preloaded} (eager): every evidence item for the scope is pasted into the first message. \emph{Index, then fetch} (selective): the first message holds only a compact index (assets, claims, triggers), and the model fetches what it needs with tools. Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff claims \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\}, but the data contain \texttt{t}. Both steward arms pass, but selective reaches the decisive full scan (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its sampled shell evidence is not replayed, so it scores 0. \emph{Effective cost}: a result's tokens priced on every model call that carries it (first send plus resends, at the ledger's fresh or cached price); Table~\ref{tbl:config-cost} compares each run with the arm's average run.}
 \label{fig:config-example}
 \end{figure}
+
+\begin{table}[p]
+\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 held-out tasks). \emph{Effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. *Codex costs and model (relay) calls cover 50 of 104 trials, and its shell outputs cannot be placed in individual relay calls, so per-call costs are n/a. Source: \texttt{experiments/results\_final/full104/resend\_cost*.csv}, from \texttt{experiments/analysis/full104/resend\_cost.py}.}
+\label{tbl:config-cost}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\texttt{steward-eager-luna}} & \multicolumn{2}{c}{\texttt{steward-selective-luna}} & \multicolumn{2}{c}{\texttt{codex-sol}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+ & this run & avg run & this run & avg run & this run & avg run \\
+\midrule
+Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.08* \\
+Tool calls & 0 & 0.23 & 6 & 2.90 & 7 & 9.83 \\
+Tokens per tool result & -- & 242 & 341 & 354 & n/a & n/a \\
+Resends per tool result & -- & 1.17 & 3.0 & 5.11 & n/a & n/a \\
+Effective cost per tool call (\textcent) & -- & 0.0033 & 0.0049 & 0.0059 & n/a & n/a \\
+Initial message tokens & 5,337 & 14,295 & 1,922 & 2,892 & n/a & n/a \\
+Initial message effective cost (\textcent) & 0.072 & 0.192 & 0.038 & 0.048 & n/a & n/a \\
+Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.53* \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+
+## L. Agent design decisions {#app:design}
+
+Table\ \ref{tbl:design} lists the basic agent design decisions behind the steward, organized by the CS329Z topics they fall under (tools and harnesses, context management, memory, evaluation, safety; course notes in \texttt{design\_docs/12\_02\_26/research/}), and defends each one. Each row states what the code does, the alternative (including what Codex CLI does where the harness can observe it), and why we chose it for this task, where every task is short, independent and must leave a verifiable record. The run statistics come from the 416 steward trial receipts and LM ledgers of the full 104-task bank (\texttt{trusted/} records under \texttt{experiments/results\_final/}).
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.80in}>{\raggedright\arraybackslash}p{1.80in}>{\raggedright\arraybackslash}p{1.18in}>{\raggedright\arraybackslash}p{1.62in}@{}}
+\caption{\textbf{Agent design decisions in the steward, with the alternative considered and the defense.} Paths under \texttt{src/catalog\_steward/} unless stated; contract values from \texttt{design/hygiene\_contract.yaml}; loop limits from \texttt{experiments/configs/final\_steward.yaml}. Run statistics pool the four steward arms over 104 tasks each (416 runs). ``Codex'' is Codex CLI 0.167.0 as launched by \texttt{harbor/codex.py}; where the harness cannot observe a Codex behavior we say so.}\label{tbl:design}\\
+\toprule
+Decision & What the steward does & Alternative / Codex & Why \\
+\midrule
+\endfirsthead
+\toprule
+Decision & What the steward does & Alternative / Codex & Why \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\emph{Memory within a task}\newline{\tiny \texttt{agent.py}} & Keeps the full message history: system prompt, task, every assistant reply and every tool result verbatim, resent on every call. No sliding window, scratchpad or notes file. & Sliding window or observation masking (course S6); Codex: CLI-internal, not controlled. & Sessions are short (median 2--15 model turns per arm, max 37) and the largest prompt per run is a median 4.9k--15.2k tokens (max 40.7k), far below the model window, so nothing needs to be dropped. A fixed, growing prefix also lets the provider's prompt cache serve 58--95\% of input tokens. \\
+\addlinespace[3pt]
+\emph{Memory across tasks}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{harbor/launch.py}} & None. Each task runs in a fresh Harbor trial with a new session, evidence store and log; nothing is written back for later tasks. The local response cache is off (no reuse of earlier answers). The provider's prompt-prefix cache still applies and is recorded as \texttt{cached\_tokens} in the ledger, but it does not change outputs. & Long-term episodic/procedural memory, reflection (course S7). Codex: \texttt{--ephemeral} and \texttt{--disable memories}. & The 104 tasks are held out and independent; memory carried from one task to the next would leak answers from one task to the next and make results depend on task order. Limitation: the steward cannot learn conventions across tasks of the same project. \\
+\addlinespace[3pt]
+\emph{Context compression}\newline{\tiny \texttt{agent.py}\newline \texttt{llm.py}} & None: no summarization, compaction or pruning. A provider context-limit error ends the run as \texttt{context\_limit}; output cut at 32,768 tokens is sent back as a protocol error, and 3 in a row end it as \texttt{output\_limit}. & Compaction or LLM summarization near the window limit (course S6); Codex: auto-compaction is internal to the CLI and not observable. & Compression is not needed at these sizes, and a summary could drop the evidence IDs that every claim must cite. No run ended in \texttt{context\_limit}, \texttt{output\_limit} or \texttt{timeout}: all 416 ended \texttt{completed} (384) or \texttt{invalid\_final} (32). \\
+\addlinespace[3pt]
+\emph{Tool output bounds}\newline{\tiny \texttt{evidence.py}\newline \texttt{retrieval.py}} & Results are bounded where they are made, never cut afterwards: data profiles use a 10,000-row sample; full-scan probes return at most 20 counterexamples, with a 30\,s / 2\,GB guard; files over 50\,KB are refused; history is at most 50 commits and 20\,KB; index text is cut at 160 chars and diff hunks at 40 lines. Each result says when it was cut (\texttt{truncated}, \texttt{at\_sample\_limit}), and the log records it. & Truncating raw output to N characters (course S6; Spider-Agent keeps 2,000 chars). Codex: the harness puts no bound on shell output; a single logged output reached 1.05\,MB. & A bound that is part of the tool's meaning can be checked: a ``truncated sample'' gives an \emph{inconclusive} verdict instead of a false ``holds''. A cut made after the fact would hide this. Steward tool results average 1.2\,KB per call (max 8.4\,KB, about 2.4k tokens) against 167\,KB for Codex-Luna shell calls (Table~\ref{tbl:tools}). \\
+\addlinespace[3pt]
+\emph{Duplicate reads}\newline{\tiny \texttt{retrieval.py}} & If a call returns an evidence ID already delivered in the session, the model gets only \texttt{\{duplicate\_of: <id>, note\}}, a short pointer to the earlier ID, instead of the payload again. & Re-send the payload. & Avoids re-adding the same payload to the context. In practice this is rare: it happened 2 times in 416 runs (tools-only). \\
+\addlinespace[3pt]
+\emph{Where full tool output is stored}\newline{\tiny \texttt{evidence.py}\newline \texttt{retrieval.py}\newline \texttt{final\_steward.py}} & The model gets the full (already bounded) payload in context; there is no offloading to files. Each item gets a content-hash ID, \texttt{ev\_<kind>\_<sha256[:12]>}, and is kept in the in-memory store. Full payloads are saved in the streamed transcript (\texttt{trajectory.jsonl}). \texttt{retrieval.jsonl} logs only metadata per read (ID, kind, asset, bytes, rows, cut flags, the model's \texttt{reason}, the index trigger), and \texttt{evidence.json} lists the IDs delivered. & Memory offloading: save the full result to a file and give the model a reference (course S6, MemGPT). Codex: the CLI keeps its own history, and the harness records \texttt{aggregated\_output} per command. & Payloads are small enough to keep in full, and the model must see the content to reason about it. The IDs make citations checkable: the validator rejects IDs never returned in the run or not about the finding's asset. The verifier resolves IDs against the host-written \texttt{evidence.json}, not the agent's text. Codex citations are shell commands that are replayed against a pristine state, and many cannot be checked (Figure~\ref{fig:config-example}). \\
+\addlinespace[3pt]
+\emph{Initial context}\newline{\tiny \texttt{final\_steward.py}} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & Selective ties eager at Luna (52 vs.\ 51 passes) while the evidence delivered per run falls from a median 34\,KB to 11\,KB. Tools-only drops to 37 passes with 16 invalid finals, so some initial context is needed for a weak model. \\
+\addlinespace[3pt]
+\emph{Tools and action space}\newline{\tiny \texttt{tools.py}\newline \texttt{evidence.py}} & 13 typed, read-only tools with JSON-Schema arguments, plus a required logged \texttt{reason}. No shell, no SQL text tool, no write tool. Reads are limited to the scope and its 2-hop lineage, at most 20 assets. & General shell plus \texttt{apply\_patch} (Codex; code-action style). & Typed tools make each observation an evidence item that can be cited, and they cap cost per call. Codex's shell is more flexible, but 14\% of its calls exit non-zero and its outputs cannot be verified as evidence. \\
+\addlinespace[3pt]
+\emph{Permissions, writes}\newline{\tiny \texttt{authorization.py}\newline \texttt{final\_steward.py}} & The model never writes. A trusted writer applies only allowed \texttt{patch} actions (description or owner, in scope, with cited evidence) as a trial-local draft to \texttt{overrides.json}, which still needs human review. Change review denies all writes. DuckDB opens read-only with external access off. & Sandboxed write access with a post-hoc snapshot diff (Codex: \texttt{--sandbox workspace-write}). & The model proposes and trusted code decides, so an unsafe write cannot happen rather than being detected afterwards, and every arm faces the same public policy. The human stays in the loop because patches are drafts. \\
+\addlinespace[3pt]
+\emph{Structured output and repair}\newline{\tiny \texttt{agent.py}\newline \texttt{final\_steward.py}} & The final answer must be JSON in the final-plan/2 schema and pass semantic checks (scoped asset IDs, allowed action, required evidence kinds, cited IDs delivered). One repair turn returns the error to the model. & Free text; or unlimited retries. Codex: \texttt{--output-schema} (format only). & Valid structure is a precondition for scoring. 68 runs used the repair turn and 32 still ended invalid. Allowing more retries would reward guessing until the validator passes. \\
+\addlinespace[3pt]
+\emph{Control loop}\newline{\tiny \texttt{agent.py}} & A single agent in a ReAct-style loop: each reply is one tool call or the final answer. No turn ceiling (\texttt{max\_turns: null}); one 1,800\,s wall-clock deadline that interrupts in-flight calls; 3 consecutive malformed replies end the run. & Turn cap (midway used 12), planner/executor or multi-agent split (course S6/S8). Codex: same 1,800\,s cap, its own internal loop. & A turn cap would penalize Sol, which uses more turns (median 15), and the clock is the cost that matters in CI. The longest run took 161\,s. One agent avoids coordination failures on a single bounded task. \\
+\addlinespace[3pt]
+\emph{Model choice}\newline{\tiny \texttt{llm.py}\newline config} & Any chat model behind one \texttt{ChatModel} interface through OpenRouter. Each arm pins model and effort (Luna/low, Sol/medium), at temperature 0. & Fine-tuning or optimizing prompts (course S9). & Swapping only the model isolates the effect of model strength (selective: 52 to 78 passes, Luna to Sol) with no other change to the harness. \\
+\addlinespace[3pt]
+\emph{Cost and latency}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{matrix\_budget.py}} & A budget check before each run against a shared \$150 ledger (it never aborts a started run); per-call cost and token accounting; a 32,768-token output cap; the deadline. & Per-call budget aborts (midway). & Aborting mid-run would bias results toward cheap runs. Preflight limits total spend without changing behavior. Selective costs 0.32 cents per pass vs.\ 1.34 for Codex-Luna (Table~\ref{tbl:tokens}). \\
+\addlinespace[3pt]
+\emph{Retries, errors}\newline{\tiny \texttt{tools.py}\newline \texttt{llm.py}\newline \texttt{harbor/launch.py}} & Tool exceptions come back as redacted error results the model can read. HTTP calls are retried by the client (\texttt{max\_retries} 4). Only \texttt{infra\_error} trials are rerun (at most twice, each attempt recorded); model failures are never rerun. & Rerunning failed tasks. Codex relay: 0 client retries. & Rerunning only infrastructure failures keeps one honest replicate per task. Error results let the model route around missing evidence instead of crashing. \\
+\addlinespace[3pt]
+\emph{Observability, audit}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{authorization.py}} & Streamed \texttt{transcript.jsonl}, \texttt{retrieval.jsonl}, a steward ledger, the LM ledger, and \texttt{receipts.json} with git SHA, prompt and index versions and SHA-256 of every artifact. Writes go to a hash-chained append-only audit outside the agent's write access. & Codex: \texttt{--json} event stream only; its internal turns and compaction are not visible. & A partial run (timeout, cancel) keeps its record. Every number in this report traces to these files, and the audit chain shows whether a write was tampered with. \\
+\addlinespace[3pt]
+\emph{Trust boundaries}\newline{\tiny \texttt{retrieval.py}\newline \texttt{harbor/verify.py}} & The agent sees only public workspace files. Keys, labels and the operator are sealed; the index never reads them. Paths are redacted in outputs. Trusted records are written host-side. The final system prompt does not tell the model to treat tool output as untrusted (the midway prompt did). & Prompt-level defenses only. & Prompt injection in catalog text cannot cause a write the policy denies, because the protection is structural (no write tools, a separate trusted writer). Limitation: there is no explicit untrusted-data instruction in the final prompt. \\
+\addlinespace[3pt]
+\emph{Evaluation separation}\newline{\tiny \texttt{grading.py}\newline \texttt{harbor/verify.py}} & A separate verifier scores from trusted records only, against sealed operator keys with frozen predicates (scorer v3). Blind adjudication is planned for extra findings. & LLM-as-judge on the agent's own report (course S15). & The agent cannot grade itself or see the key, and citations count only if they resolve in trusted evidence. \\
+\end{longtable}
+\endgroup

@@ -1,4 +1,8 @@
-"""Full-104 token-cost table rows and actions-vs-score figure from per_trial.csv and the committed trajectories."""
+"""Full-104 token-cost table rows and actions-vs-score figure from per_trial.csv and the committed trajectories.
+
+Steward cached input comes from trusted/lm/ledger.jsonl cached_tokens (provider prompt caching); per_trial.csv carries
+cached tokens only for Codex, whose run records report them.
+"""
 import csv
 import sys
 from pathlib import Path
@@ -23,10 +27,13 @@ COLOR = {"steward-eager-luna": "tab:cyan", "steward-selective-luna": "tab:blue",
 
 trials = {(r["arm"], r["task"]): r for r in csv.DictReader(open(ROOT / "experiments/results_final/full104/per_trial.csv"))}
 actions = {}
+ledger_cached = {}
 for arm, task, trial in tu.slot_dirs():
     if arm in ARMS:
         calls, _ = tu.trial_calls(arm, trial)
         actions[(arm, task)] = sum(v for k, v in calls.items() if not k.startswith("shell:"))
+        if arm.startswith("steward"):
+            ledger_cached[(arm, task)] = sum(int(row.get("cached_tokens") or 0) for row in tu.ledger(trial))
 
 
 def num(x):
@@ -36,10 +43,14 @@ def num(x):
 stats = {}
 for arm in ARMS:
     rs = [(actions[(a, t)], int(r["reward"]), r) for (a, t), r in trials.items() if a == arm]
+    keys = [(a, t) for (a, t) in trials if a == arm]
     n = len(rs)
     passes = sum(x[1] for x in rs)
     inp = sum(num(r["input_tokens"]) for *_, r in rs) / n
-    cached = sum(num(r["cached_tokens"]) or 0 for *_, r in rs) / n
+    if arm.startswith("steward"):
+        cached = sum(ledger_cached[key] for key in keys) / n
+    else:
+        cached = sum(num(r["cached_tokens"]) or 0 for *_, r in rs) / n
     out = sum(num(r["output_tokens"]) for *_, r in rs) / n
     turns = [num(r["model_calls"]) for *_, r in rs if num(r["model_calls"]) is not None]
     costed = [(num(r["cost_usd"]), int(r["reward"])) for *_, r in rs if num(r["cost_usd"]) is not None]
