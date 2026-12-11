@@ -874,15 +874,15 @@ Figure\ \ref{fig:configs} sets the tested agents side by side: what each harness
 \begin{figure}[p]
 \centering
 \newcommand{\hl}[2]{{\setlength{\fboxsep}{1pt}\colorbox{#1}{#2}}}
-\colorlet{hA}{orange!40}\colorlet{hG}{green!30}\colorlet{hR}{red!25}\colorlet{hV}{violet!22}
-\colorlet{cP}{blue!60!black}\colorlet{cT}{violet!75!black}\colorlet{cS}{gray!65!black}
+\colorlet{hA}{orange!30}\colorlet{hG}{green!20}\colorlet{hR}{red!15}\colorlet{hV}{violet!14}
+\colorlet{cP}{blue!50!black}\colorlet{cT}{violet!60!black}\colorlet{cS}{gray!60!black}
 \begin{tikzpicture}[font=\scriptsize,
-  tag/.style={anchor=north west, text width=3.55cm, inner sep=2pt, font=\scriptsize\bfseries, text=white, fill=#1, draw=#1},
-  body/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=left, draw=#1, fill=white},
+  tag/.style={anchor=north west, text width=3.55cm, inner sep=2pt, font=\scriptsize\bfseries, text=#1, fill=#1!12, draw=#1, rounded corners=2pt},
+  body/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=left, draw=#1, fill=#1!3, rounded corners=2pt},
   note/.style={anchor=north west, text width=3.55cm, inner sep=1pt, align=left, font=\scriptsize\itshape, text=#1},
-  hdr/.style={anchor=south west, text width=3.55cm, inner sep=2pt, align=center, fill=gray!12, draw=gray!50},
+  hdr/.style={anchor=south west, text width=3.55cm, inner sep=2pt, align=center, fill=gray!18, draw=gray!60!black, rounded corners=2pt},
   rlab/.style={anchor=north west, text width=1.85cm, inner sep=0pt, align=left},
-  res/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=center, font=\scriptsize\bfseries, fill=#1, draw=black!45},
+  res/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=center, font=\scriptsize\bfseries, fill=#1!15, draw=#1!60!black, rounded corners=2pt},
   arr/.style={-{Stealth[length=1.8mm]}, thick, gray!60!black}]
 \def\xa{2.2}\def\xb{6.15}\def\xc{10.1}
 \def\ra{0}\def\rb{-5.25}\def\rc{-12.0}\def\rd{-13.8}
@@ -916,7 +916,7 @@ next read: \hl{hV}{\texttt{profile\_column}} on \texttt{IS\_SUPERHOST}};
 no evidence layer, no index\\
 explores with 7 shell commands (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB)};
 % ---- row 2
-\node[body=gray!60, dashed, fill=gray!5] (e2) at (\xa,\rb) {\textbf{No tool calls} (0)\\answers from the preloaded bundle};
+\node[body=cS, dashed, fill=gray!5] (e2) at (\xa,\rb) {\textbf{No tool calls} (0)\\answers from the preloaded bundle};
 \node[tag=cT] (s2t) at (\xb,\rb) {TOOL CALL};
 \node[body=cT] (s2) at (s2t.south west) {\texttt{profile\_column}\\
 asset: \texttt{src\_hosts}\\
@@ -943,13 +943,13 @@ verdict: accepted values \textbf{violated}};
 \node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {No evidence ID: the verifier must re-run the command to check it.};
 % ---- row 3
 \node[body=cP] (e4) at (\xa,\rc) {cites schema \texttt{d64415fb}, manifest \texttt{034d443a}, \hl{hA}{sampled profile \texttt{660899e4}}\\all 3 resolve};
-\node[res=green!30] (e5) at (\xa,\rd) {reward 1};
+\node[res=green] (e5) at (\xa,\rd) {reward 1};
 \node[note=orange!50!black] (e5n) at ($(e5.south west)+(0,-0.05)$) {Passes on preloaded, sampled evidence.};
 \node[body=cT] (s5) at (\xb,\rc) {cites catalog \texttt{cc8a47f6}, schema \texttt{d64415fb}, manifest \texttt{034d443a}, \hl{hG}{full scan \texttt{d62f14fa}}\\all 4 resolve};
-\node[res=green!30] (s6) at (\xb,\rd) {reward 1};
+\node[res=green] (s6) at (\xb,\rd) {reward 1};
 \node[note=green!40!black] (s6n) at ($(s6.south west)+(0,-0.05)$) {Passes on the decisive full-scan evidence.};
 \node[body=cS] (c5) at (\xc,\rc) {cites \texttt{catalog.json}, \texttt{\_src\_hosts.yml}, \texttt{manifest.json} (resolve) and the DuckDB command: \hl{hR}{not run on replay}};
-\node[res=red!30] (c6) at (\xc,\rd) {reward 0};
+\node[res=red] (c6) at (\xc,\rd) {reward 0};
 \node[note=red!60!black] (c6n) at ($(c6.south west)+(0,-0.05)$) {Issue found, but no data-profile evidence.};
 % ---- arrows
 \draw[arr] (e1n.south -| e1.south) -- (e2.north);
@@ -967,10 +967,10 @@ verdict: accepted values \textbf{violated}};
 \fill[gray!6, rounded corners=2pt] ($(l3.north west)+(-0.1,0.1)$) rectangle ($(c6n.south east)+(0.1,-0.15)$);
 \end{scope}
 % ---- legend
-\node[anchor=north west, text width=13.6cm, align=left, inner sep=2pt, draw=gray!50] (leg) at ($(l3.north west |- c6n.south)+(0,-0.35)$) {\textbf{Card types:}
-\colorbox{cP}{\textcolor{white}{\textbf{blue}}} preloaded context \quad
-\colorbox{cT}{\textcolor{white}{\textbf{violet}}} steward tool call / response \quad
-\colorbox{cS}{\textcolor{white}{\textbf{gray}}} task files / shell\\
+\node[anchor=north west, text width=13.6cm, align=left, inner sep=3pt, draw=gray!60!black, fill=gray!4, rounded corners=2pt] (leg) at ($(l3.north west |- c6n.south)+(0,-0.35)$) {\textbf{Card types:}
+{\setlength{\fboxsep}{1.5pt}\fcolorbox{cP}{cP!12}{\textcolor{cP}{\textbf{blue}}}} preloaded context \quad
+{\setlength{\fboxsep}{1.5pt}\fcolorbox{cT}{cT!12}{\textcolor{cT}{\textbf{violet}}}} steward tool call / response \quad
+{\setlength{\fboxsep}{1.5pt}\fcolorbox{cS}{cS!12}{\textcolor{cS}{\textbf{gray}}}} task files / shell\\
 \textbf{Highlights:} \hl{hG}{verifiable evidence} \quad \hl{hA}{weaker: sampled} \quad \hl{hV}{trigger $\rightarrow$ fetch} \quad \hl{hR}{not replayable}};
 \end{tikzpicture}
 \caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff adds an \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\} claim and test, but the data contain \texttt{t}. Read each column top to bottom. Row 1: eager starts with the full evidence bundle; selective with only the scope index; Codex with the raw task files. Row 2: eager makes no tool call; selective follows the index trigger to one targeted \texttt{profile\_column} fetch; Codex runs shell commands. Row 3: the citations and the separate verifier's result. \emph{Takeaway}: eager and selective both pass, but selective reaches the decisive full-scan evidence (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its data evidence is a sampled shell command the verifier does not replay, so it scores 0. Values are copied, abbreviated, from the tasks 79--104 wave trial records (\texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}); IDs are shortened to 8 hex digits.}
