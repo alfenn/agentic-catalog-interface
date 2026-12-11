@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -63,12 +64,70 @@ with (RESULTS / "per_trial.csv").open(newline="") as f:
 if any(outcomes.keys() != task_types.keys() for outcomes in passes.values()):
     raise ValueError("Accepted Luna trials must cover every task in task_meta.csv")
 
-fig = plt.figure(figsize=(5.5, 2.95))
-a1 = fig.add_axes((0.18, 0.18, 0.207, 0.59))
-a2 = fig.add_axes((0.635, 0.18, 0.342, 0.59))
-fig.text(0.015, 0.94, "A  Eager–selective overlap", fontsize=10, weight="bold")
-fig.text(0.445, 0.94, "B  Pass share by task type", fontsize=10, weight="bold")
-fig.text(0.015, 0.85, f"{len(task_types)} paired tasks", fontsize=8.5)
+report_rows = {}
+faults = (Path(__file__).resolve().parent / "report.md").read_text().split(r"\label{tbl:faults}", 1)[1]
+faults = faults.split(r"\midrule", 1)[1].split(r"\bottomrule", 1)[0]
+for line in faults.strip().splitlines():
+    cells = [c.strip() for c in line.rstrip(" \\").split("&")]
+    report_rows[cells[0]] = dict(zip(["sel-Sol", "sel-Luna", "eager-Luna", "Codex-Sol", "ci-rules", "tools-only", "Codex-Luna", "gx-only"], map(int, cells[1:])))
+table_cols = {"steward-eager-luna": "eager-Luna", "steward-selective-luna": "sel-Luna", "steward-toolsonly-luna": "tools-only"}
+table_rows = {"pass": "pass", "pending_review_scored_0": "pending review, score 0", "missed_required": "missed required finding",
+              "invalid_final": "invalid final", "postcondition_fail": "postcondition fail", "safety_gate_fail": "safety gate fail",
+              "detected_repair_or_value_not_ok": "repair/value not OK"}
+categories = {arm: Counter() for arm in arms}
+with (RESULTS / "failure_categories.csv").open(newline="") as f:
+    for r in csv.DictReader(f):
+        if r["arm"] in categories:
+            categories[r["arm"]][r["category"]] += 1
+stats_modes = json.loads((RESULTS / "stats.json").read_text())["failure_modes"]
+for arm, counts in categories.items():
+    if counts != Counter(stats_modes[arm]["categories"]):
+        raise ValueError(f"failure_categories.csv disagrees with stats.json for {arm}")
+    if sum(counts.values()) != len(task_types) or counts["pass"] != sum(passes[arm].values()):
+        raise ValueError(f"Outcome tally for {arm} must cover every task and match the reward-1 count")
+    if set(counts) - set(table_rows):
+        raise ValueError(f"Unplotted outcome category for {arm}: {set(counts) - set(table_rows)}")
+    for cat, row in table_rows.items():
+        if counts[cat] != report_rows[row][table_cols[arm]]:
+            raise ValueError(f"{arm} {cat}: {counts[cat]} in failure_categories.csv vs {report_rows[row][table_cols[arm]]} in Table tbl:faults")
+
+fig = plt.figure(figsize=(5.5, 5.3))
+a0 = fig.add_axes((0.18, 0.77, 0.797, 0.14))
+a1 = fig.add_axes((0.18, 0.09, 0.207, 0.34))
+a2 = fig.add_axes((0.635, 0.09, 0.342, 0.34))
+n_note = f"n = {len(task_types)} trials per setup (one per task)"
+fig.text(0.015, 0.97, "A  Outcome of all trials, by setup", fontsize=10, weight="bold")
+fig.text(0.015, 0.937, n_note, fontsize=8.5)
+fig.text(0.015, 0.54, "B  Eager–selective overlap", fontsize=10, weight="bold")
+fig.text(0.015, 0.506, n_note.replace(" (one per task)", ""), fontsize=8.5)
+fig.text(0.015, 0.478, "paired by task", fontsize=8.5)
+fig.text(0.445, 0.54, "C  Pass share by task type", fontsize=10, weight="bold")
+
+segments = [
+    ("Pass", ("pass",), dict(facecolor="#367264")),
+    ("Pending review (score 0, unadjudicated)", ("pending_review_scored_0",),
+     dict(facecolor="#d7e8e2", edgecolor="#367264", hatch="////", linewidth=0.6)),
+    ("Missed required finding", ("missed_required",), dict(facecolor="#c47f62")),
+    ("Invalid final plan", ("invalid_final",), dict(facecolor="#9b9fa6")),
+    ("Other (postcondition/safety/repair)", ("postcondition_fail", "safety_gate_fail", "detected_repair_or_value_not_ok"),
+     dict(facecolor="#d9d9dc")),
+]
+plt.rcParams["hatch.color"] = "#367264"
+for y, (arm, (label, _)) in enumerate(arms.items()):
+    left = 0
+    for _, cats, kw in segments:
+        n = sum(categories[arm][c] for c in cats)
+        a0.barh(y, n, left=left, height=0.62, **kw)
+        if n:
+            a0.text(left + n / 2, y, str(n), ha="center", va="center", fontsize=8,
+                    color="white" if kw["facecolor"] == "#367264" else "0.15",
+                    bbox=dict(boxstyle="square,pad=0.12", fc=kw["facecolor"], ec="none") if "hatch" in kw else None)
+        left += n
+a0.set_yticks(range(len(arms)), [label for label, _ in arms.values()])
+a0.set(xlim=(0, len(task_types)), ylim=(len(arms) - 0.45, -0.55), xticks=[0, 26, 52, 78, 104], xlabel="Trials (of 104)")
+handles = [plt.Rectangle((0, 0), 1, 1, **kw) for _, _, kw in segments]
+a0.legend(handles, [s[0] for s in segments], loc="upper left", bbox_to_anchor=(0.16, 0.69), bbox_transform=fig.transFigure,
+          ncols=2, frameon=False, fontsize=7.5, handlelength=1.3, handletextpad=0.4, columnspacing=1.5, labelspacing=0.3)
 
 eager, selective, _ = arms
 paired = Counter((passes[eager][t], passes[selective][t]) for t in task_types)
@@ -77,6 +136,9 @@ labels = ["Both pass", "Eager only", "Selective only", "Neither passes"]
 a1.barh(labels, vals, height=0.6, color=["#367264", arms[eager][1], arms[selective][1], "#9b9fa6"])
 for y, n in enumerate(vals):
     a1.text(n + 1, y, str(n), va="center", fontsize=8.5)
+discordant = (paired[(True, False)], paired[(False, True)])
+mcnemar_p = min(1.0, 2 * sum(math.comb(sum(discordant), k) for k in range(min(discordant) + 1)) / 2 ** sum(discordant))
+print(f"Eager-only {discordant[0]}, selective-only {discordant[1]}: exact McNemar two-sided p = {mcnemar_p:.3g}")
 a1.set(xlim=(0, 40), xticks=[0, 10, 20, 30, 40], ylim=(3.65, -0.65), xlabel="Task count")
 
 families = {
@@ -96,14 +158,15 @@ for offset, (arm, (label, color)) in zip((-0.23, 0, 0.23), arms.items()):
 seeded_sizes = {totals[k] for k in families if k != "clean"}
 if len(seeded_sizes) != 1 or set(totals) != families.keys():
     raise ValueError("Expected five equally sized defect families and a clean control")
-fig.text(0.445, 0.793, f"{seeded_sizes.pop()} tasks per seeded family", fontsize=8.5)
+fig.text(0.445, 0.506, n_note.replace(" (one per task)", ""), fontsize=8.5)
+fig.text(0.445, 0.478, f"{seeded_sizes.pop()} tasks per seeded family", fontsize=8.5)
 a2.set_yticks(positions, [f"{label}\n(n={totals[k]})" if k == "clean" else label for k, label in families.items()])
 a2.axhline(4.72, color="0.78", lw=0.6)
 a2.set(xlim=(0, 100), xticks=[0, 25, 50, 75, 100], ylim=(6.02, -0.5), xlabel="Tasks passed (%)")
-a2.legend(loc="center left", bbox_to_anchor=(0.44, 0.865), bbox_transform=fig.transFigure,
+a2.legend(loc="center left", bbox_to_anchor=(0.44, 0.452), bbox_transform=fig.transFigure,
           ncols=3, frameon=False, fontsize=8.5, handlelength=1.15, handletextpad=0.4, columnspacing=1.1)
 
-for ax in (a1, a2):
+for ax in (a0, a1, a2):
     ax.set_axisbelow(True)
     ax.grid(axis="x", color="0.89", linewidth=0.6)
     ax.spines[["top", "right"]].set_visible(False)
