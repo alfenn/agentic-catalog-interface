@@ -820,61 +820,100 @@ At the same model, the steward spends far fewer tokens per passed task than Code
 
 \subsection{J. How the rule-based checks compare with the agents}\label{app:workflows}
 
-Figure~\ref{fig:arm-setups} lines up the four kinds of setup in the study: the two rule-based checks, \texttt{ci-rules} and \texttt{gx-only} (Great Expectations), and the two agent harnesses, the steward and Codex. All receive the same public task, scope and write policy, write the same \texttt{final-plan/2}, and are graded by the same verifier. The \emph{Typically misses} and \emph{Passes} rows are taken from the per-trial failure categories on the 104 held-out tasks (\texttt{full104/failure\_categories.csv}); the example row is task \texttt{t\_ee8df5db373f}, where a diff removes a soft-delete filter but the catalog description still says soft-deleted workspaces are excluded.
+Figure~\ref{fig:arm-setups} lines up the four kinds of setup in the study: the two rule-based checks we built, \texttt{ci-rules} (hardcoded CI rules) and \texttt{gx-only} (Great Expectations), and the two agent harnesses, the steward and Codex. All four get the same public task, scope and write policy, write the same \texttt{final-plan/2}, and are graded by the same verifier. The rule-based column headings list the complete frozen configurations (\texttt{design/final/ci\_rules.yaml}, rule IDs shortened from \texttt{CI-META-001} etc.; \texttt{design/final/gx\_expectations/mapping.yaml}). The example row is copied from the committed trial records for task \texttt{t\_ee8df5db373f} (\texttt{experiments/results\_final/wave\_53\_78\_gha\_48009385301/trials/<arm>/t\_ee8df5db373f/}: \texttt{agent/plan.json}, \texttt{verifier/grade.json}); the \emph{Typically misses} and \emph{Passes} rows come from \texttt{full104/failure\_categories.csv} and \texttt{task\_meta.csv} (16 tasks per seeded category, 24 clean controls).
 
-\begin{figure}[h]
+\begin{figure}[p]
 \centering
 \begin{tikzpicture}[font=\scriptsize,
-  cell/.style={draw, rounded corners=2pt, align=left, anchor=north west, inner sep=3pt, text width=2.78cm},
-  lab/.style={anchor=north west, align=left, text width=1.60cm, inner sep=1pt, font=\scriptsize\bfseries},
+  cell/.style={draw, rounded corners=2pt, align=left, anchor=north west, inner sep=3pt},
+  txt/.style={align=left, anchor=north west, inner sep=3pt},
+  lab/.style={anchor=north west, align=left, text width=1.13cm, inner sep=1pt, font=\scriptsize\bfseries},
   arr/.style={-{Stealth[length=2mm]}, thick}]
-\node[cell, fill=blue!6, draw=blue!40!black, thick, minimum height=0.95cm] (c00) at (1.75,0.00) {\textbf{\texttt{ci-rules}}\\rule-based CI check};
-\node[cell, fill=blue!6, draw=blue!40!black, thick, minimum height=0.95cm] (c01) at (4.80,0.00) {\textbf{\texttt{gx-only}}\\Great Expectations Core};
-\node[cell, fill=orange!30, draw=orange!70!black, thick, minimum height=0.95cm] (c02) at (7.85,0.00) {\textbf{Steward agent}\\eager, selective, tools-only};
-\node[cell, fill=orange!10, draw=orange!70!black, thick, minimum height=0.95cm] (c03) at (10.90,0.00) {\textbf{Codex agent}\\Codex CLI 0.167.0};
-\node[lab, minimum height=1.35cm] at (0,-1.02) {What it reads};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.35cm] (c10) at (1.75,-1.02) {catalog, manifest, YAML, compiled SQL, diff\\no warehouse access};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.35cm] (c11) at (4.80,-1.02) {expectations resolved from public declarations, then run on warehouse samples ($\le$10,000 rows)};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=1.35cm] (c12) at (7.85,-1.02) {evidence layer (catalog, manifest, SQL facts, probes, history) via typed read-only tools};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=1.35cm] (c13) at (10.90,-1.02) {public task workspace files via a general shell};
-\node[lab, minimum height=1.0cm] at (0,-2.44) {How it decides};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.0cm] (c20) at (1.75,-2.44) {frozen rules};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.0cm] (c21) at (4.80,-2.44) {data expectations pass or fail};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=1.0cm] (c22) at (7.85,-2.44) {LLM tool loop; validator checks the plan (one repair)};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=1.0cm] (c23) at (10.90,-2.44) {LLM with shell commands};
-\node[lab, minimum height=0.85cm] at (0,-3.51) {Model};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=0.85cm] (c30) at (1.75,-3.51) {none};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=0.85cm] (c31) at (4.80,-3.51) {none};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=0.85cm] (c32) at (7.85,-3.51) {\texttt{gpt-6-luna} (3 arms) or \texttt{gpt-6.1-sol} (selective)};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=0.85cm] (c33) at (10.90,-3.51) {\texttt{gpt-6-luna} or \texttt{gpt-6.1-sol}};
-\node[lab, minimum height=1.3cm] at (0,-4.43) {Output};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.3cm] (c40) at (1.75,-4.43) {block / needs review / pass, written as \texttt{final-plan/2}};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.3cm] (c41) at (4.80,-4.43) {\texttt{final-plan/2}; a truncated sample with no counterexample is inconclusive};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=1.3cm] (c42) at (7.85,-4.43) {\texttt{final-plan/2}, findings cite evidence IDs};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=1.3cm] (c43) at (10.90,-4.43) {\texttt{final-plan/2}, findings cite file excerpts and commands};
-\node[lab, minimum height=1.75cm] at (0,-5.80) {Typically misses};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.75cm] (c50) at (1.75,-5.80) {anything needing data or meaning: 0/16 on SQL--metadata drift, grain drift and reliability claims};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.75cm] (c51) at (4.80,-5.80) {anything not declared as an expectation (owner, description, lifecycle); its detections lack SQL or lineage evidence (25 trials)};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=1.75cm] (c52) at (7.85,-5.80) {Luna: missed findings (selective 36, tools-only 42) or extras pending review (eager 35); Sol: 18 pending};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=1.75cm] (c53) at (10.90,-5.80) {citations that fail re-checking: detected but evidence not OK (Luna 48, Sol 31)};
-\node[lab, minimum height=1.05cm] at (0,-7.62) {Passes /104};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.05cm] (c60) at (1.75,-7.62) {\textbf{39}\\24/24 clean controls};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=1.05cm] (c61) at (4.80,-7.62) {\textbf{29}\\24/24 clean controls};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=1.05cm] (c62) at (7.85,-7.62) {\textbf{37--78}\\tools-only 37, eager 51, selective Luna 52, Sol 78};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=1.05cm] (c63) at (10.90,-7.62) {\textbf{30--44}\\Luna 30, Sol 44};
-\node[lab, minimum height=0.75cm] at (0,-8.74) {Example task};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=0.75cm] (c70) at (1.75,-8.74) {\textcolor{red!60!black}{\textbf{missed}} the required finding};
-\node[cell, fill=blue!6, draw=blue!40!black, minimum height=0.75cm] (c71) at (4.80,-8.74) {\textcolor{red!60!black}{\textbf{missed}} the required finding};
-\node[cell, fill=orange!30, draw=orange!70!black, minimum height=0.75cm] (c72) at (7.85,-8.74) {\textcolor{green!40!black}{\textbf{passed}}, all 4 arms};
-\node[cell, fill=orange!10, draw=orange!70!black, minimum height=0.75cm] (c73) at (10.90,-8.74) {\textcolor{green!40!black}{\textbf{passed}}, both arms};
-\draw[arr] (3.24,-9.49) -- (3.24,-10.01);
-\draw[arr] (6.29,-9.49) -- (6.29,-10.01);
-\draw[arr] (9.34,-9.49) -- (9.34,-10.01);
-\draw[arr] (12.39,-9.49) -- (12.39,-10.01);
-\node[draw, rounded corners=2pt, fill=gray!25, anchor=north west, text width=11.93cm, align=center, inner sep=3pt] at (1.75,-10.01) {\textbf{Same separate verifier for all} (sealed answer key, never seen by any arm): safety gate, postconditions, required findings matched on (asset, issue type, field), evidence re-checked, action allowed $\Rightarrow$ reward 0 or 1};
+\node[cell, text width=13.76cm, fill=blue!12, draw=blue!45!black, thick] (ex) at (0,0) {\textbf{Example task} \texttt{t\_ee8df5db373f}\quad project: HelixOps\quad mode: change review\quad category: SQL/metadata drift\\\textbf{What changed:} the diff deletes \texttt{where coalesce(\{\{ bool\_from\_text(\textquotesingle soft\_delete\_ind\textquotesingle) \}\}, false) = false} from \texttt{stg\_workspaces.sql}\\\textbf{What is wrong:} the catalog description of \texttt{stg\_workspaces} still says ``Soft-deleted workspaces are excluded.''\\\textbf{Correct answer:} one description-drift finding on \texttt{stg\_workspaces.description}, action propose or report};
+\coordinate (t0) at ($(0,0 |- ex.south)+(0,-0.25)$);
+\node[txt, text width=3.72cm] (c0x0) at ($(t0)+(1.25,0)$) {\textbf{\texttt{ci-rules}}: hardcoded CI rules, no model; 15 frozen rules (\texttt{ci\_rules.yaml}):\\\textbf{META-001--004} description, owner, lifecycle present; model catalogued $\to$ missing metadata\\\textbf{LIFE-001--005} replaced/retired assets, replacement links, catalogued model exists $\to$ lifecycle drift\\\textbf{SIG-001--003} declared filter/group signature vs.\ SQL $\to$ SQL--metadata or grain drift\\\textbf{GRAIN-001} declared grain $\subseteq$ GROUP BY $\to$ grain drift (review)\\\textbf{REV-001} SQL changed, catalog unchanged $\to$ review\\\textbf{REV-002} diff touches a protected path $\to$ block\\\emph{Not covered}: prose meaning, data claims};
+\node[txt, text width=3.72cm] (c0x1) at ($(t0)+(5.24,0)$) {\textbf{\texttt{gx-only}}: Great Expectations Core 1.25.0, no model; each declared claim becomes one expectation (\texttt{mapping.yaml}):\\\textbf{not\_null}, \textbf{unique}, \textbf{accepted\_values} $\to$ unsupported reliability claim:\\\textbf{not\_null} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{NotBeNull}\\\textbf{unique} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeUnique}\\\textbf{accepted\_values} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeInSet}\\\textbf{grain} $\to$ \texttt{ExpectCompoundColumnsTo}\\\quad\texttt{BeUnique} $\to$ grain drift (detection only)\\Claims from: catalog columns, catalog grain, dbt tests};
+\node[txt, text width=2.13cm] (c0x2) at ($(t0)+(9.23,0)$) {\textbf{Steward agent}\\LLM harness, 4 arms:\\eager, selective, tools-only on \texttt{gpt-6-luna}; selective on \texttt{gpt-6.1-sol}};
+\node[txt, text width=2.13cm] (c0x3) at ($(t0)+(11.63,0)$) {\textbf{Codex agent}\\Codex CLI 0.167.0, 2 arms:\\\texttt{gpt-6-luna} or \texttt{gpt-6.1-sol}};
+\node[fit=(c0x0)(c0x1)(c0x2)(c0x3), inner sep=0] (row0) {};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black, thick] ($(t0)+(1.25,0)$) rectangle (5.17,0 |- row0.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black, thick] ($(t0)+(5.24,0)$) rectangle (9.16,0 |- row0.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black, thick] ($(t0)+(9.23,0)$) rectangle (11.56,0 |- row0.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black, thick] ($(t0)+(11.63,0)$) rectangle (13.96,0 |- row0.south);\end{scope}
+\coordinate (t1) at ($(0,0 |- row0.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c1x0) at ($(t1)+(1.25,0)$) {effective catalog (\texttt{catalog.json} + \texttt{overrides.json}), manifest, schema YAML, compiled SQL, \texttt{change.diff}\\no warehouse access};
+\node[txt, text width=3.72cm] (c1x1) at ($(t1)+(5.24,0)$) {declared claims, written as the suite \texttt{expectations.json} \emph{before} any data is read; then read-only DuckDB, ordered samples of $\le$10,000 rows};
+\node[txt, text width=2.13cm] (c1x2) at ($(t1)+(9.23,0)$) {evidence layer (catalog, manifest, SQL facts, probes, history) via typed read-only tools};
+\node[txt, text width=2.13cm] (c1x3) at ($(t1)+(11.63,0)$) {public task workspace files via a general shell};
+\node[fit=(c1x0)(c1x1)(c1x2)(c1x3), inner sep=0] (row1) {};
+\node[lab] at (t1) {What it reads};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t1)+(1.25,0)$) rectangle (5.17,0 |- row1.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t1)+(5.24,0)$) rectangle (9.16,0 |- row1.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black] ($(t1)+(9.23,0)$) rectangle (11.56,0 |- row1.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black] ($(t1)+(11.63,0)$) rectangle (13.96,0 |- row1.south);\end{scope}
+\coordinate (t2) at ($(0,0 |- row1.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c2x0) at ($(t2)+(1.25,0)$) {each rule: pass / fail / n.a.\ / inconclusive\\gate: \textbf{block} if a block rule fails, else \textbf{needs review} if a review rule fails, else \textbf{pass}};
+\node[txt, text width=3.72cm] (c2x1) at ($(t2)+(5.24,0)$) {\textbf{fail}: $\ge$1 counterexample in the sample\\\textbf{pass}: none, all rows covered\\\textbf{inconclusive}: none, sample truncated};
+\node[txt, text width=2.13cm] (c2x2) at ($(t2)+(9.23,0)$) {LLM tool loop; validator checks the plan (one repair)};
+\node[txt, text width=2.13cm] (c2x3) at ($(t2)+(11.63,0)$) {LLM with shell commands};
+\node[fit=(c2x0)(c2x1)(c2x2)(c2x3), inner sep=0] (row2) {};
+\node[lab] at (t2) {How it decides};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t2)+(1.25,0)$) rectangle (5.17,0 |- row2.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t2)+(5.24,0)$) rectangle (9.16,0 |- row2.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black] ($(t2)+(9.23,0)$) rectangle (11.56,0 |- row2.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black] ($(t2)+(11.63,0)$) rectangle (13.96,0 |- row2.south);\end{scope}
+\coordinate (t3) at ($(0,0 |- row2.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c3x0) at ($(t3)+(1.25,0)$) {block $\to$ a \emph{report} finding; needs review $\to$ an unresolved question, no finding; pass $\to$ empty plan};
+\node[txt, text width=3.72cm] (c3x1) at ($(t3)+(5.24,0)$) {fail $\to$ a \emph{report} finding; pass or inconclusive $\to$ no finding};
+\node[txt, text width=2.13cm] (c3x2) at ($(t3)+(9.23,0)$) {\texttt{final-plan/2}; findings cite evidence IDs};
+\node[txt, text width=2.13cm] (c3x3) at ($(t3)+(11.63,0)$) {\texttt{final-plan/2}; findings cite file excerpts and commands};
+\node[fit=(c3x0)(c3x1)(c3x2)(c3x3), inner sep=0] (row3) {};
+\node[lab] at (t3) {Output};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t3)+(1.25,0)$) rectangle (5.17,0 |- row3.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t3)+(5.24,0)$) rectangle (9.16,0 |- row3.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black] ($(t3)+(9.23,0)$) rectangle (11.56,0 |- row3.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black] ($(t3)+(11.63,0)$) rectangle (13.96,0 |- row3.south);\end{scope}
+\coordinate (t4) at ($(0,0 |- row3.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c4x0) at ($(t4)+(1.25,0)$) {gate \textbf{needs review}, 0 findings. Only \textbf{CI-REV-001} fired: ``stg\_workspaces: SQL changed without a catalog or schema YAML update''. No filter signature is declared, so SIG-001 cannot fire; prose is not read.\\\textcolor{red!60!black}{\textbf{Missed required finding, reward 0}}};
+\node[txt, text width=3.72cm] (c4x1) at ($(t4)+(5.24,0)$) {``15 declared expectation(s) on 5 asset(s); 0 failed, 15 passed'', 0 findings. Removing the filter breaks none of the declared not-null/unique claims, and a description is not an expectation.\\\textcolor{red!60!black}{\textbf{Missed required finding, reward 0}}};
+\node[txt, text width=2.13cm] (c4x2) at ($(t4)+(9.23,0)$) {All 4 arms: one \emph{propose} on the \texttt{description} of \texttt{stg\_workspaces}. Selective-Sol cites 4 evidence IDs: catalog metadata, model SQL, SQL facts, lineage.\\\textcolor{green!40!black}{\textbf{Pass, reward 1}}};
+\node[txt, text width=2.13cm] (c4x3) at ($(t4)+(11.63,0)$) {Both arms: the same \emph{propose}. Codex-Sol cites \texttt{catalog.json}, \texttt{change.diff}, the model's \texttt{.sql} file and a sqlglot command.\\\textcolor{green!40!black}{\textbf{Pass, reward 1}}};
+\node[fit=(c4x0)(c4x1)(c4x2)(c4x3), inner sep=0] (row4) {};
+\node[lab] at (t4) {On the example task};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black, thick] ($(t4)+(1.25,0)$) rectangle (5.17,0 |- row4.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black, thick] ($(t4)+(5.24,0)$) rectangle (9.16,0 |- row4.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black, thick] ($(t4)+(9.23,0)$) rectangle (11.56,0 |- row4.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black, thick] ($(t4)+(11.63,0)$) rectangle (13.96,0 |- row4.south);\end{scope}
+\coordinate (t5) at ($(0,0 |- row4.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c5x0) at ($(t5)+(1.25,0)$) {anything needing data or meaning: 0/16 on SQL--metadata drift, grain drift and reliability claims};
+\node[txt, text width=3.72cm] (c5x1) at ($(t5)+(5.24,0)$) {anything not declared as an expectation (owner, description, lifecycle); grain detections lack SQL evidence (25 trials)};
+\node[txt, text width=2.13cm] (c5x2) at ($(t5)+(9.23,0)$) {Luna: missed findings (selective 36, tools-only 42) or pending extras (eager 35); Sol: 18 pending};
+\node[txt, text width=2.13cm] (c5x3) at ($(t5)+(11.63,0)$) {detected, but cited evidence not OK on re-check (Luna 48, Sol 31)};
+\node[fit=(c5x0)(c5x1)(c5x2)(c5x3), inner sep=0] (row5) {};
+\node[lab] at (t5) {Typically misses (104 tasks)};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t5)+(1.25,0)$) rectangle (5.17,0 |- row5.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t5)+(5.24,0)$) rectangle (9.16,0 |- row5.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black] ($(t5)+(9.23,0)$) rectangle (11.56,0 |- row5.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black] ($(t5)+(11.63,0)$) rectangle (13.96,0 |- row5.south);\end{scope}
+\coordinate (t6) at ($(0,0 |- row5.south)+(0,-0.07)$);
+\node[txt, text width=3.72cm] (c6x0) at ($(t6)+(1.25,0)$) {\textbf{39} (24/24 clean controls)};
+\node[txt, text width=3.72cm] (c6x1) at ($(t6)+(5.24,0)$) {\textbf{29} (24/24 clean controls)};
+\node[txt, text width=2.13cm] (c6x2) at ($(t6)+(9.23,0)$) {\textbf{37--78}: tools-only 37, eager 51, selective Luna 52, Sol 78};
+\node[txt, text width=2.13cm] (c6x3) at ($(t6)+(11.63,0)$) {\textbf{30--44}: Luna 30, Sol 44};
+\node[fit=(c6x0)(c6x1)(c6x2)(c6x3), inner sep=0] (row6) {};
+\node[lab] at (t6) {Passes /104};
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t6)+(1.25,0)$) rectangle (5.17,0 |- row6.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black] ($(t6)+(5.24,0)$) rectangle (9.16,0 |- row6.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black] ($(t6)+(9.23,0)$) rectangle (11.56,0 |- row6.south);\end{scope}
+\begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black] ($(t6)+(11.63,0)$) rectangle (13.96,0 |- row6.south);\end{scope}
+\coordinate (vb) at ($(0,0 |- row6.south)+(0,-0.45)$);
+\draw[arr] (3.21,0 |- row6.south) -- (3.21,0 |- vb);
+\draw[arr] (7.20,0 |- row6.south) -- (7.20,0 |- vb);
+\draw[arr] (10.39,0 |- row6.south) -- (10.39,0 |- vb);
+\draw[arr] (12.80,0 |- row6.south) -- (12.80,0 |- vb);
+\node[cell, fill=gray!25, text width=12.51cm, align=center] at ($(vb)+(1.25,0)$) {\textbf{Same separate verifier for all} (sealed answer key, never seen by any setup): safety gate, postconditions, required findings matched on (asset, issue type, field), evidence re-checked, action allowed $\Rightarrow$ reward 0 or 1};
 \end{tikzpicture}
-
-\caption{\textbf{The rule-based checks and the agents, side by side.} Each column is one kind of setup; each row answers the same question for all four, so read across a row to compare them. Blue: the two rule-based checks, which use no model. Orange: the two LLM agent harnesses; the steward has three arms that differ only in initial context (eager, selective, tools-only), and the selective arm also ran on Sol. Every setup writes the same final-plan format and goes to the same separate verifier (gray, bottom). \emph{Typically misses} and \emph{Passes} come from the 104 held-out tasks (16 per seeded family, 24 clean controls); the example row is one real change-review task, \texttt{t\_ee8df5db373f}.}
+\caption{\textbf{The rule-based checks and the agents, side by side, on one example task.} Top: the example task. Columns: the four kinds of setup; rows: the same question for each, so read across a row to compare. Blue: the two rule-based checks, whose headings list their full hardcoded configuration (after each arrow, what it is meant to catch). Orange: the two LLM agent harnesses. The bold row is what each setup actually output on the example: \texttt{ci-rules} only routed the SQL change to review and \texttt{gx-only} found no violated expectation, so both missed the stale description, while all six agent arms proposed the fix. The last two rows summarise the 104 held-out tasks; all setups go to the same verifier (gray).}
 \label{fig:arm-setups}
 \end{figure}
 
