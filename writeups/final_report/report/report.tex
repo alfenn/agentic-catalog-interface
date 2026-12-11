@@ -661,10 +661,10 @@ Figures~\ref{fig:evidence}--~\ref{fig:verifier} trace one held-out task, \texttt
   check/.style={draw, rounded corners=2pt, fill=gray!8, align=left, inner sep=3pt, anchor=north west, text width=8.0cm, minimum height=10mm},
   ok/.style={draw, rounded corners=2pt, fill=green!15, align=center, inner sep=2pt, anchor=north west, text width=2.5cm, minimum height=10mm},
   bad/.style={draw, rounded corners=2pt, fill=red!15, align=center, inner sep=2pt, anchor=north west, text width=2.5cm, minimum height=10mm},
-  tag/.style={anchor=north west, inner sep=3pt, rounded corners=2pt, font=\scriptsize\bfseries, text=#1!55!black, fill=#1!12, draw=#1!55!black},
-  card/.style={anchor=north west, inner sep=3pt, rounded corners=2pt, align=left, draw=#1!55!black, fill=#1!4},
-  rowlab/.style={anchor=north west, text width=1.75cm, inner sep=2pt, rounded corners=2pt, align=left, font=\scriptsize\bfseries, fill=gray!18, draw=gray!55},
-  cell/.style={anchor=north west, text width=5.6cm, inner sep=2pt, rounded corners=2pt, align=left, draw=#1!55!black},
+  tag/.style={anchor=north west, inner sep=3pt, font=\scriptsize\bfseries, text=#1!55!black},
+  card/.style={anchor=north west, inner sep=3pt, align=left},
+  rowlab/.style={anchor=north west, text width=1.75cm, inner sep=2pt, align=left, font=\scriptsize\bfseries},
+  cell/.style={anchor=north west, text width=5.6cm, inner sep=2pt, rounded corners=2pt, align=left},
   arr/.style={-{Stealth[length=2mm]}, thick}]
 \node[tag=blue, text width=5.8cm] (taskt) at (0,0) {TASK};
 \node[card=blue, text width=5.8cm, minimum height=2.05cm] (task) at (taskt.south west) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{6pt}}l@{}}
@@ -695,9 +695,25 @@ required evidence & \texttt{dbt\_schema}, \texttt{dbt\_manifest},\\
   -6.32/0.82/Data evidence/{\textbf{full scan}: 1,920 of 14,111 rows are \texttt{'t'}\\\textcolor{green!35!black}{replayed; required kind covered}}/{command ends in \texttt{c.close()}:\\\textcolor{red!60!black}{\textbf{not replayable}, nothing to check}}/hG/hR}
 {
   \node[rowlab, minimum height=\h cm] at (0,\y) {\lab};
-  \node[cell=violet, fill=\fa, minimum height=\h cm] at (1.95,\y) {\va};
-  \node[cell=gray, fill=\fb, minimum height=\h cm] at (7.85,\y) {\vb};
+  \node[cell, fill=\fa, minimum height=\h cm] at (1.95,\y) {\va};
+  \node[cell, fill=\fb, minimum height=\h cm] at (7.85,\y) {\vb};
+  \draw[gray!40] (0,\y) -- (1.89,\y) (1.95,\y) -- (7.69,\y) (7.85,\y) -- (13.59,\y);
 }
+\node[fit=(taskt)(task), inner sep=0pt] (taskf) {};
+\node[fit=(keyt)(key), inner sep=0pt] (keyf) {};
+\coordinate (r1nw) at (1.95,-2.85); \coordinate (r1se) at (7.69,-7.14);
+\coordinate (r2nw) at (7.85,-2.85); \coordinate (r2se) at (13.59,-7.14);
+\begin{scope}[on background layer]
+\foreach \nw/\se/\hb/\c/\f in {taskf.north west/taskf.south east/taskt.south/blue/blue!4, keyf.north west/keyf.south east/keyt.south/gray/gray!6, r1nw/r1se/r1t.south/violet/white, r2nw/r2se/r2t.south/gray/white}{
+  \begin{scope}
+  \clip[rounded corners=2pt] (\nw) rectangle (\se);
+  \fill[\f] (\nw) rectangle (\se);
+  \fill[\c!12] (\nw) rectangle (\se |- \hb);
+  \end{scope}
+}
+\end{scope}
+\foreach \nw/\se/\c in {taskf.north west/taskf.south east/blue, keyf.north west/keyf.south east/gray, r1nw/r1se/violet, r2nw/r2se/gray}
+  \draw[\c!55!black, rounded corners=2pt] (\nw) rectangle (\se);
 \node[font=\scriptsize\bfseries, anchor=south west] at (0,-7.75) {Separate verifier (\texttt{final-score-v3}); every check must pass for reward 1};
 \node[font=\scriptsize\bfseries, anchor=south, text width=2.1cm, align=center] at (9.55,-7.75) {selective-Sol};
 \node[font=\scriptsize\bfseries, anchor=south, text width=2.1cm, align=center] at (12.25,-7.75) {Codex-Sol};
