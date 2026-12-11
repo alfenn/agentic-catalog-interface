@@ -1,5 +1,8 @@
-"""Full-104 cost-vs-passes and Luna evidence-policy figures from experiments/results_final/full104/summary.json."""
+"""Full-104 cost and Luna figures from accepted results in experiments/results_final/full104."""
+import argparse
+import csv
 import json
+from collections import Counter
 from pathlib import Path
 
 import matplotlib
@@ -8,10 +11,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-S = json.load(open(ROOT / "experiments/results_final/full104/summary.json"))
-OUT = Path(__file__).resolve().parent / "figures"
-OUT.mkdir(exist_ok=True)
-A = S["arms_summary"]
+RESULTS = ROOT / "experiments/results_final/full104"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "figures")
+OUT = parser.parse_args().output_dir
+OUT.mkdir(parents=True, exist_ok=True)
+A = json.loads((RESULTS / "summary.json").read_text())["arms_summary"]
 short = {"steward-selective-sol": "selective-Sol", "steward-selective-luna": "selective-Luna", "steward-eager-luna": "eager-Luna",
          "steward-toolsonly-luna": "tools-only-Luna", "codex-sol": "Codex-Sol", "codex-luna": "Codex-Luna", "ci-rules": "ci-rules", "gx-only": "gx-only"}
 
@@ -40,17 +45,70 @@ ax.legend(fontsize=7, loc="lower right", frameon=False)
 fig.tight_layout()
 fig.savefig(OUT / "full104_cost_passes.pdf")
 
-fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.8))
-mp = S["matched_pairs"]["eager-luna_vs_selective-luna"]
-vals = [mp["both"], mp["steward-eager-luna_only"], mp["steward-selective-luna_only"], mp["neither"]]
-a1.bar(["both", "eager only", "selective only", "neither"], vals, color=["tab:green", "tab:blue", "tab:orange", "lightgray"])
-for i, v in enumerate(vals):
-    a1.text(i, v + 0.5, str(v), ha="center", fontsize=8)
-a1.set_title("Paired outcomes, eager vs. selective Luna (104 tasks)", fontsize=8); a1.tick_params(labelsize=7)
-waves = ["1-24", "25-52", "53-78", "79-104"]; size = [24, 28, 26, 26]
-for k, c in (("steward-eager-luna", "tab:blue"), ("steward-selective-luna", "tab:orange"), ("steward-toolsonly-luna", "tab:red")):
-    a2.plot(waves, [A[k]["by_wave"][w] / n for w, n in zip(waves, size)], marker="o", color=c, label=f"{short[k]} ({A[k]['passes']}, {A[k]['invalid_final']} invalid)")
-a2.set_ylabel("pass share by task range", fontsize=8); a2.legend(fontsize=6); a2.tick_params(labelsize=7)
-a2.set_title("Luna steward arms by task range", fontsize=8)
-fig.tight_layout()
+with (RESULTS / "task_meta.csv").open(newline="") as f:
+    task_types = {r["task"]: "clean" if r["clean"] == "1" else r["family"] for r in csv.DictReader(f)}
+arms = {
+    "steward-eager-luna": ("Eager", "#2465a2"),
+    "steward-selective-luna": ("Selective", "#bc4e05"),
+    "steward-toolsonly-luna": ("Tools-only", "#65518c"),
+}
+passes = {arm: {} for arm in arms}
+with (RESULTS / "per_trial.csv").open(newline="") as f:
+    for r in csv.DictReader(f):
+        arm, task = r["arm"], r["task"]
+        if arm in passes:
+            if task in passes[arm]:
+                raise ValueError(f"Duplicate accepted trial for {arm}: {task}")
+            passes[arm][task] = int(r["reward"]) == 1
+if any(outcomes.keys() != task_types.keys() for outcomes in passes.values()):
+    raise ValueError("Accepted Luna trials must cover every task in task_meta.csv")
+
+fig = plt.figure(figsize=(5.5, 2.95))
+a1 = fig.add_axes((0.18, 0.18, 0.207, 0.59))
+a2 = fig.add_axes((0.635, 0.18, 0.342, 0.59))
+fig.text(0.015, 0.94, "A  Eager–selective overlap", fontsize=10, weight="bold")
+fig.text(0.445, 0.94, "B  Pass share by task type", fontsize=10, weight="bold")
+fig.text(0.015, 0.85, f"{len(task_types)} paired tasks", fontsize=8.5)
+
+eager, selective, _ = arms
+paired = Counter((passes[eager][t], passes[selective][t]) for t in task_types)
+vals = [paired[key] for key in ((True, True), (True, False), (False, True), (False, False))]
+labels = ["Both pass", "Eager only", "Selective only", "Neither passes"]
+a1.barh(labels, vals, height=0.6, color=["#367264", arms[eager][1], arms[selective][1], "#9b9fa6"])
+for y, n in enumerate(vals):
+    a1.text(n + 1, y, str(n), va="center", fontsize=8.5)
+a1.set(xlim=(0, 40), xticks=[0, 10, 20, 30, 40], ylim=(3.65, -0.65), xlabel="Task count")
+
+families = {
+    "grain_or_join_drift": "Grain/join drift",
+    "lifecycle_drift": "Lifecycle drift",
+    "missing_required_metadata": "Missing required\nmetadata",
+    "sql_metadata_drift": "SQL–metadata drift",
+    "unsupported_reliability_claim": "Unsupported\nreliability claim",
+    "clean": "Clean control",
+}
+totals = Counter(task_types.values())
+positions = [0, 1, 2, 3, 4, 5.45]
+for offset, (arm, (label, color)) in zip((-0.23, 0, 0.23), arms.items()):
+    counts = Counter(task_types[t] for t, passed in passes[arm].items() if passed)
+    a2.barh([y + offset for y in positions], [100 * counts[k] / totals[k] for k in families],
+            height=0.2, color=color, label=label)
+seeded_sizes = {totals[k] for k in families if k != "clean"}
+if len(seeded_sizes) != 1 or set(totals) != families.keys():
+    raise ValueError("Expected five equally sized defect families and a clean control")
+fig.text(0.445, 0.793, f"{seeded_sizes.pop()} tasks per seeded family", fontsize=8.5)
+a2.set_yticks(positions, [f"{label}\n(n={totals[k]})" if k == "clean" else label for k, label in families.items()])
+a2.axhline(4.72, color="0.78", lw=0.6)
+a2.set(xlim=(0, 100), xticks=[0, 25, 50, 75, 100], ylim=(6.02, -0.5), xlabel="Tasks passed (%)")
+a2.legend(loc="center left", bbox_to_anchor=(0.44, 0.865), bbox_transform=fig.transFigure,
+          ncols=3, frameon=False, fontsize=8.5, handlelength=1.15, handletextpad=0.4, columnspacing=1.1)
+
+for ax in (a1, a2):
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color="0.89", linewidth=0.6)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.spines[["bottom", "left"]].set_color("0.55")
+    ax.tick_params(axis="y", length=0, pad=4, labelsize=8.5)
+    ax.tick_params(axis="x", length=3, color="0.55", labelsize=8.5)
+    ax.xaxis.label.set_size(9)
 fig.savefig(OUT / "full104_luna.pdf")
