@@ -956,81 +956,125 @@ Figure~\ref{fig:configs} sets the tested agents side by side: what each harness 
 \centering
 \newcommand{\hl}[2]{{\setlength{\fboxsep}{1pt}\colorbox{#1}{#2}}}
 \colorlet{hA}{orange!30}\colorlet{hG}{green!20}\colorlet{hR}{red!15}\colorlet{hV}{violet!14}
-\colorlet{cP}{blue!50!black}\colorlet{cT}{violet!60!black}\colorlet{cS}{gray!60!black}
+\colorlet{cP}{blue!50!black}\colorlet{cT}{violet!60!black}\colorlet{cS}{gray!60!black}\colorlet{cK}{gray!55!black}
+\newcommand{\kv}[3]{\begin{tabular}{@{}>{\raggedright\arraybackslash\leavevmode\color{cK}}p{1.12cm}@{\hspace{4pt}}>{\raggedright\arraybackslash}p{2.53cm}@{}}\multicolumn{2}{@{}l@{}}{\textcolor{#1}{\textbf{#2}}}\\[1pt]#3\end{tabular}}
+\newcommand{\sh}[1]{\multicolumn{2}{@{}l@{}}{\rule{0pt}{2.6ex}\textbf{#1}}}
+\newcommand{\sv}[1]{\multicolumn{2}{@{}l@{}}{\hspace{6pt}#1}}
 \begin{tikzpicture}[font=\scriptsize,
-  tag/.style={anchor=north west, text width=3.55cm, inner sep=2pt, font=\scriptsize\bfseries, text=#1, fill=#1!12, draw=#1, rounded corners=2pt},
-  body/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=left, draw=#1, fill=#1!3, rounded corners=2pt},
-  note/.style={anchor=north west, text width=3.55cm, inner sep=1pt, align=left, font=\scriptsize\itshape, text=#1},
-  hdr/.style={anchor=south west, text width=3.55cm, inner sep=2pt, align=center, fill=gray!18, draw=gray!60!black, rounded corners=2pt},
-  rlab/.style={anchor=north west, text width=1.85cm, inner sep=0pt, align=left},
-  res/.style={anchor=north west, text width=3.55cm, inner sep=2pt, align=center, font=\scriptsize\bfseries, fill=#1!15, draw=#1!60!black, rounded corners=2pt},
+  body/.style={anchor=north west, text width=3.8cm, inner sep=2pt, align=left, draw=#1, fill=#1!3, rounded corners=2pt},
+  note/.style={anchor=north west, text width=3.8cm, inner sep=1pt, align=left, font=\scriptsize\itshape, text=#1},
+  hdr/.style={anchor=north west, text width=3.8cm, minimum height=1.5cm, inner sep=2pt, align=center, fill=gray!18, draw=gray!60!black, rounded corners=2pt},
+  rlab/.style={anchor=north west, text width=1.6cm, inner sep=0pt, align=left},
+  res/.style={anchor=north west, text width=3.8cm, inner sep=2pt, align=center, font=\scriptsize\bfseries, fill=#1!15, draw=#1!60!black, rounded corners=2pt},
   arr/.style={-{Stealth[length=1.8mm]}, thick, gray!60!black}]
-\def\xa{2.2}\def\xb{6.15}\def\xc{10.1}
-\def\ra{0}\def\rb{-5.25}\def\rc{-12.0}\def\rd{-13.8}
+\def\xa{1.75}\def\xb{5.85}\def\xc{9.95}
 % headers
-\node[hdr] (h1) at (\xa,0.25) {\textbf{\texttt{steward-eager-luna}}\\everything preloaded};
-\node[hdr] (h2) at (\xb,0.25) {\textbf{\texttt{steward-selective-luna}}\\index, then fetch};
-\node[hdr] (h3) at (\xc,0.25) {\textbf{\texttt{codex-sol}}\\shell, no evidence layer};
-% row labels
-\node[rlab] (l1) at (0,\ra) {\textbf{1. Start}\\what is in the first message};
-\node[rlab] (l2) at (0,\rb) {\textbf{2. During the run}\\tool calls and responses};
-\node[rlab] (l3) at (0,\rc) {\textbf{3. What it cited}\\$\rightarrow$ verifier result};
+\node[hdr] (h1) at (\xa,1.75) {\textbf{\texttt{steward-eager-luna}}\\[2pt]\textbf{preloaded:} all evidence for the scope is pasted into the first message; no tool calls needed};
+\node[hdr] (h2) at (\xb,1.75) {\textbf{\texttt{steward-selective-luna}}\\[2pt]\textbf{index, then fetch:} the first message holds only an index (what exists and why it matters); the agent fetches the evidence it needs with tools};
+\node[hdr] (h3) at (\xc,1.75) {\textbf{\texttt{codex-sol}}\\[2pt]\textbf{shell:} no evidence layer; explores the raw task files with a shell};
 % ---- row 1
-\node[body=cP] (e1) at (\xa,\ra) {\textcolor{cP}{\textbf{EVIDENCE BUNDLE (preloaded)}}\\
-first message: 17,629 chars\\
-items: 15 (15,802 B) for \texttt{src\_hosts}, \texttt{dim\_hosts} and the diff\\
-per asset: catalog, schema, SQL, SQL facts, manifest, lineage, profile\\
-\texttt{src\_hosts} profile \texttt{660899e4}:\\
-\hl{hA}{10,000-row sample, truncated}\\
-\hl{hA}{\texttt{IS\_SUPERHOST}: 2 distinct}\\
-14 null; no count of violating rows};
+\node[rlab] (l1) at (0,0) {\textbf{1. Start}\\first message = what the model sees before acting};
+\node[body=cP] (e1) at (\xa,0) {\kv{cP}{EVIDENCE BUNDLE (preloaded)}{
+size & 17,629 chars\\
+items & 15 (15,802 B)\\
+assets & \texttt{src\_hosts}, \texttt{dim\_hosts}\\
+per asset & catalog, schema, SQL, SQL facts, manifest, lineage, profile; + diff\\
+\sh{\texttt{src\_hosts} profile \texttt{660899e4}}\\
+rows & \hl{hA}{10,000 (sample)}\\
+truncated & \hl{hA}{true}\\
+column & \texttt{IS\_SUPERHOST}\\
+distinct & \hl{hA}{2}\\
+null & 14\\
+violations & \hl{hA}{not counted}}};
 \node[note=orange!50!black] (e1n) at ($(e1.south west)+(0,-0.05)$) {A sample: no count of the rows that break the claim.};
-\node[body=cP] (s1) at (\xb,\ra) {\textcolor{cP}{\textbf{SCOPE INDEX (preloaded)}}\\
-first message: 7,496 chars\\
-index \texttt{447d98ce}: 4.7 KB; IDs, claims and triggers, no payloads\\
-\texttt{src\_hosts}: changed, score 4, claim: accepted values on \texttt{IS\_SUPERHOST}\\
-\texttt{dim\_hosts}: score 1, no trigger\\
-trigger: \hl{hV}{\texttt{declared\_column\_claim}}\\
-next read: \hl{hV}{\texttt{profile\_column}} on \texttt{IS\_SUPERHOST}};
-\node[body=cS] (c1) at (\xc,\ra) {\textcolor{cS}{\textbf{TASK FILES (workspace)}}\\
-\texttt{change.diff}, \texttt{project/} (dbt YAML and SQL, \texttt{catalog.json}, \texttt{manifest.json}), \texttt{warehouse.duckdb}\\
-no evidence layer, no index\\
-explores with 7 shell commands (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB)};
+\node[body=cP] (s1) at (\xb,0) {\kv{cP}{SCOPE INDEX (preloaded)}{
+size & 7,496 chars\\
+\sh{Index \texttt{447d98ce}}\\
+index size & 4.7 KB\\
+holds & IDs, claims, triggers\\
+payloads & none\\
+\sh{\texttt{src\_hosts}}\\
+status & changed, score 4\\
+claim & accepted values\\
+column & \texttt{IS\_SUPERHOST}\\
+trigger & \\
+\sv{\hl{hV}{\texttt{declared\_column\_claim}}}\\
+next read & \hl{hV}{\texttt{profile\_column}}\\
+\sh{\texttt{dim\_hosts}}\\
+status & score 1, no trigger}};
+\node[body=cS] (c1) at (\xc,0) {\kv{cS}{TASK FILES (workspace)}{
+diff & \texttt{change.diff}\\
+dbt & \texttt{project/}\\
+catalog & \texttt{catalog.json}\\
+manifest & \texttt{manifest.json}\\
+warehouse & \texttt{warehouse.duckdb}\\
+evidence & none (no layer)\\
+explores & 7 shell commands\\
+programs & \texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB}};
+\path let \p1=(e1n.south), \p2=(s1.south), \p3=(c1.south) in coordinate (r2) at (0,{min(\y1,\y2,\y3)-0.4cm});
 % ---- row 2
-\node[body=cS, dashed, fill=gray!5] (e2) at (\xa,\rb) {\textbf{No tool calls} (0)\\answers from the preloaded bundle};
-\node[body=cT] (s2) at (\xb,\rb) {\textcolor{cT}{\textbf{TOOL CALL}}\\
-\texttt{profile\_column}\\
-asset: \texttt{src\_hosts}\\
-column: \texttt{IS\_SUPERHOST}\\
-accepted values: [\texttt{f}]\\
-reason: ``Check whether the proposed accepted-values claim matches observed values.''};
-\node[body=cT] (s3) at ($(s2.south west)+(0,-0.45)$) {\textcolor{cT}{\textbf{TOOL RESPONSE}}\\
-id: \texttt{d62f14fa} (836 B)\\
-mode: full, truncated: false\\
-\hl{hG}{rows scanned: 14,111}\\
-\hl{hG}{violating rows: 1,920 (value \texttt{t})}\\
-verdict: accepted values \textbf{violated}};
-\node[note=green!40!black] (s3n) at ($(s3.south west)+(0,-0.05)$) {Logged by the retrieval gate: verifiable evidence.};
-\node[note=black, font=\scriptsize] (s4) at ($(s3n.south west)+(0,-0.08)$) {Other fetches (6 calls in all): dbt schema, SQL facts, key probe, catalog entry, manifest node.};
-\node[body=cS] (c2) at (\xc,\rb) {\textcolor{cS}{\textbf{SHELL COMMAND}}\\
-DuckDB query via \texttt{python -c}, command 7 of 7, exit 0:\\
-\texttt{SELECT IS\_SUPERHOST, COUNT(*)}\\
-\texttt{FROM (SELECT IS\_SUPERHOST}\\
-\texttt{FROM main.src\_hosts}\\
-\hl{hR}{\texttt{LIMIT 10000}}\texttt{) s GROUP BY ...}};
-\node[body=cS] (c3) at ($(c2.south west)+(0,-0.45)$) {\textcolor{cS}{\textbf{SHELL OUTPUT}}\\
-\texttt{f}: 8,646\quad \texttt{t}: 1,340\quad null: 14\\
-\hl{hR}{a 10,000-row sample, as shell text}};
-\node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {No evidence ID: the verifier must re-run the command to check it.};
+\node[rlab] (l2) at (r2) {\textbf{2. During the run}\\tool calls and responses};
+\node[body=cS, dashed, fill=gray!5] (e2) at (\xa,0 |- r2) {\kv{cS}{NO TOOL CALLS}{
+calls & 0\\
+answers & from the preloaded bundle}};
+\node[body=cT] (s2) at (\xb,0 |- r2) {\kv{cT}{TOOL CALL}{
+tool & \texttt{profile\_column}\\
+asset & \texttt{src\_hosts}\\
+column & \texttt{IS\_SUPERHOST}\\
+values & [\texttt{f}]\\
+reason & ``Check whether the proposed accepted-values claim matches \dots''}};
+\node[body=cT] (s3) at ($(s2.south west)+(0,-0.32)$) {\kv{cT}{TOOL RESPONSE}{
+id & \texttt{d62f14fa} (836 B)\\
+mode & full\\
+truncated & false\\
+rows & \hl{hG}{14,111 scanned}\\
+violating & \hl{hG}{1,920 (value \texttt{t})}\\
+verdict & \textbf{violated}}};
+\node[note=green!40!black] (s3n) at ($(s3.south west)+(0,-0.05)$) {Verifiable: logged by the gate.};
+\node[note=black, font=\scriptsize] (s4) at ($(s3n.south west)+(0,-0.08)$) {Also fetched (6 calls): schema, SQL facts, key probe, catalog, manifest.};
+\node[body=cS] (c2) at (\xc,0 |- r2) {\kv{cS}{SHELL COMMAND}{
+runner & \texttt{python -c}, DuckDB\\
+command & 7 of 7, exit 0\\
+query & \\
+\sv{\texttt{SELECT IS\_SUPERHOST,}}\\
+\sv{\texttt{COUNT(*) FROM (SELECT}}\\
+\sv{\texttt{IS\_SUPERHOST FROM}}\\
+\sv{\texttt{main.src\_hosts}}\\
+\sv{\hl{hR}{\texttt{LIMIT 10000}}\texttt{) s}}\\
+\sv{\texttt{GROUP BY IS\_SUPERHOST ...}}}};
+\node[body=cS] (c3) at ($(c2.south west)+(0,-0.32)$) {\kv{cS}{SHELL OUTPUT}{
+\texttt{f} & 8,646\\
+\texttt{t} & 1,340\\
+null & 14\\
+source & \hl{hR}{10,000-row sample}\\
+form & \hl{hR}{shell text, no ID}}};
+\node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {Checkable only by re-running it.};
+\path let \p1=(e2.south), \p2=(s4.south), \p3=(c3n.south) in coordinate (r3) at (0,{min(\y1,\y2,\y3)-0.4cm});
 % ---- row 3
-\node[body=cP] (e4) at (\xa,\rc) {cites schema \texttt{d64415fb}, manifest \texttt{034d443a}, \hl{hA}{sampled profile \texttt{660899e4}}\\all 3 resolve};
-\node[res=green] (e5) at (\xa,\rd) {reward 1};
+\node[rlab] (l3) at (r3) {\textbf{3. What it cited}\\$\rightarrow$ verifier result};
+\node[body=cP] (e4) at (\xa,0 |- r3) {\kv{cP}{CITED EVIDENCE}{
+schema & \texttt{d64415fb}\\
+manifest & \texttt{034d443a}\\
+profile & \hl{hA}{\texttt{660899e4} (sample)}\\
+resolved & all 3}};
+\node[body=cT] (s5) at (\xb,0 |- r3) {\kv{cT}{CITED EVIDENCE}{
+catalog & \texttt{cc8a47f6}\\
+schema & \texttt{d64415fb}\\
+manifest & \texttt{034d443a}\\
+profile & \hl{hG}{\texttt{d62f14fa} (full scan)}\\
+resolved & all 4}};
+\node[body=cS] (c5) at (\xc,0 |- r3) {\kv{cS}{CITED EVIDENCE}{
+files & \texttt{catalog.json}\\
+ & \texttt{\_src\_hosts.yml}\\
+ & \texttt{manifest.json}\\
+resolved & files: yes\\
+command & \hl{hR}{not run on replay}}};
+\path let \p1=(e4.south), \p2=(s5.south), \p3=(c5.south) in coordinate (r4) at (0,{min(\y1,\y2,\y3)-0.3cm});
+\node[res=green] (e5) at (\xa,0 |- r4) {reward 1};
 \node[note=orange!50!black] (e5n) at ($(e5.south west)+(0,-0.05)$) {Passes on preloaded, sampled evidence.};
-\node[body=cT] (s5) at (\xb,\rc) {cites catalog \texttt{cc8a47f6}, schema \texttt{d64415fb}, manifest \texttt{034d443a}, \hl{hG}{full scan \texttt{d62f14fa}}\\all 4 resolve};
-\node[res=green] (s6) at (\xb,\rd) {reward 1};
+\node[res=green] (s6) at (\xb,0 |- r4) {reward 1};
 \node[note=green!40!black] (s6n) at ($(s6.south west)+(0,-0.05)$) {Passes on the decisive full-scan evidence.};
-\node[body=cS] (c5) at (\xc,\rc) {cites \texttt{catalog.json}, \texttt{\_src\_hosts.yml}, \texttt{manifest.json} (resolve) and the DuckDB command: \hl{hR}{not run on replay}};
-\node[res=red] (c6) at (\xc,\rd) {reward 0};
+\node[res=red] (c6) at (\xc,0 |- r4) {reward 0};
 \node[note=red!60!black] (c6n) at ($(c6.south west)+(0,-0.05)$) {Issue found, but no data-profile evidence.};
 % ---- arrows
 \draw[arr] (e1n.south -| e1.south) -- (e2.north);
@@ -1044,17 +1088,17 @@ DuckDB query via \texttt{python -c}, command 7 of 7, exit 0:\\
 \draw[-{Stealth[length=2mm]}, very thick, violet!70!black] (s1.south) -- node[right, font=\scriptsize\itshape, text=violet!70!black, align=left]{trigger names\\this read} (s2.north);
 % ---- row bands
 \begin{scope}[on background layer]
-\fill[gray!6, rounded corners=2pt] ($(l1.north west)+(-0.1,0.1)$) rectangle ($(c1.south east |- e1n.south)+(0.1,-0.15)$);
-\fill[gray!6, rounded corners=2pt] ($(l3.north west)+(-0.1,0.1)$) rectangle ($(c6n.south east)+(0.1,-0.15)$);
+\fill[gray!6, rounded corners=2pt] ($(l1.north west)+(-0.1,0.12)$) rectangle ($(r2)+(13.85,0.35)$);
+\fill[gray!6, rounded corners=2pt] ($(l3.north west)+(-0.1,0.12)$) rectangle ($(c6n.south -| 13.85,0)+(0,-0.12)$);
 \end{scope}
 % ---- legend
 \node[anchor=north west, text width=13.6cm, align=left, inner sep=3pt, draw=gray!60!black, fill=gray!4, rounded corners=2pt] (leg) at ($(l3.north west |- c6n.south)+(0,-0.35)$) {\textbf{Card types:}
-{\setlength{\fboxsep}{1.5pt}\fcolorbox{cP}{cP!12}{\textcolor{cP}{\textbf{blue}}}} preloaded context \quad
+{\setlength{\fboxsep}{1.5pt}\fcolorbox{cP}{cP!12}{\textcolor{cP}{\textbf{blue}}}} evidence-layer items (preloaded or cited) \quad
 {\setlength{\fboxsep}{1.5pt}\fcolorbox{cT}{cT!12}{\textcolor{cT}{\textbf{violet}}}} steward tool call / response \quad
 {\setlength{\fboxsep}{1.5pt}\fcolorbox{cS}{cS!12}{\textcolor{cS}{\textbf{gray}}}} task files / shell\\
 \textbf{Highlights:} \hl{hG}{verifiable evidence} \quad \hl{hA}{weaker: sampled} \quad \hl{hV}{trigger $\rightarrow$ fetch} \quad \hl{hR}{not replayable}};
 \end{tikzpicture}
-\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff adds an \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\} claim and test, but the data contain \texttt{t}. Read each column top to bottom. Row 1: eager starts with the full evidence bundle; selective with only the scope index; Codex with the raw task files. Row 2: eager makes no tool call; selective follows the index trigger to one targeted \texttt{profile\_column} fetch; Codex runs shell commands. Row 3: the citations and the separate verifier's result. \emph{Takeaway}: eager and selective both pass, but selective reaches the decisive full-scan evidence (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its data evidence is a sampled shell command the verifier does not replay, so it scores 0. Values are copied, abbreviated, from the tasks 79--104 wave trial records (\texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}); IDs are shortened to 8 hex digits.}
+\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} \emph{Preloaded} (eager): the harness pastes every evidence item for the task's scope into the first message, so the model can answer without calling a tool. \emph{Index, then fetch} (selective): the first message holds only a compact index of the scope (assets, declared claims, and triggers naming the reads that would test them), and the model fetches the evidence it needs through the steward's tools. Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff adds an \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\} claim and test, but the data contain \texttt{t}. \emph{Takeaway}: eager and selective both pass, but selective reaches the decisive full-scan evidence (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its data evidence is a sampled shell command the verifier does not replay, so it scores 0. Values from the tasks 79--104 wave trial records; IDs shortened to 8 hex digits.}
 \label{fig:config-example}
 \end{figure}
 
