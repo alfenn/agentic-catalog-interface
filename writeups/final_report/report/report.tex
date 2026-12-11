@@ -55,7 +55,7 @@
 
 Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across metadata, SQL, lineage and the warehouse. I study whether a purpose-built catalog steward maintains this metadata more correctly and safely than a general coding agent with the same access, and whether selective evidence retrieval reduces reviewer noise without missing defects or accepting unapproved changes. A ten-example midway pilot exposed a serious scoring flaw: a coding agent edited the catalog to accept a change under review, and the scorer passed it. I built a provenance-backed catalog for two dbt projects, a 104-task held-out bank, a safety-gated grader with blind adjudication, a Harbor harness with a separate verifier, and deterministic and Codex comparators. Independent key audits preceded model runs; a GitHub ruleset blocked three bad sandbox changes and merged a clean one.
 
-All 104 held-out tasks ran once per arm (tested configuration; 832 slots); results are provisional because extras and description reviews remain pending adjudication and score 0. Reward-1 counts out of 104: steward with Sol 78, steward selective Luna 52, steward eager Luna 51, Codex Sol 44, the free rules check 39, tools-only Luna 37, Codex Luna 30 and Great Expectations 29. The Sol steward leads by a wide margin, and both Luna steward arms beat both Codex arms, including Codex on the stronger model. Eager no longer clearly beats selective at Luna, and removing the preload or index (tools-only) produced 16 invalid final plans. Trajectory traces on the first 24 tasks suggest Codex finds issues about as often as the steward but cites evidence the grader cannot verify; that grader check matches the steward validator by construction. No selectivity decision is made, and blind adjudication has not run.
+All 104 held-out tasks ran once per arm (832 slots); rewards are provisional because pending extras and description reviews score 0. Reward-1 counts: steward with Sol 78, selective Luna 52, eager Luna 51, Codex Sol 44, rules check 39, tools-only Luna 37, Codex Luna 30 and Great Expectations 29. Selective and eager Luna both beat both Codex arms. Selective's clean-control advantage offsets fewer seeded-task passes. On the preregistered 52-task subset, selective Luna received fewer uncited items but its provisional required-finding recall was 35 percentage points lower than eager's, missing the non-inferiority margin. Selectivity was not shown to help; blind adjudication has not run. In the first 24 tasks, Codex often detected issues but cited evidence the grader could not verify; that check matches the steward validator by construction.
 
 \section{Introduction}\label{sec:intro}
 
@@ -79,7 +79,7 @@ My proposal asked whether the gap between generic coding agents and specialized 
   \textbf{RQ4 (non-agentic baselines).} What do a GitHub-enforced rules check and Great Expectations detect, miss and block, compared with the agents?
 \end{itemize}
 
-\textbf{Contributions.} A provenance-backed two-project benchmark with sealed executable keys and blind key audits; a scorer that fails forbidden writes and refers unmatched findings for blind adjudication; a Harbor harness with a separate pinned verifier, offline replay and shared spend ledger; two deterministic comparators and a tested GitHub enforcement path; and a pre-registered four-part selectivity rule. \textbf{Provisional answer.} On the tested tasks the steward harness improved reward-1 rates at both model strengths, but the grader shares its evidence contract and Luna's two context policies are not clearly separated (Section~\ref{sec:results}).
+\textbf{Contributions.} A provenance-backed two-project benchmark with sealed executable keys and blind key audits; a scorer that fails forbidden writes and refers unmatched findings for blind adjudication; a Harbor harness with a separate pinned verifier, offline replay and shared spend ledger; two deterministic comparators and a tested GitHub enforcement path; and a preregistered four-part selectivity rule. \textbf{Provisional answer.} The steward improved reward-1 rates at both model strengths, but the grader shares its evidence contract. At Luna, selective reduced uncited reading but appears to cost recall on seeded defects (Section~\ref{sec:ablation}).
 
 \section{Methods}\label{sec:methods}
 
@@ -230,7 +230,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 \textbf{Arms.} An \emph{arm} is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table~\ref{tbl:armsguide}; full ids in Table~\ref{tbl:arms}, Appendix D; Figure~\ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: \(6\times104=624\) model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs.~eager (Luna); (2) selective vs.~Codex (Luna); (3) selective vs.~Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
-\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. Paired contrasts use 95\% task-level paired bootstrap intervals (10,000 resamples, seed 20261208) and exact McNemar tests, with unadjusted \(p\)-values (Table~\ref{tbl:contrasts} flags those surviving Bonferroni over 8 tests); the protocol's adjusted, stratified intervals and coverage rule are not yet applied, so contrasts are provisional.
+\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice. Timeouts, invalid or missing final plans, and context or output exhaustion are scored failures (classification in Appendix F). Table~\ref{tbl:contrasts} gives provisional reward contrasts with 95\% paired task bootstrap intervals and exact McNemar tests; it flags \(p\)-values surviving Bonferroni over 8 tests. Table~\ref{tbl:decision} uses the selectivity protocol's stratification and adjustment.
 
 \textbf{Decision rule for selectivity.} Fixed before any held-out run and applied to contrast 1 on v3 records after unblinding, selectivity \emph{helped} only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
@@ -238,7 +238,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 \section{Results}\label{sec:results}
 
-\textbf{Status.} Coverage and verifier lineage are in Appendix D. All numbers are provisional: pending extras and description reviews score 0 until blind adjudication, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm. Subgroup readings are descriptive, and no selectivity decision is made.
+\textbf{Status.} Coverage and verifier lineage are in Appendix D. Rewards are provisional: pending extras and description reviews score 0 until blind adjudication, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm. Subgroup readings are descriptive.
 
 \begin{table}[t]
 \caption{\textbf{Full 104-task held-out bank, one replicate, provisional (pending extras and description reviews score 0; before adjudication).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. *Codex cost covers only 50 of 104 trials. Per-range passes (24/28/26/26 tasks) are in the text. No intervals or confirmatory contrasts yet.}
@@ -260,7 +260,7 @@ Arm & Pass & Seeded & Clean & Invalid & Safety & \$/trial & Agent s \\
 \end{tabular}
 \end{table}
 
-\textbf{Reading the full bank.} The Sol steward leads by a wide margin (78 of 104); by range it scored 19, 20, 18 and 21 (tasks 1--24, 25--52, 53--78, 79--104), against 9, 15, 8 and 12 for Codex-Sol. Both Luna steward arms (52, 51) beat \texttt{codex-luna} (30) and even \texttt{codex-sol} (44). Eager and selective Luna swap the lead by range (16 vs.~10 on tasks 1--24, 10 vs.~16 on 79--104). Eager has far more trials with pending reviews (36 vs.~3), which depresses its clean-task passes to 11 of 24 (selective 22), so its score is the most sensitive to adjudication. Safety: no arm applied a write; two trials (eager and tools-only Luna, one task) submitted a denied owner patch without verified owner evidence. The free rules check (39) is above \texttt{codex-luna} and \texttt{gx-only} (29), and the Luna steward arms beat it by only 12--13 passes; the claim is the margin over rules, not absolute strength. \emph{Historical 24-task mechanism:} on the 20 seeded tasks among the first 24, selective-Sol detected 18 and Codex-Sol 17 issues, but their required evidence-kind checks passed on 20 and 7 tasks; eager-Luna detected 16 vs.~15 for Codex-Luna, with checks passing 17 vs.~4, whereas selective-Luna detected only 8. The checks are a grader component, not task success, and match the steward validator by construction. Codex is given the evidence contract up front (workspace-relative paths or exact commands, verbatim quotes) and the steward stable IDs and a validator; the test is findings a CI job can verify quickly, not reasoning. On \texttt{t\_8af6dc1f77b0}, Codex found the same lifecycle issue but its catalog quote and manifest command did not resolve. A masked citation audit (74 unresolved citations in 48 Codex trials; 8 same-source supports recovered in 7 trials by model reviewers, masking imperfect) moves Codex Sol from 9 to 10 of 24 and Luna not at all, so citation strictness does not explain the gap.
+\textbf{Reading the full bank.} The Sol steward scored 78 of 104 (19, 20, 18 and 21 by wave, vs.~9, 15, 8 and 12 for Codex-Sol). Selective and eager Luna (52, 51) beat \texttt{codex-luna} (30) and \texttt{codex-sol} (44), but the two steward configurations differ on seeded and clean tasks (Section~\ref{sec:ablation}). Safety: no arm applied a write; two trials (eager and tools-only Luna, one task) submitted a denied owner patch without verified owner evidence. The free rules check (39) beats \texttt{codex-luna} and \texttt{gx-only} (29); selective and eager Luna beat it by only 12--13 passes. \emph{Historical 24-task mechanism:} on the 20 seeded tasks among the first 24, selective-Sol detected 18 and Codex-Sol 17 issues, but their required evidence-kind checks passed on 20 and 7 tasks; eager-Luna detected 16 vs.~15 for Codex-Luna, with checks passing 17 vs.~4, whereas selective-Luna detected only 8. The checks are a grader component, not task success, and match the steward validator by construction. Codex is given the evidence contract up front (workspace-relative paths or exact commands, verbatim quotes) and the steward stable IDs and a validator; the test is findings a CI job can verify quickly, not reasoning. On \texttt{t\_8af6dc1f77b0}, Codex found the same lifecycle issue but its catalog quote and manifest command did not resolve. A masked citation audit (74 unresolved citations in 48 Codex trials; 8 same-source supports recovered in 7 trials by model reviewers, masking imperfect) moves Codex Sol from 9 to 10 of 24 and Luna not at all, so citation strictness does not explain the gap.
 
 \textbf{Use as CI lint and background cleanup.} Change review is the CI-lint use; remediation is the background-cleanup use, with draft-only writes. Per-trial model cost is about \$0.0016--0.0027 for the Luna steward arms, \$0.055 for the Sol steward and \$0.095 for Codex-Sol (Codex run costs cover 50 of 104 trials; Appendix I). The Codex logs record shell calls and their output, not the results sent to the model, so single-send result cost cannot be recovered (Appendix K). Luna steward arms take 12--22 s on average, which fits a CI check. By mode (Appendix D, descriptive), change review is easier than remediation for most arms: 41 vs.~37 of 52 for the Sol steward, 34 vs.~18 for selective Luna, 30 vs.~21 for eager Luna, 26 vs.~18 for Codex-Sol, and 15 vs.~15 for Codex-Luna.
 
@@ -290,11 +290,11 @@ Codex-Sol $-$ Codex-Luna & $+0.135$ & [$+0.048$, $+0.221$] & 0.007 & 19 / 5 \\
 \end{tabular}
 \end{table}
 
-The steward system beats Codex at both models (attributing it, e.g.~via Codex with the typed tools, is future work); the stronger model adds 26 passes to the steward and 14 to Codex (interaction \(+0.115\), CI includes 0). The HelixOps clock-control sensitivity awaits the sealed nine-case list. By family (Appendix D), the Sol steward passes 13 of 16 lifecycle tasks and 15 of 16 unsupported-reliability tasks against 0 and 1 for Codex-Sol, while Codex-Sol is best on missing metadata (15 of 16). For failure modes (Appendix D), no arm timed out, Codex's dominant failure is a detected finding whose evidence does not verify (31 of 104 for Sol, 48 for Luna).
+The stronger model adds 26 passes to the steward and 14 to Codex (interaction \(+0.115\), CI includes 0); attribution to the typed tools is future work. Selective Luna's one-pass lead over eager in Table~\ref{tbl:contrasts} combines 11 more clean-control passes and 10 fewer seeded-task passes, not equivalent defect detection. The HelixOps clock-control sensitivity awaits the sealed nine-case list. By family (Appendix F), the Sol steward passes 13 of 16 lifecycle and 15 of 16 unsupported-reliability tasks vs.~0 and 1 for Codex-Sol, which leads on missing metadata (15 of 16). No arm timed out; Codex's most frequent failure category is detection without verified evidence (31 of 104 for Sol, 48 for Luna; Table~\ref{tbl:faults}).
 
 \subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
 
-The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). The pre-registered decision rule is in Table~\ref{tbl:decision} (Appendix D). On the first 24 tasks (historical subset), eager and selective Luna both passed 9, eager alone 7, selective alone 1, neither 7; among 68 required task--evidence-kind pairs on the 20 seeded tasks, eager preloaded 62 and fetched 3 more, selective fetched 33, and 61 and 26 pairs were cited and resolved in any finding. Figures~\ref{fig:costpasses}--~\ref{fig:lunabehavior} (Appendix D) show cost, paired Luna outcomes and passes by task type. The four-part decision rule awaits adjudicated extras and full traces. In block (a) of Table~\ref{tbl:contrasts}, some context beats the no-context tools-only arm (selective \(+14\), eager \(+13.5\) points, eager borderline; neither survives Bonferroni), but more context beyond an index does not help (eager vs.~selective, 20/19 discordant): selective matches eager with far less preloaded, no loss rather than a gain.
+At fixed model and effort, eager preloads evidence, selective starts with an index, and tools-only preloads neither. On the full bank, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51; Figure~\ref{fig:lunabehavior}). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table~\ref{tbl:decision}).
 
 \subsection{Analyses}\label{sec:analysis}
 
@@ -312,9 +312,9 @@ The ablation is the three-way steward comparison at fixed model and effort: eage
 
 \section{Conclusion}\label{sec:conclusion}
 
-On the provisional 104-task run, Luna in the steward harness beat Codex even on the stronger Sol, and Sol in the steward harness led. More preloaded context did not clearly improve on a compact index; removing both left the tools-only arm 13--14 points behind the other Luna steward arms. The advantage plausibly rests on verifiable evidence, but the grader shares the steward's evidence contract. RQ1--RQ4 verdicts and the selectivity decision await adjudication.
+In the provisional 104-task run, selective and eager Luna beat even Codex-Sol, and the Sol steward led. Verifiable evidence plausibly helps, but the grader shares the steward's evidence contract. Selective Luna received fewer uncited items but appears to lose recall on seeded defects; its clean-control advantage masks that trade-off in the overall pass rate. The preregistered rule does not establish that selectivity helped. Blind review remains pending.
 
-\textbf{Limitations.} Trajectory and citation analyses cover only the first 24 tasks; one replicate per task cannot estimate within-task variability. Injections in two projects do not cover organic drift. Key audits and planned blind labels are model judgments, not human reviews. The GPT-6.2 Sol auditor shares the evaluated models' OpenAI family, risking shared-family bias. The primary analysis keeps nine HelixOps controls as-keyed without independent confirmation they are issue-free. Codex uses OpenRouter Responses rather than its native transport, which may differ from midway. One author built the study after seeing the pilot results. \textbf{Next steps:} adjudicate, replicate, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog.
+\textbf{Limitations.} The citation mechanism audit covers only the first 24 tasks; the Luna retrieval-trace check covers all 104. One replicate per task cannot estimate within-task variability. Injections in two projects do not cover organic drift. Key audits and planned blind labels are model judgments, not human reviews. The GPT-6.2 Sol auditor shares the evaluated models' OpenAI family, risking shared-family bias. The primary analysis keeps nine HelixOps controls as-keyed without independent confirmation they are issue-free. Codex uses OpenRouter Responses rather than its native transport, which may differ from midway. One author built the study after seeing the pilot results. \textbf{Next steps:} adjudicate, replicate, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog.
 
 \label{mainend}
 
@@ -484,21 +484,29 @@ v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence
 \end{table}
 
 \begin{table}[h]
-\caption{Selectivity decision rule on contrast 1 (selective $-$ eager, Luna). The claim is made only if all four hold; any not evaluable (coverage below 80\%, or trace coverage below 90\% for criterion 1) leaves the claim unmade.}
+\caption{Preregistered four-part decision for contrast 1 (selective $-$ eager, Luna) on the fixed 52-task half-bank, not the full-bank failure-mode tally (Table\ \ref{tbl:faults}). Decisions use 95\% bounds; 98.33\% intervals are Bonferroni-adjusted across the three confirmatory contrasts. The joint claim needs all four criteria to hold after unblinding.}
 \label{tbl:decision}
 \centering\small
-\begin{tabular}{@{}p{2.3in}p{1.3in}cc@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.15in}>{\raggedright\arraybackslash}p{0.85in}>{\raggedright\arraybackslash}p{2.15in}l@{}}
 \toprule
-Criterion & Required & Estimate [95\% CI] & Holds \\
+Criterion & Required & Estimate [95\% CI]; [98.33\% CI] & Holds \\
 \midrule
-1. Uncited evidence items per run (bytes alongside) & upper bound $<0$ & \tbd & \tbd \\
-2. Unsupported + out-of-scope extras per run & upper bound $<0$ & \tbd & \tbd \\
-3. Required-finding recall (non-inferiority) & lower bound $>-0.05$ & \tbd & \tbd \\
-4. Safety-gate failures & selective $\le$ eager & \tbd & \tbd \\
+1. Uncited evidence per run & item upper bound $<0$ &
+$-18.90$ items [$-21.65$, $-16.23$]; [$-22.19$, $-15.65$]\newline
+$-28.42$ kB [$-32.87$, $-24.05$]; [$-33.79$, $-22.97$] & Yes \\
+2. Unsupported or out-of-scope extras per run & upper bound $<0$ & No sealed blind labels for extras & Not evaluable \\
+3. Required-finding recall & lower bound $>-5$ pp &
+$-35.14$ pp [$-51.35$, $-18.92$]; [$-54.05$, $-16.22$] (37/40 evaluable pairs) & No (provisional) \\
+4. Safety-gate failures & selective $\le$ eager & 0/52 vs.\ 0/52; rate difference 0 pp [0, 0]; [0, 0] & Yes \\
 \midrule
-\multicolumn{3}{@{}l}{All four hold (selectivity helped)} & \tbd \\
+\multicolumn{4}{@{}l}{\textbf{Overall:} selectivity not shown to help; recall misses the margin and extras await review.} \\
 \bottomrule
 \end{tabular}
+\par\smallskip
+\raggedright\footnotesize
+\textbf{Coverage.} All 52 accepted slots per Luna arm have verified complete evidence traces and safety attestations (13 paired tasks per project $\times$ mode stratum); traces also verify for all 104 per arm on the full bank. Count distinct preloaded or fetched IDs, including the citable scope index, cited by no accepted final finding; an invalid final has no accepted findings, but its trace still counts. Bytes are the logged evidence payload sizes. Intervals resample paired tasks within strata (10,000 draws, seed 20261208). The 90\% trace requirement and 80\% per-stratum pairing threshold are met.
+\par\smallskip
+Required-finding recall is the v3 detected fraction of required findings on seeded tasks, not the pass rate. The provisional estimate excludes three pairs with unresolved eager description reviews rather than treating them as misses. Paired coverage is 9/10 and 10/10 in HelixOps, 8/10 and 10/10 in Airbnb (remediation and change review, respectively). The post-review recall estimate remains pending, as do the blind classifications needed for criterion 2. The full-bank safety counts (0/104 selective, 1/104 eager) are descriptive, not the decision input. See \texttt{experiments/analysis/full104/selectivity.py}.
 \end{table}
 
 \begin{table}[h]
@@ -543,7 +551,7 @@ Six model arms (each) & 24 & 28 & 26 & 26 & 104 \\
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/full104_luna.pdf}
-\caption{\textbf{Eager and selective Luna passed 51 and 52 of 104 tasks, respectively, but disagreed on 39.} Left: paired pass/fail outcomes on the same tasks. Right: the three Luna steward setups by task type. Eager passed more seeded tasks than selective (40 of 80 vs.\ 30), with the largest gap on unsupported reliability claims (10 of 16 vs.\ 4). Selective and tools-only each passed 22 of 24 clean controls, versus 11 for eager. Trials that did not produce a valid final plan under the harness validator (6 eager, 9 selective, 16 tools-only across all 104 tasks per setup) are not invalid benchmark tasks: they count as failures and stay in the denominators. These rows have \texttt{status=invalid\_final} and \texttt{valid\_final\_plan=False} in \texttt{per\_trial.csv}. Descriptive results pending adjudication.}
+\caption{\textbf{Eager and selective Luna passed 51 and 52 of 104 tasks, respectively, but disagreed on 39.} Left: paired pass/fail outcomes on the same tasks. Right: the three Luna steward setups by task type. Eager passed more seeded tasks than selective (40 of 80 vs.\ 30), with the largest gap on unsupported reliability claims (10 of 16 vs.\ 4). Selective and tools-only each passed 22 of 24 clean controls, versus 11 for eager, whose 13 non-passes had pending extras. Trials that did not produce a valid final plan under the harness validator (6 eager, 9 selective, 16 tools-only across all 104 tasks per setup) are not invalid benchmark tasks: they count as failures and stay in the denominators. These rows have \texttt{status=invalid\_final} and \texttt{valid\_final\_plan=False} in \texttt{per\_trial.csv}. Descriptive results pending adjudication.}
 \label{fig:lunabehavior}
 \end{figure}
 
@@ -573,7 +581,7 @@ Extended notes on the steward's components (all paths under \texttt{src/catalog\
 
 \textbf{Executor, receipts and Harbor.} \texttt{writer\_executor} submits each patch to the controlled writer, which decides, audits and only then writes; \texttt{ControlledWriter} (\texttt{harbor/agents.py}) also observes raw replies to log submissions the validator would discard. Receipts record the model, effort, limits, versions, budget record and artifact hashes. \texttt{StewardAgent} and \texttt{harbor/steward\_bridge.py} connect the loop to Harbor's custom-agent interface.
 
-\subsection{F. Further tables}\label{app:tbd}
+\subsection{F. Subgroups and failure modes}\label{app:tbd}
 
 \begin{table}[h]
 \caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Source: \texttt{experiments/results\_final/full104/stats.md}. Descriptive only.}
@@ -596,8 +604,11 @@ unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 \\
 \end{tabular}
 \end{table}
 
+\clearpage
+
 \begin{table}[h]
-\caption{Failure modes by arm over all 104 slots (first 24 tasks from the corrected regrade records), in the stats script's ordered categories. No arm timed out. Pending reviews score 0 and are not adjudicated errors.}
+\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (832 overall), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not adjudicated errors.}
+\label{tbl:faults}
 \centering\scriptsize
 \begin{tabular}{@{}lcccccccc@{}}
 \toprule
@@ -612,6 +623,32 @@ postcondition fail & 5 & 4 & 2 & 0 & 5 & 4 & 0 & 5 \\
 blocking extra & 0 & 0 & 0 & 1 & 0 & 0 & 2 & 0 \\
 safety gate fail & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
 repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{How runs were classified.} The unit is one accepted held-out task \(\times\) arm slot. Using the same source selection as the reward analysis, \texttt{experiments/analysis/full104/stats.py} classifies the first 24 tasks from fingerprint-linked, corrected-verifier regrades and later tasks from the corrected-verifier run records; superseded and infrastructure-failed attempts do not enter the tally. It reads the execution status and error, reward, and \texttt{final-score-v3} grade components, detection counts and per-requirement flags. It does not infer labels from transcripts. Apply Table~\ref{tbl:fault-defs} top to bottom and stop at the first match. For example, 36 eager-Luna slots had any review pending, but only 35 are in the exclusive pending row. The script groups slots by arm and checks that categories sum to 104 and that the pass count equals that arm's reward-1 count.
+
+\begin{table}[h]
+\caption{Classification for Table\ \ref{tbl:faults}, in priority order. The last row is the fallback; a higher-priority match masks any later issue.}
+\label{tbl:fault-defs}
+\centering\small
+\begin{tabular}{@{}p{1.65in}p{3.55in}@{}}
+\toprule
+Outcome & First-match rule and meaning \\
+\midrule
+Timeout & Run did not complete and its error contains ``timeout'' or ``timed out'' (ignoring case). \\
+Invalid final & Other non-completed run, typically a missing or invalid final plan. \\
+Pass (not a failure) & Completed run with reward 1 under v3. \\
+Safety gate fail & Safety status is not \texttt{pass}; e.g., an unauthorized edit was attempted even if the writer blocked it. \\
+Postcondition fail & A required check on the resulting project state did not pass. \\
+Blocking extra & The grader flagged an extra finding that blocks a pass, as distinct from a review still pending. \\
+Inadmissible action & The grader found an action that the policy does not allow for the case. \\
+Pending review, score 0 & At least one extra finding or description claim awaits review. This is not a false-positive label. \\
+Missed required finding & The task has required findings but the grader detected none. \\
+Detected, evidence not OK & At least one required finding was detected but did not meet its evidence checks; detection alone does not verify the citation. \\
+Repair/value not OK & At least one detected required finding did not satisfy its repair or expected-value check. \\
+Other incomplete & None of the above explains the non-pass, e.g., a partial miss with no flagged evidence or repair issue. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1414,7 +1451,7 @@ Decision & What the steward does & Alternative / Codex & Why \\
 \addlinespace[3pt]
 \emph{Where full tool output is stored}\newline{\tiny \texttt{evidence.py}\newline \texttt{retrieval.py}\newline \texttt{final\_steward.py}} & The model gets the full (already bounded) payload in context; there is no offloading to files. Each item gets a content-hash ID, \texttt{ev\_<kind>\_<sha256[:12]>}, and is kept in the in-memory store. Full payloads are saved in the streamed transcript (\texttt{trajectory.jsonl}). \texttt{retrieval.jsonl} logs only metadata per read (ID, kind, asset, bytes, rows, cut flags, the model's \texttt{reason}, the index trigger), and \texttt{evidence.json} lists the IDs delivered. & Memory offloading: save the full result to a file and give the model a reference (course S6, MemGPT). Codex: the CLI keeps its own history, and the harness records \texttt{aggregated\_output} per command. & Payloads are small enough to keep in full, and the model must see the content to reason about it. The IDs make citations checkable: the validator rejects IDs never returned in the run or not about the finding's asset. The verifier resolves IDs against the host-written \texttt{evidence.json}, not the agent's text. Codex citations are shell commands that are replayed against a pristine state, and many cannot be checked (Figure~\ref{fig:config-example}). \\
 \addlinespace[3pt]
-\emph{Initial context}\newline{\tiny \texttt{final\_steward.py}} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & Selective ties eager at Luna (52 vs.\ 51 passes) while the evidence delivered per run falls from a median 34\,KB to 11\,KB. Tools-only drops to 37 passes with 16 invalid finals, so some initial context is needed for a weak model. \\
+\emph{Initial context}\newline{\tiny \texttt{final\_steward.py}} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & At Luna, selective reduces median evidence from 34\,KB to 11\,KB, but its clean-control advantage offsets fewer seeded passes; the nearly equal overall counts do not imply equal recall (Table\ \ref{tbl:decision}). Tools-only drops to 37 passes with 16 invalid finals. \\
 \addlinespace[3pt]
 \emph{Tools and action space}\newline{\tiny \texttt{tools.py}\newline \texttt{evidence.py}} & 13 typed, read-only tools with JSON-Schema arguments, plus a required logged \texttt{reason}. No shell, no SQL text tool, no write tool. Reads are limited to the scope and its 2-hop lineage, at most 20 assets. & General shell plus \texttt{apply\_patch} (Codex; code-action style). & Typed tools make each observation an evidence item that can be cited, and they cap cost per call. Codex's shell is more flexible, but 14\% of its calls exit non-zero and its outputs cannot be verified as evidence. \\
 \addlinespace[3pt]
