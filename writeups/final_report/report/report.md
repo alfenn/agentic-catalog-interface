@@ -105,7 +105,7 @@ The steward is a small, auditable loop around a model, extended from the midway 
 
 ## Task bank and key audits {#sec:taskbank}
 
-Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Appendix A), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Only lifecycle tasks ship a task-local history, which was missing at midway. Keys stay sealed until the matrix completes.
+Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all; Table\ \ref{tbl:benchmark}, Appendix A), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Appendix A), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Only lifecycle tasks ship a task-local history, which was missing at midway. Keys stay sealed until the matrix completes.
 
 **Blind key audit.** Isolated blind agent sessions (Claude Opus 5.5 and GPT-6.2 Sol; the model changed between rounds, and the taskbank-5 follow-up audits ran on GPT-6.2 Sol), never shown system identities, run output or the repository, audited the keys. The first review of all 104 keys found 100 valid and four ambiguous; fixes produced \texttt{taskbank-4}, and a later change made a *verified full description* the automatic patch check (\texttt{taskbank-5}). A review of all 52 HelixOps scopes found clock or window discrepancies in nine of the 12 nominal clean controls (descriptions cite the build date or a bounded window). These stay in the as-keyed analysis and are excluded for every arm in a pre-registered sensitivity analysis (sealed list SHA-256 \texttt{19687a1c...bf5d}).
 
@@ -234,6 +234,8 @@ In this work, I used generative AI tools to refine the hypothesis, to brainstorm
 # Appendix {#sec:appendix .unnumbered}
 
 \appendix
+
+\clearpage
 
 ## A. Benchmark setup and eligible target pools {#app:pool}
 
