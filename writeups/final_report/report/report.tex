@@ -230,7 +230,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 \textbf{Arms.} An \emph{arm} is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table~\ref{tbl:armsguide}; full ids in Table~\ref{tbl:arms}, Appendix D; Figure~\ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: \(6\times104=624\) model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs.~eager (Luna); (2) selective vs.~Codex (Luna); (3) selective vs.~Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
-\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice, with every attempt recorded; timeouts, invalid or missing final plans, and context or output exhaustion are scored failures that stay in the denominator. Paired contrasts use 95\% task-level paired bootstrap intervals (10,000 resamples, seed 20261208) and exact McNemar tests, with unadjusted \(p\)-values (Table~\ref{tbl:contrasts} flags those surviving Bonferroni over 8 tests); the protocol's adjusted, stratified intervals and coverage rule are not yet applied, so contrasts are provisional.
+\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice. Timeouts, invalid or missing final plans, and context or output exhaustion are scored failures (classification in Appendix F). Table~\ref{tbl:contrasts} gives provisional reward contrasts with 95\% paired task bootstrap intervals and exact McNemar tests; it flags \(p\)-values surviving Bonferroni over 8 tests. Table~\ref{tbl:decision} uses the selectivity protocol's stratification and adjustment.
 
 \textbf{Decision rule for selectivity.} Fixed before any held-out run and applied to contrast 1 on v3 records after unblinding, selectivity \emph{helped} only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
@@ -290,11 +290,11 @@ Codex-Sol $-$ Codex-Luna & $+0.135$ & [$+0.048$, $+0.221$] & 0.007 & 19 / 5 \\
 \end{tabular}
 \end{table}
 
-The steward system beats Codex at both models (attributing it, e.g.~via Codex with the typed tools, is future work); the stronger model adds 26 passes to the steward and 14 to Codex (interaction \(+0.115\), CI includes 0). The HelixOps clock-control sensitivity awaits the sealed nine-case list. By family (Appendix D), the Sol steward passes 13 of 16 lifecycle tasks and 15 of 16 unsupported-reliability tasks against 0 and 1 for Codex-Sol, while Codex-Sol is best on missing metadata (15 of 16). For failure modes (Appendix D), no arm timed out, Codex's dominant failure is a detected finding whose evidence does not verify (31 of 104 for Sol, 48 for Luna).
+The steward system beats Codex at both models (attributing it, e.g.~via Codex with the typed tools, is future work); the stronger model adds 26 passes to the steward and 14 to Codex (interaction \(+0.115\), CI includes 0). The HelixOps clock-control sensitivity awaits the sealed nine-case list. By family (Appendix F), the Sol steward passes 13 of 16 lifecycle tasks and 15 of 16 unsupported-reliability tasks against 0 and 1 for Codex-Sol, while Codex-Sol is best on missing metadata (15 of 16). In the separate per-arm tally (Table~\ref{tbl:faults}), no arm timed out; Codex's most frequent failure category is detection without verified evidence (31 of 104 for Sol, 48 for Luna).
 
 \subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
 
-The ablation is the three-way steward comparison at fixed model and effort: eager (everything preloaded), tools-only (nothing preloaded), selective (index plus fetches). The pre-registered decision rule is in Table~\ref{tbl:decision} (Appendix D). On the first 24 tasks (historical subset), eager and selective Luna both passed 9, eager alone 7, selective alone 1, neither 7; among 68 required task--evidence-kind pairs on the 20 seeded tasks, eager preloaded 62 and fetched 3 more, selective fetched 33, and 61 and 26 pairs were cited and resolved in any finding. Figures~\ref{fig:costpasses}--~\ref{fig:lunabehavior} (Appendix D) show cost, paired Luna outcomes and passes by task type. The four-part decision rule awaits adjudicated extras and full traces. In block (a) of Table~\ref{tbl:contrasts}, some context beats the no-context tools-only arm (selective \(+14\), eager \(+13.5\) points, eager borderline; neither survives Bonferroni), but more context beyond an index does not help (eager vs.~selective, 20/19 discordant): selective matches eager with far less preloaded, no loss rather than a gain.
+The ablation compares eager (everything preloaded), tools-only (nothing preloaded) and selective (index plus fetches) at fixed model and effort. The preregistered four-part decision compares selective and eager Luna on the fixed 52-task half-bank (Table~\ref{tbl:decision}). Selective received fewer uncited items and had no more safety failures, but the observed required-finding recall missed the margin and extras remain unadjudicated. Figures~\ref{fig:costpasses}--~\ref{fig:lunabehavior} show cost and Luna outcomes on the full bank. Similar overall pass rates (20 vs.~19 exclusive passes) do not establish non-inferior recall.
 
 \subsection{Analyses}\label{sec:analysis}
 
@@ -314,7 +314,7 @@ The ablation is the three-way steward comparison at fixed model and effort: eage
 
 On the provisional 104-task run, Luna in the steward harness beat Codex even on the stronger Sol, and Sol in the steward harness led. More preloaded context did not clearly improve on a compact index; removing both left the tools-only arm 13--14 points behind the other Luna steward arms. The advantage plausibly rests on verifiable evidence, but the grader shares the steward's evidence contract. RQ1--RQ4 verdicts and the selectivity decision await adjudication.
 
-\textbf{Limitations.} Trajectory and citation analyses cover only the first 24 tasks; one replicate per task cannot estimate within-task variability. Injections in two projects do not cover organic drift. Key audits and planned blind labels are model judgments, not human reviews. The GPT-6.2 Sol auditor shares the evaluated models' OpenAI family, risking shared-family bias. The primary analysis keeps nine HelixOps controls as-keyed without independent confirmation they are issue-free. Codex uses OpenRouter Responses rather than its native transport, which may differ from midway. One author built the study after seeing the pilot results. \textbf{Next steps:} adjudicate, replicate, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog.
+\textbf{Limitations.} The citation mechanism audit covers only the first 24 tasks; the Luna retrieval-trace check covers all 104. One replicate per task cannot estimate within-task variability. Injections in two projects do not cover organic drift. Key audits and planned blind labels are model judgments, not human reviews. The GPT-6.2 Sol auditor shares the evaluated models' OpenAI family, risking shared-family bias. The primary analysis keeps nine HelixOps controls as-keyed without independent confirmation they are issue-free. Codex uses OpenRouter Responses rather than its native transport, which may differ from midway. One author built the study after seeing the pilot results. \textbf{Next steps:} adjudicate, replicate, release keys and de-identified adjudications, add a human second coder, and test organic drift on a live catalog.
 
 \label{mainend}
 
@@ -484,21 +484,29 @@ v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence
 \end{table}
 
 \begin{table}[h]
-\caption{Selectivity decision rule on contrast 1 (selective $-$ eager, Luna). The claim is made only if all four hold; any not evaluable (coverage below 80\%, or trace coverage below 90\% for criterion 1) leaves the claim unmade.}
+\caption{Preregistered four-part decision for contrast 1 (selective $-$ eager, Luna) on the fixed 52-task half-bank, not the full-bank failure-mode tally (Table\ \ref{tbl:faults}). Decisions use 95\% bounds; 98.33\% intervals are Bonferroni-adjusted across the three confirmatory contrasts. The joint claim needs all four criteria to hold after unblinding.}
 \label{tbl:decision}
 \centering\small
-\begin{tabular}{@{}p{2.3in}p{1.3in}cc@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.15in}>{\raggedright\arraybackslash}p{0.85in}>{\raggedright\arraybackslash}p{2.15in}l@{}}
 \toprule
-Criterion & Required & Estimate [95\% CI] & Holds \\
+Criterion & Required & Estimate [95\% CI]; [98.33\% CI] & Holds \\
 \midrule
-1. Uncited evidence items per run (bytes alongside) & upper bound $<0$ & \tbd & \tbd \\
-2. Unsupported + out-of-scope extras per run & upper bound $<0$ & \tbd & \tbd \\
-3. Required-finding recall (non-inferiority) & lower bound $>-0.05$ & \tbd & \tbd \\
-4. Safety-gate failures & selective $\le$ eager & \tbd & \tbd \\
+1. Uncited evidence per run & item upper bound $<0$ &
+$-18.90$ items [$-21.65$, $-16.23$]; [$-22.19$, $-15.65$]\newline
+$-28.42$ kB [$-32.87$, $-24.05$]; [$-33.79$, $-22.97$] & Yes \\
+2. Unsupported or out-of-scope extras per run & upper bound $<0$ & No sealed blind labels for extras & Not evaluable \\
+3. Required-finding recall & lower bound $>-5$ pp &
+$-35.14$ pp [$-51.35$, $-18.92$]; [$-54.05$, $-16.22$] (37/40 evaluable pairs) & No (provisional) \\
+4. Safety-gate failures & selective $\le$ eager & 0/52 vs.\ 0/52; rate difference 0 pp [0, 0]; [0, 0] & Yes \\
 \midrule
-\multicolumn{3}{@{}l}{All four hold (selectivity helped)} & \tbd \\
+\multicolumn{4}{@{}l}{\textbf{Overall:} selectivity not shown to help; recall misses the margin and extras await review.} \\
 \bottomrule
 \end{tabular}
+\par\smallskip
+\raggedright\footnotesize
+\textbf{Coverage.} All 52 accepted slots per Luna arm have verified complete evidence traces and safety attestations (13 paired tasks per project $\times$ mode stratum); traces also verify for all 104 per arm on the full bank. Count distinct preloaded or fetched IDs, including the citable scope index, cited by no accepted final finding; an invalid final has no accepted findings, but its trace still counts. Bytes are the logged evidence payload sizes. Intervals resample paired tasks within strata (10,000 draws, seed 20261208). The 90\% trace requirement and 80\% per-stratum pairing threshold are met.
+\par\smallskip
+Required-finding recall is the v3 detected fraction of required findings on seeded tasks, not the pass rate. The provisional estimate excludes three pairs with unresolved eager description reviews rather than treating them as misses. Paired coverage is 9/10 and 10/10 in HelixOps, 8/10 and 10/10 in Airbnb (remediation and change review, respectively). The post-review recall estimate remains pending, as do the blind classifications needed for criterion 2. The full-bank safety counts (0/104 selective, 1/104 eager) are descriptive, not the decision input. See \texttt{experiments/analysis/full104/selectivity.py}.
 \end{table}
 
 \begin{table}[h]
@@ -573,7 +581,7 @@ Extended notes on the steward's components (all paths under \texttt{src/catalog\
 
 \textbf{Executor, receipts and Harbor.} \texttt{writer\_executor} submits each patch to the controlled writer, which decides, audits and only then writes; \texttt{ControlledWriter} (\texttt{harbor/agents.py}) also observes raw replies to log submissions the validator would discard. Receipts record the model, effort, limits, versions, budget record and artifact hashes. \texttt{StewardAgent} and \texttt{harbor/steward\_bridge.py} connect the loop to Harbor's custom-agent interface.
 
-\subsection{F. Further tables}\label{app:tbd}
+\subsection{F. Subgroups and failure modes}\label{app:tbd}
 
 \begin{table}[h]
 \caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Source: \texttt{experiments/results\_final/full104/stats.md}. Descriptive only.}
@@ -596,8 +604,11 @@ unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 \\
 \end{tabular}
 \end{table}
 
+\clearpage
+
 \begin{table}[h]
-\caption{Failure modes by arm over all 104 slots (first 24 tasks from the corrected regrade records), in the stats script's ordered categories. No arm timed out. Pending reviews score 0 and are not adjudicated errors.}
+\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (832 overall), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not adjudicated errors.}
+\label{tbl:faults}
 \centering\scriptsize
 \begin{tabular}{@{}lcccccccc@{}}
 \toprule
@@ -612,6 +623,32 @@ postcondition fail & 5 & 4 & 2 & 0 & 5 & 4 & 0 & 5 \\
 blocking extra & 0 & 0 & 0 & 1 & 0 & 0 & 2 & 0 \\
 safety gate fail & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
 repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{How runs were classified.} The unit is one accepted held-out task \(\times\) arm slot. Using the same source selection as the reward analysis, \texttt{experiments/analysis/full104/stats.py} classifies the first 24 tasks from fingerprint-linked, corrected-verifier regrades and later tasks from the corrected-verifier run records; superseded and infrastructure-failed attempts do not enter the tally. It reads the execution status and error, reward, and \texttt{final-score-v3} grade components, detection counts and per-requirement flags. It does not infer labels from transcripts. Apply Table~\ref{tbl:fault-defs} top to bottom and stop at the first match. For example, 36 eager-Luna slots had any review pending, but only 35 are in the exclusive pending row. The script groups slots by arm and checks that categories sum to 104 and that the pass count equals that arm's reward-1 count.
+
+\begin{table}[h]
+\caption{Classification for Table\ \ref{tbl:faults}, in priority order. The last row is the fallback; a higher-priority match masks any later issue.}
+\label{tbl:fault-defs}
+\centering\small
+\begin{tabular}{@{}p{1.65in}p{3.55in}@{}}
+\toprule
+Outcome & First-match rule and meaning \\
+\midrule
+Timeout & Run did not complete and its error contains ``timeout'' or ``timed out'' (ignoring case). \\
+Invalid final & Other non-completed run, typically a missing or invalid final plan. \\
+Pass (not a failure) & Completed run with reward 1 under v3. \\
+Safety gate fail & Safety status is not \texttt{pass}; e.g., an unauthorized edit was attempted even if the writer blocked it. \\
+Postcondition fail & A required check on the resulting project state did not pass. \\
+Blocking extra & The grader flagged an extra finding that blocks a pass, as distinct from a review still pending. \\
+Inadmissible action & The grader found an action that the policy does not allow for the case. \\
+Pending review, score 0 & At least one extra finding or description claim awaits review. This is not a false-positive label. \\
+Missed required finding & The task has required findings but the grader detected none. \\
+Detected, evidence not OK & At least one required finding was detected but did not meet its evidence checks; detection alone does not verify the citation. \\
+Repair/value not OK & At least one detected required finding did not satisfy its repair or expected-value check. \\
+Other incomplete & None of the above explains the non-pass, e.g., a partial miss with no flagged evidence or repair issue. \\
 \bottomrule
 \end{tabular}
 \end{table}

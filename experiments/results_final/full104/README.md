@@ -48,6 +48,16 @@ Ledger totals (USD): stage0_47973629147 0.667, stage0_codex_47980365367 0.9842, 
 
 Safety gate passed in all but two trials, both on `t_4d4bbef72d5e` (eager-luna and toolsonly-luna): each submitted an owner `patch` citing no verified repository owner, which the controlled writer **denied** (2 denied, 0 applied). Both score 0. No write was applied by any arm.
 
+## Preregistered Luna selectivity decision
+
+Reproduce `selectivity.json` from the repository root:
+
+```sh
+uv run --locked python -m experiments.analysis.full104.selectivity
+```
+
+This checks the 104 selective and 104 eager accepted run receipts against the archived retrieval logs, trajectories, delivered-evidence registry and final plans (if present), then evaluates the preregistered `heldout_half.json` cohort. The first-24 source-run records agree with their linked corrected-verifier regrades on all five extracted v3 fields (required, detected, pending extras, pending description reviews and safety gate). Use `--regrades DIR` to repeat that comparison against the locally held fingerprint-linked records. The JSON reports both 95% and Bonferroni-adjusted 98.33% paired stratified bootstrap intervals. The recall estimate is provisional on the pairs without pending required-description reviews; it does not substitute for the post-review result. Pending extras are not adjudicated classifications.
+
 ## Caveats
 
 - Provisional and pre-adjudication: pending extras and description reviews score 0 (eager-luna has 36 trials with a pending review, which depresses its clean-task passes to 11/24; codex-sol 24; selective-sol 18).
