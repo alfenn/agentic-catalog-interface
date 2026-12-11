@@ -1065,7 +1065,12 @@ programs & \texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB}};
 \node[rlab] (l2) at (r2) {\textbf{2. During the run}\\tool calls and responses};
 \node[body=cS, dashed, fill=gray!5] (e2) at (\xa,0 |- r2) {\kv{cS}{NO TOOL CALLS}{
 calls & 0\\
-answers & from the preloaded bundle}};
+answers & from the preloaded bundle\\
+\sh{Cost of the bundle}\\
+tokens & 5,337\\
+sent & call 1 of 2 (fresh)\\
+resent & call 2 (cached)\\
+eff.\ cost & \textbf{0.072\textcent}}};
 \node[body=cT] (s2) at (\xb,0 |- r2) {\kv{cT}{TOOL CALL}{
 tool & \texttt{profile\_column}\\
 asset & \texttt{src\_hosts}\\
@@ -1078,9 +1083,14 @@ mode & full\\
 truncated & false\\
 rows & \hl{hG}{14,111 scanned}\\
 violating & \hl{hG}{1,920 (value \texttt{t})}\\
-verdict & \textbf{violated}}};
+verdict & \textbf{violated}\\
+\sh{Cost of this call}\\
+tokens & 259\\
+sent & call 6 of 8 (fresh)\\
+resent & calls 7--8 (cached)\\
+eff.\ cost & \textbf{0.0038\textcent}}};
 \node[note=green!40!black] (s3n) at ($(s3.south west)+(0,-0.05)$) {Verifiable: logged by the gate.};
-\node[note=black, font=\scriptsize] (s4) at ($(s3n.south west)+(0,-0.08)$) {Also fetched (6 calls): schema, SQL facts, key probe, catalog, manifest.};
+\coordinate (s4) at (s3n.south);
 \node[body=cS] (c2) at (\xc,0 |- r2) {\kv{cS}{SHELL COMMAND}{
 runner & \texttt{python -c}, DuckDB\\
 command & 7 of 7, exit 0\\
@@ -1096,7 +1106,10 @@ query & \\
 \texttt{t} & 1,340\\
 null & 14\\
 source & \hl{hR}{10,000-row sample}\\
-form & \hl{hR}{shell text, no ID}}};
+form & \hl{hR}{shell text, no ID}\\
+\sh{Cost of this command}\\
+tokens & 21 (as logged)\\
+eff.\ cost & n/a (see Table~\ref{tbl:config-cost})}};
 \node[note=red!60!black] (c3n) at ($(c3.south west)+(0,-0.05)$) {Checkable only by re-running it.};
 \path let \p1=(e2.south), \p2=(s4.south), \p3=(c3n.south) in coordinate (r3) at (0,{min(\y1,\y2,\y3)-0.4cm});
 % ---- row 3
@@ -1147,6 +1160,29 @@ command & \hl{hR}{not run on replay}}};
 {\setlength{\fboxsep}{1.5pt}\fcolorbox{cS}{cS!12}{\textcolor{cS}{\textbf{gray}}}} task files / shell\\
 \textbf{Highlights:} \hl{hG}{verifiable evidence} \quad \hl{hA}{weaker: sampled} \quad \hl{hV}{trigger $\rightarrow$ fetch} \quad \hl{hR}{not replayable}};
 \end{tikzpicture}
-\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} \emph{Preloaded} (eager): the harness pastes every evidence item for the task's scope into the first message, so the model can answer without calling a tool. \emph{Index, then fetch} (selective): the first message holds only a compact index of the scope (assets, declared claims, and triggers naming the reads that would test them), and the model fetches the evidence it needs through the steward's tools. Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff adds an \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\} claim and test, but the data contain \texttt{t}. \emph{Takeaway}: eager and selective both pass, but selective reaches the decisive full-scan evidence (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its data evidence is a sampled shell command the verifier does not replay, so it scores 0. Values from the tasks 79--104 wave trial records; IDs shortened to 8 hex digits.}
+\caption{\textbf{One real task through three configurations: what each agent received at the start, what it fetched with tools, and what evidence it cited.} \emph{Preloaded} (eager): every evidence item for the scope is pasted into the first message. \emph{Index, then fetch} (selective): the first message holds only a compact index (assets, claims, triggers), and the model fetches what it needs with tools. Task \texttt{t\_ca2e60fe2ee8} (Airbnb, change review): the diff claims \texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\}, but the data contain \texttt{t}. Both steward arms pass, but selective reaches the decisive full scan (14,111 rows, 1,920 violations) through one targeted fetch while eager relies on a preloaded 10,000-row sample; Codex finds the issue, but its sampled shell evidence is not replayed, so it scores 0. \emph{Effective cost}: a result's tokens priced on every model call that carries it (first send plus resends, at the ledger's fresh or cached price); Table~\ref{tbl:config-cost} compares each run with the arm's average run.}
 \label{fig:config-example}
 \end{figure}
+
+\begin{table}[p]
+\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 held-out tasks). \emph{Effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. *Codex costs and model (relay) calls cover 50 of 104 trials, and its shell outputs cannot be placed in individual relay calls, so per-call costs are n/a. Source: \texttt{experiments/results\_final/full104/resend\_cost*.csv}, from \texttt{experiments/analysis/full104/resend\_cost.py}.}
+\label{tbl:config-cost}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\texttt{steward-eager-luna}} & \multicolumn{2}{c}{\texttt{steward-selective-luna}} & \multicolumn{2}{c}{\texttt{codex-sol}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+ & this run & avg run & this run & avg run & this run & avg run \\
+\midrule
+Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.08* \\
+Tool calls & 0 & 0.23 & 6 & 2.90 & 7 & 9.83 \\
+Tokens per tool result & -- & 242 & 341 & 354 & n/a & n/a \\
+Resends per tool result & -- & 1.17 & 3.0 & 5.11 & n/a & n/a \\
+Effective cost per tool call (\textcent) & -- & 0.0033 & 0.0049 & 0.0059 & n/a & n/a \\
+Initial message tokens & 5,337 & 14,295 & 1,922 & 2,892 & n/a & n/a \\
+Initial message effective cost (\textcent) & 0.072 & 0.192 & 0.038 & 0.048 & n/a & n/a \\
+Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.53* \\
+\bottomrule
+\end{tabular}
+\end{table}
