@@ -2,7 +2,7 @@
 
 Compact aggregate of all 104 held-out tasks x 8 arms (832 slots, one replicate each; 80 seeded tasks, 24 clean). It is **descriptive**: no significance claims, and all scores are provisional pending adjudication.
 
-Files: `summary.json` (arm aggregates, matched pairs, ledger totals, sources), `arm_table.md`, `per_trial.csv` (one row per slot: wave, task, family, reward, status, safety gate, pending counts, latency, cost, tokens, source, run id). Regenerate with `uv run python -m experiments.analysis.full104.summarize` (reads local archives and the privately held run artifact; no network, Docker or model calls).
+Files: `summary.json` (arm aggregates, matched pairs, ledger totals, sources), `arm_table.md`, `per_trial.csv` (one row per slot: wave, task, family, reward, status, safety gate, pending counts, latency, cost, tokens, source, run id). Regenerate with `uv run python -m experiments.analysis.full104.summarize` (reads only committed inputs under `experiments/results_final/`: the tasks 1-24 regrade records in `c4-verifier-fix/regraded_records/`, the wave archives including `wave_79_104_gha_48013867618/`, the Codex relay ledgers in `<run>/ledgers/<shard>/ledger.sqlite`, and the task keys in `keys/<project>/<task>/key.json`; no network, Docker or model calls).
 
 ## Per-arm results
 
@@ -42,7 +42,7 @@ Superseded and excluded as in the main README: run 47973629147's Codex attempts,
 
 ## Model spend and latency
 
-Ledger totals (USD): stage0_47973629147 0.667, stage0_codex_47980365367 0.9842, stage0_codex_rerun_47983257233 0.0036, stage1_47987954835 2.1649, wave_25_52_48003294178 4.3878, wave_53_78_48009385301 4.1901, wave_79_104_48013867618 4.2863. Per-trial cost is the realized steward ledger cost; Codex per-trial cost comes from relay ledgers held locally (tasks 1-24 and 79-104 only, 50/104 trials per Codex arm; its mean cost is over that subset and not comparable to steward means over 104). Tasks 25-78 have wave-level ledger totals only. Deterministic arms have $0 model spend and no token telemetry. Latency is Harbor `agent_seconds`. Costs reflect different model prices, caching and scaffolds, not a controlled efficiency estimate.
+Ledger totals (USD): stage0_47973629147 0.667, stage0_codex_47980365367 0.9842, stage0_codex_rerun_47983257233 0.0036, stage1_47987954835 2.1649, wave_25_52_48003294178 4.3878, wave_53_78_48009385301 4.1901, wave_79_104_48013867618 4.2863. Per-trial cost is the realized steward ledger cost; Codex per-trial cost comes from the committed relay ledgers of the stage-0, stage-1 and 79-104 runs (tasks 1-24 and 79-104 only, 50/104 trials per Codex arm; its mean cost is over that subset and not comparable to steward means over 104). Tasks 25-78 have wave-level ledger totals only. Deterministic arms have $0 model spend and no token telemetry. Latency is Harbor `agent_seconds`. Costs reflect different model prices, caching and scaffolds, not a controlled efficiency estimate.
 
 ## Safety
 
@@ -56,7 +56,7 @@ Reproduce `selectivity.json` from the repository root:
 uv run --locked python -m experiments.analysis.full104.selectivity
 ```
 
-This checks the 104 selective and 104 eager accepted run receipts against the archived retrieval logs, trajectories, delivered-evidence registry and final plans (if present), then evaluates the preregistered `heldout_half.json` cohort. The first-24 source-run records agree with their linked corrected-verifier regrades on all five extracted v3 fields (required, detected, pending extras, pending description reviews and safety gate). Use `--regrades DIR` to repeat that comparison against the locally held fingerprint-linked records. The JSON reports both 95% and Bonferroni-adjusted 98.33% paired stratified bootstrap intervals. The recall estimate is provisional on the pairs without pending required-description reviews; it does not substitute for the post-review result. Pending extras are not adjudicated classifications.
+This checks the 104 selective and 104 eager accepted run receipts against the archived retrieval logs, trajectories, delivered-evidence registry and final plans (if present), then evaluates the preregistered `heldout_half.json` cohort. The first-24 source-run records agree with their linked corrected-verifier regrades on all five extracted v3 fields (required, detected, pending extras, pending description reviews and safety gate). The script repeats that comparison against the committed fingerprint-linked records in `c4-verifier-fix/regraded_records/` (override with `--regrades DIR`). The JSON reports both 95% and Bonferroni-adjusted 98.33% paired stratified bootstrap intervals. The recall estimate is provisional on the pairs without pending required-description reviews; it does not substitute for the post-review result. Pending extras are not adjudicated classifications.
 
 ## Caveats
 

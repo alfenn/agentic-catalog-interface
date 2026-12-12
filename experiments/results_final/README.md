@@ -18,7 +18,9 @@ The two exploratory Sol arms, added after unblinding, are summarized separately 
 
 Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap namespaces). See the protocol Deviations.
 
-The original grades for the first 24 tasks are preserved in their run folders. See the [fingerprint-linked regrade summary](c4-verifier-fix/fingerprint-regrade-summary.json) for the corrected scores.
+The original grades for the first 24 tasks are preserved in their run folders. See the [fingerprint-linked regrade summary](c4-verifier-fix/fingerprint-regrade-summary.json) for the corrected scores; the 192 linked regrade records themselves are in `c4-verifier-fix/regraded_records/<run_id>.json`.
+
+Analysis inputs that used to be read from local downloads are committed here: `keys/<project>/<task>/key.json` holds the 104 held-out task keys (task packages, keys and results are public by decision), and the Codex runs (both stage-0 Codex folders, stage 1 and wave 79–104) carry their relay budget ledgers in `ledgers/<shard>/ledger.sqlite`.
 
 ## Dev pilot (F2, 8 dev tasks; not held-out)
 
