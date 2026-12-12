@@ -25,12 +25,12 @@ The catalog has to keep up with code that changes every day. A model can still b
 
 Teams keep data hygiene in an existing codebase in check in two ways. The first is cleanup (*remediation*), which means auditing a large pipeline codebase for catalog defects and fixing them or proposing fixes. The second is reviewing proposed changes such as pull requests and catching the issues they would introduce (*change review*). In both, an agent should back each finding with evidence and must not quietly rewrite the catalog to make an unapproved change look correct.
 
-The project proposal asked whether the gap between generic coding agents and specialized data agents is an *interface* gap. A ten-example pilot showed why a stricter benchmark was needed. The steward, matched Codex and frontier Codex [@openai_codex] passed 5, 6 and 7 examples, the key could not tell real extra findings from false alarms, and two Codex runs edited the catalog to accept an unapproved change and still passed. The steward also preloaded 116 evidence items but cited only 54, which motivated the selectivity question.
+The project proposal asked whether the gap between generic coding agents and specialized data agents is an *interface* gap.
 
 **Research questions.** The final study asks, on a larger and sealed benchmark:
 
 - **RQ1 (selectivity).** At the same model and effort, does a compact index with on-demand reads (*selective*) reduce uncited evidence and unsupported extras relative to the old preloaded bundle (*eager*), without losing required findings or safety?
-- **RQ2 (harness).** Does the steward harness (evidence, validator, write policy) beat Codex with the same task, contract, model and access, at a small and at a frontier model strength?
+- **RQ2 (harness).** Does the steward harness (evidence, validator, write policy) beat Codex [@openai_codex] with the same task, contract, model and access, at a small and at a frontier model strength?
 - **RQ3 (evidence).** Does removing the preloaded bundle altogether (*tools-only*) separate the cost of preloading from the value of selecting?
 - **RQ4 (non-agentic baselines).** What do a GitHub-enforced rules check and Great Expectations detect, miss and block, compared with the agents?
 
