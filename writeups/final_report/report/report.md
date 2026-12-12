@@ -1,6 +1,6 @@
 ---
-title: 'Is the Gap an Interface Gap?`\\`{=latex} Selective Evidence for Agentic Data-Catalog Hygiene'
-pdftitle: "Is the Gap an Interface Gap? Selective Evidence for Agentic Data-Catalog Hygiene"
+title: 'Is the Gap an Interface Gap?`\\`{=latex} Effective Harness Design for Agentic Data-Catalog Hygiene'
+pdftitle: "Is the Gap an Interface Gap? Effective Harness Design for Agentic Data-Catalog Hygiene"
 author: Alex Feng
 running-header: "CS329Z: Engineering AI Agents -- Final Report"
 comment: "CS329Z final report, generated from report.md."
