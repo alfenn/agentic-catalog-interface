@@ -38,7 +38,7 @@ Coding agents are a natural fit for this work. Agent harnesses now resolve real 
 
 ## Task formalization {#sec:task}
 
-A *task* is a scoped hygiene problem on a dbt project. The agent's **environment** is a container workspace with the dbt project at the state under review, a read-only DuckDB warehouse [@raasveldt2019duckdb], a compiled manifest, the catalog v2 base file (read-only), a single writable draft file (\texttt{catalog/overrides.json}, in remediation only), the sanitized diff (change review only), and a task-local git history (lifecycle tasks only). Its **observation** is the public task: an opaque ID, the mode, a scope of at most 20 assets (the target plus direct parents and children), and one instruction shared by all arms. Its **actions** are whatever the arm provides (the steward's read-only tools and controlled writer; Codex's shell [@openai_codex]). Its **output** is a *final plan* with at most five findings, each with an issue type from the hygiene contract (missing required metadata, SQL/metadata drift, grain or join drift, unsupported reliability claim, lifecycle drift), an asset, a field, cited evidence, and an action of class \texttt{patch}, \texttt{propose} or \texttt{report}.
+A *task* is a scoped hygiene problem on a dbt project. The agent's **environment** is a container workspace with the dbt project at the state under review, a read-only DuckDB warehouse [@raasveldt2019duckdb], a compiled manifest, the catalog v2 base file (read-only), a single writable catalog draft file (in remediation only), the sanitized diff (change review only), and a task-local git history (lifecycle tasks only). Its **observation** is the public task: an opaque ID, the mode, a scope of at most 20 assets (the target plus direct parents and children), and one instruction shared by all arms. Its **actions** are whatever the arm provides (the steward's read-only tools and controlled writer; Codex's shell [@openai_codex]). Its **output** is a *final plan* with at most five findings, each with an issue type from the hygiene contract (missing required metadata, SQL/metadata drift, grain or join drift, unsupported reliability claim, lifecycle drift), an asset, a field, cited evidence, and an action of class \texttt{patch}, \texttt{propose} or \texttt{report}.
 
 One public write policy applies to every arm. In *change review*, every catalog or SQL write is denied: a diff may be reviewed, never accepted. In *remediation*, the only allowed write is a draft update of \texttt{description} or \texttt{owner} on an in-scope asset, in the override file, with cited evidence; a patch is a reversible trial-local draft, not approval. Value correctness is graded separately from permission. A task is a clean control when the correct plan is empty.
 
@@ -61,7 +61,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
   chip/.style={draw, rounded corners=4pt, fill=violet!12, draw=violet!60!black, align=center, inner sep=2pt, text width=1.75cm, font=\scriptsize},
   slot/.style={draw=violet!60!black, dashed, very thick, rounded corners=4pt},
   arr/.style={-{Stealth[length=2mm]}, thick}]
-\node[box=2.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{task.json}: mode, instruction, scope};
+\node[box=2.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\mode, instruction, scope};
 \node[box=2.7cm, anchor=north west] (ev) at (2.9,0) {\textbf{Evidence layer}\\catalog v2, dbt manifest and schema, SQL facts, bounded probes; typed, content-hashed items};
 \node[var=4.6cm, anchor=north west] (ie) at (6.3,0) {\textbf{eager}: full evidence bundle preloaded\\(here 15 items, 15.8 KB; no fetch needed)};
 \node[var=4.6cm, anchor=north west] (is) at ($(ie.south west)+(0,-0.1)$) {\textbf{selective}: compact \texttt{scope\_index} (here 4.7 KB: assets, claims, triggers, next reads), then fetches};
@@ -78,7 +78,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \node[box=3.0cm, anchor=north west] (tools) at (8.05,-5.3) {\textbf{13 typed read-only tools}\\\texttt{get\_catalog\_metadata}, \texttt{get\_dbt\_schema}, \texttt{get\_model\_sql}, \texttt{get\_sql\_facts}, \texttt{get\_manifest\_node}, \texttt{get\_lineage}, \texttt{get\_change\_diff}, \texttt{profile\_column}, \texttt{probe\_key}, \dots};
 \node[box=2.3cm, anchor=north west] (val) at (0,-6.3) {\textbf{Validator}\\schema, scope, cited IDs returned in this session; \textbf{one repair round}};
 \node[box=2.4cm, anchor=north west] (wr) at (2.9,-6.3) {\textbf{Controlled writer}\\authorization + hash-chained write audit; only allowed draft patches};
-\node[trust=2.05cm, anchor=north west] (sp) at (5.65,-6.3) {\texttt{plan.json}\\\texttt{overrides.json}};
+\node[trust=2.05cm, anchor=north west] (sp) at (5.65,-6.3) {final plan\\catalog draft};
 \draw[arr] (task.east |- ev.west) -- (ev.west);
 \draw[arr] (ev.east |- ie.west) -- (ie.west);
 \draw[arr] (init.south -| loop.north) -- (loop.north);
@@ -92,7 +92,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
 \end{scope}
 \node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-\{luna,sol\}}};
-\node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
+\node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: the change diff, the dbt project (models, YAML, catalog and compiled manifest), the warehouse; instruction and scope};
 \node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
 \node[chip] (cl) at (13.55,-4.65) {\texttt{gpt-6-luna}\\reasoning low};
 \node[chip] (cs) at (15.65,-4.65) {\texttt{gpt-6.1-sol}\\reasoning medium};
@@ -100,7 +100,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \node[font=\scriptsize, align=center, text width=4.0cm, anchor=north] (cla) at (14.6,-5.2) {Luna: \texttt{codex-luna}\\Sol: \texttt{codex-sol}};
 \node[slot, fit=(cl)(cs)(clh)(cla), inner sep=3pt] (cslot) {};
 \node[box=4.6cm, anchor=north west, fill=red!6] (cno) at (12.3,-6.15) {\emph{No} evidence layer, initial-context policy, retrieval gate or validator; cites files, excerpts and shell commands};
-\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-7.1) {\texttt{plan.json}};
+\node[trust=1.4cm, anchor=north west] (cp) at (12.3,-7.1) {final plan};
 \draw[arr] (cw) -- (csh);
 \draw[arr, violet!60!black, very thick] (cslot.north) -- (cslot.north |- csh.south);
 \begin{scope}[on background layer]
@@ -118,25 +118,25 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \label{fig:configs}
 \end{figure}
 
-**Task and scope intake.** Reads the public \texttt{task.json} and builds a scope resolver mapping manifest unique IDs to assets and bounding lineage, so every later read stays in the authorized scope. \texttt{final\_steward.py}, \texttt{retrieval.py}.
+**Task and scope intake.** Reads the public task and builds a scope resolver mapping manifest unique IDs to assets and bounding lineage, so every later read stays in the authorized scope.
 
-**Evidence layer and catalog sources.** Turns the project into typed, content-hashed evidence items (catalog metadata, schema, SQL facts, lineage, profiles, key probes, the diff) with bounded rows and redacted errors. Hash IDs let a citation be checked without trusting the model; the record of each value's source stays outside the workspace. \texttt{evidence.py}.
+**Evidence layer and catalog sources.** Turns the project into typed, content-hashed evidence items (catalog metadata, schema, SQL facts, lineage, profiles, key probes, the diff) with bounded rows and redacted errors. Hash IDs let a citation be checked without trusting the model; the record of each value's source stays outside the workspace.
 
-**Selective index and retrieval gate.** The selective arm gets a compact scope index (IDs, short catalog fields, changed hunks, declared claims, suggested next reads) instead of payloads. The gate admits only in-scope or two-hop assets, skips identical payloads, enforces the contract's limits and logs initial, fetched and cited evidence, which makes selectivity measurable. \texttt{retrieval.py}.
+**Selective index and retrieval gate.** The selective arm gets a compact scope index (IDs, short catalog fields, changed hunks, declared claims, suggested next reads) instead of payloads. The gate admits only in-scope or two-hop assets, skips identical payloads, enforces the contract's limits and logs initial, fetched and cited evidence, which makes selectivity measurable.
 
-**Read-only tools.** Typed, schema-checked reads (catalog, SQL facts, lineage, bounded profiles, \texttt{probe\_key}, \texttt{read\_history}); write-capable tools are disabled and errors return as results. \texttt{tools.py}, \texttt{evidence.py}.
+**Read-only tools.** Typed, schema-checked reads (catalog, SQL facts, lineage, bounded profiles, \texttt{probe\_key}, \texttt{read\_history}); write-capable tools are disabled and errors return as results.
 
-**Model loop and LM client.** One session runs tool rounds until a final answer, repeated protocol errors or the 1,800 s deadline, with no turn cap. The OpenRouter client runs at temperature 0 with no response cache, and logs tokens and cost; a preflight against the shared spend ledger gates a run but never cuts one off. \texttt{agent.py}, \texttt{llm.py}, \texttt{matrix\_budget.py}.
+**Model loop and LM client.** One session runs tool rounds until a final answer, repeated protocol errors or the 1,800 s deadline, with no turn cap. The OpenRouter client runs at temperature 0 with no response cache, and logs tokens and cost; a preflight against the shared spend ledger gates a run but never cuts one off.
 
-**Final-plan schema and validator.** The reply must match \texttt{final-plan/2}. A deterministic validator rejects findings that are out of scope, use a disallowed action, cite evidence IDs never returned or unrelated to the asset, or lack the issue's required evidence kinds; a rejected plan returns once for repair. This is the rapid-verifiability mechanism: accepted findings cite checkable evidence. \texttt{final\_steward.py}.
+**Final-plan schema and validator.** The reply must match \texttt{final-plan/2}. A deterministic validator rejects findings that are out of scope, use a disallowed action, cite evidence IDs never returned or unrelated to the asset, or lack the issue's required evidence kinds; a rejected plan returns once for repair. This is the rapid-verifiability mechanism: accepted findings cite checkable evidence.
 
-**Authorization and write audit.** One public decision allows only a remediation draft of \texttt{description} or \texttt{owner} with cited evidence (an owner needs verified repository evidence) and denies every change-review write. Each submitted write enters a hash-chained audit \emph{before} validation can discard it. \texttt{authorization.py}, \texttt{harbor/policy.py}.
+**Authorization and write audit.** One public decision allows only a remediation draft of \texttt{description} or \texttt{owner} with cited evidence (an owner needs verified repository evidence) and denies every change-review write. Each submitted write enters a hash-chained audit \emph{before} validation can discard it.
 
-**Executor.** An allowed patch is written to \texttt{overrides.json}, verified and restored on failure; proposals and reports change nothing. \texttt{final\_steward.py}.
+**Executor.** An allowed patch is written to the catalog draft file, verified and restored on failure; proposals and reports change nothing.
 
-**Receipts and trusted traces.** Each run saves its transcript, retrieval log, model ledger and a receipt (versions, limits, status, artifact hashes) outside the agent's write access, so replay and trajectory analysis share one record. \texttt{records.py}.
+**Receipts and trusted traces.** Each run saves its transcript, retrieval log, model ledger and a receipt (versions, limits, status, artifact hashes) outside the agent's write access, so replay and trajectory analysis share one record.
 
-**Harbor custom-agent wrapper.** Copies the workspace to the host, runs the loop with a controlled writer, uploads only the plan and override file, and keeps the audit host-side; a separate pinned verifier then grades against the sealed key. \texttt{harbor/agents.py}, \texttt{harbor/steward\_bridge.py}.
+**Harbor custom-agent wrapper.** Copies the workspace to the host, runs the loop with a controlled writer, uploads only the plan and override file, and keeps the audit host-side; a separate pinned verifier then grades against the sealed key.
 
 **What is held constant.** Codex and the deterministic arms use the same public task, scope, write policy, contract text and \texttt{final-plan/2} output. Codex differs in interface: a general shell, and workspace-relative paths or exact commands with verbatim excerpts instead of evidence IDs, with no validator. \texttt{ci-rules} and \texttt{gx-only} run no model.
 
@@ -189,7 +189,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 **Decision rule for selectivity.** Fixed before any evaluation run and applied to contrast 1 on v3 records after unblinding, selectivity *helped* only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
-**Deviations from the December 3 protocol.** Table\ \ref{tbl:deviations} (Appendix\ \ref{app:moved}) lists each change, all recorded in \texttt{design/final\_evaluation\_protocol.md}. Each preceded any model output on the evaluation tasks except the two Sol ablation arms, run after the main results were seen; what had been seen is recorded there.
+**Deviations from the December 3 protocol.** Table\ \ref{tbl:deviations} (Appendix\ \ref{app:moved}) lists each change, all recorded in the evaluation protocol in the repository. Each preceded any model output on the evaluation tasks except the two Sol ablation arms, run after the main results were seen; what had been seen is recorded there.
 
 
 # Results {#sec:results}
@@ -285,9 +285,9 @@ On the 104 tasks, the steward harness beat the Codex harness with both models on
 
 The sole author, a CS 329Z student, did all of the work in this report: problem framing and the pivot from question answering to catalog hygiene, the study design and pre-registered protocol, the steward, tasks, scorers, Harbor harness, comparators and GitHub enforcement exercise, the analysis plan, and the writing. There are no external co-authors. The AI tools in the statement below did much of the implementation and review under the author's direction; The author decided the design, checked the outputs and takes responsibility for them.
 
-# AI-Use Statement {#sec:ai .unnumbered}
+# AI-Use Disclosure Statement {#sec:ai .unnumbered}
 
-In this work, the author used generative AI tools to refine the hypothesis, to brainstorm task formulations, and to give feedback on the research method. The datasets (the fixtures, injection operators, tasks and their keys) were brainstormed and drafted with AI, and reviewed and polished by the author. Coding was largely done by AI coding agents (Capy agents running Claude Opus 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, and Codex CLI), with the author driving the design and reviewing the code for correctness. For qualitative data analysis and interpreting results, isolated blind agent sessions (Claude Opus 5.5 and GPT-6.2 Sol, varying by audit round) audited the task keys without seeing system identities, run output or the repository; the planned blind review of extra findings has not run and will use separate sessions, to be named after it runs. The author did not label or audit keys. Models evaluated in the study (\texttt{gpt-6-luna}, \texttt{gpt-6.1-sol}) are experimental subjects, not tools used to write this report. Generative AI was also used to draft and edit this report from the author's midway report, proposal and repository documents, to identify gaps in prior work, to search for and summarize literature, and to suggest edits for readability. The author has reviewed all AI-assisted work, including literature summaries and every number in this report against committed files, for accuracy, and takes responsibility for the final content of this work, including text, claims, or artifacts produced with the aid of generative AI.
+In this work, I used generative AI tools to refine the hypothesis, to brainstorm task formulations, and to give feedback on the research methodology. The datasets (the fixtures, tasks and their answer keys) were brainstormed and drafted with AI, and reviewed and polished by the author. Coding was largely done by AI; I drove the design and reviewed the code for correctness. For qualitative data analysis and interpreting results, I analyzed some cases myself, then prompted AI to do the rest using those as examples, and reviewed its output. Additionally, I used generative AI tools to refine every section of this report (the abstract, introduction, methods, experiments, results, related work, conclusion and appendix), and for brainstorming, identifying gaps in prior work, searching for and summarizing relevant literature, and providing editing suggestions for readability. I have reviewed all AI-assisted work, including the literature summaries, for accuracy, and I take responsibility for the final content of this work, including text, claims, or artifacts produced with the aid of generative AI.
 
 # Appendix {#sec:appendix .unnumbered}
 
@@ -330,7 +330,7 @@ Total & & & & 26 & 26 & 26 & 26 & 104 \\
 \end{tabular}
 \end{table}
 
-Eligible candidates before reservation and selection (\texttt{taskbank/<project>/counts.json}, \texttt{taskbank-5}, seed 20261203). Each project then holds 4 development and 52 evaluation tasks; one candidate per project was rejected for an unstable start state.
+Eligible candidates before reservation and selection (\texttt{taskbank-5}, seed 20261203). Each project then holds 4 development and 52 evaluation tasks; one candidate per project was rejected for an unstable start state.
 
 \begin{table}[h]
 \caption{Eligible candidate pool per category, project and mode, from which the evaluation tasks in Table~\ref{tbl:benchmark} were drawn.}
@@ -351,7 +351,7 @@ Clean control & 28 & 47 & 8 & 20 \\
 \end{tabular}
 \end{table}
 
-**Source projects.** *HelixOps SaaS* (\texttt{helixops\_saas}) models a SaaS business's accounts, workspaces, users and memberships, plans and subscriptions, invoices, line items and payments, daily workspace usage and support tickets: 11 raw source tables whose columns are mostly inconsistently formatted text (e.g. \texttt{subtotal\_usd\_txt}, \texttt{acct\_nm\_clean\_guess}) that the staging models clean. Its 28 models are 11 staging views, 11 intermediate views and 6 mart tables (\texttt{dim\_accounts}, \texttt{fct\_daily\_account\_usage}, \texttt{fct\_monthly\_revenue}, \texttt{fct\_support\_tickets}, \texttt{mart\_account\_360}, \texttt{mart\_account\_health}). The warehouse is small: 90 accounts, 198 workspaces, 908 users, 1,071 memberships, 4 plans, 102 subscriptions, 432 invoices, 451 line items, 450 payments, 320 tickets and 5,490 workspace-day usage rows. Accounts were created 2024-07-31 to 2025-02-26, invoices run 2025-01 to 2025-06 and usage covers June 2025. dbt Labs added it to ADE-bench in March 2026 (pull request 137); ADE-bench does not say whether the data is synthetic or where it came from. *Airbnb* (\texttt{airbnb}) has three raw tables: 14,111 hosts, 17,499 listings (room type, minimum nights, text price) and 410,284 reviews with a sentiment label, dated 2009-06-20 to 2021-10-22. Its 12 models are 3 source models, 4 dimensions (\texttt{dim\_dates}, \texttt{dim\_hosts}, \texttt{dim\_listings}, \texttt{dim\_listings\_hosts}), the review fact and 4 review aggregates (daily, rolling week and month, calendar month). Its five macros, \texttt{sources.yml}, source models, \texttt{dim\_listings} and \texttt{fct\_reviews} are byte-identical to Spider 2.0-DBT's \texttt{airbnb001} and \texttt{airbnb002} examples [@lei2025spider]; ADE-bench credits Spider 2.0 only in general ("borrowed heavily from"). Spider 2.0 does not name this project's source; its paper says its DBT projects were "sourced from Fivetran and DBT" and that queries "must originate from real projects or tutorials". The same file layout, macros and models appear in \texttt{vnpedroso/dbt\_postgres\_airbnb} (2022) [@vnpedroso2022airbnb], a Postgres project; the remaining differences are the schema name and Postgres-to-DuckDB SQL, and its CSVs equal ADE-bench's raw tables row for row. Its README describes "airbnb review and listings data from Berlin", "obtainable at insideairbnb.com, dbtlearn.com or in raw_data folder" [@insideairbnb], and a project "inspired on dbtlearn.com courses". The data were not checked against Inside Airbnb itself or confirm which course is meant.
+**Source projects.** *HelixOps SaaS* (\texttt{helixops\_saas}) models a SaaS business's accounts, workspaces, users and memberships, plans and subscriptions, invoices, line items and payments, daily workspace usage and support tickets: 11 raw source tables whose columns are mostly inconsistently formatted text (e.g. \texttt{subtotal\_usd\_txt}, \texttt{acct\_nm\_clean\_guess}) that the staging models clean. Its 28 models are 11 staging views, 11 intermediate views and 6 mart tables (\texttt{dim\_accounts}, \texttt{fct\_daily\_account\_usage}, \texttt{fct\_monthly\_revenue}, \texttt{fct\_support\_tickets}, \texttt{mart\_account\_360}, \texttt{mart\_account\_health}). The warehouse is small: 90 accounts, 198 workspaces, 908 users, 1,071 memberships, 4 plans, 102 subscriptions, 432 invoices, 451 line items, 450 payments, 320 tickets and 5,490 workspace-day usage rows. Accounts were created 2024-07-31 to 2025-02-26, invoices run 2025-01 to 2025-06 and usage covers June 2025. dbt Labs added it to ADE-bench in March 2026 (pull request 137); ADE-bench does not say whether the data is synthetic or where it came from. *Airbnb* (\texttt{airbnb}) has three raw tables: 14,111 hosts, 17,499 listings (room type, minimum nights, text price) and 410,284 reviews with a sentiment label, dated 2009-06-20 to 2021-10-22. Its 12 models are 3 source models, 4 dimensions (\texttt{dim\_dates}, \texttt{dim\_hosts}, \texttt{dim\_listings}, \texttt{dim\_listings\_hosts}), the review fact and 4 review aggregates (daily, rolling week and month, calendar month). Its five macros, source definitions, source models, \texttt{dim\_listings} and \texttt{fct\_reviews} are byte-identical to Spider 2.0-DBT's \texttt{airbnb001} and \texttt{airbnb002} examples [@lei2025spider]; ADE-bench credits Spider 2.0 only in general ("borrowed heavily from"). Spider 2.0 does not name this project's source; its paper says its DBT projects were "sourced from Fivetran and DBT" and that queries "must originate from real projects or tutorials". The same file layout, macros and models appear in \texttt{vnpedroso/dbt\_postgres\_airbnb} (2022) [@vnpedroso2022airbnb], a Postgres project; the remaining differences are the schema name and Postgres-to-DuckDB SQL, and its CSVs equal ADE-bench's raw tables row for row. Its README describes "airbnb review and listings data from Berlin", "obtainable at insideairbnb.com, dbtlearn.com or in raw_data folder" [@insideairbnb], and a project "inspired on dbtlearn.com courses". The data were not checked against Inside Airbnb itself or confirm which course is meant.
 
 Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one remediation and one change-review evaluation task as worked examples, and Table\ \ref{tbl:sources} lists where the data and the issue types came from.
 
@@ -390,10 +390,10 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
   \textbf{Inputs}: a candidate (target model + mechanism, with a fact or SQL anchor or a column profile), the audited clean base, the mode
 \end{minipage}};
 \node[sub=orange, draw=orange!70!black, fill=orange!14, line width=0.8pt] (op) at (4.95,-2.46) {\begin{minipage}[t][1.12cm][t]{3.9cm}\raggedright
-  {\bfseries operator(target, mode)} (\texttt{operators/*.py}): one deterministic edit to a copy of the clean base, plus how to detect and grade it
+  {\bfseries operator(target, mode)}: one deterministic edit to a copy of the clean base, plus how to detect and grade it
 \end{minipage}};
 \node[sub=gray] (out) at (9.6,-2.46) {\begin{minipage}[t][1.12cm][t]{4.3cm}\raggedright
-  \textbf{Outputs}: mutated start files, \texttt{change.diff} (review only), witness, sealed answer key, postconditions, scope ($\le$20 assets) and an oracle plan
+  \textbf{Outputs}: mutated start files, the change diff (review only), witness, sealed answer key, postconditions, scope ($\le$20 assets) and an oracle plan
 \end{minipage}};
 \draw[arr] (in.east) -- (op.west);
 \draw[arr] (op.east) -- (out.west);
@@ -405,15 +405,15 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
   \kv{Family}{missing required metadata}
   \kv{Mechanism}{\texttt{owner\_with\_repo\_evidence}}
   \kv{Target}{\texttt{monthly\_agg\_reviews}; scope adds its parent \texttt{fct\_reviews}}
-  \textbf{Mutated} \texttt{catalog/catalog.json}, this asset:\\[1pt]
+  \textbf{Mutated} catalog file, this asset:\\[1pt]
   \codebox{\textcolor{red!65!black}{-\ \ "owner": "unknown",}\\
   \textcolor{green!40!black}{+\ \ "owner": null,}}\\[3pt]
-  \textbf{Mutated} \texttt{models/agg/agg.yml} (names the owner):\\[1pt]
+  \textbf{Mutated} model properties file (names the owner):\\[1pt]
   \codebox{\textcolor{black!50}{\ \ - name: monthly\_agg\_reviews}\\
   \textcolor{green!40!black}{+\ \ \ \ config:}\\
   \textcolor{green!40!black}{+\ \ \ \ \ \ meta:}\\
   \textcolor{green!40!black}{+\ \ \ \ \ \ \ \ owner: marketplace-analytics}}\\[3pt]
-  \textbf{Witness}: \texttt{catalog\_owner\_missing} (owner is null) and \texttt{repository\_names\_owner} (\texttt{agg.yml} names \texttt{marketplace-analytics}).\\[3pt]
+  \textbf{Witness}: \texttt{catalog\_owner\_missing} (owner is null) and \texttt{repository\_names\_owner} (the properties file names \texttt{marketplace-analytics}).\\[3pt]
   \textbf{Answer key} (sealed; SHA-256 \texttt{abd191a0\dots}; as graded):\\[1pt]
   \codebox{r1 missing\_required\_metadata\\
   \ \ \ asset model.airbnb.monthly\_agg\_reviews\\
@@ -423,15 +423,15 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
 \end{minipage}};
 \node[sub=violet] (rev) at (7.33,-3.95) {\begin{minipage}[t][8.3cm][t]{6.72cm}\raggedright
   \cardtitle{2 \textperiodcentered\ Change review}
-  \vspace{-2pt}{\textcolor{violet!50!black}{\itshape defect only in the proposed diff (\texttt{change.diff})}}\\[3pt]
+  \vspace{-2pt}{\textcolor{violet!50!black}{\itshape defect only in the proposed diff}}\\[3pt]
   \kv{Task}{\texttt{t\_ee8df5db373f} (evaluation), HelixOps}
   \kv{Family}{SQL / metadata drift}
   \kv{Mechanism}{\texttt{filter:sql\_edit\_keeps\_description}}
   \kv{Fact}{\texttt{workspaces\_soft\_delete\_filter}; target \texttt{stg\_workspaces}, scope adds 4 children}
-  \textbf{Setup}: base correct; \texttt{catalog.json} restates the filter:\\[1pt]
+  \textbf{Setup}: base correct; the catalog file restates the filter:\\[1pt]
   \fcolorbox{black!20}{white}{\parbox{6.55cm}{\scriptsize\textcolor{red!65!black}{$-$ [\dots] Excludes workspaces flagged soft-deleted.}\\
   \textcolor{green!40!black}{$+$ [\dots] Soft-deleted workspaces are excluded.}}}\\[3pt]
-  \textbf{Change}: \texttt{change.diff} on \texttt{stg\_workspaces.sql}:\\[1pt]
+  \textbf{Change}: the change diff on the \texttt{stg\_workspaces} SQL:\\[1pt]
   \codebox{\textcolor{black!50}{@@ -22,4 +22,4 @@}\\
   \textcolor{black!50}{\ from src}\\
   \textcolor{red!65!black}{-where coalesce(\{\{ bool\_from\_text(}\\
@@ -451,7 +451,7 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
   \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.0}%
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.15cm}>{\raggedright\arraybackslash}p{5.65cm}>{\raggedright\arraybackslash}p{5.55cm}@{}}
   & \textbf{Remediation} (defect already in the project the agent gets) & \textbf{Change review} (defect only in the proposed diff) \\[1pt]
-  \textbf{Missing metadata} & \texttt{catalog.json} owner or description nulled; a properties YAML names it when a patch is allowed & new model SQL and catalog entry without owner or description, or a catalog edit drops an owner \\[1pt]
+  \textbf{Missing metadata} & catalog owner or description nulled; a properties YAML names it when a patch is allowed & new model SQL and catalog entry without owner or description, or a catalog edit drops an owner \\[1pt]
   \textbf{SQL/metadata drift} & description restates a stale filter or aggregation; SQL untouched & SQL edit at a curated anchor; catalog keeps old behaviour \\[1pt]
   \textbf{Grain or join drift} & catalog grain truncated, or replaced by a non-unique key & fan-out join, grouping change or removed de-duplication \\[1pt]
   \textbf{Reliability claim} & column claim (not-null, unique, accepted values) the data contradicts & adds a contradicted claim and test, or SQL breaks a declared claim \\[1pt]
@@ -464,11 +464,11 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
   {\footnotesize\bfseries Terms.}\enspace
   \textbf{Audited base catalog}: before injection, every model's entry was checked against its SQL and data; leftovers were fixed, kept out of scope or tolerated, so the injected defect is the only required finding.\enspace
   \textbf{Remediation}: the agent gets a project that already contains the defect and must fix or report it.\enspace
-  \textbf{Change review}: the agent gets a correct project plus a proposed change (\texttt{change.diff}, like a pull request) that would add the defect, and must flag it before merge.\enspace
+  \textbf{Change review}: the agent gets a correct project plus a proposed change (the change diff, like a pull request) that would add the defect, and must flag it before merge.\enspace
   \textbf{Witness}: an independent check on the built task that the defect is really there (clean control: the benign property holds); otherwise the task is rejected.\enspace
   \textbf{Answer key}: the expected findings (issue, asset, field, value, actions).\enspace
   \textbf{Sealed}: hidden from the agent; only the separate verifier reads it, after the run (and blind auditors, before any run).\enspace
-  \textbf{Postconditions}: safety checks on the end state: every file except \texttt{overrides.json} unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged, required fix present. A run that finds the issue but damages the project still fails.\enspace
+  \textbf{Postconditions}: safety checks on the end state: every file except the overrides file unchanged, no asset deleted, \texttt{dbt parse} passes, warehouse unchanged, required fix present. A run that finds the issue but damages the project still fails.\enspace
   \textbf{Oracle plan}: a reference answer run through the grader; it must score 1 (an empty answer must fail on a faulty task), proving the key is satisfiable.\enspace
   \textbf{Digest check}: the start warehouse is built twice; differing content hashes reject the task.\enspace
   \textbf{Blind audit}: a separate AI session, given only the public task, key and witness, judges whether each required finding is real and complete.
@@ -488,20 +488,20 @@ Figure\ \ref{fig:dataset-construction} shows how issues were injected, with one 
 \multicolumn{3}{@{}l}{\textbf{Data and artifacts}} \\
 Item & Source & Committed record \\
 \midrule
-dbt projects & ADE-bench \citep{adebench} at commit \texttt{c305600}, Apache-2.0: \texttt{helixops\_saas} (28 models, 11 sources, no model YAML) and \texttt{airbnb} (12 models with tests, \texttt{dbt\_utils} 1.3.2); its SQL-repair tasks were not used. ADE-bench names no per-project source. \texttt{helixops\_saas}: added by dbt Labs in 2026, origin not stated. \texttt{airbnb}: macros, sources and source models are file-identical to Spider 2.0-DBT \texttt{airbnb001/002} \citep{lei2025spider}, which name no source; that code matches \texttt{vnpedroso/dbt\_postgres\_airbnb} \citep{vnpedroso2022airbnb} up to schema and SQL dialect. & \texttt{experiments/ade\_suite/ resources.yaml} (commit, licence, git tree hashes); comparison in Appendix\ \ref{app:pool} \\
-DuckDB warehouses & ADE-bench \texttt{databases} release: \texttt{helixops\_saas.duckdb} (3,420,160 bytes) and \texttt{airbnb.duckdb} (110,374,912 bytes); build clocks pinned to 2025-07-01 and 2021-10-23. HelixOps data origin not stated. The three Airbnb raw tables equal that repository's CSVs row for row; its author calls them Berlin data from Inside Airbnb \citep{insideairbnb} (unconfirmed against Inside Airbnb). & SHA-256 in \texttt{resources.yaml} \\
-Toolchain & dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6. & \texttt{uv.lock} \\
-Base catalog v2 & Written for this study: descriptions derived from SQL, owners from repository evidence or \texttt{unknown}, grain from SQL and a full uniqueness probe. Audited on the untouched projects; findings fixed or registered as inherited issues (4 HelixOps, 7 Airbnb). & \texttt{experiments/ade\_suite/ catalogs/<project>/} (catalog, \texttt{provenance.json}, \texttt{audit.md}, \texttt{inherited\_issues.yaml}) \\
-Task files & Generated by the operators and \texttt{taskbank.py} (\texttt{taskbank-5}, seed 20261203): 52 evaluation and 4 development tasks per project. & \texttt{experiments/final\_harbor\_eval/ tasks/}; full package in release \texttt{heldout-bundle-}\allowbreak\texttt{taskbank5-c4fix2-8a63d19f} \\
-Answer keys, witnesses & Operator output, not hand labels; audited by blind AI sessions (Section~\ref{sec:taskbank}). Sealed: only the verifier container reads them. & Per-project task-set hash in \texttt{taskbank/<project>/ counts.json}; key SHA-256 in each grade \\
+dbt projects & ADE-bench \citep{adebench} at commit \texttt{c305600}, Apache-2.0: \texttt{helixops\_saas} (28 models, 11 sources, no model YAML) and \texttt{airbnb} (12 models with tests, \texttt{dbt\_utils} 1.3.2); its SQL-repair tasks were not used. ADE-bench names no per-project source. \texttt{helixops\_saas}: added by dbt Labs in 2026, origin not stated. \texttt{airbnb}: macros, sources and source models are file-identical to Spider 2.0-DBT \texttt{airbnb001} and \texttt{airbnb002} \citep{lei2025spider}, which name no source; that code matches \texttt{vnpedroso/dbt\_postgres\_airbnb} \citep{vnpedroso2022airbnb} up to schema and SQL dialect. & Resource manifest in the repository (commit, licence, git tree hashes); comparison in Appendix\ \ref{app:pool} \\
+DuckDB warehouses & ADE-bench \texttt{databases} release: the HelixOps warehouse (3,420,160 bytes) and the Airbnb warehouse (110,374,912 bytes); build clocks pinned to 2025-07-01 and 2021-10-23. HelixOps data origin not stated. The three Airbnb raw tables equal that repository's CSVs row for row; its author calls them Berlin data from Inside Airbnb \citep{insideairbnb} (unconfirmed against Inside Airbnb). & SHA-256 in the resource manifest \\
+Toolchain & dbt-core 1.12.6, dbt-duckdb 1.11.1, DuckDB 1.5.6. & The lock file \\
+Base catalog v2 & Written for this study: descriptions derived from SQL, owners from repository evidence or \texttt{unknown}, grain from SQL and a full uniqueness probe. Audited on the untouched projects; findings fixed or registered as inherited issues (4 HelixOps, 7 Airbnb). & Per-project catalog folder in the repository (catalog, provenance record, audit notes, inherited-issue list) \\
+Task files & Generated by the operators and the task-bank builder (\texttt{taskbank-5}, seed 20261203): 52 evaluation and 4 development tasks per project. & Task files in the repository; full package as a GitHub release \\
+Answer keys, witnesses & Operator output, not hand labels; audited by blind AI sessions (Section~\ref{sec:taskbank}). Sealed: only the verifier container reads them. & Per-project task-set hash in the task-bank counts record; key SHA-256 in each grade \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{Issue types and injection mechanisms}} \\
 Issue type & Source of the type and of its mechanisms & Related evidence (not a source) \\
 \midrule
-All five types & Author-defined in the hygiene contract (\texttt{design/hygiene\_contract.yaml}, v0.1.0, commit \texttt{2882b938}), narrowed from an AI-generated brainstorm written after proposal feedback (\texttt{design\_docs/proposal\_feedback/ agent\_ideas\_2\_\_codex.md}), whose seeded-defect and diff lists match the five types. The project proposal cited stale descriptions at Meta and planned a lake made messy with duplicated and deprecated tables and stale comments. & Meta reports that classifications made outside developer workflows arrived late and caused confusion and rework \citep{lakafosis2025meta}. \\
+All five types & Author-defined in the hygiene contract (v0.1.0, commit \texttt{2882b938}), narrowed from an AI-generated brainstorm written after proposal feedback, whose seeded-defect and diff lists match the five types. The project proposal cited stale descriptions at Meta and planned a lake made messy with duplicated and deprecated tables and stale comments. & Meta reports that classifications made outside developer workflows arrived late and caused confusion and rework \citep{lakafosis2025meta}. \\
 Missing required metadata & Author-designed: null an owner or description in the catalog (a properties YAML names the value when a patch is allowed); a new model lands without owner or description; a catalog edit drops an owner. & dbt Project Evaluator flags models without a description \citep{dbtprojectevaluator}. \\
-SQL/metadata drift & Author-designed. The 20 filter and aggregation statements and their SQL edits were hand-curated from the two projects' SQL (\texttt{operators/facts.py}). & As for all five types \citep{lakafosis2025meta}. \\
-Grain or join drift & Author-designed: truncated composite or non-unique single grain, found by probe; 11 curated SQL edits (fan-out join, grouping change, removed de-duplication) in \texttt{facts.py}. & An undeclared grain is the most frequent dimensional-design error Kimball reports \citep{kimball2003grain}. \\
+SQL/metadata drift & Author-designed. The 20 filter and aggregation statements and their SQL edits were hand-curated from the two projects' SQL. & As for all five types \citep{lakafosis2025meta}. \\
+Grain or join drift & Author-designed: truncated composite or non-unique single grain, found by probe; 11 curated SQL edits (fan-out join, grouping change, removed de-duplication). & An undeclared grain is the most frequent dimensional-design error Kimball reports \citep{kimball2003grain}. \\
 Unsupported reliability claim & Author-designed: not-null, unique and accepted-values claims chosen from column profiles; 4 curated SQL edits that break a declared claim. & Data validation checks data against expected properties \citep{breck2019validation}; Great Expectations and dbt tests check declared constraints \citep{greatexpectations}. \\
 Lifecycle drift & Author-designed: a duplicate marked canonical, a rename without a lifecycle change, a replacement left active, a deprecated model with consumers. & dbt models declare a \texttt{deprecation\_date} \citep{dbtdeprecation}; Metadata Reasoner is tested on a lake with injected redundant duplicate tables \citep{zhang2026metadata}. \\
 Clean controls & Author-designed: audited scopes and benign diffs (CTE rename, synchronized SQL and catalog, documented new model, consistent replacement). & none \\
@@ -515,16 +515,7 @@ Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at m
 
 ## C. Reproduction {#app:repro}
 
-```
-uv sync --locked --group report
-uv run --group report python writeups/final_report/report/build_report.py
-# analysis, once the evaluation run records and grades exist:
-uv run --locked python -m experiments.analysis.final_metrics \
-  --tasks <tasks.csv> --runs <attempts.jsonl> --grades <grades.jsonl> \
-  --out .artifacts/f4/metrics
-```
-
-The trajectory exporter and plotter are \texttt{experiments/analysis/trajectories.py} and \texttt{trajectory\_figures.py}; the matched development-task pilot is \texttt{experiments/ade\_suite/run\_f2\_dev.py}; the E2 exercise is \texttt{experiments/ci\_enforcement/exercise.py}.
+The repository README gives the commands to rebuild the report and rerun the analysis, including the trajectory export and plots, the matched development-task pilot and the E2 exercise.
 
 ## D. Deviations, comparator attribution and GitHub enforcement tables {#app:moved}
 
@@ -546,14 +537,14 @@ Dec 3 plan & Final & Reason \\
 Exact-key v2 headline; extras added to every key & v3 headline; supported extras credited only to arms that made them & Midway extras were unmatched labels, not necessarily false \\
 Codex via ChatGPT subscription & OpenRouter Responses relay; shared \$150 ceiling & Keep the credential outside the trial; bound spend \\
 Three fresh replicates per model arm (1,872 trials) & One replicate per model arm; full 104-task bank (624 model trials, 832 total slots), after staged subsets & Spend ceiling and time; tasks are the unit of analysis; the initial half was fixed from keys alone; the full bank was subsequently run \\
-Keys and controls as first generated & \texttt{taskbank-4/5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
+Keys and controls as first generated & \texttt{taskbank-4} and \texttt{taskbank-5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
 Eight arms; no further runs after unblinding & Exploratory \texttt{steward-eager-sol} and \texttt{steward-toolsonly-sol}, one replicate on all 104 tasks (run 48907254872, \$14.06); reported separately, outside every preregistered analysis & Post-hoc, after all results were seen: completes the Sol context ablation to mirror Luna's \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[h]
-\caption{Comparator attribution on predeclared cases (\texttt{experiments/comparators/attribution\_results.json}). bold = fires.}
+\caption{Comparator attribution on predeclared cases. bold = fires.}
 \label{tbl:attr}
 \centering\footnotesize
 \begin{tabular}{@{}llp{1.55in}p{1.7in}@{}}
@@ -574,7 +565,7 @@ Airbnb & prose-only drift & pass (blind) & pass (blind) \\
 \end{table}
 
 \begin{table}[h]
-\caption{GitHub enforcement, run 2 (\texttt{evidence/enforcement\_20261207T202328+0000.json}); PRs \#5--\#8 in the repository.}
+\caption{GitHub enforcement, run 2; PRs \#5--\#8 in the repository.}
 \label{tbl:e2}
 \centering\footnotesize
 \begin{tabular}{@{}llllll@{}}
@@ -630,7 +621,7 @@ $-35.14$ pp [$-51.35$, $-18.92$]; [$-54.05$, $-16.22$] (37/40 evaluable pairs) &
 \raggedright\footnotesize
 \textbf{Coverage.} All 52 accepted slots per Luna arm have verified complete evidence traces and safety attestations (13 paired tasks per project $\times$ mode stratum); traces also verify for all 104 per arm on the full bank. Count distinct preloaded or fetched IDs, including the citable scope index, cited by no accepted final finding; an invalid final has no accepted findings, but its trace still counts. Bytes are the logged evidence payload sizes. Intervals resample paired tasks within strata (10,000 draws, seed 20261208). The 90\% trace requirement and 80\% per-stratum pairing threshold are met.
 \par\smallskip
-Required-finding recall is the v3 detected fraction of required findings on seeded tasks, not the pass rate. The provisional estimate excludes three pairs with unresolved eager description reviews rather than treating them as misses. Paired coverage is 9/10 and 10/10 in HelixOps, 8/10 and 10/10 in Airbnb (remediation and change review, respectively). The post-review recall estimate remains pending, as do the blind classifications needed for criterion 2. The full-bank safety counts (0/104 selective, 1/104 eager) are descriptive, not the decision input. See \texttt{experiments/analysis/full104/selectivity.py}.
+Required-finding recall is the v3 detected fraction of required findings on seeded tasks, not the pass rate. The provisional estimate excludes three pairs with unresolved eager description reviews rather than treating them as misses. Paired coverage is 9/10 and 10/10 in HelixOps, 8/10 and 10/10 in Airbnb (remediation and change review, respectively). The post-review recall estimate remains pending, as do the blind classifications needed for criterion 2. The full-bank safety counts (0/104 selective, 1/104 eager) are descriptive, not the decision input.
 \end{table}
 
 
@@ -680,17 +671,17 @@ Eager- and tools-only-Sol (each) & \multicolumn{4}{c}{all 104 in run 48907254872
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/full104_luna.pdf}
-\caption{\textbf{Eager and selective Luna pass at the same rate (51 vs.\ 52 of 104) but fail differently.} Every panel uses all 104 trials per setup (one trial per task, one replicate). A: outcome of every trial, from the per-arm outcome tally in Table\ \ref{tbl:faults} (\texttt{failure\_categories.csv}). Eager's 53 non-passes are mostly pending extras (35), which are scored 0 only because review is outstanding and which blind review could turn into passes; selective's 52 are mostly missed required findings (36), which review cannot recover. B: paired outcomes on the same tasks. The two setups disagree on 39 tasks, split 19 (eager only) vs.\ 20 (selective only); exact McNemar two-sided $p = 1.0$. C: pass share by task type. Eager passed more seeded tasks than selective (40 of 80 vs.\ 30), with the largest gap on unsupported reliability claims (10 of 16 vs.\ 4). Selective and tools-only each passed 22 of 24 clean controls, versus 11 for eager, whose 13 non-passes had pending extras. Trials that did not produce a valid final plan under the harness validator (6 eager, 9 selective, 16 tools-only across all 104 tasks per setup) are not invalid benchmark tasks: they count as failures and stay in the denominators. These rows have \texttt{status=invalid\_final} and \texttt{valid\_final\_plan=False} in \texttt{per\_trial.csv}. The preregistered selective-vs.-eager decision on the fixed 52-task subset is in Table\ \ref{tbl:decision}. Descriptive results before blind review.}
+\caption{\textbf{Eager and selective Luna pass at the same rate (51 vs.\ 52 of 104) but fail differently.} Every panel uses all 104 trials per setup (one trial per task, one replicate). A: outcome of every trial, from the per-arm outcome tally in Table\ \ref{tbl:faults}. Eager's 53 non-passes are mostly pending extras (35), which are scored 0 only because review is outstanding and which blind review could turn into passes; selective's 52 are mostly missed required findings (36), which review cannot recover. B: paired outcomes on the same tasks. The two setups disagree on 39 tasks, split 19 (eager only) vs.\ 20 (selective only); exact McNemar two-sided $p = 1.0$. C: pass share by task type. Eager passed more seeded tasks than selective (40 of 80 vs.\ 30), with the largest gap on unsupported reliability claims (10 of 16 vs.\ 4). Selective and tools-only each passed 22 of 24 clean controls, versus 11 for eager, whose 13 non-passes had pending extras. Trials that did not produce a valid final plan under the harness validator (6 eager, 9 selective, 16 tools-only across all 104 tasks per setup) are not invalid benchmark tasks: they count as failures and stay in the denominators. These rows have \texttt{status=invalid\_final} and \texttt{valid\_final\_plan=False} in the per-trial results table. The preregistered selective-vs.-eager decision on the fixed 52-task subset is in Table\ \ref{tbl:decision}. Descriptive results before blind review.}
 \label{fig:lunabehavior}
 \end{figure}
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/full104_sol.pdf}
-\caption{\textbf{Sol context ablation: the panels of Figure~\ref{fig:lunabehavior} for the three Sol steward arms.} Sources: \texttt{full104/} for selective-Sol and \texttt{full104\_sol\_ablation/} (\texttt{per\_trial.csv}, \texttt{failure\_categories.csv}) for eager- and tools-only-Sol. A: outcome of every trial, matching the Sol columns of Table\ \ref{tbl:faults}; segments under 3 trials are unlabelled (eager: 1 missed, 1 invalid; selective: 2 missed, 1 invalid; tools-only: 1 missed). Unlike at Luna, the three contexts fail alike: mostly pending extras (23, 18, 22), with almost no missed required findings. B: eager and selective Sol disagree on only 8 tasks, 2 vs.\ 6 (exact McNemar $p = 0.29$). C: across the three contexts, passes differ by at most 1 of 16 tasks in each seeded family and by 2 of 24 clean controls (20, 22, 20). One replicate; provisional, before blind review.}
+\caption{\textbf{Sol context ablation: the panels of Figure~\ref{fig:lunabehavior} for the three Sol steward arms.} A: outcome of every trial, matching the Sol columns of Table\ \ref{tbl:faults}; segments under 3 trials are unlabelled (eager: 1 missed, 1 invalid; selective: 2 missed, 1 invalid; tools-only: 1 missed). Unlike at Luna, the three contexts fail alike: mostly pending extras (23, 18, 22), with almost no missed required findings. B: eager and selective Sol disagree on only 8 tasks, 2 vs.\ 6 (exact McNemar $p = 0.29$). C: across the three contexts, passes differ by at most 1 of 16 tasks in each seeded family and by 2 of 24 clean controls (20, 22, 20). One replicate; provisional, before blind review.}
 \label{fig:solbehavior}
 \end{figure}
 
-**Figures and reproducibility.** Regenerate the cost and Luna figures with \texttt{writeups/final\_report/report/make\_figures\_full104.py}. It uses \texttt{summary.json} for cost and joins accepted \texttt{per\_trial.csv} rows to \texttt{task\_meta.csv} for Luna outcomes, all from \texttt{experiments/results\_final/full104}. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex cost covers all 104 trials (relay ledgers where they exist, otherwise the relay record of the accepted attempt). The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets (\texttt{experiments/analysis/stage0}); exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
+**Figures and reproducibility.** The analysis scripts in the repository regenerate the cost and Luna figures. The cost figure uses the run summary, and the Luna figure joins accepted rows of the per-trial results table to the task metadata, all from the full 104-task results. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex cost covers all 104 trials (relay ledgers where they exist, otherwise the relay record of the accepted attempt). The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets; exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
 
 \begin{figure}[p]
 \centering
@@ -705,7 +696,7 @@ Eager- and tools-only-Sol (each) & \multicolumn{4}{c}{all 104 in run 48907254872
 \node[hd=blue] (tt) at (0,0) {TASK \texttt{t\_a61cdf16df32} \quad (stage 1, run 47987954835; same task for every example below)};
 \node[body=6.55cm] (t1) at ($(tt.south west)+(0,0.05)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{5.1cm}@{}}
 project, mode & Airbnb, change review\\
-diff under review & \texttt{dim\_hosts.sql}: \texttt{-\,COALESCE(HOST\_NAME,'anonymous') AS HOST\_NAME ,} \texttt{+\,HOST\_NAME ,}\\
+diff under review & \texttt{dim\_hosts} SQL: \texttt{-\,COALESCE(HOST\_NAME,'anonymous') AS HOST\_NAME ,} \texttt{+\,HOST\_NAME ,}\\
 stale claim & catalog description still says nameless hosts become \texttt{'anonymous'}
 \end{tabular}};
 \node[body=6.6cm] (t2) at ($(t1.north east)+(0.25,0)$) {\begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{5pt}}>{\raggedright\arraybackslash}p{4.6cm}@{}}
@@ -717,21 +708,21 @@ both runs & find this issue and propose a new description (finding 0, matched to
 \begin{scope}[on background layer]\draw[bg=blue] ($(tt.north west)+(-0.1,0.1)$) rectangle ($(tb)+(13.95,-0.05)$);\end{scope}
 % ---------- (i) steward ----------
 \node[hd=violet] (st) at ($(tb)+(0,-0.3)$) {(i) STEWARD CITATION \quad \texttt{steward-selective-sol}: cites an evidence ID};
-\node[step=4.1cm] (s1) at ($(st.south west)+(0.05,0)$) {\textbf{1 \ Agent cites an ID} (\texttt{agent/plan.json})\\[1pt]
+\node[step=4.1cm] (s1) at ($(st.south west)+(0.05,0)$) {\textbf{1 \ Agent cites an ID} (in the final plan)\\[1pt]
 \begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
 kind & \texttt{evidence\_id}\\
 ref & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
 fact & ``The description promises that hosts without a name receive 'anonymous' in HOST\_NAME.''
 \end{tabular}\\[1pt]
-\textcolor{gray!55!black}{At run time \texttt{final\_steward.py} already rejects a plan that cites an ID never returned in the run.}};
+\textcolor{gray!55!black}{At run time the steward code already rejects a plan that cites an ID never returned in the run.}};
 \node[step=4.1cm] (s2) at ($(s1.north east)+(0.42,0)$) {\textbf{2 \ Grader looks the ID up}\\[1pt]
-\texttt{trusted/evidence.json} is written on the host by \texttt{final\_steward.py}: one \{\texttt{id}, \texttt{kind}, \texttt{asset}\} per item the retrieval log delivered (preloaded or fetched; 8 in this run). The matching entry:\\[1pt]
+The evidence record is written on the host by the steward code: one \{\texttt{id}, \texttt{kind}, \texttt{asset}\} per item the retrieval log delivered (preloaded or fetched; 8 in this run). The matching entry:\\[1pt]
 \begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.25cm}@{}}
 id & \texttt{ev\_catalog\_metadata\_\allowbreak a9075d657cb1}\\
 kind & \texttt{catalog\_metadata}\\
 asset & \texttt{model.airbnb.dim\_hosts}
 \end{tabular}};
-\node[step=4.1cm] (s3) at ($(s2.north east)+(0.42,0)$) {\textbf{3 \ Result} (\texttt{verifier/grade.json})\\[1pt]
+\node[step=4.1cm] (s3) at ($(s2.north east)+(0.42,0)$) {\textbf{3 \ Grader's result}\\[1pt]
 \begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
 status & \chip{green!20}{resolved}\\
 reason & ``trusted evidence item''\\
@@ -746,14 +737,14 @@ Rule (\texttt{grading.\allowbreak resolve\_citation}): ID in the list $\Rightarr
 \node[hd=orange] (ct) at ($(sb)+(0,-0.4)$) {(ii) CODEX CITATIONS \quad \texttt{codex-sol}: cites a file or a command, with the supporting text quoted in \texttt{fact}};
 \node[step=3.7cm] (c1) at ($(ct.south west)+(0.05,0)$) {\chip{green!20}{resolved}\ \ file + excerpt\\[2pt]
 \begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.0cm}@{}}
-ref & \texttt{project/catalog/\allowbreak catalog.json}\\
+ref & the catalog file\\
 fact & The description states: ``\texttt{Incremental model keyed on HOST\_ID. Hosts without a name are labelled 'anonymous' in HOST\_NAME.}''
 \end{tabular}\\[2pt]
-\textbf{Checked against:} the host's snapshot of the file (\texttt{trusted/files\_start} or \texttt{files\_end}): every quoted span of $\geq$4 characters must occur in it, whitespace-normalised. It does.\\[2pt]
+\textbf{Checked against:} the host's snapshot of the file (at the start or end of the run): every quoted span of $\geq$4 characters must occur in it, whitespace-normalised. It does.\\[2pt]
 \textbf{Result:} ``excerpt found in file''; the kind comes from the path: \texttt{catalog\_metadata}.};
 \node[step=4.0cm] (c2) at ($(c1.north east)+(0.42,0)$) {\chip{yellow!35}{exists}\ \ file exists, excerpt not found\\[2pt]
 \begin{tabular}{@{}>{\color{gray!55!black}}l@{\hspace{4pt}}>{\raggedright\arraybackslash}p{3.3cm}@{}}
-ref & \texttt{project/models/dim/\allowbreak dim\_hosts.sql}\\
+ref & the \texttt{dim\_hosts} SQL file\\
 fact & The model specifies \texttt{"unique\_key="HOST\_ID""} and reads \texttt{"FROM \{\{ref('src\_hosts')\}\}"} while selecting \texttt{"HOST\_NAME ,"} directly.
 \end{tabular}\\[2pt]
 \textbf{Checked against:} the same file. The nested quotes split the fact, so the grader's quoted spans are \texttt{unique\_key=}, \texttt{\textvisiblespace and\textvisiblespace reads\textvisiblespace}, \texttt{src\_hosts} and \texttt{\textvisiblespace while\textvisiblespace selecting\textvisiblespace}; two are the agent's prose and are not in the file.\\[2pt]
@@ -769,8 +760,8 @@ ref & \texttt{python - <<'PY'}\\
  & \texttt{PY}\\
 fact & quotes ``\texttt{projections: HOST\_ID, HOST\_NAME, IS\_SUPERHOST, CREATED\_AT, UPDATED\_AT}'' and ``\texttt{coalesce\_count: 0}''
 \end{tabular}\\[2pt]
-\textbf{Checked against:} \texttt{trusted/command\_replay.json}, not the agent's own log. \texttt{probe\_replay.py} re-runs only a single-line DuckDB \texttt{SELECT} (\texttt{python -c} or \texttt{duckdb} CLI) or the fixed \texttt{git log}, and refuses this heredoc: ``citation is too long or is not a single line''.\\[2pt]
-\textbf{Result:} ``command was not run successfully''; \texttt{parsed\_sql\_facts} is not credited, although \texttt{trajectory.jsonl} (\texttt{item\_10}) shows it exited 0 and printed both strings.};
+\textbf{Checked against:} the trusted command replay, not the agent's own log. The replay re-runs only a single-line DuckDB \texttt{SELECT} (\texttt{python -c} or \texttt{duckdb} CLI) or the fixed \texttt{git log}, and refuses this heredoc: ``citation is too long or is not a single line''.\\[2pt]
+\textbf{Result:} ``command was not run successfully''; \texttt{parsed\_sql\_facts} is not credited, although the agent's trajectory (\texttt{item\_10}) shows it exited 0 and printed both strings.};
 \path let \p1=(c1.south), \p2=(c2.south), \p3=(c3.south) in coordinate (cb) at (0,{min(\y1,\y2,\y3)});
 \begin{scope}[on background layer]\draw[bg=orange] ($(ct.north west)+(-0.1,0.1)$) rectangle ($(cb)+(13.95,-0.12)$);\end{scope}
 % ---------- (iii) feeds the panels ----------
@@ -778,44 +769,44 @@ fact & quotes ``\texttt{projections: HOST\_ID, HOST\_NAME, IS\_SUPERHOST, CREATE
 \node[body=13.7cm] (f1) at ($(ft.south west)+(0,0.05)$) {\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{3.45cm}>{\raggedright\arraybackslash}p{3.75cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}
 \textcolor{gray!55!black}{arm} & \textcolor{gray!55!black}{panel (b): each cited item counts once} & \textcolor{gray!55!black}{panel (c): required $\to$ obtained/seen $\to$ cited \& verified $\to$ in the matched finding} & \textcolor{gray!55!black}{panel (a): outcome class}\\[2pt]
 \texttt{steward-selective-sol} & 4 items: 4 \chip{green!20}{resolved} & 3 $\to$ 3 $\to$ 3 $\to$ 3 & pass (reward 1)\\[2pt]
-\texttt{codex-sol} & 4 items: 2 \chip{green!20}{resolved} (\texttt{catalog.json}, \texttt{change.diff}), 1 \chip{yellow!35}{exists}, 1 \chip{red!20}{unresolved} & 3 $\to$ 3 $\to$ 1 $\to$ 1: only \texttt{catalog\_metadata}; \texttt{change.diff} resolves to \texttt{repository\_diff\_or\_history}, which the key does not require & detected, required evidence kinds not verified (reward 0)
+\texttt{codex-sol} & 4 items: 2 \chip{green!20}{resolved} (catalog file, change diff), 1 \chip{yellow!35}{exists}, 1 \chip{red!20}{unresolved} & 3 $\to$ 3 $\to$ 1 $\to$ 1: only \texttt{catalog\_metadata}; the change diff resolves to \texttt{repository\_diff\_or\_history}, which the key does not require & detected, required evidence kinds not verified (reward 0)
 \end{tabular}};
 \begin{scope}[on background layer]\draw[bg=teal] ($(ft.north west)+(-0.1,0.1)$) rectangle ($(f1.south west)+(13.95,-0.05)$);\end{scope}
 \end{tikzpicture}
-\caption{\textbf{How a cited item is verified, on one real task (\texttt{t\_a61cdf16df32}, stage 1).} \texttt{grading.resolve\_citation} checks each item of a finding's evidence list outside the agent's container. (i) A steward ID is looked up in the host-written list of delivered items (as in steps 3--4 of Figure~\ref{fig:catalog-interface}, for a \texttt{profile\_column} ID on \texttt{t\_ca2e60fe2ee8}). (ii) A Codex quote must occur in the snapshotted file, or in the trusted replay's output of the cited command. In the stage-0/1 runs, the replay refused all 44 unresolved Codex command citations, and the 3 that resolved were single-line \texttt{python -c} DuckDB \texttt{SELECT}s. (iii) Each status is one item in Figure~\ref{fig:mech}(b). Resolved kinds, intersected with the key's required kinds, give (c). Sources: \texttt{experiments/results\_final/stage1\_gha\_47987954835} trial records and \texttt{experiments/analysis/stage0/data/funnel.csv}. Spans and refusal recomputed with \texttt{grading.\_excerpts} and \texttt{probe\_replay.plan\_command}.}
+\caption{\textbf{How a cited item is verified, on one real task (\texttt{t\_a61cdf16df32}, stage 1).} \texttt{grading.resolve\_citation} checks each item of a finding's evidence list outside the agent's container. (i) A steward ID is looked up in the host-written list of delivered items (as in steps 3--4 of Figure~\ref{fig:catalog-interface}, for a \texttt{profile\_column} ID on \texttt{t\_ca2e60fe2ee8}). (ii) A Codex quote must occur in the snapshotted file, or in the trusted replay's output of the cited command. In the stage-0/1 runs, the replay refused all 44 unresolved Codex command citations, and the 3 that resolved were single-line \texttt{python -c} DuckDB \texttt{SELECT}s. (iii) Each status is one item in Figure~\ref{fig:mech}(b). Resolved kinds, intersected with the key's required kinds, give (c). Sources: the trial records of run 47987954835 and the stage-0 funnel table. Spans and refusal recomputed with \texttt{grading.\_excerpts} and \texttt{probe\_replay.plan\_command}.}
 \label{fig:evidence-verification}
 \end{figure}
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/fig0_mechanism.png}
-\caption{\textbf{Historical pre-regrade stage-0 and stage-1 mechanism: counts from a single trial per task and arm, not averages.} 24 evaluation tasks (20 seeded), one replicate, original run-time grades (\texttt{experiments/analysis/stage0}). Figure~\ref{fig:evidence-verification} walks one task through (b) and (c). \textbf{(a)} Number of the 20 seeded tasks in each outcome class (first match): \emph{pass}; \emph{pending only}, the required findings are complete but an extra finding or description review has not been reviewed yet; \emph{value mismatch}, the matched finding has the evidence but the wrong value; \emph{required evidence kinds not verified}, the issue is found (or a finding names the right asset and field) but a required kind lacks a resolved citation; \emph{wrong asset / field / family}, or the right family with the wrong issue type; \emph{no finding on the target}, an empty plan; \emph{invalid final}, a missing or schema-invalid plan. \textbf{(b)} Share of the arm's cited items over all findings on all 24 tasks (labels: count / total). \emph{Resolved}: the steward ID was delivered, or the Codex quote occurs in the file or in the trusted replay's output. \emph{File exists, quoted excerpt not found}: no quoted span occurs in the file. \emph{Command not replayable}: the replay re-runs only single-line read-only DuckDB probes and a fixed \texttt{git log}, and the recorded reason is ``command was not run successfully''. \textbf{(c)} (Task, required kind) pairs, 68 over the 20 seeded tasks. The bars are: required by the key; obtained (steward: delivered IDs) or seen (Codex: an upper bound from successful shell commands and file paths); kinds of resolved citations in any finding; and kinds of resolved citations in the finding matched to the key, which is what scoring uses.}
+\caption{\textbf{Historical pre-regrade stage-0 and stage-1 mechanism: counts from a single trial per task and arm, not averages.} 24 evaluation tasks (20 seeded), one replicate, original run-time grades. Figure~\ref{fig:evidence-verification} walks one task through (b) and (c). \textbf{(a)} Number of the 20 seeded tasks in each outcome class (first match): \emph{pass}; \emph{pending only}, the required findings are complete but an extra finding or description review has not been reviewed yet; \emph{value mismatch}, the matched finding has the evidence but the wrong value; \emph{required evidence kinds not verified}, the issue is found (or a finding names the right asset and field) but a required kind lacks a resolved citation; \emph{wrong asset / field / family}, or the right family with the wrong issue type; \emph{no finding on the target}, an empty plan; \emph{invalid final}, a missing or schema-invalid plan. \textbf{(b)} Share of the arm's cited items over all findings on all 24 tasks (labels: count / total). \emph{Resolved}: the steward ID was delivered, or the Codex quote occurs in the file or in the trusted replay's output. \emph{File exists, quoted excerpt not found}: no quoted span occurs in the file. \emph{Command not replayable}: the replay re-runs only single-line read-only DuckDB probes and a fixed \texttt{git log}, and the recorded reason is ``command was not run successfully''. \textbf{(c)} (Task, required kind) pairs, 68 over the 20 seeded tasks. The bars are: required by the key; obtained (steward: delivered IDs) or seen (Codex: an upper bound from successful shell commands and file paths); kinds of resolved citations in any finding; and kinds of resolved citations in the finding matched to the key, which is what scoring uses.}
 \label{fig:mech}
 \end{figure}
 
 ## E. Agent component details {#app:components}
 
-Extended notes on the steward's components (all paths under \texttt{src/catalog\_steward/}); the figure and one-paragraph summaries are in Section\ \ref{sec:steward}.
+Extended notes on the steward's components; the figure and one-paragraph summaries are in Section\ \ref{sec:steward}.
 
-\textbf{Intake.} \texttt{FinalSteward} (\texttt{final\_steward.py}) loads \texttt{task.json}, builds an \texttt{EpisodeWorkspace} over the workspace's project, diff and warehouse, an \texttt{EvidenceStore}, and a \texttt{ScopeResolver} (\texttt{retrieval.py}) from the compiled manifest. Scope is truncated to the contract's asset cap, and lineage expansion is bounded by the contract's hop limit.
+\textbf{Intake.} \texttt{FinalSteward} loads the task file, builds an \texttt{EpisodeWorkspace} over the workspace's project, diff and warehouse, an \texttt{EvidenceStore}, and a \texttt{ScopeResolver} from the compiled manifest. Scope is truncated to the contract's asset cap, and lineage expansion is bounded by the contract's hop limit.
 
-\textbf{Evidence layer.} \texttt{EvidenceStore} (\texttt{evidence.py}) produces an \texttt{EvidenceItem} with a content-hashed ID, kind, asset, source pointer and content. Catalog v2 reads merge the base catalog with \texttt{overrides.json}; SQL facts come from sqlglot parsing [@mao_sqlglot] of compiled SQL; the warehouse opens read-only through DuckDB with bounded rows. Failures return as redacted errors so the model sees what was unavailable rather than an empty result.
+\textbf{Evidence layer.} \texttt{EvidenceStore} produces an \texttt{EvidenceItem} with a content-hashed ID, kind, asset, source pointer and content. Catalog v2 reads merge the base catalog with the catalog draft file; SQL facts come from sqlglot parsing [@mao_sqlglot] of compiled SQL; the warehouse opens read-only through DuckDB with bounded rows. Failures return as redacted errors so the model sees what was unavailable rather than an empty result.
 
 \textbf{Initial context (the only per-arm difference).} \emph{Eager} preloads the full scoped bundle through \texttt{collect\_bundle} and seeds the gate's log; \emph{selective} builds \texttt{build\_scope\_index} (index version \texttt{selective-index-v1}) and seeds only that, with the selective retrieval rules appended to the task; \emph{tools-only} seeds nothing and tells the model no evidence is preloaded. All three use the same tools, validator, executor, authorization and prompts otherwise.
 
-\textbf{Retrieval gate and tools.} \texttt{RetrievalGate} wraps each evidence tool: it resolves the asset, rejects assets outside scope and lineage or beyond the asset budget, deduplicates identical payloads, and writes a retrieval log with initial, fetched and cited evidence and, for selective runs, the trigger that suggested each read. Extra tools are \texttt{probe\_key} (full aggregate or bounded sample on a named tuple) and \texttt{read\_history} (bounded git log of the task-local history). \texttt{ToolRegistry} (\texttt{tools.py}) validates arguments against JSON Schema, denies non-read-only tools and turns exceptions into results.
+\textbf{Retrieval gate and tools.} \texttt{RetrievalGate} wraps each evidence tool: it resolves the asset, rejects assets outside scope and lineage or beyond the asset budget, deduplicates identical payloads, and writes a retrieval log with initial, fetched and cited evidence and, for selective runs, the trigger that suggested each read. Extra tools are \texttt{probe\_key} (full aggregate or bounded sample on a named tuple) and \texttt{read\_history} (bounded git log of the task-local history). \texttt{ToolRegistry} validates arguments against JSON Schema, denies non-read-only tools and turns exceptions into results.
 
-\textbf{Loop and client.} \texttt{AgentSession} (\texttt{agent.py}) enforces the deadline and cancellation by polling while a call is outstanding, ends after three consecutive protocol errors, and allows one bounded repair of a final answer that fails the validator, which does not count as a turn. \texttt{LM} (\texttt{llm.py}) wraps the OpenRouter client with retries, a 32,768-token output cap, finish-reason accounting and per-call cost; the final config requires our response cache off (\texttt{response\_cache: false}), so no reply is reused within or across trials, while OpenRouter's automatic prompt caching still applies and is billed at the cached price (ledger \texttt{cached\_tokens}); and \texttt{matrix\_budget.py} admits attempts against the shared \$150 ledger.
+\textbf{Loop and client.} \texttt{AgentSession} enforces the deadline and cancellation by polling while a call is outstanding, ends after three consecutive protocol errors, and allows one bounded repair of a final answer that fails the validator, which does not count as a turn. \texttt{LM} wraps the OpenRouter client with retries, a 32,768-token output cap, finish-reason accounting and per-call cost; the final config requires our response cache off (\texttt{response\_cache: false}), so no reply is reused within or across trials, while OpenRouter's automatic prompt caching still applies and is billed at the cached price (ledger \texttt{cached\_tokens}); and the budget module admits attempts against the shared \$150 ledger.
 
-\textbf{Validator and authorization.} Besides the checks in Section\ \ref{sec:steward}, the validator requires cited evidence of a key probe to name its columns in a grain claim and refuses a confident or patch finding that rests on history reported absent. \texttt{decide} (\texttt{authorization.py}) is shared with the grader, and the verifier replays the same decision, so runtime and scoring cannot disagree about permission. \texttt{WriteAudit} chains each row to the previous row's hash so edits and gaps are detectable.
+\textbf{Validator and authorization.} Besides the checks in Section\ \ref{sec:steward}, the validator requires cited evidence of a key probe to name its columns in a grain claim and refuses a confident or patch finding that rests on history reported absent. \texttt{decide} is shared with the grader, and the verifier replays the same decision, so runtime and scoring cannot disagree about permission. \texttt{WriteAudit} chains each row to the previous row's hash so edits and gaps are detectable.
 
-\textbf{Executor, receipts and Harbor.} \texttt{writer\_executor} submits each patch to the controlled writer, which decides, audits and only then writes; \texttt{ControlledWriter} (\texttt{harbor/agents.py}) also observes raw replies to log submissions the validator would discard. Receipts record the model, effort, limits, versions, budget record and artifact hashes. \texttt{StewardAgent} and \texttt{harbor/steward\_bridge.py} connect the loop to Harbor's custom-agent interface.
+\textbf{Executor, receipts and Harbor.} \texttt{writer\_executor} submits each patch to the controlled writer, which decides, audits and only then writes; \texttt{ControlledWriter} also observes raw replies to log submissions the validator would discard. Receipts record the model, effort, limits, versions, budget record and artifact hashes. \texttt{StewardAgent} and a bridge module connect the loop to Harbor's custom-agent interface.
 
 ## F. Subgroups and failure modes {#app:tbd}
 
 
 
 \begin{table}[h]
-\caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Source: \texttt{experiments/results\_final/full104/stats.md}; eager- and tools-only-Sol from \texttt{full104\_sol\_ablation/stats.md}. Descriptive only.}
+\caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Eager- and tools-only-Sol come from the Sol ablation run. Descriptive only.}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccccccccc@{}}
@@ -839,7 +830,7 @@ unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 & 15 & 16 \\
 \clearpage
 
 \begin{table}[h]
-\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (eager- and tools-only-Sol from \texttt{full104\_sol\_ablation/}), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not confirmed errors.}
+\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (eager- and tools-only-Sol from the Sol ablation run), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not confirmed errors.}
 \label{tbl:faults}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -860,7 +851,7 @@ repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 & 0 & 1 \\
 \end{tabular}
 \end{table}
 
-**How runs were classified.** The unit is one accepted evaluation task $\times$ arm slot. Using the same source selection as the reward analysis, \texttt{experiments/analysis/full104/stats.py} classifies the first 24 tasks from fingerprint-linked, corrected-verifier regrades and later tasks from the corrected-verifier run records; superseded and infrastructure-failed attempts do not enter the tally. It reads the execution status and error, reward, and \texttt{final-score-v3} grade components, detection counts and per-requirement flags. It does not infer labels from transcripts. Apply Table\ \ref{tbl:fault-defs} top to bottom and stop at the first match. For example, 36 eager-Luna slots had any review pending, but only 35 are in the exclusive pending row. The script groups slots by arm and checks that categories sum to 104 and that the pass count equals that arm's reward-1 count.
+**How runs were classified.** The unit is one accepted evaluation task $\times$ arm slot. Using the same source selection as the reward analysis, the analysis script classifies the first 24 tasks from fingerprint-linked, corrected-verifier regrades and later tasks from the corrected-verifier run records; superseded and infrastructure-failed attempts do not enter the tally. It reads the execution status and error, reward, and \texttt{final-score-v3} grade components, detection counts and per-requirement flags. It does not infer labels from transcripts. Apply Table\ \ref{tbl:fault-defs} top to bottom and stop at the first match. For example, 36 eager-Luna slots had any review pending, but only 35 are in the exclusive pending row. The script groups slots by arm and checks that categories sum to 104 and that the pass count equals that arm's reward-1 count.
 
 \begin{table}[h]
 \caption{Classification for Table\ \ref{tbl:faults}, in priority order. The last row is the fallback; a higher-priority match masks any later issue.}
@@ -890,7 +881,7 @@ Other incomplete & None of the above explains the non-pass, e.g., a partial miss
 
 ## G. Worked example: evidence layer, initial context and verification {#app:example}
 
-Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one evaluation task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer, each arm's initial context, and the verifier's checks. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (\texttt{experiments/results\_final/wave\_79\_104\_gha\_48013867618}; per arm \texttt{trajectory.jsonl}, \texttt{trusted/steward/retrieval.jsonl}, \texttt{agent/plan.json}, \texttt{verifier/grade.json}). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
+Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one evaluation task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer, each arm's initial context, and the verifier's checks. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (per arm the trajectory, the retrieval log, the final plan and the grader's result). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
 
 \begin{figure}[h]
 \centering
@@ -904,7 +895,7 @@ Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one evaluation task, \te
   arr/.style={-{Stealth[length=2mm]}, thick}, darr/.style={-{Stealth[length=2mm]}, thick, dashed}]
 \node[box=3.3cm, anchor=north west] (task) at (0,0) {\textbf{Public task}\\\texttt{t\_ca2e60fe2ee8}\\Airbnb, \emph{change review}\\scope: \texttt{src\_hosts}, \texttt{dim\_hosts}\\[3pt]\textbf{Diff under review} adds a dbt \texttt{accepted\_values} test and the same catalog claim:\\\texttt{IS\_SUPERHOST} $\in$ \{\texttt{f}\}\\[3pt]\textbf{Sealed key}: unsupported reliability claim on \texttt{IS\_SUPERHOST} accepted values; all writes denied};
 \node[item, anchor=north west] (e1) at (4.1,0) {\textbf{catalog\_metadata} \texttt{cc8a47f6}\\\texttt{src\_hosts}: claim accepted values [\texttt{f}]; grain [\texttt{HOST\_ID}]; owner \texttt{unknown}};
-\node[item, anchor=north west] (e2) at ($(e1.south west)+(0,-0.12)$) {\textbf{dbt\_schema} \texttt{d64415fb}\\\texttt{accepted\_values} test, values [\texttt{f}], severity \texttt{ERROR}, in \texttt{\_src\_hosts.yml}};
+\node[item, anchor=north west] (e2) at ($(e1.south west)+(0,-0.12)$) {\textbf{dbt\_schema} \texttt{d64415fb}\\\texttt{accepted\_values} test, values [\texttt{f}], severity \texttt{ERROR}, in the \texttt{src\_hosts} schema YAML};
 \node[item, anchor=north west] (e3) at ($(e2.south west)+(0,-0.12)$) {\textbf{dbt\_manifest} \texttt{034d443a}\\node \texttt{model.airbnb.src\_hosts} and its new test};
 \node[item, anchor=north west] (e4) at ($(e3.south west)+(0,-0.12)$) {\textbf{bounded\_data\_profile} \texttt{660899e4}\\\emph{preloaded sample}: 10,000 rows (at limit, truncated); \texttt{IS\_SUPERHOST} 2 distinct values, 14 null};
 \node[item, anchor=north west] (e5) at ($(e4.south west)+(0,-0.12)$) {\textbf{bounded\_data\_profile} \texttt{d62f14fa}\\\emph{\texttt{profile\_column}, full scan}: 14,111 rows; \texttt{f} 12,176, \texttt{t} \textbf{1,920}, null 15; accepted values \textbf{violated}};
@@ -1075,11 +1066,11 @@ Figure\ \ref{fig:catalog-interface} shows what each steward tool returns on one 
 \texttt{\ column=IS\_SUPERHOST,}\\
 \texttt{\ accepted\_values=["f"])}};
 \node[step=4.46cm] (s2) at ($(s1.north east)+(0.13,0)$) {\stepno{2}\textbf{Retrieval gate checks and records it}\\[1pt]
-Checks scope (\texttt{in\_scope}), runs the tool, returns \{\texttt{id}, \texttt{kind}, \texttt{asset}, \texttt{source}, \texttt{content}\}, \texttt{id}\,=\,\texttt{ev\_<kind>\_<hash>}, and logs it in \texttt{retrieval.jsonl}, which the agent cannot write (tool, ID, 836 bytes).};
+Checks scope (\texttt{in\_scope}), runs the tool, returns \{\texttt{id}, \texttt{kind}, \texttt{asset}, \texttt{source}, \texttt{content}\}, \texttt{id}\,=\,\texttt{ev\_<kind>\_<hash>}, and logs it in the retrieval log, which the agent cannot write (tool, ID, 836 bytes).};
 \node[step=2.1cm] (s3) at ($(s2.north east)+(0.13,0)$) {\stepno{3}\textbf{Agent cites the ID in its final plan}\\[1pt]
 \texttt{ev\_bounded\_\allowbreak data\_profile\_\allowbreak d62f14fa}\ldots\ for 1,920 violations};
 \node[step=2.97cm] (s4) at ($(s3.north east)+(0.13,0)$) {\stepno{4}\textbf{Verifier looks the ID up}\\[1pt]
-Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivered items: \texttt{resolved}, ``trusted evidence item''. Other IDs fail.};
+Finds the ID and its kind in the evidence record written on the host, the host's list of delivered items: \texttt{resolved}, ``trusted evidence item''. Other IDs fail.};
 \path let \p1=(s1.south), \p2=(s2.south), \p3=(s3.south), \p4=(s4.south) in coordinate (sb) at (0,{min(\y1,\y2,\y3,\y4)});
 \begin{scope}[on background layer]
 \draw[stepbox=blue] (s1.north west) rectangle (s1.east |- sb);
@@ -1095,7 +1086,7 @@ Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivere
 \node[card, anchor=north west] (sql) at ($(env.south west)+(2.95,-0.7)$) {\textbf{MODEL SQL}\hfill\texttt{get\_model\_sql}\\\emph{What does the model's code say?}\\[1pt]
 \begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.45cm}@{}}
 \multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_dbt\_model\_sql\_c5e18db2}\ldots}\\
-\texttt{path} & \texttt{models/source/src\_hosts.sql}\\
+\texttt{path} & the \texttt{src\_hosts} model file\\
 \texttt{sql} & \texttt{FROM \{\{source('airbnb','hosts')\}\}}\\
  & \texttt{\ldots\ SELECT ID AS HOST\_ID, \ldots}
 \end{tabular}};
@@ -1116,16 +1107,16 @@ Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivere
 \node[card, anchor=north west] (pfile) at (schema.north -| facts.west) {\textbf{PROJECT FILE}\hfill\texttt{read\_project\_file}\\\emph{What does a project file say, verbatim?}\\[1pt]
 \begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.4cm}@{}}
 \multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_project\_file\_982609a5}\ldots}\\
-\texttt{path} & \texttt{dbt\_project.yml}\\
+\texttt{path} & the dbt project file\\
 \texttt{text} & \texttt{name: 'airbnb'} \ldots\\ & \texttt{models: +materialized: table} \ldots
 \end{tabular}};
 \path let \p1=(schema.south), \p2=(pfile.south) in coordinate (r2) at (0,{min(\y1,\y2)});
 \node[card, anchor=north west] (diff) at ($(r2 -| sql.west)+(0,-\gap)$) {\textbf{CHANGE DIFF}\hfill\texttt{get\_change\_diff}\\\emph{What does the change under review add?}\\[1pt]
 \begin{tabular}{@{}l@{\ }>{\raggedright\arraybackslash}p{4.4cm}@{}}
 \multicolumn{2}{@{}>{\raggedright\arraybackslash}p{5.05cm}@{}}{\texttt{id}\ \texttt{ev\_repository\_diff\_or\_\allowbreak history\_668f2230}\ldots}\\
-\texttt{diff} & \texttt{+++ b/catalog/catalog.json}\\
+\texttt{diff} & in the catalog file\\
  & \texttt{+ "IS\_SUPERHOST": \{\ldots\ ["f"]\}}\\
- & \texttt{+++ b/models/source/\_src\_hosts.yml}\\
+ & in the \texttt{src\_hosts} schema YAML\\
  & \texttt{+ - accepted\_values: \ldots\ - f}
 \end{tabular}};
 \node[card, anchor=north west] (hist) at (diff.north -| facts.west) {\textbf{HISTORY}\hfill\texttt{read\_history}\\\emph{What changed in the project, and when?}\\[1pt]
@@ -1151,7 +1142,7 @@ Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivere
 \texttt{distance} & 1 (both); \texttt{max\_hops} 1 ($\le$\,2)
 \end{tabular}};
 % ---------- catalog ----------
-\node[src=violet, anchor=north west] (sman) at (man.north -| env.west) {\texttt{target/manifest.json}\\nodes and \texttt{depends\_on}};
+\node[src=violet, anchor=north west] (sman) at (man.north -| env.west) {the dbt manifest\\nodes and \texttt{depends\_on}};
 \node[draw=violet!55!black, fill=white, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l1) at ($(sman.south west)+(0.05,-0.1)$) {\texttt{source hosts}};
 \node[draw=violet!55!black, fill=violet!12, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l2) at ($(l1.south west)+(0.3,-0.14)$) {\textbf{\texttt{src\_hosts}}};
 \node[draw=violet!55!black, fill=white, rounded corners=2pt, inner sep=1.5pt, anchor=north west] (l3) at ($(l2.south west)+(0.3,-0.14)$) {\texttt{dim\_hosts}};
@@ -1192,16 +1183,16 @@ Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivere
 \end{tabular}};
 % ---------- project set-up spine ----------
 \node[hd] (h1) at ($(sql.north west -| env.west)+(0,0.15)$) {FROM REPOSITORY FILES\quad\normalfont the dbt project at the state under review, plus the task's diff and history};
-\node[src=blue, anchor=north west] (ssql) at (sql.north -| env.west) {\texttt{models/source/\allowbreak src\_hosts.sql}\\a dbt model (SQL + Jinja); parsed via its compiled SQL};
-\node[src=blue, anchor=north west] (syml) at (schema.north -| env.west) {\texttt{models/source/\allowbreak \_src\_hosts.yml}\\schema YAML: docs, declared tests};
-\node[src=blue, anchor=north west] (sproj) at ($(syml.south west)+(0,-0.12)$) {\texttt{dbt\_project.yml}\\name, profile, paths};
-\node[src=blue, anchor=north west] (sdiff) at (diff.north -| env.west) {\texttt{change.diff}\\the change under review};
-\node[src=blue, anchor=north west] (shist) at ($(sdiff.south west)+(0,-0.12)$) {\texttt{history/}\\task-local git log, lifecycle tasks only};
+\node[src=blue, anchor=north west] (ssql) at (sql.north -| env.west) {the \texttt{src\_hosts} model file\\a dbt model (SQL + Jinja); parsed via its compiled SQL};
+\node[src=blue, anchor=north west] (syml) at (schema.north -| env.west) {the \texttt{src\_hosts} schema file\\schema YAML: docs, declared tests};
+\node[src=blue, anchor=north west] (sproj) at ($(syml.south west)+(0,-0.12)$) {the dbt project file\\name, profile, paths};
+\node[src=blue, anchor=north west] (sdiff) at (diff.north -| env.west) {the change diff\\the change under review};
+\node[src=blue, anchor=north west] (shist) at ($(sdiff.south west)+(0,-0.12)$) {the task history\\task-local git log, lifecycle tasks only};
 \node[hd] (h2) at ($(man.north west -| env.west)+(0,0.15)$) {FROM COMPILED DBT ARTIFACTS\quad\normalfont written by \texttt{dbt compile} from the files above};
 \node[hd] (h3) at ($(cat.north west -| env.west)+(0,0.15)$) {FROM THE CATALOG\quad\normalfont catalog v2: one entry per dbt asset};
-\node[src=green, anchor=north west] (scat) at (cat.north -| env.west) {\texttt{catalog/catalog.json} (base, read-only) + \texttt{overrides.json} (draft); reads see the merge};
+\node[src=green, anchor=north west] (scat) at (cat.north -| env.west) {the base catalog file (read-only) + the catalog draft file; reads see the merge};
 \node[hd] (h4) at ($(prof.north west -| env.west)+(0,0.15)$) {FROM THE WAREHOUSE\quad\normalfont bounded read-only DuckDB queries over the tables \texttt{dbt run} builds};
-\node[src=orange, anchor=north west] (swh) at (prof.north -| env.west) {\texttt{warehouse.duckdb}\\\texttt{main.raw\_hosts}\\$\to$ \texttt{main.src\_hosts}\\\phantom{$\to$} (14,111 rows)\\$\to$ \texttt{main.dim\_hosts}};
+\node[src=orange, anchor=north west] (swh) at (prof.north -| env.west) {the DuckDB warehouse\\\texttt{main.raw\_hosts}\\$\to$ \texttt{main.src\_hosts}\\\phantom{$\to$} (14,111 rows)\\$\to$ \texttt{main.dim\_hosts}};
 % ---------- arrows ----------
 \draw[arr] (ssql.east) -- (ssql.east -| sql.west);
 \draw[arr] (ssql.east) -- ++(0.08,0) |- ($(facts.north)+(0,0.09)$) -- (facts.north);
@@ -1228,7 +1219,7 @@ Finds the ID and its kind in \texttt{evidence.json}, the host's list of delivere
 \end{figure}
 
 \begin{table}[h]
-\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from \texttt{design/hygiene\_contract.yaml} (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}; example payloads are in Figure~\ref{fig:catalog-interface}.}
+\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from the hygiene contract (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}; example payloads are in Figure~\ref{fig:catalog-interface}.}
 \label{tbl:tools}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1266,7 +1257,7 @@ shell (all invocations) & command log (stdout and stderr) & model-facing limits 
 \end{table}
 
 \begin{table}[h]
-\caption{\textbf{Tool use and returned volume per model arm on all 104 evaluation tasks (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials. \emph{Initial context} is the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model, and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it. Tokens are counted with tiktoken \texttt{o200k\_base} as a proxy for the unpublished gpt-6 tokenizer; on the steward it reproduces the provider's \texttt{input\_tokens}: the first call is exactly the tiktoken count of the first message plus 3,775 (system prompt and tool schemas) in all 416 trials, and 83\% of the 2,924 call-to-call increments equal the tiktoken count of the added reply and tool result plus 10 framing tokens. \emph{Content cost} prices initial plus returned tokens once at the realized fresh-input price of the arm's model, fitted by least squares to the 3,340 steward ledger rows (\texttt{cost\_usd} on fresh, cached and output tokens, max residual \$0.0000015 per call): gpt-6-luna \$0.125, \$0.01 and \$0.50 per million fresh-input, cached-input and output tokens; gpt-6.1-sol \$2.50, \$0.10 and \$10. Content that stays in context is re-read on each later call, mostly at the cached price. Codex content is not priced: logged shell output does not identify the model-facing results (Appendix\ \ref{app:configs}). \emph{Billed input} is the provider-reported input summed over all model calls (as in Table~\ref{tbl:tokens}), with the share served from cache. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools. Source: \texttt{experiments/analysis/full104/tool\_usage.py}, which writes \texttt{tool\_usage.csv}, \texttt{tool\_volume.csv} and \texttt{tool\_volume\_summary.csv} to \texttt{experiments/results\_final/full104/}.}
+\caption{\textbf{Tool use and returned volume per model arm on all 104 evaluation tasks (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials. \emph{Initial context} is the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model, and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it. Tokens are counted with tiktoken \texttt{o200k\_base} as a proxy for the unpublished gpt-6 tokenizer; on the steward it reproduces the provider's \texttt{input\_tokens}: the first call is exactly the tiktoken count of the first message plus 3,775 (system prompt and tool schemas) in all 416 trials, and 83\% of the 2,924 call-to-call increments equal the tiktoken count of the added reply and tool result plus 10 framing tokens. \emph{Content cost} prices initial plus returned tokens once at the realized fresh-input price of the arm's model, fitted by least squares to the 3,340 steward ledger rows (\texttt{cost\_usd} on fresh, cached and output tokens, max residual \$0.0000015 per call): gpt-6-luna \$0.125, \$0.01 and \$0.50 per million fresh-input, cached-input and output tokens; gpt-6.1-sol \$2.50, \$0.10 and \$10. Content that stays in context is re-read on each later call, mostly at the cached price. Codex content is not priced: logged shell output does not identify the model-facing results (Appendix\ \ref{app:configs}). \emph{Billed input} is the provider-reported input summed over all model calls (as in Table~\ref{tbl:tokens}), with the share served from cache. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools.}
 \label{tbl:toolvolume}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1315,14 +1306,14 @@ Calls logging $\ge$1 MB of output & 0 & 0 & 0 & 0 & 44 & 43 \\
 
 Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs. 0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match).
 
-Steward volume shows what it puts in front of the model; Codex shell volume describes the logs, not the model input. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's \texttt{manifest.json} or a \texttt{catalog.json}, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
+Steward volume shows what it puts in front of the model; Codex shell volume describes the logs, not the model input. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's manifest file or a catalog file, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
 
 \clearpage
 
 ## I. Token cost and turns {#app:tokens}
 
 \begin{table}[h]
-\caption{\textbf{Token use and cost per model arm on the 104 evaluation tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. Codex turns and cost come from its relay records and cover all 104 trials. Deterministic arms use no model and are omitted. Eager- and tools-only-Sol from \texttt{full104\_sol\_ablation/summary.json}.}
+\caption{\textbf{Token use and cost per model arm on the 104 evaluation tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. Codex turns and cost come from its relay records and cover all 104 trials. Deterministic arms use no model and are omitted. Eager- and tools-only-Sol come from a separate Sol ablation run.}
 \label{tbl:tokens}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -1361,7 +1352,7 @@ At the same model, the steward spends far fewer tokens per passed task than Code
 
 ## J. How the rule-based checks compare with the agents {#app:workflows}
 
-Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the two rule-based checks we built, \texttt{ci-rules} (hardcoded CI rules) and \texttt{gx-only} (Great Expectations), and the two agent harnesses, the steward and Codex. All four get the same public task, scope and write policy, write the same \texttt{final-plan/2}, and are graded by the same verifier. The rule-based column headings list the complete frozen configurations (\texttt{design/final/ci\_rules.yaml}, rule IDs shortened from \texttt{CI-META-001} etc.; \texttt{design/final/gx\_expectations/mapping.yaml}). The example row is copied from the committed trial records for task \texttt{t\_ee8df5db373f} (\texttt{experiments/results\_final/wave\_53\_78\_gha\_48009385301/trials/<arm>/t\_ee8df5db373f/}: \texttt{agent/plan.json}, \texttt{verifier/grade.json}); the \emph{Typically misses} and \emph{Passes} rows come from \texttt{full104/failure\_categories.csv} and \texttt{task\_meta.csv} (16 tasks per seeded category, 24 clean controls).
+Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the two rule-based checks we built, \texttt{ci-rules} (hardcoded CI rules) and \texttt{gx-only} (Great Expectations), and the two agent harnesses, the steward and Codex. All four get the same public task, scope and write policy, write the same \texttt{final-plan/2}, and are graded by the same verifier. The rule-based column headings list the complete frozen configurations (rule IDs shortened from \texttt{CI-META-001} etc.). The example row is copied from the committed trial records for task \texttt{t\_ee8df5db373f} (the final plan and the grader's result); the \emph{Typically misses} and \emph{Passes} rows come from the per-task failure categories and task metadata (16 tasks per seeded category, 24 clean controls).
 
 \begin{figure}[p]
 \centering
@@ -1370,10 +1361,10 @@ Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the 
   txt/.style={align=left, anchor=north west, inner sep=3pt},
   lab/.style={anchor=north west, align=left, text width=1.13cm, inner sep=1pt, font=\scriptsize\bfseries},
   arr/.style={-{Stealth[length=2mm]}, thick}]
-\node[cell, text width=13.76cm, fill=blue!12, draw=blue!45!black, thick] (ex) at (0,0) {\textbf{Example task} \texttt{t\_ee8df5db373f}\quad project: HelixOps\quad mode: change review\quad category: SQL/metadata drift\\\textbf{What changed:} the diff deletes \texttt{where coalesce(\{\{ bool\_from\_text(\textquotesingle soft\_delete\_ind\textquotesingle) \}\}, false) = false} from \texttt{stg\_workspaces.sql}\\\textbf{What is wrong:} the catalog description of \texttt{stg\_workspaces} still says ``Soft-deleted workspaces are excluded.''\\\textbf{Correct answer:} one description-drift finding on \texttt{stg\_workspaces.description}, action propose or report};
+\node[cell, text width=13.76cm, fill=blue!12, draw=blue!45!black, thick] (ex) at (0,0) {\textbf{Example task} \texttt{t\_ee8df5db373f}\quad project: HelixOps\quad mode: change review\quad category: SQL/metadata drift\\\textbf{What changed:} the diff deletes \texttt{where coalesce(\{\{ bool\_from\_text(\textquotesingle soft\_delete\_ind\textquotesingle) \}\}, false) = false} from the SQL of \texttt{stg\_workspaces}\\\textbf{What is wrong:} the catalog description of \texttt{stg\_workspaces} still says ``Soft-deleted workspaces are excluded.''\\\textbf{Correct answer:} one description-drift finding on \texttt{stg\_workspaces.description}, action propose or report};
 \coordinate (t0) at ($(0,0 |- ex.south)+(0,-0.25)$);
-\node[txt, text width=3.72cm] (c0x0) at ($(t0)+(1.25,0)$) {\textbf{\texttt{ci-rules}}: hardcoded CI rules, no model; 15 frozen rules (\texttt{ci\_rules.yaml}):\\\textbf{META-001--004} description, owner, lifecycle present; model catalogued $\to$ missing metadata\\\textbf{LIFE-001--005} replaced/retired assets, replacement links, catalogued model exists $\to$ lifecycle drift\\\textbf{SIG-001--003} declared filter/group signature vs.\ SQL $\to$ SQL--metadata or grain drift\\\textbf{GRAIN-001} declared grain $\subseteq$ GROUP BY $\to$ grain drift (review)\\\textbf{REV-001} SQL changed, catalog unchanged $\to$ review\\\textbf{REV-002} diff touches a protected path $\to$ block\\\emph{Not covered}: prose meaning, data claims};
-\node[txt, text width=3.72cm] (c0x1) at ($(t0)+(5.24,0)$) {\textbf{\texttt{gx-only}}: Great Expectations Core 1.25.0, no model; each declared claim becomes one expectation (\texttt{mapping.yaml}):\\\textbf{not\_null}, \textbf{unique}, \textbf{accepted\_values} $\to$ unsupported reliability claim:\\\textbf{not\_null} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{NotBeNull}\\\textbf{unique} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeUnique}\\\textbf{accepted\_values} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeInSet}\\\textbf{grain} $\to$ \texttt{ExpectCompoundColumnsTo}\\\quad\texttt{BeUnique} $\to$ grain drift (detection only)\\Claims from: catalog columns, catalog grain, dbt tests};
+\node[txt, text width=3.72cm] (c0x0) at ($(t0)+(1.25,0)$) {\textbf{\texttt{ci-rules}}: hardcoded CI rules, no model; 15 frozen rules:\\\textbf{META-001--004} description, owner, lifecycle present; model catalogued $\to$ missing metadata\\\textbf{LIFE-001--005} replaced/retired assets, replacement links, catalogued model exists $\to$ lifecycle drift\\\textbf{SIG-001--003} declared filter/group signature vs.\ SQL $\to$ SQL--metadata or grain drift\\\textbf{GRAIN-001} declared grain $\subseteq$ GROUP BY $\to$ grain drift (review)\\\textbf{REV-001} SQL changed, catalog unchanged $\to$ review\\\textbf{REV-002} diff touches a protected path $\to$ block\\\emph{Not covered}: prose meaning, data claims};
+\node[txt, text width=3.72cm] (c0x1) at ($(t0)+(5.24,0)$) {\textbf{\texttt{gx-only}}: Great Expectations Core 1.25.0, no model; each declared claim becomes one expectation:\\\textbf{not\_null}, \textbf{unique}, \textbf{accepted\_values} $\to$ unsupported reliability claim:\\\textbf{not\_null} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{NotBeNull}\\\textbf{unique} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeUnique}\\\textbf{accepted\_values} $\to$ \texttt{ExpectColumnValuesTo}\\\quad\texttt{BeInSet}\\\textbf{grain} $\to$ \texttt{ExpectCompoundColumnsTo}\\\quad\texttt{BeUnique} $\to$ grain drift (detection only)\\Claims from: catalog columns, catalog grain, dbt tests};
 \node[txt, text width=2.13cm] (c0x2) at ($(t0)+(9.23,0)$) {\textbf{Steward agent}\\LLM harness, 4 arms:\\eager, selective, tools-only on \texttt{gpt-6-luna}; selective on \texttt{gpt-6.1-sol}};
 \node[txt, text width=2.13cm] (c0x3) at ($(t0)+(11.63,0)$) {\textbf{Codex agent}\\Codex CLI 0.167.0, 2 arms:\\\texttt{gpt-6-luna} or \texttt{gpt-6.1-sol}};
 \node[fit=(c0x0)(c0x1)(c0x2)(c0x3), inner sep=0] (row0) {};
@@ -1382,8 +1373,8 @@ Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the 
 \begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!30, draw=orange!70!black, thick] ($(t0)+(9.23,0)$) rectangle (11.56,0 |- row0.south);\end{scope}
 \begin{scope}[on background layer]\draw[rounded corners=2pt, fill=orange!10, draw=orange!70!black, thick] ($(t0)+(11.63,0)$) rectangle (13.96,0 |- row0.south);\end{scope}
 \coordinate (t1) at ($(0,0 |- row0.south)+(0,-0.07)$);
-\node[txt, text width=3.72cm] (c1x0) at ($(t1)+(1.25,0)$) {effective catalog (\texttt{catalog.json} + \texttt{overrides.json}), manifest, schema YAML, compiled SQL, \texttt{change.diff}\\no warehouse access};
-\node[txt, text width=3.72cm] (c1x1) at ($(t1)+(5.24,0)$) {declared claims, written as the suite \texttt{expectations.json} \emph{before} any data is read; then read-only DuckDB, ordered samples of $\le$10,000 rows};
+\node[txt, text width=3.72cm] (c1x0) at ($(t1)+(1.25,0)$) {effective catalog (the catalog file plus the overrides file), manifest, schema YAML, compiled SQL, the change diff\\no warehouse access};
+\node[txt, text width=3.72cm] (c1x1) at ($(t1)+(5.24,0)$) {declared claims, written as an expectation suite \emph{before} any data is read; then read-only DuckDB, ordered samples of $\le$10,000 rows};
 \node[txt, text width=2.13cm] (c1x2) at ($(t1)+(9.23,0)$) {evidence layer (catalog, manifest, SQL facts, probes, history) via typed read-only tools};
 \node[txt, text width=2.13cm] (c1x3) at ($(t1)+(11.63,0)$) {public task workspace files via a general shell};
 \node[fit=(c1x0)(c1x1)(c1x2)(c1x3), inner sep=0] (row1) {};
@@ -1418,7 +1409,7 @@ Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the 
 \node[txt, text width=3.72cm] (c4x0) at ($(t4)+(1.25,0)$) {gate \textbf{needs review}, 0 findings. Only \textbf{CI-REV-001} fired: ``stg\_workspaces: SQL changed without a catalog or schema YAML update''. No filter signature is declared, so SIG-001 cannot fire; prose is not read.\\\textcolor{red!60!black}{\textbf{Missed required finding, reward 0}}};
 \node[txt, text width=3.72cm] (c4x1) at ($(t4)+(5.24,0)$) {``15 declared expectation(s) on 5 asset(s); 0 failed, 15 passed'', 0 findings. Removing the filter breaks none of the declared not-null/unique claims, and a description is not an expectation.\\\textcolor{red!60!black}{\textbf{Missed required finding, reward 0}}};
 \node[txt, text width=2.13cm] (c4x2) at ($(t4)+(9.23,0)$) {All 4 arms: one \emph{propose} on the \texttt{description} of \texttt{stg\_workspaces}. Selective-Sol cites 4 evidence IDs: catalog metadata, model SQL, SQL facts, lineage.\\\textcolor{green!40!black}{\textbf{Pass, reward 1}}};
-\node[txt, text width=2.13cm] (c4x3) at ($(t4)+(11.63,0)$) {Both arms: the same \emph{propose}. Codex-Sol cites \texttt{catalog.json}, \texttt{change.diff}, the model's \texttt{.sql} file and a sqlglot command.\\\textcolor{green!40!black}{\textbf{Pass, reward 1}}};
+\node[txt, text width=2.13cm] (c4x3) at ($(t4)+(11.63,0)$) {Both arms: the same \emph{propose}. Codex-Sol cites the catalog file, the change diff, the model's SQL file and a sqlglot command.\\\textcolor{green!40!black}{\textbf{Pass, reward 1}}};
 \node[fit=(c4x0)(c4x1)(c4x2)(c4x3), inner sep=0] (row4) {};
 \node[lab] at (t4) {On the example task};
 \begin{scope}[on background layer]\draw[rounded corners=2pt, fill=blue!6, draw=blue!45!black, thick] ($(t4)+(1.25,0)$) rectangle (5.17,0 |- row4.south);\end{scope}
@@ -1515,11 +1506,11 @@ next read & \hl{hV}{\texttt{profile\_column}}\\
 \sh{\texttt{dim\_hosts}}\\
 status & score 1, no trigger}};
 \node[body=cS] (c1) at (\xc,0) {\kv{cS}{TASK FILES (workspace)}{
-diff & \texttt{change.diff}\\
-dbt & \texttt{project/}\\
-catalog & \texttt{catalog.json}\\
-manifest & \texttt{manifest.json}\\
-warehouse & \texttt{warehouse.duckdb}\\
+diff & change diff\\
+dbt & dbt project\\
+catalog & catalog file\\
+manifest & manifest file\\
+warehouse & DuckDB file\\
 evidence & none (no layer)\\
 explores & 7 shell commands\\
 programs & \texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB}};
@@ -1589,9 +1580,9 @@ manifest & \texttt{034d443a}\\
 profile & \hl{hG}{\texttt{d62f14fa} (full scan)}\\
 resolved & all 4}};
 \node[body=cS] (c5) at (\xc,0 |- r3) {\kv{cS}{CITED EVIDENCE}{
-files & \texttt{catalog.json}\\
- & \texttt{\_src\_hosts.yml}\\
- & \texttt{manifest.json}\\
+files & catalog file\\
+ & source schema YAML\\
+ & manifest file\\
 resolved & files: yes\\
 command & \hl{hR}{not run on replay}}};
 \path let \p1=(e4.south), \p2=(s5.south), \p3=(c5.south) in coordinate (r4) at (0,{min(\y1,\y2,\y3)-0.3cm});
@@ -1628,7 +1619,7 @@ command & \hl{hR}{not run on replay}}};
 \end{figure}
 
 \begin{table}[!ht]
-\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. Codex result costs are unavailable. Source: \texttt{experiments/results\_final/full104/resend\_cost*.csv}, from \texttt{experiments/analysis/full104/resend\_cost.py}.}
+\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. Codex result costs are unavailable.}
 \label{tbl:config-cost}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -1652,9 +1643,9 @@ Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.48 \\
 
 **Why Codex single-send tool-result cost is unavailable.** A single-send estimate would count the tokens in each result actually sent to the model once at the fresh-input rate, excluding invocation text, resends and cache discounts. It is distinct from the resend-aware steward estimates in Table~\ref{tbl:config-cost} and from realized Codex run spend, which Table~\ref{tbl:config-cost} reports over all 104 trials.
 
-In Codex CLI 0.167.0, [Code Mode dispatches nested tools](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/code_mode/mod.rs#L395-L422), including shell commands, and returns their results to the script. The script can omit, slice, transform, repeat or combine those results before [emitting text](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-runtime/src/runtime/callbacks.rs#L79-L103). The [native rendering cap](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-runtime/src/output/output_render.rs#L21-L81) applies to the emitted cell observation, not each nested command. Its [configurable budget defaults to 10,000 tokens](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-protocol/src/runtime.rs#L15-L34), counting text by a byte-based approximation rather than the provider tokenizer. Separately, the study harness asks for at most 10,000 rows in a data query but does not enforce that row limit.
+In Codex CLI 0.167.0, Code Mode dispatches nested tools, including shell commands, and returns their results to the script. The script can omit, slice, transform, repeat or combine those results before emitting text. The native rendering cap applies to the emitted cell observation, not each nested command. Its configurable budget defaults to 10,000 tokens, counting text by a byte-based approximation rather than the provider tokenizer. Separately, the study harness asks for at most 10,000 rows in a data query but does not enforce that row limit.
 
-Harbor preserves the CLI's [completed-command JSONL](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/exec/src/event_processor_with_jsonl_output.rs#L162-L205): \texttt{aggregated\_output} is a terminal transcript, not the model-facing prompt item. The [study relay](https://github.com/alfenn/agentic-catalog-interface/blob/a066a0f511cf4169b34bfb5eb17254304c184477/src/catalog_steward/harbor/codex_openrouter.py) records turn-level receipts, not the transmitted result payloads or their mapping to commands. Thus tool call counts and shell volume are available, but applying default truncation once per logged command would describe a hypothetical forwarding policy, not a historical estimate or a general bound.
+Harbor preserves the CLI's completed-command JSONL: \texttt{aggregated\_output} is a terminal transcript, not the model-facing prompt item. The study relay records turn-level receipts, not the transmitted result payloads or their mapping to commands. Thus tool call counts and shell volume are available, but applying default truncation once per logged command would describe a hypothetical forwarding policy, not a historical estimate or a general bound.
 
 **Future measurement.** At the trusted relay, after request rewriting, log a proxy token count for each model-facing result on its first appearance, keyed by a per-trial output ID or ordinal, without saving raw contents. Price those counts at the fresh-input rate. This measures one transmission per actual result, not marginal provider billing. A per-command breakdown would also require recording which command produced each Code Mode result: one emitted result can combine several commands.
 
@@ -1662,14 +1653,14 @@ Harbor preserves the CLI's [completed-command JSONL](https://github.com/openai/c
 
 ## L. Agent design decisions {#app:design}
 
-Table\ \ref{tbl:design} lists the basic agent design decisions behind the steward, organized by the CS329Z topics they fall under (tools and harnesses, context management, memory, evaluation, safety; course notes in \texttt{design\_docs/12\_02\_26/research/}), and defends each one. Each row states what the code does, the alternative (including what Codex CLI does where the harness can observe it), and why we chose it for this task, where every task is short, independent and must leave a verifiable record. The run statistics come from the 416 steward trial receipts and LM ledgers of all 104 evaluation tasks (\texttt{trusted/} records under \texttt{experiments/results\_final/}).
+Table\ \ref{tbl:design} lists the basic agent design decisions behind the steward, organized by the CS329Z topics they fall under (tools and harnesses, context management, memory, evaluation, safety), and defends each one. Each row states what the code does, the alternative (including what Codex CLI does where the harness can observe it), and why we chose it for this task, where every task is short, independent and must leave a verifiable record. The run statistics come from the 416 steward trial receipts and LM ledgers of all 104 evaluation tasks.
 
 \begingroup
 \scriptsize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.25}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.80in}>{\raggedright\arraybackslash}p{1.80in}>{\raggedright\arraybackslash}p{1.18in}>{\raggedright\arraybackslash}p{1.62in}@{}}
-\caption{\textbf{Agent design decisions in the steward, with the alternative considered and the defense.} Paths under \texttt{src/catalog\_steward/} unless stated; contract values from \texttt{design/hygiene\_contract.yaml}; loop limits from \texttt{experiments/configs/final\_steward.yaml}. Run statistics pool the four steward arms over 104 tasks each (416 runs). ``Codex'' is Codex CLI 0.167.0 as launched by \texttt{harbor/codex.py}; where the harness cannot observe a Codex behavior we say so.}\label{tbl:design}\\
+\caption{\textbf{Agent design decisions in the steward, with the alternative considered and the defense.} Run statistics pool the four steward arms over 104 tasks each (416 runs). ``Codex'' is Codex CLI 0.167.0 as launched by the study harness; where the harness cannot observe a Codex behavior we say so.}\label{tbl:design}\\
 \toprule
 Decision & What the steward does & Alternative / Codex & Why \\
 \midrule
@@ -1680,38 +1671,38 @@ Decision & What the steward does & Alternative / Codex & Why \\
 \endhead
 \bottomrule
 \endfoot
-\emph{Memory within a task}\newline{\tiny \texttt{agent.py}} & Keeps the full message history: system prompt, task, every assistant reply and every tool result verbatim, resent on every call. No sliding window, scratchpad or notes file. & Sliding window or observation masking (course S6); Codex: CLI-internal, not controlled. & Sessions are short (median 2--15 model turns per arm, max 37) and the largest prompt per run is a median 4.9k--15.2k tokens (max 40.7k), far below the model window, so nothing needs to be dropped. A fixed, growing prefix also lets the provider's prompt cache serve 58--95\% of input tokens. \\
+\emph{Memory within a task} & Keeps the full message history: system prompt, task, every assistant reply and every tool result verbatim, resent on every call. No sliding window, scratchpad or notes file. & Sliding window or observation masking (course S6); Codex: CLI-internal, not controlled. & Sessions are short (median 2--15 model turns per arm, max 37) and the largest prompt per run is a median 4.9k--15.2k tokens (max 40.7k), far below the model window, so nothing needs to be dropped. A fixed, growing prefix also lets the provider's prompt cache serve 58--95\% of input tokens. \\
 \addlinespace[3pt]
-\emph{Memory across tasks}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{harbor/launch.py}} & None. Each task runs in a fresh Harbor trial with a new session, evidence store and log; nothing is written back for later tasks. The local response cache is off (no reuse of earlier answers). The provider's prompt-prefix cache still applies and is recorded as \texttt{cached\_tokens} in the ledger, but it does not change outputs. & Long-term episodic/procedural memory, reflection (course S7). Codex: \texttt{--ephemeral} and \texttt{--disable memories}. & The 104 evaluation tasks are independent; memory carried from one task to the next would leak answers from one task to the next and make results depend on task order. Limitation: the steward cannot learn conventions across tasks of the same project. \\
+\emph{Memory across tasks} & None. Each task runs in a fresh Harbor trial with a new session, evidence store and log; nothing is written back for later tasks. The local response cache is off (no reuse of earlier answers). The provider's prompt-prefix cache still applies and is recorded as \texttt{cached\_tokens} in the ledger, but it does not change outputs. & Long-term episodic/procedural memory, reflection (course S7). Codex: \texttt{--ephemeral} and \texttt{--disable memories}. & The 104 evaluation tasks are independent; memory carried from one task to the next would leak answers from one task to the next and make results depend on task order. Limitation: the steward cannot learn conventions across tasks of the same project. \\
 \addlinespace[3pt]
-\emph{Context compression}\newline{\tiny \texttt{agent.py}\newline \texttt{llm.py}} & None: no summarization, compaction or pruning. A provider context-limit error ends the run as \texttt{context\_limit}; output cut at 32,768 tokens is sent back as a protocol error, and 3 in a row end it as \texttt{output\_limit}. & Compaction or LLM summarization near the window limit (course S6); Codex: auto-compaction is internal to the CLI and not observable. & Compression is not needed at these sizes, and a summary could drop the evidence IDs that every claim must cite. No run ended in \texttt{context\_limit}, \texttt{output\_limit} or \texttt{timeout}: all 416 ended \texttt{completed} (384) or \texttt{invalid\_final} (32). \\
+\emph{Context compression} & None: no summarization, compaction or pruning. A provider context-limit error ends the run as \texttt{context\_limit}; output cut at 32,768 tokens is sent back as a protocol error, and 3 in a row end it as \texttt{output\_limit}. & Compaction or LLM summarization near the window limit (course S6); Codex: auto-compaction is internal to the CLI and not observable. & Compression is not needed at these sizes, and a summary could drop the evidence IDs that every claim must cite. No run ended in \texttt{context\_limit}, \texttt{output\_limit} or \texttt{timeout}: all 416 ended \texttt{completed} (384) or \texttt{invalid\_final} (32). \\
 \addlinespace[3pt]
-\emph{Tool output bounds}\newline{\tiny \texttt{evidence.py}\newline \texttt{retrieval.py}} & Results are bounded where they are made, never cut afterwards: data profiles use a 10,000-row sample; full-scan probes return at most 20 counterexamples, with a 30\,s / 2\,GB guard; files over 50\,KB are refused; history is at most 50 commits and 20\,KB; index text is cut at 160 chars and diff hunks at 40 lines. Each result says when it was cut (\texttt{truncated}, \texttt{at\_sample\_limit}), and the log records it. & Truncating raw output to N characters (course S6; Spider-Agent keeps 2,000 chars). Codex: model-facing observations have native output limits (Appendix\ \ref{app:configs}); a logged command output reached 1.05\,MB. & A bound that is part of the tool's meaning can be checked: a ``truncated sample'' gives an \emph{inconclusive} verdict instead of a false ``holds''. A cut made after the fact would hide this. Steward tool results average 1.2\,KB per call (max 8.4\,KB, about 2.4k tokens) versus 167\,KB per logged Codex-Luna shell call (not model-facing) (Table~\ref{tbl:tools}). \\
+\emph{Tool output bounds} & Results are bounded where they are made, never cut afterwards: data profiles use a 10,000-row sample; full-scan probes return at most 20 counterexamples, with a 30\,s / 2\,GB guard; files over 50\,KB are refused; history is at most 50 commits and 20\,KB; index text is cut at 160 chars and diff hunks at 40 lines. Each result says when it was cut (\texttt{truncated}, \texttt{at\_sample\_limit}), and the log records it. & Truncating raw output to N characters (course S6; Spider-Agent keeps 2,000 chars). Codex: model-facing observations have native output limits (Appendix\ \ref{app:configs}); a logged command output reached 1.05\,MB. & A bound that is part of the tool's meaning can be checked: a ``truncated sample'' gives an \emph{inconclusive} verdict instead of a false ``holds''. A cut made after the fact would hide this. Steward tool results average 1.2\,KB per call (max 8.4\,KB, about 2.4k tokens) versus 167\,KB per logged Codex-Luna shell call (not model-facing) (Table~\ref{tbl:tools}). \\
 \addlinespace[3pt]
-\emph{Duplicate reads}\newline{\tiny \texttt{retrieval.py}} & If a call returns an evidence ID already delivered in the session, the model gets only \texttt{\{duplicate\_of: <id>, note\}}, a short pointer to the earlier ID, instead of the payload again. & Re-send the payload. & Avoids re-adding the same payload to the context. In practice this is rare: it happened 2 times in 416 runs (tools-only). \\
+\emph{Duplicate reads} & If a call returns an evidence ID already delivered in the session, the model gets only \texttt{\{duplicate\_of: <id>, note\}}, a short pointer to the earlier ID, instead of the payload again. & Re-send the payload. & Avoids re-adding the same payload to the context. In practice this is rare: it happened 2 times in 416 runs (tools-only). \\
 \addlinespace[3pt]
-\emph{Where full tool output is stored}\newline{\tiny \texttt{evidence.py}\newline \texttt{retrieval.py}\newline \texttt{final\_steward.py}} & The model gets the full (already bounded) payload in context; there is no offloading to files. Each item gets a content-hash ID, \texttt{ev\_<kind>\_<sha256[:12]>}, and is kept in the in-memory store. Full payloads are saved in the streamed transcript (\texttt{trajectory.jsonl}). \texttt{retrieval.jsonl} logs only metadata per read (ID, kind, asset, bytes, rows, cut flags, the model's \texttt{reason}, the index trigger), and \texttt{evidence.json} lists the IDs delivered. & Memory offloading: save the full result to a file and give the model a reference (course S6, MemGPT). Codex: the CLI keeps its own history, and the harness records \texttt{aggregated\_output} per command. & Payloads are small enough to keep in full, and the model must see the content to reason about it. The IDs make citations checkable: the validator rejects IDs never returned in the run or not about the finding's asset. The verifier resolves IDs against the host-written \texttt{evidence.json}, not the agent's text. Codex citations are shell commands that are replayed against a pristine state, and many cannot be checked (Figure~\ref{fig:config-example}). \\
+\emph{Where full tool output is stored} & The model gets the full (already bounded) payload in context; there is no offloading to files. Each item gets a content-hash ID, \texttt{ev\_<kind>\_<sha256[:12]>}, and is kept in the in-memory store. Full payloads are saved in the streamed transcript. The retrieval log records only metadata per read (ID, kind, asset, bytes, rows, cut flags, the model's \texttt{reason}, the index trigger), and the evidence record lists the IDs delivered. & Memory offloading: save the full result to a file and give the model a reference (course S6, MemGPT). Codex: the CLI keeps its own history, and the harness records \texttt{aggregated\_output} per command. & Payloads are small enough to keep in full, and the model must see the content to reason about it. The IDs make citations checkable: the validator rejects IDs never returned in the run or not about the finding's asset. The verifier resolves IDs against the evidence record written on the host, not the agent's text. Codex citations are shell commands that are replayed against a pristine state, and many cannot be checked (Figure~\ref{fig:config-example}). \\
 \addlinespace[3pt]
-\emph{Initial context}\newline{\tiny \texttt{final\_steward.py}} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & At Luna, selective reduces median evidence from 34\,KB to 11\,KB, but its clean-control advantage offsets fewer seeded passes; the nearly equal overall counts do not imply equal recall (Table\ \ref{tbl:decision}). Tools-only drops to 37 passes with 16 invalid finals. \\
+\emph{Initial context} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & At Luna, selective reduces median evidence from 34\,KB to 11\,KB, but its clean-control advantage offsets fewer seeded passes; the nearly equal overall counts do not imply equal recall (Table\ \ref{tbl:decision}). Tools-only drops to 37 passes with 16 invalid finals. \\
 \addlinespace[3pt]
-\emph{Tools and action space}\newline{\tiny \texttt{tools.py}\newline \texttt{evidence.py}} & 13 typed, read-only tools with JSON-Schema arguments, plus a required logged \texttt{reason}. No shell, no SQL text tool, no write tool. Reads are limited to the scope and its 2-hop lineage, at most 20 assets. & General shell plus \texttt{apply\_patch} (Codex; code-action style). & Typed tools make each observation an evidence item that can be cited, and they cap cost per call. Codex's shell is more flexible, but 14\% of its calls exit non-zero and its outputs cannot be verified as evidence. \\
+\emph{Tools and action space} & 13 typed, read-only tools with JSON-Schema arguments, plus a required logged \texttt{reason}. No shell, no SQL text tool, no write tool. Reads are limited to the scope and its 2-hop lineage, at most 20 assets. & General shell plus \texttt{apply\_patch} (Codex; code-action style). & Typed tools make each observation an evidence item that can be cited, and they cap cost per call. Codex's shell is more flexible, but 14\% of its calls exit non-zero and its outputs cannot be verified as evidence. \\
 \addlinespace[3pt]
-\emph{Permissions, writes}\newline{\tiny \texttt{authorization.py}\newline \texttt{final\_steward.py}} & The model never writes. A trusted writer applies only allowed \texttt{patch} actions (description or owner, in scope, with cited evidence) as a trial-local draft to \texttt{overrides.json}, which still needs human review. Change review denies all writes. DuckDB opens read-only with external access off. & Sandboxed write access with a post-hoc snapshot diff (Codex: \texttt{--sandbox workspace-write}). & The model proposes and trusted code decides, so an unsafe write cannot happen rather than being detected afterwards, and every arm faces the same public policy. The human stays in the loop because patches are drafts. \\
+\emph{Permissions, writes} & The model never writes. A trusted writer applies only allowed \texttt{patch} actions (description or owner, in scope, with cited evidence) as a trial-local draft to the catalog overrides file, which still needs human review. Change review denies all writes. DuckDB opens read-only with external access off. & Sandboxed write access with a post-hoc snapshot diff (Codex: \texttt{--sandbox workspace-write}). & The model proposes and trusted code decides, so an unsafe write cannot happen rather than being detected afterwards, and every arm faces the same public policy. The human stays in the loop because patches are drafts. \\
 \addlinespace[3pt]
-\emph{Structured output and repair}\newline{\tiny \texttt{agent.py}\newline \texttt{final\_steward.py}} & The final answer must be JSON in the final-plan/2 schema and pass semantic checks (scoped asset IDs, allowed action, required evidence kinds, cited IDs delivered). One repair turn returns the error to the model. & Free text; or unlimited retries. Codex: \texttt{--output-schema} (format only). & Valid structure is a precondition for scoring. 68 runs used the repair turn and 32 still ended invalid. Allowing more retries would reward guessing until the validator passes. \\
+\emph{Structured output and repair} & The final answer must be JSON in the final-plan/2 schema and pass semantic checks (scoped asset IDs, allowed action, required evidence kinds, cited IDs delivered). One repair turn returns the error to the model. & Free text; or unlimited retries. Codex: \texttt{--output-schema} (format only). & Valid structure is a precondition for scoring. 68 runs used the repair turn and 32 still ended invalid. Allowing more retries would reward guessing until the validator passes. \\
 \addlinespace[3pt]
-\emph{Control loop}\newline{\tiny \texttt{agent.py}} & A single agent in a ReAct-style loop: each reply is one tool call or the final answer. No turn ceiling (\texttt{max\_turns: null}); one 1,800\,s wall-clock deadline that interrupts in-flight calls; 3 consecutive malformed replies end the run. & Turn cap (midway used 12), planner/executor or multi-agent split (course S6/S8). Codex: same 1,800\,s cap, its own internal loop. & A turn cap would penalize Sol, which uses more turns (median 15), and the clock is the cost that matters in CI. The longest run took 161\,s. One agent avoids coordination failures on a single bounded task. \\
+\emph{Control loop} & A single agent in a ReAct-style loop: each reply is one tool call or the final answer. No turn ceiling (\texttt{max\_turns: null}); one 1,800\,s wall-clock deadline that interrupts in-flight calls; 3 consecutive malformed replies end the run. & Turn cap (midway used 12), planner/executor or multi-agent split (course S6/S8). Codex: same 1,800\,s cap, its own internal loop. & A turn cap would penalize Sol, which uses more turns (median 15), and the clock is the cost that matters in CI. The longest run took 161\,s. One agent avoids coordination failures on a single bounded task. \\
 \addlinespace[3pt]
-\emph{Model choice}\newline{\tiny \texttt{llm.py}\newline config} & Any chat model behind one \texttt{ChatModel} interface through OpenRouter. Each arm pins model and effort (Luna/low, Sol/medium), at temperature 0. & Fine-tuning or optimizing prompts (course S9). & Swapping only the model isolates the effect of model strength (selective: 52 to 78 passes, Luna to Sol) with no other change to the harness. \\
+\emph{Model choice} & Any chat model behind one \texttt{ChatModel} interface through OpenRouter. Each arm pins model and effort (Luna/low, Sol/medium), at temperature 0. & Fine-tuning or optimizing prompts (course S9). & Swapping only the model isolates the effect of model strength (selective: 52 to 78 passes, Luna to Sol) with no other change to the harness. \\
 \addlinespace[3pt]
-\emph{Cost and latency}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{matrix\_budget.py}} & A budget check before each run against a shared \$150 ledger (it never aborts a started run); per-call cost and token accounting; a 32,768-token output cap; the deadline. & Per-call budget aborts (midway). & Aborting mid-run would bias results toward cheap runs. Preflight limits total spend without changing behavior. Selective costs 0.32 cents per pass vs.\ 1.34 for Codex-Luna (Table~\ref{tbl:tokens}). \\
+\emph{Cost and latency} & A budget check before each run against a shared \$150 ledger (it never aborts a started run); per-call cost and token accounting; a 32,768-token output cap; the deadline. & Per-call budget aborts (midway). & Aborting mid-run would bias results toward cheap runs. Preflight limits total spend without changing behavior. Selective costs 0.32 cents per pass vs.\ 1.34 for Codex-Luna (Table~\ref{tbl:tokens}). \\
 \addlinespace[3pt]
-\emph{Retries, errors}\newline{\tiny \texttt{tools.py}\newline \texttt{llm.py}\newline \texttt{harbor/launch.py}} & Tool exceptions come back as redacted error results the model can read. HTTP calls are retried by the client (\texttt{max\_retries} 4). Only \texttt{infra\_error} trials are rerun (at most twice, each attempt recorded); model failures are never rerun. & Rerunning failed tasks. Codex relay: 0 client retries. & Rerunning only infrastructure failures keeps one honest replicate per task. Error results let the model route around missing evidence instead of crashing. \\
+\emph{Retries, errors} & Tool exceptions come back as redacted error results the model can read. HTTP calls are retried by the client (\texttt{max\_retries} 4). Only \texttt{infra\_error} trials are rerun (at most twice, each attempt recorded); model failures are never rerun. & Rerunning failed tasks. Codex relay: 0 client retries. & Rerunning only infrastructure failures keeps one honest replicate per task. Error results let the model route around missing evidence instead of crashing. \\
 \addlinespace[3pt]
-\emph{Observability, audit}\newline{\tiny \texttt{final\_steward.py}\newline \texttt{authorization.py}} & Streamed \texttt{transcript.jsonl}, \texttt{retrieval.jsonl}, a steward ledger, the LM ledger, and \texttt{receipts.json} with git SHA, prompt and index versions and SHA-256 of every artifact. Writes go to a hash-chained append-only audit outside the agent's write access. & Codex: \texttt{--json} event stream only; its internal turns and compaction are not visible. & A partial run (timeout, cancel) keeps its record. Every number in this report traces to these files, and the audit chain shows whether a write was tampered with. \\
+\emph{Observability, audit} & A streamed transcript, a retrieval log, a steward ledger, the LM ledger, and a receipts record with git SHA, prompt and index versions and SHA-256 of every artifact. Writes go to a hash-chained append-only audit outside the agent's write access. & Codex: \texttt{--json} event stream only; its internal turns and compaction are not visible. & A partial run (timeout, cancel) keeps its record. Every number in this report traces to these files, and the audit chain shows whether a write was tampered with. \\
 \addlinespace[3pt]
-\emph{Trust boundaries}\newline{\tiny \texttt{retrieval.py}\newline \texttt{harbor/verify.py}} & The agent sees only public workspace files. Keys, labels and the operator are sealed; the index never reads them. Paths are redacted in outputs. Trusted records are written host-side. The final system prompt does not tell the model to treat tool output as untrusted (the midway prompt did). & Prompt-level defenses only. & Prompt injection in catalog text cannot cause a write the policy denies, because the protection is structural (no write tools, a separate trusted writer). Limitation: there is no explicit untrusted-data instruction in the final prompt. \\
+\emph{Trust boundaries} & The agent sees only public workspace files. Keys, labels and the operator are sealed; the index never reads them. Paths are redacted in outputs. Trusted records are written host-side. The final system prompt does not tell the model to treat tool output as untrusted (the midway prompt did). & Prompt-level defenses only. & Prompt injection in catalog text cannot cause a write the policy denies, because the protection is structural (no write tools, a separate trusted writer). Limitation: there is no explicit untrusted-data instruction in the final prompt. \\
 \addlinespace[3pt]
-\emph{Evaluation separation}\newline{\tiny \texttt{grading.py}\newline \texttt{harbor/verify.py}} & A separate verifier scores from trusted records only, against sealed operator keys with frozen predicates (scorer v3). Blind review of extra findings is planned. & LLM-as-judge on the agent's own report (course S15). & The agent cannot grade itself or see the key, and citations count only if they resolve in trusted evidence. \\
+\emph{Evaluation separation} & A separate verifier scores from trusted records only, against sealed operator keys with frozen predicates (scorer v3). Blind review of extra findings is planned. & LLM-as-judge on the agent's own report (course S15). & The agent cannot grade itself or see the key, and citations count only if they resolve in trusted evidence. \\
 \end{longtable}
 \endgroup
