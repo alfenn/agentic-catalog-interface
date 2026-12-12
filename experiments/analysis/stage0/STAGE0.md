@@ -137,4 +137,4 @@ uv run --group report python -m experiments.analysis.stage0.summarize    # data/
 uv run --group report python -m experiments.analysis.stage0.trace <task> <arm>   # step-indexed trace
 ```
 
-Inputs default to `~/.capy/work/stage0` and the task package at `~/.capy/work/b1-images/taskbank-5-optional-sql-facts/harbor` (override with `STAGE0_WORK` and `STAGE0_KEYS`). The scripts read the trees only.
+Inputs are committed: the run folders `experiments/results_final/{stage0_gha_47973629147,stage0_gha_codex_47980365367,stage0_gha_codex_47983257233,stage1_gha_47987954835}/` (accepted trial files plus `ledgers/<shard>/ledger.sqlite`) and the task keys in `experiments/results_final/keys/`. `STAGE0_WORK`, `STAGE1_SHARDS` and `STAGE0_KEYS` can point at the downloaded GHA artifact trees and a Harbor task package root instead. The scripts read the inputs only.

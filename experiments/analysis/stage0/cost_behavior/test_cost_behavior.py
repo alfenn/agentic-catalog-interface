@@ -1,4 +1,4 @@
-"""Smoke tests against the selected local artifacts and exported 24-task tables."""
+"""Smoke tests against the committed stage-0/1 trial artifacts and exported 24-task tables."""
 
 import unittest
 
@@ -29,12 +29,12 @@ class CostBehaviorTests(unittest.TestCase):
     def test_excerpt_indices_and_telemetry(self):
         g.validate_telemetry()
         row = g.R['t_33e43a00a706', 'selective-luna']
-        transcript = load.jl(load.trusted(row['dir']) / 'steward/transcript.jsonl')
+        transcript = load.jl(load.trace(row['dir'], 'steward/transcript.jsonl'))
         self.assertIn('required lineage and repository-history evidence was not available',
                       transcript[1]['content'])
         self.assertFalse(any(x['type'] == 'tool_call' for x in transcript))
         row = g.R['t_b06fa4c49c1b', 'toolsonly-luna']
-        transcript = load.jl(load.trusted(row['dir']) / 'steward/transcript.jsonl')
+        transcript = load.jl(load.trace(row['dir'], 'steward/transcript.jsonl'))
         self.assertIn('identical evidence was already delivered', transcript[47]['content'])
 
 

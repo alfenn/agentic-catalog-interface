@@ -1,0 +1,302 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "selective",
+  "backend": "run_steward_arm",
+  "condition": "steward-selective-sol",
+  "effort": "medium",
+  "error": null,
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6.1-sol",
+  "operations": [],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "cc04d8653d577b0d88a0b976a3256d6d922000e4d9f853d87201d01d5bb9a0d3",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_f928946524fb",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "completed",
+  "steward": {
+    "accepted": true,
+    "arm": "steward-selective-sol",
+    "artifacts": {
+      "evidence.json": "4715d7793192ea97dd0139652a9bb952ff0e059304adf99789b994ba5ab231d0",
+      "plan.json": "02f79865be046c67310384241372a19ba687a024a639903a60909ce9cf2cf8f4",
+      "retrieval.jsonl": "308a655daa50b98859989fd5ebb8866725a16d28b7d079207fa653ea6377d12b",
+      "steward_ledger.jsonl": "1f458d5f12bbb287216ba92d0f93f296d9934a07f7e202cc2299f557bf8c3157",
+      "transcript.jsonl": "50b3d616d0988b00ddd10c25c52b831ef7285dc3ad77a2aa8d8973d3554a6628"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 5.0,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 40.936,
+      "expired": false,
+      "seconds": 1799.7079751491547
+    },
+    "effort": "medium",
+    "error": null,
+    "execution": [
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "class": "propose",
+        "outcome": "not_a_write"
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "class": "propose",
+        "outcome": "not_a_write"
+      }
+    ],
+    "limits": {
+      "agent_timeout_sec": 1799.7079751491547,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6.1-sol",
+        "per_call_budget": false,
+        "reasoning_effort": "medium",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "change_review",
+    "model": "openai/gpt-6.1-sol",
+    "output_truncations": 0,
+    "patch_submissions": [],
+    "policy": "selective",
+    "protocol_rejections": 0,
+    "repair_used": false,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 7185,
+        "evidence_ids": [
+          "ev_bounded_uniqueness_probe_9c6167248a2d",
+          "ev_catalog_metadata_e2ed6a2f0e05",
+          "ev_dbt_model_sql_b3d17f843a27",
+          "ev_dbt_schema_141ec767ddd8",
+          "ev_lineage_c8cdc39887d0",
+          "ev_parsed_sql_facts_105cd116bae1",
+          "ev_repository_diff_or_history_e909c242db13"
+        ],
+        "from_fetched": [
+          "ev_bounded_uniqueness_probe_9c6167248a2d",
+          "ev_catalog_metadata_e2ed6a2f0e05",
+          "ev_dbt_model_sql_b3d17f843a27",
+          "ev_dbt_schema_141ec767ddd8",
+          "ev_lineage_c8cdc39887d0",
+          "ev_parsed_sql_facts_105cd116bae1",
+          "ev_repository_diff_or_history_e909c242db13"
+        ],
+        "from_initial": [],
+        "items": 7
+      },
+      "expansions": [
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Inspect declared usage_id tests for changed join source.",
+          "scope_relation": "in_scope",
+          "seq": 2,
+          "tool": "get_dbt_schema",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Inspect join predicates and selected columns after source change.",
+          "scope_relation": "in_scope",
+          "seq": 3,
+          "tool": "get_model_sql",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Establish parsed join and grain facts for drift review.",
+          "scope_relation": "in_scope",
+          "seq": 4,
+          "tool": "get_sql_facts",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Test declared usage_id grain against proposed join output.",
+          "scope_relation": "in_scope",
+          "seq": 5,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Read full description and reliability claims targeted by join drift.",
+          "scope_relation": "in_scope",
+          "seq": 6,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Identify direct fanout source and downstream aggregation impact.",
+          "scope_relation": "in_scope",
+          "seq": 7,
+          "tool": "get_lineage",
+          "trigger": null
+        },
+        {
+          "asset": null,
+          "reason": "Verify exact proposed join-source change.",
+          "scope_relation": null,
+          "seq": 8,
+          "tool": "get_change_diff",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_roster",
+          "reason": "Inspect direct upstream join source to explain observed fanout.",
+          "scope_relation": "direct_neighbor",
+          "seq": 9,
+          "tool": "get_model_sql",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_roster",
+          "reason": "Check multiplicity of the changed join's direct upstream key.",
+          "scope_relation": "direct_neighbor",
+          "seq": 10,
+          "tool": "probe_key",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Assess direct downstream aggregation exposure to repeated usage rows.",
+          "scope_relation": "in_scope",
+          "seq": 11,
+          "tool": "get_model_sql",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 10815,
+        "calls": 10,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_dbt_schema_141ec767ddd8",
+          "ev_dbt_model_sql_b3d17f843a27",
+          "ev_parsed_sql_facts_105cd116bae1",
+          "ev_bounded_uniqueness_probe_9c6167248a2d",
+          "ev_catalog_metadata_e2ed6a2f0e05",
+          "ev_lineage_c8cdc39887d0",
+          "ev_repository_diff_or_history_e909c242db13",
+          "ev_dbt_model_sql_28a7be1041b3",
+          "ev_bounded_uniqueness_probe_1d84464d42b4",
+          "ev_dbt_model_sql_330adbdaa2cb"
+        ],
+        "items": 10,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 7652,
+        "evidence_ids": [
+          "ev_scope_index_770796c6a5c5"
+        ],
+        "items": 1
+      },
+      "missing": [
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "evidence_id": "ev_dbt_schema_141ec767ddd8",
+          "seq": 2
+        }
+      ],
+      "truncations": [],
+      "visible_scope": [
+        "model.helixops_saas.int_account_daily_usage",
+        "model.helixops_saas.int_workspace_daily_metrics",
+        "model.helixops_saas.stg_accounts",
+        "model.helixops_saas.stg_workspace_usage_daily",
+        "model.helixops_saas.stg_workspaces"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-selective-sol",
+      "input_hash": "cc04d8653d577b0d88a0b976a3256d6d922000e4d9f853d87201d01d5bb9a0d3",
+      "project": "helixops_saas",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_f928946524fb",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 40.936,
+    "status": "completed",
+    "task_id": "t_f928946524fb",
+    "tool_rounds": 10,
+    "turns": 11,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 11,
+      "cost_usd": 0.0514268,
+      "finish_reasons": {
+        "stop": 11
+      },
+      "input_tokens": 93397,
+      "model": "openai/gpt-6.1-sol",
+      "output_tokens": 1687,
+      "seconds": 40.73485779762268
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "c2122688db9ced3bd6b7b77777fa0a426b73a898",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796698449.092762,
+  "t_start": 1796698407.8115678,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 11,
+    "cost_usd": 0.0514268,
+    "finish_reasons": {
+      "stop": 11
+    },
+    "input_tokens": 93397,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1687,
+    "seconds": 40.73485779762268
+  }
+}

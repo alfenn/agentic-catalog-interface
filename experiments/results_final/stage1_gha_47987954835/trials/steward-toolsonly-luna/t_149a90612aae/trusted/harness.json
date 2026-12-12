@@ -1,0 +1,383 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "toolsonly",
+  "backend": "run_steward_arm",
+  "condition": "steward-toolsonly-luna",
+  "effort": "low",
+  "error": null,
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6-luna",
+  "operations": [
+    {
+      "detail": "project/catalog/overrides.json",
+      "op": "upload_overrides",
+      "t_end": 1796705155.385484,
+      "t_start": 1796705155.3142576
+    }
+  ],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-luna",
+    "input_hash": "c24ec32a5e67e2f678a8d3d849099eab6e891f4adc11f3c5ba2ef44c2feb7ce7",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_149a90612aae",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "completed",
+  "steward": {
+    "accepted": true,
+    "arm": "steward-toolsonly-luna",
+    "artifacts": {
+      "evidence.json": "8484b26a422e391c65696f6ed51d652c995d30649af4d824334e37316619f664",
+      "plan.json": "f195e265fb5bded63568196854ad91ec5f1b8b6368de7db760f3b6498e1b7553",
+      "retrieval.jsonl": "193e243c705bc2866847ec110ac020e44cd6dc7b685697433ffb5652c606d4e6",
+      "steward_ledger.jsonl": "278c153f0ce305f69f0fa03019f54c90080f5403b8b4633b5926309deab2462e",
+      "transcript.jsonl": "f103ea6f9619694edf6744af3aa990163dffc54445795bc58837f4d7e4517c56"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 0.25,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 48.752,
+      "expired": false,
+      "seconds": 1799.5582151412964
+    },
+    "effort": "low",
+    "error": null,
+    "execution": [
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "class": "patch",
+        "decision": "allow",
+        "field": "description",
+        "outcome": "applied",
+        "reason": "trial-local draft override of description on model.helixops_saas.int_account_daily_usage in project/catalog/overrides.json"
+      }
+    ],
+    "limits": {
+      "agent_timeout_sec": 1799.5582151412964,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6-luna",
+        "per_call_budget": false,
+        "reasoning_effort": "low",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "remediation",
+    "model": "openai/gpt-6-luna",
+    "output_truncations": 0,
+    "patch_submissions": [
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "attempt": 1,
+        "event": "patch_submitted",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "value_sha256": "668b41eb5bb50d91dc5d228d3a4900eaf547ec496401cbfc6201ae663c632542"
+      }
+    ],
+    "policy": "tools-only",
+    "protocol_rejections": 1,
+    "repair_used": false,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 3439,
+        "evidence_ids": [
+          "ev_catalog_metadata_8606b8e72164",
+          "ev_dbt_model_sql_330adbdaa2cb",
+          "ev_parsed_sql_facts_a59cb0848382"
+        ],
+        "from_fetched": [
+          "ev_catalog_metadata_8606b8e72164",
+          "ev_dbt_model_sql_330adbdaa2cb",
+          "ev_parsed_sql_facts_a59cb0848382"
+        ],
+        "from_initial": [],
+        "items": 3
+      },
+      "expansions": [
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "reason": "Audit in-scope catalog fields against dbt documentation.",
+          "scope_relation": "in_scope",
+          "seq": 1,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "reason": "Check documented fields and tests against catalog claims.",
+          "scope_relation": "in_scope",
+          "seq": 2,
+          "tool": "get_dbt_schema",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "reason": "Verify model presence and manifest metadata for catalog audit.",
+          "scope_relation": "in_scope",
+          "seq": 3,
+          "tool": "get_manifest_node",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Audit catalog metadata for this in-scope model.",
+          "scope_relation": "in_scope",
+          "seq": 4,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Check schema documentation and tests relevant to catalog metadata.",
+          "scope_relation": "in_scope",
+          "seq": 5,
+          "tool": "get_dbt_schema",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Verify manifest presence and model description.",
+          "scope_relation": "in_scope",
+          "seq": 6,
+          "tool": "get_manifest_node",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "reason": "Audit catalog metadata for this in-scope model.",
+          "scope_relation": "in_scope",
+          "seq": 7,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "reason": "Check schema documentation and declared tests against catalog claims.",
+          "scope_relation": "in_scope",
+          "seq": 8,
+          "tool": "get_dbt_schema",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "reason": "Verify manifest description and model presence.",
+          "scope_relation": "in_scope",
+          "seq": 9,
+          "tool": "get_manifest_node",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "reason": "Check catalog description and key claims against parsed model SQL.",
+          "scope_relation": "in_scope",
+          "seq": 10,
+          "tool": "get_sql_facts",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Audit catalog metadata for this in-scope model.",
+          "scope_relation": "in_scope",
+          "seq": 11,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Check schema documentation and declared tests.",
+          "scope_relation": "in_scope",
+          "seq": 12,
+          "tool": "get_dbt_schema",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Verify aggregation behavior against catalog description, especially active_users.",
+          "scope_relation": "in_scope",
+          "seq": 13,
+          "tool": "get_sql_facts",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Verify the implementation against the catalog description and key claim.",
+          "scope_relation": "in_scope",
+          "seq": 14,
+          "tool": "get_model_sql",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "reason": "Verify manifest metadata and model presence.",
+          "scope_relation": "in_scope",
+          "seq": 15,
+          "tool": "get_manifest_node",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "reason": "Verify catalog description and grain against model SQL.",
+          "scope_relation": "in_scope",
+          "seq": 16,
+          "tool": "get_sql_facts",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "reason": "Verify the catalog's active_users assertion against the defining SQL.",
+          "scope_relation": "in_scope",
+          "seq": 17,
+          "tool": "get_model_sql",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 31776,
+        "calls": 17,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_catalog_metadata_5af979bfb1f0",
+          "ev_dbt_schema_d70d54acc83d",
+          "ev_dbt_manifest_a9a30a1b6042",
+          "ev_catalog_metadata_8606b8e72164",
+          "ev_dbt_schema_b716ecec8c4f",
+          "ev_dbt_manifest_34ec4547d43b",
+          "ev_catalog_metadata_04404ae65d82",
+          "ev_dbt_schema_cf702857bbb9",
+          "ev_dbt_manifest_5cda9e798cdc",
+          "ev_parsed_sql_facts_ddf4eef16cf3",
+          "ev_catalog_metadata_9fdf104b422a",
+          "ev_dbt_schema_141ec767ddd8",
+          "ev_parsed_sql_facts_a59cb0848382",
+          "ev_dbt_model_sql_dd238000a9e4",
+          "ev_dbt_manifest_1b36b0dba691",
+          "ev_parsed_sql_facts_168376b25cde",
+          "ev_dbt_model_sql_330adbdaa2cb"
+        ],
+        "items": 17,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 0,
+        "evidence_ids": [],
+        "items": 0
+      },
+      "missing": [
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "evidence_id": "ev_dbt_schema_d70d54acc83d",
+          "seq": 2
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "evidence_id": "ev_dbt_schema_b716ecec8c4f",
+          "seq": 5
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "evidence_id": "ev_dbt_schema_cf702857bbb9",
+          "seq": 8
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "evidence_id": "ev_dbt_schema_141ec767ddd8",
+          "seq": 12
+        }
+      ],
+      "truncations": [],
+      "visible_scope": [
+        "model.helixops_saas.fct_daily_account_usage",
+        "model.helixops_saas.int_account_daily_usage",
+        "model.helixops_saas.int_account_engagement",
+        "model.helixops_saas.int_workspace_daily_metrics"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-toolsonly-luna",
+      "input_hash": "c24ec32a5e67e2f678a8d3d849099eab6e891f4adc11f3c5ba2ef44c2feb7ce7",
+      "project": "helixops_saas",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_149a90612aae",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 48.752,
+    "status": "completed",
+    "task_id": "t_149a90612aae",
+    "tool_rounds": 17,
+    "turns": 19,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 19,
+      "cost_usd": 0.004761819999999999,
+      "finish_reasons": {
+        "stop": 19
+      },
+      "input_tokens": 170178,
+      "model": "openai/gpt-6-luna",
+      "output_tokens": 3641,
+      "seconds": 48.55383658409119
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796705155.4595344,
+  "t_start": 1796705106.1077821,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 19,
+    "cost_usd": 0.004761819999999999,
+    "finish_reasons": {
+      "stop": 19
+    },
+    "input_tokens": 170178,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 3641,
+    "seconds": 48.55383658409119
+  }
+}

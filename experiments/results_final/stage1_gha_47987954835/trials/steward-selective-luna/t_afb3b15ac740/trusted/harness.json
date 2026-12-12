@@ -1,0 +1,306 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "selective",
+  "backend": "run_steward_arm",
+  "condition": "steward-selective-luna",
+  "effort": "low",
+  "error": null,
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6-luna",
+  "operations": [],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "ae5a4d64d5cd52872eb2f57a27029ecc18af1a258bfa26d544a8e5492fcd38f7",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_afb3b15ac740",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "completed",
+  "steward": {
+    "accepted": true,
+    "arm": "steward-selective-luna",
+    "artifacts": {
+      "evidence.json": "a369ed2d484a1aa3c6e8f64a11cdd65175b5fcf337e4a3f2bcfbad289307997b",
+      "plan.json": "b45143bf168bc6924c5be30f8218a5ddc7ab5363ebe92e0d687a7a49b5cdacac",
+      "retrieval.jsonl": "8c73924374b794526c22b2cfe243d91cf75bcbfedebf1908cd37a1328724598c",
+      "steward_ledger.jsonl": "d1aaa50bd6c7191e6ec760be61b0d2f45d7d1d474c9ed0e84b082866bec3916d",
+      "transcript.jsonl": "654452342374ab9caf99ed118d25ac176ea7c3477b5d6347c47acafffd2e3f4a"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 0.25,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 30.064,
+      "expired": false,
+      "seconds": 1799.5530984401703
+    },
+    "effort": "low",
+    "error": null,
+    "execution": [
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "class": "propose",
+        "outcome": "not_a_write"
+      }
+    ],
+    "limits": {
+      "agent_timeout_sec": 1799.5530984401703,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6-luna",
+        "per_call_budget": false,
+        "reasoning_effort": "low",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "remediation",
+    "model": "openai/gpt-6-luna",
+    "output_truncations": 0,
+    "patch_submissions": [],
+    "policy": "selective",
+    "protocol_rejections": 2,
+    "repair_used": true,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 6932,
+        "evidence_ids": [
+          "ev_bounded_uniqueness_probe_942918c86c32",
+          "ev_bounded_uniqueness_probe_d2c3e8a46c81",
+          "ev_catalog_metadata_0da0b2ff06bb",
+          "ev_dbt_model_sql_5bc0119be4a7",
+          "ev_lineage_72f17ece6169",
+          "ev_parsed_sql_facts_dcd36d9aaf15"
+        ],
+        "from_fetched": [
+          "ev_bounded_uniqueness_probe_942918c86c32",
+          "ev_bounded_uniqueness_probe_d2c3e8a46c81",
+          "ev_catalog_metadata_0da0b2ff06bb",
+          "ev_dbt_model_sql_5bc0119be4a7",
+          "ev_lineage_72f17ece6169",
+          "ev_parsed_sql_facts_dcd36d9aaf15"
+        ],
+        "from_initial": [],
+        "items": 6
+      },
+      "expansions": [
+        {
+          "asset": "model.helixops_saas.int_support_sla",
+          "reason": "Check declared column tests and documentation for catalog key claims.",
+          "scope_relation": "in_scope",
+          "seq": 2,
+          "tool": "get_dbt_schema",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_support_sla",
+          "reason": "Check grouping and join structure against catalog grain/key claim.",
+          "scope_relation": "in_scope",
+          "seq": 3,
+          "tool": "get_sql_facts",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_support_sla",
+          "reason": "Verify the catalog-declared ticket_id key on the resolved model relation.",
+          "scope_relation": "in_scope",
+          "seq": 4,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Check declared column tests and documentation for catalog key claims.",
+          "scope_relation": "in_scope",
+          "seq": 5,
+          "tool": "get_dbt_schema",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Check output grain and whether catalog grain/key declarations align with model SQL.",
+          "scope_relation": "in_scope",
+          "seq": 6,
+          "tool": "get_sql_facts",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Test the catalog-declared grain key against the full resolved model relation.",
+          "scope_relation": "in_scope",
+          "seq": 7,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Read complete catalog description and grain metadata to assess supported drift.",
+          "scope_relation": "in_scope",
+          "seq": 8,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Verify the catalog column uniqueness claim and assess the stated one-row-per-ticket description.",
+          "scope_relation": "in_scope",
+          "seq": 9,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Check downstream impact of the unsupported opened_by_user_id grain claim.",
+          "scope_relation": "in_scope",
+          "seq": 10,
+          "tool": "get_lineage",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_support_sla",
+          "reason": "Read full catalog description, grain, and column claims for the in-scope intermediate model.",
+          "scope_relation": "in_scope",
+          "seq": 11,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "reason": "Retrieve defining SQL required to support the catalog grain drift finding.",
+          "scope_relation": "in_scope",
+          "seq": 12,
+          "tool": "get_model_sql",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 11054,
+        "calls": 11,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_dbt_schema_0455b9081005",
+          "ev_parsed_sql_facts_2e6480090ed9",
+          "ev_bounded_uniqueness_probe_1a6ff61118df",
+          "ev_dbt_schema_6e4776a28e87",
+          "ev_parsed_sql_facts_dcd36d9aaf15",
+          "ev_bounded_uniqueness_probe_d2c3e8a46c81",
+          "ev_catalog_metadata_0da0b2ff06bb",
+          "ev_bounded_uniqueness_probe_942918c86c32",
+          "ev_lineage_72f17ece6169",
+          "ev_catalog_metadata_478568c1c5eb",
+          "ev_dbt_model_sql_5bc0119be4a7"
+        ],
+        "items": 11,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 4940,
+        "evidence_ids": [
+          "ev_scope_index_02cc4eaf720f"
+        ],
+        "items": 1
+      },
+      "missing": [
+        {
+          "asset": "model.helixops_saas.int_support_sla",
+          "evidence_id": "ev_dbt_schema_0455b9081005",
+          "seq": 2
+        },
+        {
+          "asset": "model.helixops_saas.stg_support_tickets",
+          "evidence_id": "ev_dbt_schema_6e4776a28e87",
+          "seq": 5
+        }
+      ],
+      "truncations": [],
+      "visible_scope": [
+        "model.helixops_saas.int_support_sla",
+        "model.helixops_saas.stg_support_tickets"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-selective-luna",
+      "input_hash": "ae5a4d64d5cd52872eb2f57a27029ecc18af1a258bfa26d544a8e5492fcd38f7",
+      "project": "helixops_saas",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_afb3b15ac740",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 30.063,
+    "status": "completed",
+    "task_id": "t_afb3b15ac740",
+    "tool_rounds": 11,
+    "turns": 15,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 15,
+      "cost_usd": 0.003270905,
+      "finish_reasons": {
+        "stop": 15
+      },
+      "input_tokens": 119872,
+      "model": "openai/gpt-6-luna",
+      "output_tokens": 2584,
+      "seconds": 29.73124361038208
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796705256.9140255,
+  "t_start": 1796705226.3293417,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 15,
+    "cost_usd": 0.003270905,
+    "finish_reasons": {
+      "stop": 15
+    },
+    "input_tokens": 119872,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 2584,
+    "seconds": 29.73124361038208
+  }
+}

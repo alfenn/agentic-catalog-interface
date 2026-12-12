@@ -1,7 +1,7 @@
 """Build the cost/behavior figures and mechanically auditable multi-label taxonomy.
 
 Run after stage0.build: uv run --group report python -m experiments.analysis.stage0.cost_behavior.generate
-No network or model calls; reads the selected local trial artifacts and stage0/data CSVs.
+No network or model calls; reads the committed trial artifacts (see load.py) and stage0/data CSVs.
 """
 from __future__ import annotations
 
@@ -47,13 +47,13 @@ def validate_telemetry():
             if any(usage.get(k) is None for k in ('input_tokens', 'output_tokens', 'cached_input_tokens')):
                 raise ValueError(f'Incomplete Codex usage: {task} {arm}')
             record = load.jd(row['dir']/'run_record.json')
-            # trial -> job -> jobs -> arm -> shard
-            db = row['dir'].parents[3]/'ledger.sqlite'
-            with sqlite3.connect(db) as conn:
-                items = conn.execute(
-                    "select status,actual from attempts where id like ?",
-                    (record['run_id'] + '/%',),
-                ).fetchall()
+            items = []
+            for db in load.ledgers(row['root']):
+                with sqlite3.connect(db) as conn:
+                    items += conn.execute(
+                        "select status,actual from attempts where id like ?",
+                        (record['run_id'] + '/%',),
+                    ).fetchall()
             if not items or any(status != 'settled' or actual is None for status, actual in items):
                 raise ValueError(f'Incomplete Codex cost: {task} {arm}')
             if val(D[task, arm], 'cost_usd') is None:
@@ -62,15 +62,14 @@ def validate_telemetry():
 
 def repeated_sequences(task, arm):
     """Full-command duplicates, or same native tool and arguments excluding reason."""
-    t = load.trusted(R[task, arm]['dir'])
     calls = []
     if arm in load.CODEX_ARMS:
-        for i, event in enumerate(load.jl(t/'codex_events.jsonl')):
+        for i, event in enumerate(load.jl(load.trace(R[task, arm]['dir'], 'codex_events.jsonl'))):
             item = event.get('item') or {}
             if event.get('type') == 'item.completed' and item.get('type') == 'command_execution':
                 calls.append((i, build.f1.unwrap_command(item.get('command', '')).strip()))
     elif arm in load.STEWARD_ARMS:
-        for event in load.jl(t/'steward/transcript.jsonl'):
+        for event in load.jl(load.trace(R[task, arm]['dir'], 'steward/transcript.jsonl')):
             if event.get('type') == 'tool_call':
                 calls.append((event['seq'], build.args_key(event['name'], event.get('arguments'))))
     seen, repeats = {}, []
