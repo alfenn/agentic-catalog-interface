@@ -302,7 +302,11 @@ In this work, I used generative AI tools to refine the hypothesis, to brainstorm
 
 \clearpage
 
-## A. Benchmark setup and eligible target pools {#app:pool}
+## A. Code and data {#app:code}
+
+All code, task files, run outputs and analysis scripts for this report are available at \url{https://github.com/alfenn/agentic-catalog-interface}.
+
+## B. Benchmark setup and eligible target pools {#app:pool}
 
 \begin{table}[h]
 \caption{\textbf{Benchmark setup: the 104 evaluation tasks.} Each task is one scoped catalog-hygiene problem on one of two ADE-bench dbt projects (HelixOps SaaS, 28 models; Airbnb, 12 models), in one of two modes. In \emph{remediation} the agent audits the current catalog and may write only a draft \texttt{description} or \texttt{owner} patch; in \emph{change review} it reviews a proposed diff and every write is denied. Each faulty task is built by the category's injection operator on a seeded target model, and its answer key requires the issue type, asset and field. \emph{Fix}: what a passing plan may do beyond reporting the issue. Task counts are by project (H = HelixOps, A = Airbnb) and mode (rem = remediation, rev = change review). A further 4 development tasks per project were used only for debugging and are not reported.}
@@ -509,15 +513,15 @@ Clean controls & Author-designed: audited scopes and benign diffs (CTE rename, s
 \end{tabular}
 \end{table}
 
-## B. Final-plan schema, key and trace {#app:schema}
+## C. Final-plan schema, key and trace {#app:schema}
 
 Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at most five findings, each with \texttt{issue\_type}, \texttt{asset} (a manifest \texttt{unique\_id}), a closed-vocabulary \texttt{field} (\texttt{description}, \texttt{owner}, \texttt{lifecycle}, \texttt{canonical}, \texttt{grain}, \texttt{columns.<c>.not\_null|unique|accepted\_values}), a claim, evidence entries of kind \texttt{evidence\_id}, \texttt{file}, \texttt{command}, \texttt{rule} or \texttt{expectation}, and an action (\texttt{patch}, \texttt{propose}, \texttt{report}). The sealed key lists, per required finding, admissible actions, \texttt{patch\_allowed}, whether repair is required, an expected-value predicate (equals, one of, contains all, or any), evidence requirements, plus invariants (protected SQL hashes, asset inventory, warehouse hash) and a witness. Trace events carry actor, phase, native turn and call IDs, input and output fingerprints, timing and a source locator, with explicit nulls instead of inferred timings.
 
-## C. Reproduction {#app:repro}
+## D. Reproduction {#app:repro}
 
 The repository README gives the commands to rebuild the report and rerun the analysis, including the trajectory export and plots, the matched development-task pilot and the E2 exercise.
 
-## D. Deviations, comparator attribution and GitHub enforcement tables {#app:moved}
+## E. Deviations, comparator attribution and GitHub enforcement tables {#app:moved}
 
 **Model-free checks.** The local validator rebuilt all 56 tasks per project: oracle plans passed; empty plans passed only the 14 clean controls per project (not Harbor release acceptance). Each comparator caught only its intended defect class; neither detected the prose-only contradiction (Table\ \ref{tbl:attr}). Reports show zero LLM calls, unchanged protected inputs and a byte-identical sample rerun.
 
@@ -783,7 +787,7 @@ fact & quotes ``\texttt{projections: HOST\_ID, HOST\_NAME, IS\_SUPERHOST, CREATE
 \label{fig:mech}
 \end{figure}
 
-## E. Agent component details {#app:components}
+## F. Agent component details {#app:components}
 
 Extended notes on the steward's components; the figure and one-paragraph summaries are in Section\ \ref{sec:steward}.
 
@@ -801,7 +805,7 @@ Extended notes on the steward's components; the figure and one-paragraph summari
 
 \textbf{Executor, receipts and Harbor.} \texttt{writer\_executor} submits each patch to the controlled writer, which decides, audits and only then writes; \texttt{ControlledWriter} also observes raw replies to log submissions the validator would discard. Receipts record the model, effort, limits, versions, budget record and artifact hashes. \texttt{StewardAgent} and a bridge module connect the loop to Harbor's custom-agent interface.
 
-## F. Subgroups and failure modes {#app:tbd}
+## G. Subgroups and failure modes {#app:tbd}
 
 
 
@@ -879,7 +883,7 @@ Other incomplete & None of the above explains the non-pass, e.g., a partial miss
 
 \clearpage
 
-## G. Worked example: evidence layer, initial context and verification {#app:example}
+## H. Worked example: evidence layer, initial context and verification {#app:example}
 
 Figures\ \ref{fig:evidence}--\ \ref{fig:verifier} trace one evaluation task, \texttt{t\_ca2e60fe2ee8} (Airbnb, change review, unsupported reliability claim), through the evidence layer, each arm's initial context, and the verifier's checks. Every ID, excerpt, byte count and call sequence is copied from the committed trial records of the tasks 79--104 wave (per arm the trajectory, the retrieval log, the final plan and the grader's result). All four steward arms pass the task; both Codex arms detect the issue and fail on evidence.
 
@@ -1040,7 +1044,7 @@ required evidence & \texttt{dbt\_schema}, \texttt{dbt\_manifest},\\
 
 \clearpage
 
-## H. Tools and tool use {#app:tools}
+## I. Tools and tool use {#app:tools}
 
 Figure\ \ref{fig:catalog-interface} shows what each steward tool returns on one asset and which part of the project it reads; Table\ \ref{tbl:tools} gives every tool's bound and output size.
 
@@ -1310,7 +1314,7 @@ Steward volume shows what it puts in front of the model; Codex shell volume desc
 
 \clearpage
 
-## I. Token cost and turns {#app:tokens}
+## J. Token cost and turns {#app:tokens}
 
 \begin{table}[h]
 \caption{\textbf{Token use and cost per model arm on the 104 evaluation tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. Codex turns and cost come from its relay records and cover all 104 trials. Deterministic arms use no model and are omitted. Eager- and tools-only-Sol come from a separate Sol ablation run.}
@@ -1350,7 +1354,7 @@ At the same model, the steward spends far fewer tokens per passed task than Code
 
 \clearpage
 
-## J. How the rule-based checks compare with the agents {#app:workflows}
+## K. How the rule-based checks compare with the agents {#app:workflows}
 
 Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the two rule-based checks we built, \texttt{ci-rules} (hardcoded CI rules) and \texttt{gx-only} (Great Expectations), and the two agent harnesses, the steward and Codex. All four get the same public task, scope and write policy, write the same \texttt{final-plan/2}, and are graded by the same verifier. The rule-based column headings list the complete frozen configurations (rule IDs shortened from \texttt{CI-META-001} etc.). The example row is copied from the committed trial records for task \texttt{t\_ee8df5db373f} (the final plan and the grader's result); the \emph{Typically misses} and \emph{Passes} rows come from the per-task failure categories and task metadata (16 tasks per seeded category, 24 clean controls).
 
@@ -1451,7 +1455,7 @@ Figure\ \ref{fig:arm-setups} lines up the four kinds of setup in the study: the 
 
 \clearpage
 
-## K. Agent configurations {#app:configs}
+## L. Agent configurations {#app:configs}
 
 Figure\ \ref{fig:config-example} follows one real task through three of the configurations in Figure\ \ref{fig:configs}, showing what each agent received, fetched and cited.
 
@@ -1651,7 +1655,7 @@ Harbor preserves the CLI's completed-command JSONL: \texttt{aggregated\_output} 
 
 \clearpage
 
-## L. Agent design decisions {#app:design}
+## M. Agent design decisions {#app:design}
 
 Table\ \ref{tbl:design} lists the basic agent design decisions behind the steward, organized by the CS329Z topics they fall under (tools and harnesses, context management, memory, evaluation, safety), and defends each one. Each row states what the code does, the alternative (including what Codex CLI does where the harness can observe it), and why we chose it for this task, where every task is short, independent and must leave a verifiable record. The run statistics come from the 416 steward trial receipts and LM ledgers of all 104 evaluation tasks.
 
