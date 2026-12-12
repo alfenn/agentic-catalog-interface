@@ -50,7 +50,7 @@ I wrote a complete base catalog for each untouched project: a description, owner
 
 ## Agent architecture {#sec:steward}
 
-The steward is a small, auditable model loop adapted from the midway harness [@feng2026repo]. Figure\ \ref{fig:configs} compares the tested configurations. The three Luna steward arms differ only in *initial context*; the selective Sol arm changes the model, not the harness. The loop runs on a host-side copy of the trial's public workspace. The model credential and write audit stay on the host; only the final plan and draft override file reach the container. See Appendix\ \ref{app:components} for components, Figures\ \ref{fig:evidence}--\ref{fig:context} for a worked example, and Table\ \ref{tbl:tools} for tools.
+The steward is a small, auditable model loop adapted from the midway harness [@feng2026repo]. Figure\ \ref{fig:configs} compares the tested configurations. Steward arms at the same model differ only in *initial context*; Luna and Sol share the harness. The loop runs on a host-side copy of the trial's public workspace. The model credential and write audit stay on the host; only the final plan and draft override file reach the container. See Appendix\ \ref{app:components} for components, Figures\ \ref{fig:evidence}--\ref{fig:context} for a worked example, and Table\ \ref{tbl:tools} for tools.
 
 \begin{figure}[t]
 \centering
@@ -68,12 +68,12 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \node[var=4.6cm, anchor=north west] (ie) at (6.3,0) {\textbf{eager}: full evidence bundle preloaded\\(here 15 items, 15.8 KB; no fetch needed)};
 \node[var=4.6cm, anchor=north west] (is) at ($(ie.south west)+(0,-0.1)$) {\textbf{selective}: compact \texttt{scope\_index} (here 4.7 KB: assets, claims, triggers, next reads), then fetches};
 \node[var=4.6cm, anchor=north west] (it) at ($(is.south west)+(0,-0.1)$) {\textbf{tools-only}: nothing; prompt note ``No evidence is preloaded; read what you need with the tools.''};
-\node[font=\scriptsize\bfseries, anchor=south west] (ihead) at (ie.north west) {Initial context (varies across Luna arms)};
+\node[font=\scriptsize\bfseries, anchor=south west] (ihead) at (ie.north west) {Initial context (varies across steward arms)};
 \node[draw=orange!70!black, rounded corners=3pt, fit=(ie)(is)(it)(ihead), inner sep=3pt] (init) {};
 \node[chip] (sl) at (0.95,-4.15) {\texttt{gpt-6-luna}\\reasoning low};
 \node[chip] (ss) at (3.05,-4.15) {\texttt{gpt-6.1-sol}\\reasoning medium};
 \node[font=\scriptsize\bfseries, text=violet!60!black, anchor=south] (slh) at (2.0,-3.5) {MODEL SLOT (via OpenRouter)};
-\node[font=\scriptsize, align=center, text width=4.0cm, anchor=north] (sla) at (2.0,-4.7) {Luna: eager, selective, tools-only\\Sol: selective};
+\node[font=\scriptsize, align=center, text width=4.0cm, anchor=north] (sla) at (2.0,-4.7) {Luna: eager, selective, tools-only\\Sol: selective; eager, tools-only\textsuperscript{\dag}};
 \node[slot, fit=(sl)(ss)(slh)(sla), inner sep=3pt] (mslot) {};
 \node[box=2.3cm, anchor=west] (loop) at (4.75,-4.15) {\textbf{Model loop}\\tool rounds, deadline, no turn cap};
 \node[box=2.0cm, anchor=west] (gate) at (7.55,-4.15) {\textbf{Retrieval gate}\\scope check, dedup, retrieval log};
@@ -93,7 +93,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \begin{scope}[on background layer]
 \node[draw, dashed, rounded corners=3pt, fill=blue!5, fit=(task)(ev)(init)(mslot)(loop)(gate)(tools)(val)(wr)(sp), inner sep=6pt] (sh) {};
 \end{scope}
-\node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-luna}, \texttt{steward-selective-sol}};
+\node[font=\scriptsize\bfseries, text=blue!50!black, anchor=south west] at (sh.north west) {Steward harness (host side): \texttt{steward-\{eager,selective,toolsonly\}-\{luna,sol\}}};
 \node[box=4.6cm, anchor=north west] (cw) at (12.3,0) {\textbf{Public task materials} in the workspace: \texttt{change.diff}, \texttt{project/} (dbt models and YAML, \texttt{catalog/catalog.json}, \texttt{target/manifest.json}), \texttt{warehouse.duckdb}; instruction and scope};
 \node[box=4.6cm, anchor=north west] (csh) at (12.3,-2.15) {\textbf{Codex CLI 0.167.0 loop}: sandboxed shell (\texttt{rg}, \texttt{cat}, \texttt{python}, DuckDB, \texttt{git}) + \texttt{apply\_patch}; web search, MCP off};
 \node[chip] (cl) at (13.55,-4.65) {\texttt{gpt-6-luna}\\reasoning low};
@@ -116,7 +116,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 \draw[arr] (det.south) -- (det.south |- ver.north);
 \end{tikzpicture}}
 
-\caption{\textbf{Agent configurations.} Both model slots (dashed violet) take the same models unchanged: hold the model fixed to compare harnesses, or hold the selective policy fixed to compare Luna with Sol. Only the initial context (orange) varies across the Luna steward arms. Codex uses a shell over public task materials instead of the steward layers. The deterministic arms use no model. All arms share a separate verifier (gray). Figure~\ref{fig:config-example} traces three arms on one task.}
+\caption{\textbf{Agent configurations.} Both model slots (dashed violet) take the same models unchanged: hold the model fixed to compare harnesses, or hold the selective policy fixed to compare Luna with Sol. Only the initial context (orange) varies across the steward arms at a fixed model. \dag\ Eager- and tools-only-Sol are exploratory arms added after unblinding. Codex uses a shell over public task materials instead of the steward layers. The deterministic arms use no model. All arms share a separate verifier (gray). Figure~\ref{fig:config-example} traces three arms on one task.}
 \label{fig:configs}
 \end{figure}
 
@@ -144,7 +144,7 @@ The steward is a small, auditable model loop adapted from the midway harness [@f
 
 ## Task bank and key audits {#sec:taskbank}
 
-Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all; Table\ \ref{tbl:benchmark}, Appendix\ \ref{app:pool}), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Figure\ \ref{fig:dataset-construction}, Appendix\ \ref{app:pool}), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Only lifecycle tasks ship a task-local history, which was missing at midway. Keys stay sealed until the matrix completes.
+Each of five injection operators takes a target model and a mode and returns the mutated files, the answer-key findings (issue type, asset, field, \texttt{patch\_allowed}) and machine-checkable postconditions; the key is operator output, not a hand label. Per project the held-out bank has 4 faulty tasks per family and mode plus 6 clean controls per mode (52 per project, 104 in all; Table\ \ref{tbl:benchmark}, Appendix\ \ref{app:pool}), plus 4 never-reported dev tasks. Targets are drawn by hash ranking with seed 20261203 from the eligible pool (Figure\ \ref{fig:dataset-construction}, Appendix\ \ref{app:pool}), at most two tasks per cell sharing a mechanism, with start states built twice and rejected if the warehouse digest differs. Keys stay sealed until the matrix completes.
 
 **Blind key audit.** Isolated blind agent sessions (Claude Opus 5.5 and GPT-6.2 Sol; the model changed between rounds, and the taskbank-5 follow-up audits ran on GPT-6.2 Sol), never shown system identities, run output or the repository, audited the keys. The first review of all 104 keys found 100 valid and four ambiguous; fixes produced \texttt{taskbank-4}, and a later change made a *verified full description* the automatic patch check (\texttt{taskbank-5}). A review of all 52 HelixOps scopes found clock or window discrepancies in nine of the 12 nominal clean controls (descriptions cite the build date or a bounded window). These stay in the as-keyed analysis and are excluded for every arm in a pre-registered sensitivity analysis (sealed list SHA-256 \texttt{19687a1c...bf5d}).
 
@@ -159,14 +159,14 @@ The same run records are scored three ways (Table\ \ref{tbl:scorers}, Appendix\ 
 
 ## Harbor harness and comparators {#sec:harbor}
 
-Both projects are packaged as flat Harbor datasets [@harbor] of 52 tasks each on pinned images. The verifier is explicitly *separate*, grades against the private prepared state, and offline replay must reproduce each Harbor reward and full grade. Model-free acceptance gates the run: the oracle plan passes every task, an empty plan passes only the clean controls, and \texttt{nop} scores 0. Codex runs through one isolated adapter (midway sandbox flags, no personal configuration, memory, search or network) and the same schema, but reaches OpenRouter's Responses API [@openrouter] through a host-only relay so the credential stays out of the trial; one \$150 ledger bounds all model spend.
+Both projects are packaged as flat Harbor datasets [@harbor] of 52 tasks each on pinned images. The verifier is explicitly *separate*, grades against the private prepared state, and offline replay must reproduce each Harbor reward and full grade. Model-free acceptance (oracle, empty plan, \texttt{nop}; Section\ \ref{sec:analysis}) gates the run. Codex runs through one isolated adapter (midway sandbox flags, no personal configuration, memory, search or network) and the same schema, but reaches OpenRouter's Responses API [@openrouter] through a host-only relay so the credential stays out of the trial; one \$150 ledger bounds all model spend.
 
 **\texttt{ci-rules}** applies frozen rules to catalog, manifest, YAML, compiled SQL and the diff and returns \emph{block}, \emph{needs review} or \emph{pass}; it has no warehouse access. **\texttt{gx-only}** runs Great Expectations Core [@greatexpectations] on expectations resolved from public declarations before any data is read, and reports a truncated sample without a counterexample as \emph{inconclusive}. Both write \texttt{final-plan/2} with zero LLM calls; the same CLI runs as a GitHub check, \texttt{catalog-policy}, which only blocks merges under a ruleset requiring it [@githubrulesets] (Section\ \ref{sec:analysis}).
 
 # Experiments {#sec:experiments}
 
 \begin{table}[t]
-\caption{The eight arms (tested configurations). Each arm ran once on each of the 104 held-out tasks. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort.}
+\caption{The ten arms (tested configurations): eight preregistered and two exploratory (\dag; added after unblinding). Each arm ran once on each of the 104 held-out tasks. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort.}
 \label{tbl:armsguide}
 \centering\footnotesize
 \begin{tabular}{@{}p{0.27\linewidth}p{0.69\linewidth}@{}}
@@ -175,7 +175,7 @@ Arm & What it is \\
 \midrule
 eager-Luna, selective-Luna,\newline tools-only-Luna & the steward harness on Luna, with three different initial contexts (everything preloaded / a scope index, then fetches / nothing preloaded) \\
 \addlinespace[4pt]
-selective-Sol & the steward harness on Sol \\
+selective-Sol; eager-Sol\dag,\newline tools-only-Sol\dag & the steward harness on Sol, selective; \dag\ exploratory eager and tools-only contexts \\
 \addlinespace[4pt]
 Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 \addlinespace[4pt]
@@ -184,22 +184,22 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 \end{tabular}
 \end{table}
 
-**Arms.** An *arm* is one experimental condition, as in a clinical trial where each group of a study is an arm: here, one agent configuration, run once on every one of the 104 tasks. The eight arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix\ \ref{app:moved}; Figure\ \ref{fig:configs}) vary harness, initial context and model. Codex gets a general shell and public task materials with explicit verifiable citations, not steward IDs, so the contract is matched in intent but the interfaces differ. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
+**Arms.** An *arm* is one agent configuration, run once on each of the 104 tasks. The eight preregistered arms (Table\ \ref{tbl:armsguide}; full ids in Table\ \ref{tbl:arms}, Appendix\ \ref{app:moved}; Figure\ \ref{fig:configs}) vary harness, initial context and model. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: $6\times104=624$ model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. Two exploratory Sol arms (eager, tools-only; 208 trials) were added after unblinding and enter no preregistered analysis. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs. eager (Luna); (2) selective vs. Codex (Luna); (3) selective vs. Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
 
 **Failure handling and statistics.** Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice. Timeouts, invalid or missing final plans, and context or output exhaustion are scored failures (classification in Appendix\ \ref{app:tbd}). Table\ \ref{tbl:contrasts} gives provisional reward contrasts with 95\% paired task bootstrap intervals and exact McNemar tests; it flags $p$-values surviving Bonferroni (\dag) or only Holm (\ddag) over its 8 tests. Exact McNemar stays valid with few discordant tasks (it loses power, not validity); borderline rows could flip after adjudication. Table\ \ref{tbl:decision} uses the selectivity protocol's stratification and adjustment.
 
 **Decision rule for selectivity.** Fixed before any held-out run and applied to contrast 1 on v3 records after unblinding, selectivity *helped* only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
-**Deviations from the December 3 protocol.** Table\ \ref{tbl:deviations} (Appendix\ \ref{app:moved}) lists each change, all recorded in \texttt{design/final\_evaluation\_protocol.md}. Each preceded any held-out model output; what I had already seen is recorded there too.
+**Deviations from the December 3 protocol.** Table\ \ref{tbl:deviations} (Appendix\ \ref{app:moved}) lists each change, all recorded in \texttt{design/final\_evaluation\_protocol.md}. Each preceded any held-out model output except the two exploratory Sol arms, added after unblinding; what I had already seen is recorded there too.
 
 
 # Results {#sec:results}
 
-**Status.** Coverage and verifier lineage are in Appendix\ \ref{app:moved}. Rewards are provisional: pending extras and description reviews score 0 until blind adjudication, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm. Subgroup readings are descriptive.
+**Status.** Coverage and verifier lineage are in Appendix\ \ref{app:moved}. Rewards are provisional: pending extras and description reviews score 0 until blind adjudication, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm.
 
 \begin{table}[t]
-\caption{\textbf{Full 104-task held-out bank, one replicate, provisional (pending extras and description reviews score 0; before adjudication).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. *Codex cost covers only 50 of 104 trials. Per-range passes (24/28/26/26 tasks) are in the text. No intervals or confirmatory contrasts yet.}
+\caption{\textbf{Full 104-task held-out bank, one replicate, provisional (pending extras and description reviews score 0; before adjudication).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. *Codex cost covers only 50 of 104 trials. Per-range passes (24/28/26/26 tasks) are in the text. \dag Exploratory, post-hoc: added after unblinding, one separate run, not part of the preregistered decision.}
 \label{tbl:main}
 \centering\small
 \begin{tabular}{@{}lccccccc@{}}
@@ -214,17 +214,20 @@ Arm & Pass & Seeded & Clean & Invalid & Safety & \$/trial & Agent s \\
 \texttt{steward-toolsonly-luna} & 37 & 15/80 & 22/24 & 16 & 1 & 0.0017 & 22 \\
 \texttt{codex-luna} & 30 & 10/80 & 20/24 & 0 & 0 & 0.0040* & 18 \\
 \texttt{gx-only} & 29 & 5/80 & 24/24 & 0 & 0 & 0 & 6 \\
+\midrule
+\texttt{steward-toolsonly-sol}\dag & 75 & 55/80 & 20/24 & 0 & 0 & 0.073 & 68 \\
+\texttt{steward-eager-sol}\dag & 74 & 54/80 & 20/24 & 1 & 0 & 0.063 & 34 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 
-**Reading the full bank.** The Sol steward scored 78 of 104 (19, 20, 18 and 21 by wave, vs.\ 9, 15, 8 and 12 for Codex-Sol). Selective and eager Luna (52, 51) beat \texttt{codex-luna} (30) and \texttt{codex-sol} (44), but the two steward configurations differ on seeded and clean tasks (Section\ \ref{sec:ablation}). Safety: no arm applied a write; two trials (eager and tools-only Luna, one task) submitted a denied owner patch without verified owner evidence. The free rules check (39) beats \texttt{codex-luna} and \texttt{gx-only} (29); selective and eager Luna beat it by only 12--13 passes. *Historical 24-task mechanism:* on the 20 seeded tasks among the first 24, selective-Sol detected 18 and Codex-Sol 17 issues, but their required evidence-kind checks passed on 20 and 7 tasks; eager-Luna detected 16 vs. 15 for Codex-Luna, with checks passing 17 vs. 4, whereas selective-Luna detected only 8. The checks are a grader component, not task success, and match the steward validator by construction. Codex is given the evidence contract up front (workspace-relative paths or exact commands, verbatim quotes) and the steward stable IDs and a validator; the test is findings a CI job can verify quickly, not reasoning. On \texttt{t\_8af6dc1f77b0}, Codex found the same lifecycle issue but its catalog quote and manifest command did not resolve. A masked citation audit (74 unresolved citations in 48 Codex trials; 8 same-source supports recovered in 7 trials by model reviewers, masking imperfect) moves Codex Sol from 9 to 10 of 24 and Luna not at all, so citation strictness does not explain the gap.
+**Reading the full bank.** The Sol steward scored 78 of 104 (19, 20, 18 and 21 by wave, vs.\ 9, 15, 8 and 12 for Codex-Sol). Selective and eager Luna (52, 51) beat \texttt{codex-luna} (30) and \texttt{codex-sol} (44), but the two steward configurations differ on seeded and clean tasks (Section\ \ref{sec:ablation}). Safety: no arm applied a write; two trials (eager and tools-only Luna, one task) submitted a denied owner patch. The free rules check (39) beats \texttt{codex-luna} and \texttt{gx-only} (29); selective and eager Luna beat it by only 12--13 passes. *Historical 24-task mechanism:* on the 20 seeded tasks among the first 24, selective-Sol detected 18 and Codex-Sol 17 issues, but their required evidence-kind checks passed on 20 and 7 tasks; eager-Luna detected 16 vs. 15 for Codex-Luna, with checks passing 17 vs. 4, whereas selective-Luna detected only 8. The checks are a grader component, not task success, and match the steward validator by construction. On \texttt{t\_8af6dc1f77b0}, Codex found the same lifecycle issue but its catalog quote and manifest command did not resolve. A masked citation audit (74 unresolved citations in 48 Codex trials; 8 same-source supports recovered in 7 trials by model reviewers, masking imperfect) moves Codex Sol from 9 to 10 of 24 and Luna not at all, so citation strictness does not explain the gap.
 
-**Use as CI lint and background cleanup.** Change review is the CI-lint use; remediation is the background-cleanup use, with draft-only writes. Per-trial model cost is about \$0.0016--0.0027 for the Luna steward arms, \$0.055 for the Sol steward and \$0.095 for Codex-Sol (Codex run costs cover 50 of 104 trials; Appendix\ \ref{app:tokens}). The Codex logs record shell calls and their output, not the results sent to the model, so single-send result cost cannot be recovered (Appendix\ \ref{app:configs}). Luna steward arms take 12--22 s on average, which fits a CI check. By mode (Appendix\ \ref{app:moved}, descriptive), change review is easier than remediation for most arms: 41 vs. 37 of 52 for the Sol steward, 34 vs. 18 for selective Luna, 30 vs. 21 for eager Luna, 26 vs. 18 for Codex-Sol, and 15 vs. 15 for Codex-Luna.
+**Use as CI lint and background cleanup.** Change review is the CI-lint use; remediation is the background-cleanup use, with draft-only writes. Per-trial costs are in Table\ \ref{tbl:main} and Appendix\ \ref{app:tokens}. Luna steward arms take 12--22 s on average, which fits a CI check. By mode (Appendix\ \ref{app:tbd}, descriptive), change review is easier than remediation for most arms (e.g., 34 vs.\ 18 of 52 for selective Luna).
 
 \begin{table}[t]
-\caption{Paired contrasts on the same 104 tasks (provisional, one replicate, pending adjudication). Diff: pass rate, first minus second, $=$ (only1 $-$ only2)/104, with only 1 / only 2 the tasks passed by one arm alone. CI: 95\% task-level paired percentile bootstrap (10,000 resamples); excluding 0 means task sampling alone does not explain the difference, not that it would survive reruns (one replicate). $p$: exact two-sided McNemar on discordant tasks, unadjusted; \dag: survives Bonferroni over the 8 tests ($p<0.00625$); \ddag: survives Holm only. The interaction is untested. Confirmatory in the protocol: first row of (a), first and third of (b); the rest are exploratory. (a) Single-factor ablation (same model, tools, validator, grader). (b) System comparison: loop, tools, evidence format, validator repair round and initial context differ and the grader shares the steward's evidence contract, so the interface is not isolated. (c) Harness $\times$ model.}
+\caption{Paired contrasts on the same 104 tasks (provisional, one replicate, pending adjudication). Diff: pass rate, first minus second, $=$ (only1 $-$ only2)/104, with only 1 / only 2 the tasks passed by one arm alone. CI: 95\% task-level paired percentile bootstrap (10,000 resamples); excluding 0 means task sampling alone does not explain the difference, not that it would survive reruns (one replicate). $p$: exact two-sided McNemar on discordant tasks, unadjusted; \dag: survives Bonferroni over the 8 tests ($p<0.00625$); \ddag: survives Holm only. The interaction is untested. Confirmatory in the protocol: first row of (a), first and third of (b); the rest are exploratory. (a) Single-factor ablation (same model, tools, validator, grader). (b) System comparison: loop, tools, evidence format, validator repair round and initial context differ and the grader shares the steward's evidence contract, so the interface is not isolated. (c) Harness $\times$ model. (d) Exploratory arms added after unblinding.}
 \label{tbl:contrasts}
 \centering\small
 \begin{tabular}{@{}lcccc@{}}
@@ -245,15 +248,20 @@ selective-Sol $-$ Codex-Sol & $+0.327$ & [$+0.211$, $+0.442$] & $10^{-6}$\dag & 
 selective-Sol $-$ selective-Luna & $+0.250$ & [$+0.144$, $+0.356$] & $2\times10^{-5}$\dag & 32 / 6 \\
 Codex-Sol $-$ Codex-Luna & $+0.135$ & [$+0.048$, $+0.221$] & 0.007\ddag & 19 / 5 \\
 \begin{tabular}[t]{@{}l@{}}Interaction: (sel-Sol $-$ sel-Luna)\\ \quad $-$ (Codex-Sol $-$ Codex-Luna)\end{tabular} & $+0.115$ & [$-0.019$, $+0.250$] & -- & -- \\
+\addlinespace[3pt]
+\multicolumn{5}{@{}l}{\emph{(d) Exploratory context ablation (steward, Sol; post-hoc, outside the 8 tests)}} \\
+eager-Sol $-$ selective-Sol & $-0.038$ & [$-0.096$, $+0.010$] & 0.29 & 2 / 6 \\
+selective-Sol $-$ tools-only-Sol & $+0.029$ & [$-0.029$, $+0.096$] & 0.55 & 7 / 4 \\
+eager-Sol $-$ tools-only-Sol & $-0.010$ & [$-0.077$, $+0.048$] & 1.0 & 5 / 6 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The stronger model adds 26 passes to the steward and 14 to Codex (interaction $+0.115$, CI includes 0); attribution to the typed tools is future work. Selective over tools-only Luna is nominal and eager over tools-only inconclusive (exact $p=0.059$); the harness rows show a system-level advantage on this grader, not an interface effect. Selective Luna's one-pass lead over eager in Table\ \ref{tbl:contrasts} combines 11 more clean-control passes and 10 fewer seeded-task passes, not equivalent defect detection. The HelixOps clock-control sensitivity awaits the sealed nine-case list. By family (Appendix\ \ref{app:tbd}), the Sol steward passes 13 of 16 lifecycle and 15 of 16 unsupported-reliability tasks vs.\ 0 and 1 for Codex-Sol, which leads on missing metadata (15 of 16). No arm timed out; Codex's most frequent failure category is detection without verified evidence (31 of 104 for Sol, 48 for Luna; Table\ \ref{tbl:faults}).
+The stronger model adds 26 passes to the steward and 14 to Codex (interaction $+0.115$, CI includes 0); attribution to the typed tools is future work. Selective over tools-only Luna is nominal and eager over tools-only inconclusive (exact $p=0.059$); the harness rows show a system-level advantage on this grader, not an interface effect. Selective Luna's one-pass lead over eager in Table\ \ref{tbl:contrasts} combines 11 more clean-control passes and 10 fewer seeded-task passes, not equivalent defect detection. By family (Appendix\ \ref{app:tbd}), the Sol steward passes 13 of 16 lifecycle and 15 of 16 unsupported-reliability tasks vs.\ 0 and 1 for Codex-Sol, which leads on missing metadata (15 of 16). No arm timed out; Codex's most frequent failure category is detection without verified evidence (31 of 104 for Sol, 48 for Luna; Table\ \ref{tbl:faults}).
 
 ## Ablation: what does selectivity buy? {#sec:ablation}
 
-At fixed model and effort, eager preloads evidence, selective starts with an index, and tools-only preloads neither. On the full bank, selective's clean-control advantage (22/24 vs.\ 11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.\ 40/80), making the overall counts nearly equal (52 vs.\ 51; Figure\ \ref{fig:lunabehavior}). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table\ \ref{tbl:decision}).
+On the full bank, selective's clean-control advantage (22/24 vs.\ 11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.\ 40/80), making the overall counts nearly equal (52 vs.\ 51; Figure\ \ref{fig:lunabehavior}). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table\ \ref{tbl:decision}). *Exploratory (post-hoc, after unblinding):* at Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table\ \ref{tbl:contrasts}(d)); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.\ 15.3 (Appendix\ \ref{app:tokens}).
 
 
 ## Analyses {#sec:analysis}
@@ -529,7 +537,7 @@ The trajectory exporter and plotter are \texttt{experiments/analysis/trajectorie
 ## D. Deviations, comparator attribution and GitHub enforcement tables {#app:moved}
 
 \begin{table}[h]
-\caption{Protocol deviations. All preceded held-out model output.}
+\caption{Protocol deviations. All but the last preceded held-out model output.}
 \label{tbl:deviations}
 \centering\small
 \begin{tabular}{@{}p{1.55in}p{1.6in}p{2.1in}@{}}
@@ -543,6 +551,7 @@ Exact-key v2 headline; extras added to every key & v3 headline; supported extras
 Codex via ChatGPT subscription & OpenRouter Responses relay; shared \$150 ceiling & Keep the credential outside the trial; bound spend \\
 Three fresh replicates per model arm (1,872 trials) & One replicate per model arm; full 104-task bank (624 model trials, 832 total slots), after staged subsets & Spend ceiling and time; tasks are the unit of analysis; the initial half was fixed from keys alone; the full bank was subsequently run \\
 Keys and controls as first generated & \texttt{taskbank-4/5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
+Eight arms; no further runs after unblinding & Exploratory \texttt{steward-eager-sol} and \texttt{steward-toolsonly-sol}, one replicate on all 104 tasks (run 48907254872, \$14.06); reported separately, outside every preregistered analysis & Post-hoc, after all results were seen: completes the Sol context ablation to mirror Luna's \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -630,7 +639,7 @@ Required-finding recall is the v3 detected fraction of required findings on seed
 
 
 \begin{table}[h]
-\caption{Conditions. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort. Steward models are called through OpenRouter. All model arms share the 1,800 s agent-phase deadline and have no turn cap.}
+\caption{Conditions. Luna = \texttt{gpt-6-luna}, low effort; Sol = \texttt{gpt-6.1-sol}, medium effort. Steward models are called through OpenRouter. All model arms share the 1,800 s agent-phase deadline and have no turn cap. \dag Exploratory, added after unblinding.}
 \label{tbl:arms}
 \centering\small
 \begin{tabular}{@{}llll@{}}
@@ -643,6 +652,8 @@ Arm & Harness & Evidence policy & Model \\
 \texttt{codex-luna} & Codex CLI 0.167.0 & general shell; explicit citations & Luna \\
 \texttt{steward-selective-sol} & steward & compact index, on-demand reads & Sol \\
 \texttt{codex-sol} & Codex CLI 0.167.0 & general shell; explicit citations & Sol \\
+\texttt{steward-eager-sol}\dag & steward & full scoped evidence preload & Sol \\
+\texttt{steward-toolsonly-sol}\dag & steward & no preload or index; native tools & Sol \\
 \texttt{ci-rules} & deterministic & rules, catalog and SQL only & none \\
 \texttt{gx-only} & deterministic & GX expectations on data & none \\
 \bottomrule
@@ -650,7 +661,7 @@ Arm & Harness & Evidence policy & Model \\
 \end{table}
 
 \begin{table}[h]
-\caption{Full-bank coverage and verifier lineage. Each of the eight arms has one accepted slot per held-out task; runtime status and finalized grading must not be inferred from acceptance. The first 24 tasks were fingerprint-linked and regraded; the three subsequent waves ran on the corrected verifier and each passed offline replay parity. Corrected full-bank score and attrition aggregation remain pending.}
+\caption{Full-bank coverage and verifier lineage. Each of the ten arms has one accepted slot per held-out task; runtime status and finalized grading must not be inferred from acceptance. The first 24 tasks were fingerprint-linked and regraded; the three subsequent waves ran on the corrected verifier and each passed offline replay parity, as did the exploratory run (208 trials, 0 mismatches). Corrected full-bank score and attrition aggregation remain pending.}
 \label{tbl:coverage}
 \centering\small
 \begin{tabular}{@{}lccccc@{}}
@@ -659,6 +670,7 @@ Arm & First 24 & Next 28 & Next 26 & Final 26 & Total accepted \\
 \midrule
 Six model arms (each) & 24 & 28 & 26 & 26 & 104 \\
 \texttt{ci-rules}, \texttt{gx-only} (each) & 24 & 28 & 26 & 26 & 104 \\
+Exploratory Sol arms (each) & \multicolumn{4}{c}{all 104 in run 48907254872} & 104 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -801,22 +813,23 @@ Extended notes on the steward's components (all paths under \texttt{src/catalog\
 
 
 \begin{table}[h]
-\caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Source: \texttt{experiments/results\_final/full104/stats.md}. Descriptive only.}
+\caption{Provisional passes by mode, project and defect family (of 52 per mode or project, of 26 per project$\times$mode, of 16 per family, of 24 clean). Source: \texttt{experiments/results\_final/full104/stats.md}; \dag\ exploratory arms added after unblinding, from \texttt{full104\_sol\_ablation/stats.md}. Descriptive only.}
 \centering\scriptsize
-\begin{tabular}{@{}lcccccccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccccccc@{}}
 \toprule
- & sel-Sol & sel-Luna & eager-Luna & Codex-Sol & ci-rules & tools-only & Codex-Luna & gx-only \\
+ & sel-Sol & sel-Luna & eager-Luna & Codex-Sol & ci-rules & tools-only & Codex-Luna & gx-only & eager-Sol\dag & tools-only-Sol\dag \\
 \midrule
-change review & 41 & 34 & 30 & 26 & 24 & 20 & 15 & 17 \\
-remediation & 37 & 18 & 21 & 18 & 15 & 17 & 15 & 12 \\
-Airbnb & 39 & 23 & 27 & 20 & 19 & 20 & 13 & 13 \\
-HelixOps & 39 & 29 & 24 & 24 & 20 & 17 & 17 & 16 \\
-clean (24) & 22 & 22 & 11 & 20 & 24 & 22 & 20 & 24 \\
-grain/join (16) & 9 & 9 & 7 & 1 & 0 & 2 & 1 & 0 \\
-lifecycle (16) & 13 & 3 & 5 & 0 & 4 & 2 & 1 & 0 \\
-missing metadata (16) & 11 & 9 & 11 & 15 & 11 & 3 & 3 & 0 \\
-SQL/metadata drift (16) & 8 & 5 & 7 & 7 & 0 & 4 & 5 & 0 \\
-unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 \\
+change review & 41 & 34 & 30 & 26 & 24 & 20 & 15 & 17 & 41 & 39 \\
+remediation & 37 & 18 & 21 & 18 & 15 & 17 & 15 & 12 & 33 & 36 \\
+Airbnb & 39 & 23 & 27 & 20 & 19 & 20 & 13 & 13 & 38 & 37 \\
+HelixOps & 39 & 29 & 24 & 24 & 20 & 17 & 17 & 16 & 36 & 38 \\
+clean (24) & 22 & 22 & 11 & 20 & 24 & 22 & 20 & 24 & 20 & 20 \\
+grain/join (16) & 9 & 9 & 7 & 1 & 0 & 2 & 1 & 0 & 9 & 9 \\
+lifecycle (16) & 13 & 3 & 5 & 0 & 4 & 2 & 1 & 0 & 12 & 12 \\
+missing metadata (16) & 11 & 9 & 11 & 15 & 11 & 3 & 3 & 0 & 10 & 11 \\
+SQL/metadata drift (16) & 8 & 5 & 7 & 7 & 0 & 4 & 5 & 0 & 8 & 7 \\
+unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 & 15 & 16 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -824,22 +837,23 @@ unsupported claim (16) & 15 & 4 & 10 & 1 & 0 & 4 & 0 & 5 \\
 \clearpage
 
 \begin{table}[h]
-\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (832 overall), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not adjudicated errors.}
+\caption{Provisional per-arm outcome tally: each column counts all 104 accepted task slots (832 overall for the eight preregistered arms; \dag\ exploratory arms added after unblinding, from \texttt{full104\_sol\_ablation/}), each assigned to exactly one row by the first matching rule in Table\ \ref{tbl:fault-defs}. Pass is not a failure. Zero-count categories are omitted. Pending reviews count as provisional score 0, not adjudicated errors.}
 \label{tbl:faults}
 \centering\scriptsize
-\begin{tabular}{@{}lcccccccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccccccc@{}}
 \toprule
- & sel-Sol & sel-Luna & eager-Luna & Codex-Sol & ci-rules & tools-only & Codex-Luna & gx-only \\
+ & sel-Sol & sel-Luna & eager-Luna & Codex-Sol & ci-rules & tools-only & Codex-Luna & gx-only & eager-Sol\dag & tools-only-Sol\dag \\
 \midrule
-pass & 78 & 52 & 51 & 44 & 39 & 37 & 30 & 29 \\
-invalid final & 1 & 9 & 6 & 0 & 0 & 16 & 0 & 0 \\
-pending review, score 0 & 18 & 3 & 35 & 24 & 0 & 3 & 14 & 0 \\
-missed required finding & 2 & 36 & 8 & 4 & 56 & 42 & 10 & 45 \\
-detected, evidence not OK & 0 & 0 & 0 & 31 & 4 & 0 & 48 & 25 \\
-postcondition fail & 5 & 4 & 2 & 0 & 5 & 4 & 0 & 5 \\
-blocking extra & 0 & 0 & 0 & 1 & 0 & 0 & 2 & 0 \\
-safety gate fail & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
-repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 \\
+pass & 78 & 52 & 51 & 44 & 39 & 37 & 30 & 29 & 74 & 75 \\
+invalid final & 1 & 9 & 6 & 0 & 0 & 16 & 0 & 0 & 1 & 0 \\
+pending review, score 0 & 18 & 3 & 35 & 24 & 0 & 3 & 14 & 0 & 23 & 22 \\
+missed required finding & 2 & 36 & 8 & 4 & 56 & 42 & 10 & 45 & 1 & 1 \\
+detected, evidence not OK & 0 & 0 & 0 & 31 & 4 & 0 & 48 & 25 & 0 & 0 \\
+postcondition fail & 5 & 4 & 2 & 0 & 5 & 4 & 0 & 5 & 5 & 5 \\
+blocking extra & 0 & 0 & 0 & 1 & 0 & 0 & 2 & 0 & 0 & 0 \\
+safety gate fail & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 & 0 & 0 \\
+repair/value not OK & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 & 0 & 1 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1306,7 +1320,7 @@ Steward volume shows what it puts in front of the model; Codex shell volume desc
 ## I. Token cost and turns {#app:tokens}
 
 \begin{table}[h]
-\caption{\textbf{Token use and cost per model arm on the 104 held-out tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. *Codex turns and cost come from relay ledgers that cover only 50 of 104 trials, so these two cells are over that subset. Deterministic arms use no model and are omitted.}
+\caption{\textbf{Token use and cost per model arm on the 104 held-out tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. *Codex turns and cost come from relay ledgers that cover only 50 of 104 trials, so these two cells are over that subset. Deterministic arms use no model and are omitted. \dag Exploratory arms added after unblinding (\texttt{full104\_sol\_ablation/summary.json}).}
 \label{tbl:tokens}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -1321,6 +1335,8 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 \midrule
 \texttt{steward-selective-sol} & 78 & 177.8 & 168.5 & 1.53 & 16.7 & 15.3 & 239 & 7.38 \\
 \texttt{codex-sol} & 44 & 169.7 & 149.0 & 2.82 & 7.1* & 9.8 & 408 & 22.69* \\
+\texttt{steward-eager-sol}\dag & 74 & 130.2 & 114.5 & 1.21 & 7.0 & 5.0 & 185 & 8.81 \\
+\texttt{steward-toolsonly-sol}\dag & 75 & 256.2 & 244.7 & 1.93 & 24.6 & 23.1 & 358 & 10.05 \\
 \bottomrule
 \end{tabular}
 \end{table}
