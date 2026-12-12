@@ -46,8 +46,7 @@ for k, v in A.items():
     ax.scatter(x, y, marker=mk, s=55, color=color, zorder=3, label=None if g in seen else lab)
     seen.add(g)
     lx, ly = label_at[k]
-    star = "*" if g == "codex" else ""
-    ax.annotate(f"{short[k]}{star} ({v['passes']})", (x, y), xytext=(lx, ly), fontsize=8, va="center",
+    ax.annotate(f"{short[k]} ({v['passes']})", (x, y), xytext=(lx, ly), fontsize=8, va="center",
                 arrowprops=dict(arrowstyle="-", color="gray", lw=0.5))
 for k in EXPLORATORY:
     v = X[k]

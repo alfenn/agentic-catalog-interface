@@ -11,10 +11,10 @@ Files: `summary.json` (arm aggregates, matched pairs, ledger totals, sources), `
 | steward-selective-sol | 78 | 56/80 | 22/24 | 1 | 0 | 18 | 0.055383 (104/104) | 47.779957 |
 | steward-selective-luna | 52 | 30/80 | 22/24 | 9 | 0 | 3 | 0.00159 (104/104) | 15.824847 |
 | steward-eager-luna | 51 | 40/80 | 11/24 | 6 | 1 | 36 | 0.002703 (104/104) | 11.853821 |
-| codex-sol | 44 | 24/80 | 20/24 | 0 | 0 | 24 | 0.095304 (50/104) | 55.018963 |
+| codex-sol | 44 | 24/80 | 20/24 | 0 | 0 | 24 | 0.094754 (104/104) | 55.018963 |
 | ci-rules | 39 | 15/80 | 24/24 | 0 | 0 | 0 | 0.0 ($0) | 1.605347 |
 | steward-toolsonly-luna | 37 | 15/80 | 22/24 | 16 | 1 | 3 | 0.001682 (104/104) | 21.676079 |
-| codex-luna | 30 | 10/80 | 20/24 | 0 | 0 | 14 | 0.004023 (50/104) | 18.068536 |
+| codex-luna | 30 | 10/80 | 20/24 | 0 | 0 | 14 | 0.004186 (104/104) | 18.068536 |
 | gx-only | 29 | 5/80 | 24/24 | 0 | 0 | 0 | 0.0 ($0) | 6.379105 |
 
 Passes by wave (tasks 1-24 / 25-52 / 53-78 / 79-104) are in `summary.json`. `trials w/ pending review` counts trials with a pending extra or pending description review; these score 0 until adjudicated and are not adjudicated errors.
@@ -42,7 +42,7 @@ Superseded and excluded as in the main README: run 47973629147's Codex attempts,
 
 ## Model spend and latency
 
-Ledger totals (USD): stage0_47973629147 0.667, stage0_codex_47980365367 0.9842, stage0_codex_rerun_47983257233 0.0036, stage1_47987954835 2.1649, wave_25_52_48003294178 4.3878, wave_53_78_48009385301 4.1901, wave_79_104_48013867618 4.2863. Per-trial cost is the realized steward ledger cost; Codex per-trial cost comes from the committed relay ledgers of the stage-0, stage-1 and 79-104 runs (tasks 1-24 and 79-104 only, 50/104 trials per Codex arm; its mean cost is over that subset and not comparable to steward means over 104). Tasks 25-78 have wave-level ledger totals only. Deterministic arms have $0 model spend and no token telemetry. Latency is Harbor `agent_seconds`. Costs reflect different model prices, caching and scaffolds, not a controlled efficiency estimate.
+Ledger totals (USD): stage0_47973629147 0.667, stage0_codex_47980365367 0.9842, stage0_codex_rerun_47983257233 0.0036, stage1_47987954835 2.1649, wave_25_52_48003294178 4.3878, wave_53_78_48009385301 4.1901, wave_79_104_48013867618 4.2863. Per-trial cost is the realized steward ledger cost; Codex per-trial cost and model calls cover all 104 trials per Codex arm: they come from the committed relay ledgers of the stage-0, stage-1 and 79-104 runs for tasks 1-24 and 79-104, and from the accepted attempt's `relay` entry (`cost_usd`, `turn_count`) in the wave `results.json` for tasks 25-78. On the 100 slots with both sources, the two agree to within $1e-5 per trial and `turn_count` equals the ledger call count. Deterministic arms have $0 model spend and no token telemetry. Latency is Harbor `agent_seconds`. Costs reflect different model prices, caching and scaffolds, not a controlled efficiency estimate.
 
 ## Safety
 

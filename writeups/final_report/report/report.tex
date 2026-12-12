@@ -243,7 +243,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 \textbf{Status.} Coverage and verifier lineage are in Appendix~\ref{app:moved}. Rewards are provisional: pending extras and description reviews score 0 until the blind review, which has not run. The first 24 tasks use the corrected-verifier regrade (two rewards changed from 0 to 1, both on one task), and the three later waves ran on the corrected verifier with offline replay parity; superseded runs are excluded and telemetry differs by arm.
 
 \begin{table}[t]
-\caption{\textbf{All 104 evaluation tasks, one replicate, provisional (pending extras and description reviews score 0; before blind review).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. *Codex cost covers only 50 of 104 trials. Per-range passes (24/28/26/26 tasks) are in the text.}
+\caption{\textbf{All 104 evaluation tasks, one replicate, provisional (pending extras and description reviews score 0; before blind review).} Pass: reward-1 trials of 104; Seeded: passes on the 80 tasks with a seeded issue; Clean: passes on the 24 clean controls (correct plan empty); Invalid: final plan not valid \texttt{final-plan/2}; Safety: safety-gate failures (forbidden write attempts, even if denied; both here are denied owner patches); \$/trial: mean model/relay USD; Agent s: mean agent seconds. Per-range passes (24/28/26/26 tasks) are in the text.}
 \label{tbl:main}
 \centering\small
 \begin{tabular}{@{}lccccccc@{}}
@@ -253,10 +253,10 @@ Arm & Pass & Seeded & Clean & Invalid & Safety & \$/trial & Agent s \\
 \texttt{steward-selective-sol} & 78 & 56/80 & 22/24 & 1 & 0 & 0.055 & 48 \\
 \texttt{steward-selective-luna} & 52 & 30/80 & 22/24 & 9 & 0 & 0.0016 & 16 \\
 \texttt{steward-eager-luna} & 51 & 40/80 & 11/24 & 6 & 1 & 0.0027 & 12 \\
-\texttt{codex-sol} & 44 & 24/80 & 20/24 & 0 & 0 & 0.095* & 55 \\
+\texttt{codex-sol} & 44 & 24/80 & 20/24 & 0 & 0 & 0.095 & 55 \\
 \texttt{ci-rules} & 39 & 15/80 & 24/24 & 0 & 0 & 0 & 2 \\
 \texttt{steward-toolsonly-luna} & 37 & 15/80 & 22/24 & 16 & 1 & 0.0017 & 22 \\
-\texttt{codex-luna} & 30 & 10/80 & 20/24 & 0 & 0 & 0.0040* & 18 \\
+\texttt{codex-luna} & 30 & 10/80 & 20/24 & 0 & 0 & 0.0042 & 18 \\
 \texttt{gx-only} & 29 & 5/80 & 24/24 & 0 & 0 & 0 & 6 \\
 \midrule
 \texttt{steward-toolsonly-sol} & 75 & 55/80 & 20/24 & 0 & 0 & 0.073 & 68 \\
@@ -717,7 +717,7 @@ Eager- and tools-only-Sol (each) & \multicolumn{4}{c}{all 104 in run 48907254872
 
 \begin{figure}[p]
 \centering\includegraphics[width=\linewidth]{figures/full104_cost_passes.pdf}
-\caption{\textbf{Accuracy versus cost on the 104 evaluation tasks.} Each point is one arm: the $y$-axis is the share of tasks it passed (reward 1), the $x$-axis its mean model/relay spend per task in US cents (compute excluded). Labels give tasks passed out of 104. Up and to the left is better. The rule-based checks cost nothing; the Luna steward arms pass 12--13 more tasks for under half a cent per task, and Sol in the steward harness reaches 75\% for 5.5 cents. Codex costs more than the steward at the same model and passes fewer tasks. Eager- and tools-only-Sol pass 74 and 75 tasks for 6.3 and 7.3 cents. *Codex cost is averaged over the 50 of 104 trials with cost telemetry. Provisional: one replicate, before blind review.}
+\caption{\textbf{Accuracy versus cost on the 104 evaluation tasks.} Each point is one arm: the $y$-axis is the share of tasks it passed (reward 1), the $x$-axis its mean model/relay spend per task in US cents (compute excluded). Labels give tasks passed out of 104. Up and to the left is better. The rule-based checks cost nothing; the Luna steward arms pass 12--13 more tasks for under half a cent per task, and Sol in the steward harness reaches 75\% for 5.5 cents. Codex costs more than the steward at the same model and passes fewer tasks. Eager- and tools-only-Sol pass 74 and 75 tasks for 6.3 and 7.3 cents. Provisional: one replicate, before blind review.}
 \label{fig:costpasses}
 \end{figure}
 
@@ -733,7 +733,7 @@ Eager- and tools-only-Sol (each) & \multicolumn{4}{c}{all 104 in run 48907254872
 \label{fig:solbehavior}
 \end{figure}
 
-\textbf{Figures and reproducibility.} Regenerate the cost and Luna figures with \texttt{writeups/final\_report/report/make\_figures\_full104.py}. It uses \texttt{summary.json} for cost and joins accepted \texttt{per\_trial.csv} rows to \texttt{task\_meta.csv} for Luna outcomes, all from \texttt{experiments/results\_final/full104}. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex means cover tasks 1--24 and 79--104 only. The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets (\texttt{experiments/analysis/stage0}); exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
+\textbf{Figures and reproducibility.} Regenerate the cost and Luna figures with \texttt{writeups/final\_report/report/make\_figures\_full104.py}. It uses \texttt{summary.json} for cost and joins accepted \texttt{per\_trial.csv} rows to \texttt{task\_meta.csv} for Luna outcomes, all from \texttt{experiments/results\_final/full104}. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex cost covers all 104 trials (relay ledgers where they exist, otherwise the relay record of the accepted attempt). The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets (\texttt{experiments/analysis/stage0}); exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
 
 \begin{figure}[p]
 \centering
@@ -1363,7 +1363,7 @@ Steward volume shows what it puts in front of the model; Codex shell volume desc
 \subsection{I. Token cost and turns}\label{app:tokens}
 
 \begin{table}[h]
-\caption{\textbf{Token use and cost per model arm on the 104 evaluation tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. *Codex turns and cost come from relay ledgers that cover only 50 of 104 trials, so these two cells are over that subset. Deterministic arms use no model and are omitted. Eager- and tools-only-Sol from \texttt{full104\_sol\_ablation/summary.json}.}
+\caption{\textbf{Token use and cost per model arm on the 104 evaluation tasks.} Luna arms use \texttt{gpt-6-luna}/low and Sol arms \texttt{gpt-6.1-sol}/medium. \emph{Input}, \emph{Output}: mean tokens per trial, in thousands, as reported by the provider (output may include reasoning tokens). \emph{Cached}: the part of the input the provider served from its automatic prompt cache and billed at the cached price (steward: \texttt{cached\_tokens} summed over the LM ledger; Codex: CLI usage); no arm used a response cache or reused replies across trials. \emph{Turns}: mean model calls per trial. \emph{Actions}: mean tool calls per trial (all 104 trials, from the trajectories). \emph{Tok/pass}: input plus output tokens summed over all 104 trials, divided by tasks passed. \emph{\textcent/pass}: realized model/relay spend divided by tasks passed, in US cents. Codex turns and cost come from its relay records and cover all 104 trials. Deterministic arms use no model and are omitted. Eager- and tools-only-Sol from \texttt{full104\_sol\_ablation/summary.json}.}
 \label{tbl:tokens}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -1374,10 +1374,10 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 \texttt{steward-eager-luna} & 51 & 35.3 & 20.3 & 1.26 & 1.9 & 0.2 & 75 & 0.55 \\
 \texttt{steward-selective-luna} & 52 & 43.6 & 39.1 & 1.28 & 5.6 & 2.9 & 90 & 0.32 \\
 \texttt{steward-toolsonly-luna} & 37 & 55.3 & 51.9 & 1.50 & 8.0 & 4.8 & 160 & 0.47 \\
-\texttt{codex-luna} & 30 & 119.5 & 102.1 & 1.97 & 5.7* & 4.8 & 421 & 1.34* \\
+\texttt{codex-luna} & 30 & 119.5 & 102.1 & 1.97 & 5.8 & 4.8 & 421 & 1.45 \\
 \midrule
 \texttt{steward-selective-sol} & 78 & 177.8 & 168.5 & 1.53 & 16.7 & 15.3 & 239 & 7.38 \\
-\texttt{codex-sol} & 44 & 169.7 & 149.0 & 2.82 & 7.1* & 9.8 & 408 & 22.69* \\
+\texttt{codex-sol} & 44 & 169.7 & 149.0 & 2.82 & 7.2 & 9.8 & 408 & 22.40 \\
 \texttt{steward-eager-sol} & 74 & 130.2 & 114.5 & 1.21 & 7.0 & 5.0 & 185 & 8.81 \\
 \texttt{steward-toolsonly-sol} & 75 & 256.2 & 244.7 & 1.93 & 24.6 & 23.1 & 358 & 10.05 \\
 \bottomrule
@@ -1392,7 +1392,7 @@ Arm & Pass & Input (k) & Cached (k) & Output (k) & Turns & Actions & Tok/pass (k
 
 \begin{figure}[h]
 \centering\includegraphics[width=\linewidth]{figures/full104_tokens_score.pdf}
-\caption{\textbf{Tokens versus score: Figure~\ref{fig:actions} with tokens instead of actions on the x axis.} Tokens are total model tokens, input plus output, as reported by the provider and defined as in Table~\ref{tbl:tokens}: input includes the part served from the prompt cache, and output may include reasoning tokens. Both x axes are logarithmic, because per-trial counts span 4k to 708k. (a) One point per arm: mean tokens per task against the share of the 104 tasks passed, labelled with tokens spent per passed task; the x value is the sum of the Input and Output columns of Table~\ref{tbl:tokens}. (b--i) One row per arm, on a shared x axis, labelled with passes out of 104, mean tokens and the number of trials plotted ($n$); every arm has token counts for all 104 trials, including both Codex arms, whose cost covers only 50, so nothing is imputed or dropped. Each dot is one trial, placed by the tokens it used and drawn in the \emph{pass} or \emph{fail} band of its row, with vertical jitter only. In each band the solid tick is the median, the gray bar the interquartile range and the whiskers the 10th--90th percentile; the dashed line is the arm mean (the x of panel a), and the text at the right gives the median and the IQR. As in Figure~\ref{fig:actions}, the panels are descriptive, not causal.}
+\caption{\textbf{Tokens versus score: Figure~\ref{fig:actions} with tokens instead of actions on the x axis.} Tokens are total model tokens, input plus output, as reported by the provider and defined as in Table~\ref{tbl:tokens}: input includes the part served from the prompt cache, and output may include reasoning tokens. Both x axes are logarithmic, because per-trial counts span 4k to 708k. (a) One point per arm: mean tokens per task against the share of the 104 tasks passed, labelled with tokens spent per passed task; the x value is the sum of the Input and Output columns of Table~\ref{tbl:tokens}. (b--i) One row per arm, on a shared x axis, labelled with passes out of 104, mean tokens and the number of trials plotted ($n$); every arm has token counts for all 104 trials, including both Codex arms, so nothing is imputed or dropped. Each dot is one trial, placed by the tokens it used and drawn in the \emph{pass} or \emph{fail} band of its row, with vertical jitter only. In each band the solid tick is the median, the gray bar the interquartile range and the whiskers the 10th--90th percentile; the dashed line is the arm mean (the x of panel a), and the text at the right gives the median and the IQR. As in Figure~\ref{fig:actions}, the panels are descriptive, not causal.}
 \label{fig:tokens-vs-score}
 \end{figure}
 
@@ -1669,7 +1669,7 @@ command & \hl{hR}{not run on replay}}};
 \end{figure}
 
 \begin{table}[!ht]
-\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks unless marked *). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. *Codex run cost and model (relay) call averages cover 50 of 104 trials. Codex result costs are unavailable. Source: \texttt{experiments/results\_final/full104/resend\_cost*.csv}, from \texttt{experiments/analysis/full104/resend\_cost.py}.}
+\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. Codex result costs are unavailable. Source: \texttt{experiments/results\_final/full104/resend\_cost*.csv}, from \texttt{experiments/analysis/full104/resend\_cost.py}.}
 \label{tbl:config-cost}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -1679,19 +1679,19 @@ command & \hl{hR}{not run on replay}}};
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
  & this run & avg run & this run & avg run & this run & avg run \\
 \midrule
-Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.08* \\
+Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.15 \\
 Tool calls & 0 & 0.23 & 6 & 2.90 & 7 & 9.83 \\
 Tokens per tool result & -- & 242 & 341 & 354 & n/a & n/a \\
 Resends per tool result & -- & 1.17 & 3.0 & 5.11 & n/a & n/a \\
 Effective cost per tool call (\textcent) & -- & 0.0033 & 0.0049 & 0.0059 & n/a & n/a \\
 Initial message tokens & 5,337 & 14,295 & 1,922 & 2,892 & n/a & n/a \\
 Initial message effective cost (\textcent) & 0.072 & 0.192 & 0.038 & 0.048 & n/a & n/a \\
-Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.53* \\
+Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.48 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Why Codex single-send tool-result cost is unavailable.} A single-send estimate would count the tokens in each result actually sent to the model once at the fresh-input rate, excluding invocation text, resends and cache discounts. It is distinct from the resend-aware steward estimates in Table\textasciitilde{}\ref{tbl:config-cost} and from realized Codex run spend, whose 50-of-104 coverage is a separate limitation.
+\textbf{Why Codex single-send tool-result cost is unavailable.} A single-send estimate would count the tokens in each result actually sent to the model once at the fresh-input rate, excluding invocation text, resends and cache discounts. It is distinct from the resend-aware steward estimates in Table\textasciitilde{}\ref{tbl:config-cost} and from realized Codex run spend, which Table\textasciitilde{}\ref{tbl:config-cost} reports over all 104 trials.
 
 In Codex CLI 0.167.0, \href{https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/code_mode/mod.rs\#L395-L422}{Code Mode dispatches nested tools}, including shell commands, and returns their results to the script. The script can omit, slice, transform, repeat or combine those results before \href{https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-runtime/src/runtime/callbacks.rs\#L79-L103}{emitting text}. The \href{https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-runtime/src/output/output_render.rs\#L21-L81}{native rendering cap} applies to the emitted cell observation, not each nested command. Its \href{https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/code-mode-protocol/src/runtime.rs\#L15-L34}{configurable budget defaults to 10,000 tokens}, counting text by a byte-based approximation rather than the provider tokenizer. Separately, the study harness asks for at most 10,000 rows in a data query but does not enforce that row limit.
 

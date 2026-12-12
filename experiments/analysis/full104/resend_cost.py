@@ -9,7 +9,7 @@ start position) and priced at the cached-input price, the rest at the fresh-inpu
 o200k_base counts of the result text (message framing, about 10 tokens per result, is ignored); positions come from
 the ledger's input_tokens on the first call that carries the result. Prices are the realized per-model prices fitted in
 tool_token_check.json. Run cost is the realized ledger spend. Codex tool outputs cannot be placed in its relay calls,
-so Codex gets run-level numbers only (cost and relay calls from per_trial.csv, which covers 50 of 104 Codex trials).
+so Codex gets run-level numbers only (cost and relay calls from per_trial.csv, which covers all 104 Codex trials).
 """
 from __future__ import annotations
 

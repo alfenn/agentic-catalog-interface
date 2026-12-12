@@ -59,6 +59,8 @@ def slot_dirs() -> list[tuple[str, str, Path]]:
     by_key: dict[tuple[str, str], list[Path]] = defaultdict(list)
     by_run: dict[str, Path] = {}
     for record in RF.glob("*/trials/*/*/run_record.json"):
+        if record.parts[-5].startswith("codex_telemetry_"):
+            continue
         trial = record.parent
         by_key[(trial.parent.name, trial.name)].append(trial)
         run_id = json.loads(record.read_text()).get("run_id")

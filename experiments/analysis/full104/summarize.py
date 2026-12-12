@@ -8,8 +8,9 @@ Sources (first match per slot is the only source; duplicates abort), all under e
   53-78   wave_53_78_gha_48009385301/trials/*/*/run_record.json
   79-104  run 48013867618 (artifact 16148606122) archive $FULL104 (default wave_79_104_gha_48013867618)
 Task keys: $STAGE0_KEYS (default keys/<project>/<task>/key.json; a Harbor package root with <task>/tests/key.json also works).
-Per-trial Codex cost comes from the committed relay ledgers (<run>/ledgers/<shard>/ledger.sqlite) for tasks 1-24 and 79-104;
-tasks 25-78 have only wave totals.
+Per-trial Codex cost and model calls come from the committed relay ledgers (<run>/ledgers/<shard>/ledger.sqlite) for tasks
+1-24 and 79-104, and from the accepted attempt's "relay" entry (cost_usd, turn_count) in the wave results.json for tasks 25-78.
+Where both exist they agree to within $1e-5 per trial and turn_count equals the ledger call count.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ RF = REPO / "experiments/results_final"
 FP = Path(os.environ.get("FP_RECORDS", RF / "c4-verifier-fix/regraded_records"))
 FULL = Path(os.environ.get("FULL104", RF / "wave_79_104_gha_48013867618"))
 KEYS = Path(os.environ.get("STAGE0_KEYS", RF / "keys"))
+RELAY_RUNS = [RF / "wave_25_52_gha_48003294178", RF / "wave_53_78_gha_48009385301"]
 CODEX_RUNS = [RF / "stage0_gha_codex_47980365367", RF / "stage0_gha_codex_47983257233", RF / "stage1_gha_47987954835", FULL]
 OUT = RF / "full104"
 ARMS = ["steward-selective-sol", "steward-selective-luna", "steward-eager-luna", "codex-sol", "ci-rules", "steward-toolsonly-luna", "codex-luna", "gx-only"]
@@ -56,6 +58,12 @@ def codex_costs() -> dict:
     return out
 
 
+def relay_costs() -> dict:
+    """run_id -> (usd, relay calls) from the results.json "relay" entry of each Codex attempt in the 25-78 waves."""
+    return {a["run_id"]: (a["relay"]["cost_usd"], a["relay"]["turn_count"])
+            for run in RELAY_RUNS for slot, attempts in J(run / "results.json").items() if "__codex" in slot for a in attempts}
+
+
 def sources():
     for p in sorted(FP.glob("*.json")):
         yield "1-24", "regrade:" + p.name, J(p), None
@@ -72,6 +80,7 @@ def main():
     tasks = J(REPO / "experiments/ade_suite/taskbank/heldout_all104.json")["tasks"]
     all_tasks = {t for ts in tasks.values() for t in ts}
     cc = codex_costs()
+    rc = relay_costs()
     rows, seen = [], set()
     for wave, src, d, _ in sources():
         k = d["run_key"]
@@ -86,7 +95,7 @@ def main():
         cost = u.get("cost_usd")
         calls = u.get("calls", u.get("llm_calls"))
         if k["condition"].startswith("codex"):
-            c = cc.get(slot)
+            c = cc.get(slot) or rc.get(d["run_id"])
             cost, calls = (c if c else (None, None))
         rows.append({
             "wave": wave, "task": k["task_id"], "project": k["project"], "family": key["family"], "clean": int(not key["required_findings"]),

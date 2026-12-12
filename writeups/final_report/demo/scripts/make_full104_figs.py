@@ -16,13 +16,12 @@ fig, (ax, az) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios
 for a, d in A.items():
     if d["model_arm"]:
         ax.scatter(d["cost_usd_mean"], d["passes"], s=90, color=col(a), marker="s" if a.startswith("codex") else "o", zorder=3)
-        lab = SHORT[a] + ("*" if a.startswith("codex") else "")
+        lab = SHORT[a]
         ax.annotate(f"{lab} {d['passes']}", (d["cost_usd_mean"], d["passes"]), textcoords="offset points", xytext=(7, -14) if a == "steward-eager-luna" else (7, 5), fontsize=10)
 ax.set_xscale("log"); ax.set_xlim(8e-4, 0.3); ax.set_ylim(20, 90)
 ax.set_xlabel("mean USD per trial (log scale)"); ax.set_ylabel("passes / 104")
 ax.set_title("Cost vs. provisional passes (model arms)")
 ax.grid(alpha=.3)
-ax.text(0.01, 0.02, "* Codex cost covers 50 of 104 tasks (1-24, 79-104)", transform=ax.transAxes, fontsize=8)
 az.set_title("$0 model cost"); az.set_ylim(20, 90)
 for i, a in enumerate(["ci-rules", "gx-only"]):
     az.scatter(0, A[a]["passes"], s=90, color=col(a)); az.annotate(f"{SHORT[a]} {A[a]['passes']}", (0, A[a]["passes"]), textcoords="offset points", xytext=(8, -3), fontsize=10)
