@@ -3,11 +3,15 @@
 The launcher starts one relay per attempt (``attempt_relay``). The real OpenRouter key is read
 from the launcher's own process environment per forwarded request and only ever placed in the
 upstream TLS request; the container gets a per-attempt relay token that is useless upstream.
-Each forwarded request is one ledger turn (``TurnLedger``).
+Each forwarded request is one ledger turn (``TurnLedger``). For every forwarded turn the relay also
+records the model-facing context it carried (``context_metrics``): which tool results are new on that turn,
+the call that produced each, and the provider's token usage, so per-result cost can be priced offline. An
+optional payload log keeps the exact forwarded input items, appended as deltas, with the relay token redacted.
 """
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import os
@@ -19,6 +23,7 @@ import traceback
 from contextlib import contextmanager
 from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Lock
 from time import monotonic
@@ -44,6 +49,12 @@ REQUEST_FIELDS = frozenset({
 DROPPED_FIELDS = ("prompt_cache_key", "client_metadata")
 MAX_EVENT = 2 * 1024 * 1024
 MAX_STREAM = 16 * 1024 * 1024
+CALL_TYPES = frozenset({"function_call", "custom_tool_call"})
+OUTPUT_TYPES = frozenset({"function_call_output", "custom_tool_call_output"})
+USAGE_FIELDS = (
+    ("input_tokens", ("input_tokens",)), ("cached_input_tokens", ("input_tokens_details", "cached_tokens")),
+    ("output_tokens", ("output_tokens",)), ("reasoning_output_tokens", ("output_tokens_details", "reasoning_tokens")),
+)
 EVENTS = frozenset({
     "response.created", "response.in_progress", "response.completed", "response.output_item.added",
     "response.output_item.done", "response.content_part.added", "response.content_part.done",
@@ -111,6 +122,64 @@ def _lite_exec(inputs):
                for item in inputs)
 
 
+def _item_hash(item) -> str:
+    return hashlib.sha256(json.dumps(item, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def _output_text(output) -> str:
+    return output if isinstance(output, str) else "".join(part["text"] for part in output)
+
+
+def _usage(usage) -> dict[str, int] | None:
+    """Provider token counts from a ``response.completed`` usage object (missing fields omitted)."""
+    if not isinstance(usage, dict):
+        return None
+    result = {}
+    for name, path in USAGE_FIELDS:
+        value = usage
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        if type(value) is int and value >= 0:
+            result[name] = value
+    return result
+
+
+def context_metrics(payload: dict, seen: dict[str, int]) -> dict:
+    """Describe the tool results one forwarded request carries; ``seen`` maps call_id to first-turn ordinal.
+
+    Codex sends the whole history each turn (``store=false``), so a result is *new* on the first request that
+    carries it and *resent* afterwards. Sizes are characters and UTF-8 bytes; tokens are left to analysis.
+    """
+    inputs = payload.get("input") or []
+    calls = {item.get("call_id"): item for item in inputs if isinstance(item, dict) and item.get("type") in CALL_TYPES}
+    new, resent_chars, outputs, output_chars = [], 0, 0, 0
+    for item in inputs:
+        if not isinstance(item, dict) or item.get("type") not in OUTPUT_TYPES:
+            continue
+        text = _output_text(item["output"])
+        outputs += 1
+        output_chars += len(text)
+        call_id = item.get("call_id")
+        if call_id in seen:
+            resent_chars += len(text)
+            continue
+        seen[call_id] = len(seen) + 1
+        call = calls.get(call_id) or {}
+        arguments = call.get("arguments", call.get("input"))
+        new.append({
+            "ordinal": seen[call_id], "call_id": call_id, "type": item["type"],
+            "name": call.get("name", item.get("name")), "namespace": call.get("namespace"),
+            "call_chars": len(arguments) if isinstance(arguments, str) else None,
+            "output_chars": len(text), "output_bytes": len(text.encode()),
+            "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
+        })
+    return {
+        "input_items": len(inputs), "instructions_chars": len(payload.get("instructions") or ""),
+        "tool_outputs": outputs, "tool_output_chars": output_chars,
+        "new_tool_outputs": new, "resent_tool_output_chars": resent_chars,
+    }
+
+
 def _output_ok(output):
     return isinstance(output, str) or (isinstance(output, list) and all(
         isinstance(part, dict) and part.get("type") == "input_text" and part.keys() <= {"type", "text"}
@@ -163,6 +232,7 @@ class Relay:
         self, condition: str, *, read_key: Callable[[], str],
         reserve_turn: Callable[[], bool], settle_turn: Callable[[Decimal | None], None],
         max_requests: int, max_output_tokens: int, token: str | None = None,
+        record_turn: Callable[[dict], None] | None = None, payload_log: Path | None = None,
     ):
         arm = codex.CONDITIONS[condition]
         if type(max_requests) is not int or not 1 <= max_requests <= 64:
@@ -176,6 +246,11 @@ class Relay:
         self._left, self._output_max = max_requests, max_output_tokens
         self._active = Lock()
         self._token = token
+        self._record_turn, self._payload_log = record_turn, payload_log
+        self._seen: dict[str, int] = {}
+        self._sent: list[str] = []
+        self._instructions: str | None = None
+        self._turn = 0
         self.diagnostics: list[str] = []
 
     def _payload(self, data: bytes) -> bytes:
@@ -261,17 +336,47 @@ class Relay:
                     return start(429)
             except Exception:
                 return start(503)
-            self._forward(body, key, start, emit)
+            self._turn += 1
+            try:
+                context = self._observe(body)
+            except Exception as exc:
+                self._note("context", exc)
+                context = None
+            self._forward(body, key, start, emit, context)
         finally:
             self._active.release()
+
+    def _observe(self, body: bytes) -> dict:
+        """Context metrics for this turn and, when configured, append its forwarded input delta to the log."""
+        payload = json.loads(body)
+        context = {"request_bytes": len(body), **context_metrics(payload, self._seen)}
+        if self._payload_log is None:
+            return context
+        try:
+            inputs = payload.get("input") or []
+            hashes = [_item_hash(item) for item in inputs]
+            kept = len(self._sent) if hashes[:len(self._sent)] == self._sent else 0
+            instructions = payload.get("instructions") or ""
+            entry = {"turn": self._turn, "prefix_items_kept": kept, "items": inputs[kept:]}
+            if instructions != self._instructions:
+                entry["instructions"] = instructions
+            self._sent, self._instructions = hashes, instructions
+            line = json.dumps(entry, ensure_ascii=False, sort_keys=True)
+            if self._token:
+                line = line.replace(self._token, "[relay-token]")
+            with self._payload_log.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+        except Exception as exc:
+            self._note("payload_log", exc)
+        return context
 
     def _note(self, stage, exc):
         """Record where a request or stream was refused (code line and event name only, never content)."""
         line = traceback.extract_tb(exc.__traceback__)[-1].lineno if exc.__traceback__ else 0
         self.diagnostics.append(f"{stage}:{type(exc).__name__}:line{line}" + (f":{exc.args[0]}" if exc.args and isinstance(exc.args[0], str) and re.fullmatch(r"[a-z_.:0-9]{1,80}", exc.args[0]) else ""))
 
-    def _forward(self, body, key, start, emit):
-        cost, started = None, False
+    def _forward(self, body, key, start, emit, context=None):
+        cost, usage, started = None, None, False
         connection = None
         try:
             deadline = monotonic() + 120
@@ -288,8 +393,9 @@ class Relay:
             for frame, event in _frames(response, deadline, key, f"openai/{self.model}"):
                 completed = event.get("type") == "response.completed"
                 if completed:
-                    usage = event.get("response", {}).get("usage", {})
-                    amount = usage.get("cost") if isinstance(usage, dict) else None
+                    raw = event.get("response", {}).get("usage", {})
+                    usage = _usage(raw)
+                    amount = raw.get("cost") if isinstance(raw, dict) else None
                     if (type(amount) in (int, Decimal, str) and len(str(amount)) <= 64
                             and re.fullmatch(r"\d+(\.\d+)?([eE][+-]?\d+)?", str(amount))):
                         parsed = Decimal(str(amount))
@@ -307,6 +413,11 @@ class Relay:
                 if connection is not None:
                     connection.close()
             finally:
+                if self._record_turn is not None and context is not None:
+                    try:
+                        self._record_turn({**context, "usage": usage})
+                    except Exception as exc:
+                        self._note("record_turn", exc)
                 try:
                     self._settle_turn(cost)
                 except Exception:
@@ -443,6 +554,13 @@ class TurnLedger:
             self.receipts.append({"turn": n, "cost_usd": None, "settled": False})
             return True
 
+    def record_context(self, context: dict) -> None:
+        """Attach a forwarded turn's context metrics and provider usage to its receipt."""
+        with self._lock:
+            receipt = self.receipts[-1]
+            receipt["usage"] = context.get("usage")
+            receipt["context"] = {k: v for k, v in context.items() if k != "usage"}
+
     def settle_turn(self, cost: Decimal | None) -> None:
         with self._lock:
             receipt = self.receipts[-1]
@@ -482,17 +600,23 @@ class TurnLedger:
         return None if any(cost is None for cost in costs) else float(sum(Decimal(str(cost)) for cost in costs))
 
     def summary(self) -> dict:
-        return {"turns": [{"turn": r["turn"], "cost_usd": r["cost_usd"]} for r in self.receipts],
-                "turn_count": len(self.receipts), "cost_usd": self.total_usd}
+        turns = [{"turn": r["turn"], "cost_usd": r["cost_usd"],
+                  **{k: r[k] for k in ("usage", "context") if k in r}} for r in self.receipts]
+        return {"turns": turns, "turn_count": len(self.receipts), "cost_usd": self.total_usd}
 
 
 @contextmanager
 def attempt_relay(condition: str, ledger: TurnLedger, *, max_requests: int, max_output_tokens: int = 32_768,
-                  host: str = LOOPBACK, read_key: Callable[[], str] = host_key):
-    """Serve one attempt's relay on ``host`` (an ephemeral port); yield (port, token)."""
+                  host: str = LOOPBACK, read_key: Callable[[], str] = host_key, payload_log: Path | None = None):
+    """Serve one attempt's relay on ``host`` (an ephemeral port); yield (port, token).
+
+    Each turn's context metrics land on the ledger receipt; ``payload_log`` (optional) receives the forwarded
+    input deltas as JSONL.
+    """
     token = secrets.token_urlsafe(24)
     relay = Relay(condition, read_key=read_key, reserve_turn=ledger.reserve_turn, settle_turn=ledger.settle_turn,
-                  max_requests=max_requests, max_output_tokens=max_output_tokens, token=token)
+                  max_requests=max_requests, max_output_tokens=max_output_tokens, token=token,
+                  record_turn=ledger.record_context, payload_log=payload_log)
     server = loopback_server(relay, 0, host)
     thread = threading.Thread(target=server.serve_forever, name=f"codex-relay-{ledger.attempt_id}", daemon=True)
     thread.start()

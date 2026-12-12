@@ -264,8 +264,9 @@ class Launcher:
         if not self.codex_relay or ledger is None:
             raise ValueError(codex.RELAY_REQUIRED_REASON)
         overlay = self.out / "jobs" / f"{slot.name}__a{attempt}.compose.yaml"
+        payload_log = self.out / "jobs" / f"{slot.name}__a{attempt}.model_inputs.jsonl"
         with codex_openrouter.attempt_relay(slot.condition, ledger, max_requests=self.max_turns or MAX_TURNS,
-                                            host=self.relay_bind) as (port, token):
+                                            host=self.relay_bind, payload_log=payload_log) as (port, token):
             codex.compose_overlay(overlay, relay_port=port)
             env = {name: value for name, value in os.environ.items() if name != codex_openrouter.KEY_ENV}
             env[codex.RELAY_TOKEN_ENV] = token
@@ -273,6 +274,8 @@ class Launcher:
         relay = ledger.summary()
         row["usage"] = {**(row.get("usage") or {}), "cost_usd": relay["cost_usd"]}
         row["relay"] = relay
+        if payload_log.exists():
+            row["relay"]["model_inputs"] = payload_log.name
         return row
 
     def _run_harbor(self, slot: Slot, attempt: int, retry_of: str | None, *, overlay: Path | None = None,
