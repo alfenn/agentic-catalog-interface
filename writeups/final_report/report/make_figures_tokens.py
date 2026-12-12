@@ -1,9 +1,12 @@
 """Full-104 token-cost table rows and actions-vs-score figure from per_trial.csv and the committed trajectories.
 
 Steward cached input comes from trusted/lm/ledger.jsonl cached_tokens (provider prompt caching); per_trial.csv carries
-cached tokens only for Codex, whose run records report them.
+cached tokens only for Codex, whose run records report them. The exploratory eager- and tools-only-Sol arms (post-hoc, added
+after unblinding) come from experiments/results_final/full104_sol_ablation/per_trial.csv and their archived trial records, and
+are drawn with hollow markers.
 """
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -19,16 +22,41 @@ from experiments.analysis.full104 import tool_usage as tu  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "figures"
 OUT.mkdir(exist_ok=True)
-ARMS = ["steward-eager-luna", "steward-selective-luna", "steward-toolsonly-luna", "codex-luna", "steward-selective-sol", "codex-sol"]
+SOL_ABLATION = ROOT / "experiments/results_final/full104_sol_ablation"
+EXPLORATORY = ["steward-eager-sol", "steward-toolsonly-sol"]
+ARMS = ["steward-eager-luna", "steward-selective-luna", "steward-toolsonly-luna", "codex-luna", "steward-selective-sol", *EXPLORATORY, "codex-sol"]
 LABEL = {"steward-eager-luna": "eager-Luna", "steward-selective-luna": "selective-Luna", "steward-toolsonly-luna": "tools-only-Luna",
-         "codex-luna": "Codex-Luna", "steward-selective-sol": "selective-Sol", "codex-sol": "Codex-Sol"}
+         "codex-luna": "Codex-Luna", "steward-selective-sol": "selective-Sol", "codex-sol": "Codex-Sol",
+         "steward-eager-sol": "eager-Sol\u2020", "steward-toolsonly-sol": "tools-only-Sol\u2020"}
 COLOR = {"steward-eager-luna": "tab:cyan", "steward-selective-luna": "tab:blue", "steward-toolsonly-luna": "tab:purple",
-         "codex-luna": "tab:orange", "steward-selective-sol": "navy", "codex-sol": "tab:red"}
+         "codex-luna": "tab:orange", "steward-selective-sol": "navy", "codex-sol": "tab:red",
+         "steward-eager-sol": "navy", "steward-toolsonly-sol": "navy"}
+MARKER = {"steward-eager-sol": "D", "steward-toolsonly-sol": "p"}
+
+
+def marker(arm):
+    return MARKER.get(arm, "s" if arm.startswith("steward") else "^")
+
+
+def face(arm):
+    return dict(facecolors="white", edgecolors=COLOR[arm]) if arm in EXPLORATORY else dict(color=COLOR[arm])
+
 
 trials = {(r["arm"], r["task"]): r for r in csv.DictReader(open(ROOT / "experiments/results_final/full104/per_trial.csv"))}
+sol_rows = list(csv.DictReader(open(SOL_ABLATION / "per_trial.csv")))
+if {r["arm"] for r in sol_rows} != set(EXPLORATORY) or any(r["arm"] in EXPLORATORY for r in trials.values()):
+    raise ValueError("full104_sol_ablation/per_trial.csv must hold exactly the exploratory arms, which full104 must not contain")
+slots = list(tu.slot_dirs())
+for r in sol_rows:
+    run, rel = r["source"].split("/", 1)
+    trial = tu.RF / run / "trials" / rel
+    if json.loads((trial / "run_record.json").read_text())["run_id"] != r["run_id"]:
+        raise ValueError(f"run_id mismatch for {r['source']}")
+    trials[(r["arm"], r["task"])] = r
+    slots.append((r["arm"], r["task"], trial))
 actions = {}
 ledger_cached = {}
-for arm, task, trial in tu.slot_dirs():
+for arm, task, trial in slots:
     if arm in ARMS:
         calls, _ = tu.trial_calls(arm, trial)
         actions[(arm, task)] = sum(v for k, v in calls.items() if not k.startswith("shell:"))
@@ -59,6 +87,13 @@ for arm in ARMS:
                       usd_per_pass=sum(c for c, _ in costed) / sum(p for _, p in costed), cost_n=len(costed),
                       pts=[(x[0], x[1]) for x in rs], tok=[(num(r["input_tokens"]) + num(r["output_tokens"]), int(r["reward"])) for *_, r in rs])
 
+sol_summary = json.loads((SOL_ABLATION / "summary.json").read_text())["arms_summary"]
+for arm in EXPLORATORY:
+    ref = sol_summary[arm]
+    if (stats[arm]["passes"], round(stats[arm]["actions"], 3), round(stats[arm]["tok_per_pass"], 1), round(stats[arm]["cached"], 1)) != \
+            (ref["passes"], ref["actions_mean"], ref["tokens_per_pass"], ref["cached_tokens_mean"]):
+        raise ValueError(f"{arm}: recomputed passes/actions/tokens disagree with full104_sol_ablation/summary.json")
+
 for arm in ARMS:
     s = stats[arm]
     star = "*" if s["turns_n"] < s["n"] else ""
@@ -73,29 +108,32 @@ def kfmt(v):
 
 def score_figure(tokens):
     key, mean = ("tok", "tok_mean") if tokens else ("pts", "actions")
-    fig = plt.figure(figsize=(5.5, 7.1))
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.1, 2.5], hspace=0.28)
-    sub = gs[1].subgridspec(6, 1, hspace=0.12)
-    fig.subplots_adjust(left=0.25, right=0.74 if tokens else 0.775, top=0.965, bottom=0.06)
+    fig = plt.figure(figsize=(5.5, 6.8))
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.15, 2.9], hspace=0.27)
+    sub = gs[1].subgridspec(len(ARMS), 1, hspace=0.14)
+    fig.subplots_adjust(left=0.25, right=0.74 if tokens else 0.775, top=0.97, bottom=0.055)
     a1 = fig.add_subplot(gs[0])
     p1 = a1.get_position(); a1.set_position([0.12, p1.y0, 0.86, p1.height])
     for arm in ARMS:
         s = stats[arm]
-        a1.scatter(s[mean], 100 * s["passes"] / s["n"], s=45, color=COLOR[arm], marker="s" if arm.startswith("steward") else "^", zorder=3)
-        dx, dy, ha = {"steward-eager-luna": (5, -13, "left"), "steward-selective-luna": (5, 9, "left"),
-                      "steward-selective-sol": (-8, 0, "right"), "steward-toolsonly-luna": (6, 6, "left"), "codex-luna": (6, -9, "left")}.get(arm, (6, 0, "left"))
+        a1.scatter(s[mean], 100 * s["passes"] / s["n"], s=50 if arm in EXPLORATORY else 45, marker=marker(arm), zorder=3,
+                   linewidths=1.2 if arm in EXPLORATORY else None, **face(arm))
+        dx, dy, ha = {"steward-eager-luna": (2, 13, "left"), "steward-selective-luna": (7, -2, "left"), "steward-selective-sol": (-8, 0, "right"),
+                      "steward-toolsonly-luna": (6, -3, "left"), "codex-luna": (6, -11, "left"), "steward-eager-sol": (-8, 0, "right"),
+                      "steward-toolsonly-sol": (0, 13, "center")}.get(arm, (6, 0, "left"))
         if tokens:
             dx, dy, ha = {"steward-eager-luna": (0, -15, "center"), "steward-selective-luna": (2, 14, "center"), "steward-toolsonly-luna": (6, 0, "left"),
-                          "codex-luna": (6, 0, "left"), "steward-selective-sol": (-8, 0, "right"), "codex-sol": (-8, 0, "right")}[arm]
+                          "codex-luna": (6, 0, "left"), "steward-selective-sol": (0, 13, "center"), "codex-sol": (7, 0, "left"),
+                          "steward-eager-sol": (-8, -4, "right"), "steward-toolsonly-sol": (7, 0, "left")}[arm]
         a1.annotate(f"{LABEL[arm]}\n{s['tok_per_pass'] / 1000:.0f}k tokens/pass", (s[mean], 100 * s["passes"] / s["n"]),
                     textcoords="offset points", xytext=(dx, dy), fontsize=7, ha=ha, va="center", linespacing=1.0)
     if tokens:
-        a1.set_xscale("log"); a1.set_xlim(2.5e4, 3e5); a1.set_ylim(17, 85); a1.set_xticks([3e4, 5e4, 1e5, 2e5])
+        a1.set_xscale("log"); a1.set_xlim(2.5e4, 6e5); a1.set_ylim(17, 93); a1.set_xticks([3e4, 5e4, 1e5, 2e5, 5e5])
         a1.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: kfmt(v)))
         a1.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         a1.set_xlabel("mean tokens (input + output) per task, log scale", fontsize=7.5)
     else:
-        a1.set_xlim(-1, 18); a1.set_ylim(17, 85)
+        a1.set_xlim(-1, 27); a1.set_ylim(17, 93)
         a1.set_xlabel("mean actions (tool calls) per task", fontsize=7.5)
     a1.set_ylabel("tasks passed (%, of 104)", fontsize=7.5)
     a1.set_title("(a) Per arm: effort vs. score (top-left is best)", fontsize=8)
@@ -111,7 +149,10 @@ def score_figure(tokens):
         pts = np.array(stats[arm][key], dtype=float)
         x = pts[:, 0] if tokens else pts[:, 0] + rng.uniform(-0.25, 0.25, len(pts))
         y = pts[:, 1] + rng.uniform(-0.3, 0.3, len(pts))
-        ax.scatter(x, y, s=8, color=COLOR[arm], alpha=0.45, lw=0, marker="s" if arm.startswith("steward") else "^")
+        if arm in EXPLORATORY:
+            ax.scatter(x, y, s=9, facecolors="none", edgecolors=COLOR[arm], alpha=0.6, lw=0.6, marker=marker(arm))
+        else:
+            ax.scatter(x, y, s=8, color=COLOR[arm], alpha=0.45, lw=0, marker=marker(arm))
         for w in (0, 1):
             band = pts[pts[:, 1] == w, 0]
             p10, q1, med, q3, p90 = np.percentile(band, [10, 25, 50, 75, 90])
@@ -132,7 +173,7 @@ def score_figure(tokens):
         ax.set_yticks([0, 1]); ax.set_yticklabels(["fail", "pass"])
         ax.tick_params(labelsize=7); ax.grid(axis="x", alpha=0.3, lw=0.5)
         pos = ax.get_position()
-        fig.text(0.005, (pos.y0 + pos.y1) / 2, f"({'bcdefg'[i]}) {LABEL[arm]}\n{stats[arm]['passes']}/{stats[arm]['n']} passed\n"
+        fig.text(0.005, (pos.y0 + pos.y1) / 2, f"({'bcdefghi'[i]}) {LABEL[arm]}\n{stats[arm]['passes']}/{stats[arm]['n']} passed\n"
                  + (f"mean {kfmt(stats[arm][mean])}, n={len(pts)}" if tokens else f"mean {stats[arm]['actions']:.1f}"),
                  fontsize=7.5, color=COLOR[arm], ha="left", va="center", linespacing=1.15)
         if i < len(ARMS) - 1:
@@ -141,12 +182,12 @@ def score_figure(tokens):
         axes[0].set_xscale("log"); axes[0].set_xlim(xmin / 1.4, xmax * 1.4); axes[0].set_xticks([5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5])
         axes[0].xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: kfmt(v)))
         axes[0].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-        axes[0].set_title("(b-g) One dot per trial (task run); top-left = passed with few tokens\ntick = median, bar = IQR, whiskers = 10th-90th pct.; dashed = arm mean (x of a)", fontsize=7.5)
-        axes[-1].set_xlabel("tokens (input + output) in the trial, log scale", fontsize=7.5)
+        axes[0].set_title("(b-i) One dot per trial (task run); top-left = passed with few tokens\ntick = median, bar = IQR, whiskers = 10th-90th pct.; dashed = arm mean (x of a)", fontsize=7.5)
+        axes[-1].set_xlabel("tokens (input + output) in the trial, log scale; \u2020 exploratory (post-hoc), hollow markers", fontsize=7.5)
     else:
         axes[0].set_xlim(-1.5, xmax + 1.5)
-        axes[0].set_title("(b-g) One dot per trial (task run); top-left = passed with few actions\ntick = median, bar = IQR, whiskers = 10th-90th pct.; dashed = arm mean (x of a)", fontsize=7.5)
-        axes[-1].set_xlabel("actions (tool calls) in the trial", fontsize=7.5)
+        axes[0].set_title("(b-i) One dot per trial (task run); top-left = passed with few actions\ntick = median, bar = IQR, whiskers = 10th-90th pct.; dashed = arm mean (x of a)", fontsize=7.5)
+        axes[-1].set_xlabel("actions (tool calls) in the trial; \u2020 exploratory (post-hoc), hollow markers", fontsize=7.5)
     fig.savefig(OUT / ("full104_tokens_score.pdf" if tokens else "full104_actions_score.pdf"))
     for (arm, w), (q1, med, q3, p10, p90) in iqr.items():
         print(f"   {'tokens' if tokens else 'actions'} {LABEL[arm]} {'pass' if w else 'fail'}: median {med:g}, IQR {q1:g}-{q3:g}, P10-P90 {p10:g}-{p90:g}")
