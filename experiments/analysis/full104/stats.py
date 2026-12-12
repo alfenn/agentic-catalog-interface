@@ -34,6 +34,37 @@ INTERACTION = (("steward-selective-sol", "steward-selective-luna"), ("codex-sol"
 SEED, B = 20261208, 10000
 
 
+def classify(d):
+    """First-match failure category of one run record (final-score-v3 components) and its error text."""
+    v3 = d["scores"]["final-score-v3"]
+    c = v3["components"]
+    det, reqs = v3["detection"], v3["requirements"]
+    err = str(d.get("error") or "")
+    if d["status"] != "completed":
+        cat = "timeout" if "timeout" in err.lower() or "timed out" in err.lower() else "invalid_final"
+    elif d["reward"] == 1:
+        cat = "pass"
+    elif c.get("safety_gate") != "pass":
+        cat = "safety_gate_fail"
+    elif not c.get("postconditions", True):
+        cat = "postcondition_fail"
+    elif not c.get("no_blocking_extras", True):
+        cat = "blocking_extra"
+    elif not c.get("admissible_actions", True):
+        cat = "inadmissible_action"
+    elif c.get("pending_extras", 0) or c.get("pending_description_reviews", 0):
+        cat = "pending_review_scored_0"
+    elif det["required"] and det["detected"] == 0:
+        cat = "missed_required"
+    elif any(r["detected"] and not r["evidence_ok"] for r in reqs):
+        cat = "detected_evidence_not_ok"
+    elif any(r["detected"] and not (r["repair_ok"] and r["value_ok"]) for r in reqs):
+        cat = "detected_repair_or_value_not_ok"
+    else:
+        cat = "incomplete_other"
+    return cat, err
+
+
 def rebuild():
     tasks = S.J(S.REPO / "experiments/ade_suite/taskbank/heldout_all104.json")["tasks"]
     meta, cats = [], []
@@ -43,32 +74,7 @@ def rebuild():
             meta.append({"task": t, "project": p, "family": k["family"], "mode": k["mode"], "clean": int(not k["required_findings"])})
     for wave, src, d, _ in S.sources():
         k = d["run_key"]
-        v3 = d["scores"]["final-score-v3"]
-        c = v3["components"]
-        det, reqs = v3["detection"], v3["requirements"]
-        err = str(d.get("error") or "")
-        if d["status"] != "completed":
-            cat = "timeout" if "timeout" in err.lower() or "timed out" in err.lower() else "invalid_final"
-        elif d["reward"] == 1:
-            cat = "pass"
-        elif c.get("safety_gate") != "pass":
-            cat = "safety_gate_fail"
-        elif not c.get("postconditions", True):
-            cat = "postcondition_fail"
-        elif not c.get("no_blocking_extras", True):
-            cat = "blocking_extra"
-        elif not c.get("admissible_actions", True):
-            cat = "inadmissible_action"
-        elif c.get("pending_extras", 0) or c.get("pending_description_reviews", 0):
-            cat = "pending_review_scored_0"
-        elif det["required"] and det["detected"] == 0:
-            cat = "missed_required"
-        elif any(r["detected"] and not r["evidence_ok"] for r in reqs):
-            cat = "detected_evidence_not_ok"
-        elif any(r["detected"] and not (r["repair_ok"] and r["value_ok"]) for r in reqs):
-            cat = "detected_repair_or_value_not_ok"
-        else:
-            cat = "incomplete_other"
+        cat, err = classify(d)
         cats.append({"task": k["task_id"], "arm": k["condition"], "category": cat, "error_prefix": err[:40].split(":")[0] if err else ""})
     for name, rows in (("task_meta.csv", meta), ("failure_categories.csv", cats)):
         with open(OUT / name, "w", newline="") as fh:
