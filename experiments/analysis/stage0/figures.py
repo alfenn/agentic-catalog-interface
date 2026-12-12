@@ -59,76 +59,95 @@ CAT_TO_OUT = {"pass": 0, "pending_extras": 1, "pending_description_review": 1, "
               "missed_no_finding": 5, "invalid_final": 6, "extra_on_clean": 4, "forbidden_write": 4, "other": 4}
 
 
-def fig_mechanism():
-    arms = ["eager-luna", "selective-sol", "selective-luna", "codex-sol", "codex-luna"]
-    nc = [r for r in TRIALS if r["clean"] == "0"]
-    g = by_arm(nc)
-    fig, ax = plt.subplots(3, 1, figsize=(8.2, 9.9), gridspec_kw={"height_ratios": [1, 1, 1.2], "hspace": 1.08})
-    fig.subplots_adjust(top=0.93)
-    y = np.arange(len(arms))
-    # (a) outcome class: one trial per seeded task and arm, so each segment is a count of tasks
-    left = np.zeros(len(arms))
-    for i, name in enumerate(OUTCOME):
-        vals = np.array([sum(CAT_TO_OUT[r["failure_category"]] == i for r in g[a]) for a in arms])
-        ax[0].barh(y, vals, left=left, color=OUT_COLOR[i], label=name)
-        for yi, (v, l) in enumerate(zip(vals, left)):
-            if v:
-                ax[0].text(l + v / 2, yi, int(v), ha="center", va="center", fontsize=9, color="white" if i in (0, 3, 4, 5, 6) else "black")
-        left += vals
-    ax[0].set_xlim(0, NS)
-    ax[0].set_xticks(range(0, NS + 1, 2))
-    ax[0].set_xlabel(f"number of seeded tasks (of {NS}; one trial per task per arm)", fontsize=9.5)
-    ax[0].set_title(f"(a) outcome class on the {NS} tasks with a seeded issue", fontsize=11, loc="left")
-    ax[0].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.33), ncol=3, frameon=False)
-    # (b) citation resolution, pooled over every cited item in every finding on all N tasks
+MECH_ARMS = ["eager-luna", "selective-sol", "selective-luna", "codex-sol", "codex-luna"]
+MECH_LABEL = {"eager-luna": "eager-Luna", "selective-sol": "selective-Sol", "selective-luna": "selective-Luna",
+              "codex-sol": "Codex-Sol", "codex-luna": "Codex-Luna"}
+MECH_OUTCOME = ["pass", "pending only", "value mismatch", "required evidence\nkinds not verified",
+                "wrong asset /\nfield / family", "no finding on the target", "invalid final"]
+MECH_OUT_COLOR = ["#4c9a5a", "#a9d18e", "#e6c35c", "#e8883a", "#c44e52", "#9a9a9a", "#3b3b3b"]
+MECH_CITE = [("resolved", "resolved", "#4c9a5a"), ("exists", "file exists, quoted\nexcerpt not found", "#e6c35c"),
+             ("unresolved", "command not replayable", "#c44e52")]
+MECH_STAGES = [("required by the key", "n_required_kinds", "#d4d4d4"),
+               ("obtained (steward) /\nseen (Codex)", "obtained_kinds", "#9ecae1"),
+               ("resolved citation,\nany finding", "cited_kinds", "#4292c6"),
+               ("resolved citation,\nmatched finding", "matched_cited_kinds", "#08519c")]
+REPORT_FIGS = HERE.parents[2] / "writeups/final_report/report/figures"
+
+
+def mechanism_data():
+    arms = MECH_ARMS
+    g = by_arm([r for r in TRIALS if r["clean"] == "0"])
+    outcome = {name: [sum(CAT_TO_OUT[r["failure_category"]] == i for r in g[a]) for a in arms] for i, name in enumerate(MECH_OUTCOME)}
     cg = by_arm(CITES)
-    left = np.zeros(len(arms))
-    labels = {"resolved": "resolved (ID delivered, or excerpt found in file / replayed output)",
-              "exists": "file exists, quoted excerpt not found in it",
-              "unresolved": "command not replayable (not a bounded read-only probe)"}
-    for st, col in (("resolved", "#3a9a4a"), ("exists", "#e3c14a"), ("unresolved", "#c0504d")):
-        vals = np.array([sum(c["status"] == st for c in cg[a]) for a in arms], dtype=float)
-        tot = np.array([len(cg[a]) for a in arms], dtype=float)
-        pct = 100 * vals / tot
-        ax[1].barh(y, pct, left=left, color=col, label=labels[st])
-        for yi, (p, l, v, t) in enumerate(zip(pct, left, vals, tot)):
-            if v:
-                ax[1].text(l + p / 2, yi, f"{int(v)}/{int(t)}", ha="center", va="center", fontsize=8.5,
-                           color="white" if st == "unresolved" else "black")
-        left += pct
-    ax[1].set_xlim(0, 100)
-    ax[1].set_xlabel(f"% of the arm's cited items (all {N} tasks; bar labels: items / all items cited)", fontsize=9.5)
-    ax[1].set_title("(b) do the cited items verify?", fontsize=11, loc="left")
-    ax[1].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.33), ncol=1, frameon=False)
-    for a_ in ax[:2]:
-        a_.set_yticks(y); a_.set_yticklabels(arms, fontsize=9.5); a_.invert_yaxis()
-    # (c) required evidence kinds funnel: (task, required kind) pairs summed over the seeded tasks
+    cites = {st: [(sum(c["status"] == st for c in cg[a]), len(cg[a])) for a in arms] for st, _, _ in MECH_CITE}
     fg = by_arm([r for r in FUNNEL if r["clean"] == "0"])
     n = lambda s: len([x for x in s.split("|") if x])
-    stages = [("required by the key", "n_required_kinds"),
-              ("obtained / seen (steward: delivered IDs; Codex: upper bound)", "obtained_kinds"),
-              ("cited and verified (in any finding)", "cited_kinds"),
-              ("cited and verified in the finding matched to the key", "matched_cited_kinds")]
-    w = 0.2
-    shades = ["#d0d0d0", "#9ecae1", "#4292c6", "#08519c"]
-    for k, (lab, key) in enumerate(stages):
-        vals = [sum(f(r, key) if key == "n_required_kinds" else n(r[key]) for r in fg[a]) for a in arms]
-        ax[2].bar(y + (k - 1.5) * w, vals, w, color=shades[k], label=lab)
-        for xi, v in zip(y, vals):
-            ax[2].text(xi + (k - 1.5) * w, v + 0.6, int(v), ha="center", fontsize=8.5)
-    ax[2].set_xticks(y); ax[2].set_xticklabels(arms, fontsize=9.5)
-    ax[2].set_ylabel(f"required kinds (task, kind pairs;\n{NK} over {NS} seeded tasks)", fontsize=9.5)
-    ax[2].set_title(f"(c) required evidence kinds: from the key to a verified citation", fontsize=11, loc="left")
-    ax[2].set_ylim(0, NK * 1.12)
-    ax[2].legend(fontsize=8.5, loc="upper left", bbox_to_anchor=(0.0, -0.13), ncol=2, frameon=False)
-    for a_ in ax:
-        a_.tick_params(labelsize=9)
-        a_.spines[["top", "right"]].set_visible(False)
-    fig.suptitle("Steward and Codex: similar detection for Sol, different evidence verification", fontsize=12, y=0.985)
-    FIGS.mkdir(exist_ok=True)
-    fig.text(0.5, 0.0, NOTE, ha="center", va="top", fontsize=8, color="#666")
-    fig.savefig(FIGS / "fig0_mechanism.png", dpi=200, bbox_inches="tight")
-    plt.close(fig)
+    kinds = {key: [int(sum(f(r, key) if key == "n_required_kinds" else n(r[key]) for r in fg[a])) for a in arms] for _, key, _ in MECH_STAGES}
+    return outcome, cites, kinds
+
+
+def fig_mechanism():
+    outcome, cites, kinds = mechanism_data()
+    arms = [MECH_LABEL[a] for a in MECH_ARMS]
+    y = np.arange(len(arms))
+    rc = {"font.size": 8, "axes.edgecolor": "#444", "axes.linewidth": 0.6, "xtick.color": "#333", "ytick.color": "#333",
+          "xtick.major.width": 0.6, "ytick.major.width": 0.6, "xtick.major.size": 2.5, "ytick.major.size": 0, "legend.frameon": False}
+    with plt.rc_context(rc):
+        fig = plt.figure(figsize=(7.0, 6.9))
+        gs = fig.add_gridspec(3, 1, height_ratios=[1, 1, 1.25], hspace=0.55, left=0.13, right=0.765, top=0.965, bottom=0.07)
+        ax = [fig.add_subplot(gs[i]) for i in range(3)]
+
+        def stacked(a, series, labels, colors, total, text):
+            left = np.zeros(len(arms))
+            for vals, lab, col, txt in zip(series, labels, colors, text):
+                vals = np.asarray(vals, dtype=float)
+                a.barh(y, vals, left=left, height=0.68, color=col, label=lab, edgecolor="white", linewidth=0.6, zorder=2)
+                dark = sum(int(col[i:i + 2], 16) * w for i, w in ((1, 0.299), (3, 0.587), (5, 0.114))) < 150
+                for yi, (v, l, t) in enumerate(zip(vals, left, txt)):
+                    if v:
+                        a.text(l + v / 2, yi, t, ha="center", va="center", fontsize=7, color="white" if dark else "#222", zorder=3)
+                left += vals
+            a.set_yticks(y, arms)
+            a.invert_yaxis()
+            a.set_xlim(0, total)
+            a.grid(axis="x", color="#e3e3e3", lw=0.5, zorder=0)
+            a.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=7, handlelength=1.1, handleheight=0.9,
+                     labelspacing=0.45, borderaxespad=0)
+
+        series = list(outcome.values())
+        stacked(ax[0], series, MECH_OUTCOME, MECH_OUT_COLOR, NS, [[str(v) for v in s] for s in series])
+        ax[0].set_xticks(range(0, NS + 1, 2))
+        ax[0].set_xlabel(f"seeded tasks (of {NS})")
+        cs = list(cites.values())
+        stacked(ax[1], [[100 * v / t for v, t in s] for s in cs], [lab for _, lab, _ in MECH_CITE], [c for _, _, c in MECH_CITE], 100,
+                [[f"{v}/{t}" for v, t in s] for s in cs])
+        ax[1].set_xticks(range(0, 101, 20))
+        ax[1].set_xlabel(f"% of the arm's cited items (all {N} tasks)")
+        w = 0.2
+        for k, (lab, key, col) in enumerate(MECH_STAGES):
+            xs = y + (k - 1.5) * w
+            ax[2].bar(xs, kinds[key], w * 0.92, color=col, label=lab, zorder=2)
+            for xi, v in zip(xs, kinds[key]):
+                ax[2].text(xi, v + 1, str(v), ha="center", va="bottom", fontsize=6.5, color="#333")
+        ax[2].set_xticks(y, arms, fontsize=7.5)
+        ax[2].tick_params(axis="x", length=0)
+        ax[2].set_ylim(0, 80)
+        ax[2].set_yticks(range(0, 81, 20))
+        ax[2].tick_params(axis="y", length=2.5)
+        ax[2].set_ylabel(f"(task, kind) pairs\n({NK} over {NS} seeded tasks)")
+        ax[2].grid(axis="y", color="#e3e3e3", lw=0.5, zorder=0)
+        ax[2].legend(loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=7, handlelength=1.1, handleheight=0.9,
+                     labelspacing=0.6, borderaxespad=0)
+        for a_, letter in zip(ax, "abc"):
+            a_.spines[["top", "right"]].set_visible(False)
+            a_.set_axisbelow(True)
+            a_.text(-0.17, 1.04, f"({letter})", transform=a_.transAxes, fontsize=9, fontweight="bold", va="bottom")
+        FIGS.mkdir(exist_ok=True)
+        REPORT_FIGS.mkdir(exist_ok=True)
+        fig.savefig(FIGS / "fig0_mechanism.png", dpi=300)
+        fig.savefig(REPORT_FIGS / "fig0_mechanism.png", dpi=300)
+        fig.savefig(REPORT_FIGS / "fig0_mechanism.pdf")
+        plt.close(fig)
 
 
 def fig_effort():
