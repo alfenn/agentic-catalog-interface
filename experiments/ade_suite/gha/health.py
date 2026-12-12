@@ -1,4 +1,4 @@
-"""Agent-health checks for held-out Harbor runs (canary gate and merge summary).
+"""Agent-health checks for evaluation Harbor runs (canary gate and merge summary).
 
 A trial can finish "completed" while the agent could not work at all (a broken sandbox gives empty findings that
 look like a clean review). The gate refuses to continue unless every Codex trial shows real model turns and real,

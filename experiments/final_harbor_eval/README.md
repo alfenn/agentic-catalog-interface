@@ -6,7 +6,7 @@ This is the entry point for deploying the final Airbnb and HelixOps evaluation. 
 
 | Split | Airbnb | HelixOps SaaS |
 |---|---|---|
-| Held-out | [52 tasks](tasks/heldout/airbnb/) | [52 tasks](tasks/heldout/helixops_saas/) |
+| Evaluation | [52 tasks](tasks/heldout/airbnb/) | [52 tasks](tasks/heldout/helixops_saas/) |
 | Dev | [4 tasks](tasks/dev/airbnb/) | [4 tasks](tasks/dev/helixops_saas/) |
 
 For example, [Airbnb `t_dea81671547b`](tasks/heldout/airbnb/t_dea81671547b/) contains the task instructions, Harbor configuration, environment Dockerfile and overlay config, public task metadata, and separate verifier Dockerfile, compose config, and test entry point. Change-review tasks also have the proposed diff. These files are byte-for-byte views of the released package, not standalone build contexts. The complete release includes the inherited project files and history, task overlays, verifier inputs, and reference solutions that are not duplicated in Git.

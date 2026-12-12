@@ -1,4 +1,4 @@
-"""Provisional statistics for the 104-task x 8-arm held-out run (read-only; no network, Docker or model calls).
+"""Provisional statistics for the 104-task x 8-arm evaluation run (read-only; no network, Docker or model calls).
 
     uv run python -m experiments.analysis.full104.stats [--exclude FILE] [--rebuild]
 
@@ -189,7 +189,7 @@ def md_table(t, title):
 
 
 def render(res):
-    L = ["# Full 104-task held-out statistics (PROVISIONAL, pending adjudication)", "",
+    L = ["# Full 104-task evaluation statistics (PROVISIONAL, pending adjudication)", "",
          "All scores are provisional: pending extras and pending description reviews score 0. One replicate per slot. Arms use the short names below (`steward-` prefix dropped).", ""]
     secs = [("Main analysis (as-keyed, all 104 tasks)", res["main"])]
     if res["sensitivity"]["status"] == "computed":

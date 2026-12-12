@@ -1,4 +1,4 @@
-"""Per-arm tool use over the 104-task held-out bank, from the committed trial trajectories (read-only).
+"""Per-arm tool use over the 104-task evaluation bank, from the committed trial trajectories (read-only).
 
     PYTHONPATH=. uv run --group report python -m experiments.analysis.full104.tool_usage
 

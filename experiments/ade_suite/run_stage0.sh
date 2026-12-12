@@ -1,5 +1,5 @@
 #!/bin/bash
-# Staged held-out launch (8 arms, replicate 1) over TASK_LIST: heldout_smoke1.json first, then heldout_first5.json. Run only after C4 is accepted and the coordinator authorizes.
+# Staged evaluation launch (8 arms, replicate 1) over TASK_LIST: heldout_smoke1.json first, then heldout_first5.json. Run only after C4 is accepted and the coordinator authorizes.
 # Required env: PKG (corrected package dir), PF (dir holding <arm>/preflight.json for the six paid arms),
 #   KEY_SPEND_USD (current provider-reported cumulative key use), OUT (fresh output dir), OPENROUTER_API_KEY.
 #   TASK_LIST (path to the task-list JSON; slots per arm are counted from it).

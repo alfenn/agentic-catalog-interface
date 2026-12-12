@@ -74,7 +74,7 @@ def _tasks(seal, keys):
                 f"{task_id}: control family and frozen required findings disagree")
         cells[entry["project"], entry["mode"], key["family"]] += 1
         entries[task_id] = {**entry, "clean": key["family"] == "clean"}
-    require(cells == EXPECTED, "sealed held-out tasks do not have the exact project × mode × family matrix")
+    require(cells == EXPECTED, "sealed evaluation tasks do not have the exact project × mode × family matrix")
     return entries
 
 
@@ -215,7 +215,7 @@ def validate_release(seal, keys, jobs, replay_first, replay_second, trials):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seal", type=Path, required=True)
-    parser.add_argument("--dataset-root", type=Path, required=True, help="parent of the two held-out Harbor datasets")
+    parser.add_argument("--dataset-root", type=Path, required=True, help="parent of the two evaluation Harbor datasets")
     parser.add_argument("--job", type=Path, required=True, action="append", help="B5 launcher --out, repeatable")
     parser.add_argument("--replay-first", type=Path, required=True)
     parser.add_argument("--replay-second", type=Path, required=True)

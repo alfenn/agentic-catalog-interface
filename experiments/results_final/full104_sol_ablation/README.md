@@ -1,4 +1,4 @@
-# Exploratory Sol context ablation over the 104 held-out tasks (post-hoc, provisional)
+# Exploratory Sol context ablation over the 104 evaluation tasks (post-hoc, provisional)
 
 **Exploratory.** `steward-eager-sol` and `steward-toolsonly-sol` were added on 2026-12-12, after the preregistered eight-arm results were unblinded and reported (protocol Deviations, 2026-12-12). They are not part of the preregistered selectivity decision, the confirmatory contrasts or the Bonferroni family of `full104/stats.md`. The eight-arm files in [`full104/`](../full104/README.md) are unchanged; this folder reads them only for the reference columns.
 

@@ -1,6 +1,6 @@
 # Cost, behavior and taxonomy: reproducibility appendix
 
-**Purpose and status.** These exhibits extend the [24-task trajectory report](../ANALYSIS.md); they do not change scores. All grades are provisional, pre-adjudication and pre-owner-evidence-verifier-fix. There are 24 matched held-out tasks per arm, one replicate, four clean tasks; no statistical or causal claim is warranted.
+**Purpose and status.** These exhibits extend the [24-task trajectory report](../ANALYSIS.md); they do not change scores. All grades are provisional, pre-adjudication and pre-owner-evidence-verifier-fix. There are 24 matched evaluation tasks per arm, one replicate, four clean tasks; no statistical or causal claim is warranted.
 
 ## Deliverables
 

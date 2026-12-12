@@ -1,4 +1,4 @@
-"""Recover the preregistered Luna decision inputs from the archived held-out run.
+"""Recover the preregistered Luna decision inputs from the archived evaluation run.
 
 Run from the repo root with `uv run --locked python -m experiments.analysis.full104.selectivity`.
 It also verifies that the five inputs used here are unchanged in the linked first-wave

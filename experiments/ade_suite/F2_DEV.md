@@ -4,7 +4,7 @@ Use both four-task **taskbank-5 dev** roots, their packer seals, and their
 source `bank.json` files. Run from the clean checkout used to build the
 verifier (`652a51f` for this candidate); the tooling can live in a separate
 checkout. The same inputs, scoring implementation and runtime SHA must apply
-to every arm. This script does not discover or launch held-out tasks.
+to every arm. This script does not discover or launch evaluation tasks.
 
 ```bash
 cd "$PINNED_RUNTIME_CHECKOUT"

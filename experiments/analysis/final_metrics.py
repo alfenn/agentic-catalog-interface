@@ -460,7 +460,7 @@ def _csvs(path, tables):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tasks", type=Path, required=True, help="frozen held-out task manifest CSV")
+    parser.add_argument("--tasks", type=Path, required=True, help="frozen evaluation task manifest CSV")
     parser.add_argument("--runs", type=Path, required=True, action="append", help="JSONL of run-record/1 attempts")
     parser.add_argument("--grades", type=Path, required=True, help="JSONL of accepted-run offline grade receipts")
     parser.add_argument("--out", type=Path, required=True, help="output directory for CSVs and metrics.json")

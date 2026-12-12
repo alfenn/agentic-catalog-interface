@@ -28,7 +28,7 @@ If owners need to reproduce upstream, the entry points are `resources fetch`,
 throwaway fixtures, **not** the B3 dev roots). Set `$VERIFIER_IMAGE` to the owner-built C3 verifier
 reference and save its immutable image ID/digest; don't silently use a stale B5 dev image.
 Save B3 validation output, B1 resource and image reports, and `harbor_pack check` output for both
-dev and held-out roots. For held-out discovery and boundary checks, use:
+dev and evaluation roots. For evaluation-task discovery and boundary checks, use:
 
 ```sh
 for project in helixops_saas airbnb; do
@@ -39,7 +39,7 @@ done
 ```
 
 Save the owner-run image-layer/env/history scan (`check --images`) separately. The roots must
-have exactly 52 held-out IDs and four reserved dev IDs per project, with no overlap. A dev
+have exactly 52 evaluation task IDs and four reserved dev IDs per project, with no overlap. A dev
 discovery check uses `check ROOT --dev`; that option skips the count check, so reconcile its
 IDs against the B1 seal and B3 bank.
 
@@ -74,7 +74,7 @@ shuffle blocks by dataset and replicate, not mode; the coordinator must verify t
 project × mode blocked order before launch. Freeze the deterministic reproducibility sample
 separately.
 
-## 3. C4 — full held-out oracle and empty controls, plus stock nop
+## 3. C4 — full evaluation-task oracle and empty controls, plus stock nop
 
 Use the exact F2 candidate and fresh directories. The B5 launcher invokes Harbor with its
 own audited, infrastructure-only retry policy (maximum two retries per slot); no model
@@ -137,4 +137,4 @@ independence, or authorize F3. **Stop the measured run** for any missing or
 duplicated slot/attempt, exhausted infrastructure retry, wrong control result, unverified
 protection, replay disagreement, or post-freeze input/candidate change. Fix a fixture/grader
 defect on dev, version and reseal, then repeat C4 on that candidate. Do not tune model arms
-against the held-out acceptance results.
+against the evaluation-task acceptance results.

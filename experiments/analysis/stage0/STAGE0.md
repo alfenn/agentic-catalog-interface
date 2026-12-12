@@ -1,6 +1,6 @@
 # Stage-0 trajectory analysis: why steward arms beat Codex, and how the arms differ
 
-**Status: provisional.** 10 held-out tasks (8 with a seeded issue, 2 clean), one replicate per arm, graded by the verifier *before* the owner-evidence fix and *before* adjudication of pending items. v3 extras were pending. Everything below is descriptive and case-based; no significance claims. Reproduce with the commands at the end (no Docker, no model calls).
+**Status: provisional.** 10 evaluation tasks (8 with a seeded issue, 2 clean), one replicate per arm, graded by the verifier *before* the owner-evidence fix and *before* adjudication of pending items. v3 extras were pending. Everything below is descriptive and case-based; no significance claims. Reproduce with the commands at the end (no Docker, no model calls).
 
 ## The answer up front
 

@@ -6,7 +6,7 @@ run the grader or assign labels. It mechanically evaluates the A1 selectivity ru
 
 ```sh
 uv run --locked python -m experiments.analysis.final_metrics \
-  --tasks <sealed-held-out-metadata.csv> --runs <matrix-attempts.jsonl> \
+  --tasks <sealed-evaluation-metadata.csv> --runs <matrix-attempts.jsonl> \
   --grades <offline-grades.jsonl> --out .artifacts/f4/metrics
 ```
 

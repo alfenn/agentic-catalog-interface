@@ -16,16 +16,16 @@ The pilot labels come from the archived midway score, not final v3. The selected
 both an archived success and a static run with one missed required issue. It does not demonstrate
 that the final protocol or write policy has passed.
 
-For held-out results, use a **separate input directory** with the F1 export of the sealed held-out
+For evaluation results, use a **separate input directory** with the F1 export of the sealed evaluation
 task set (no dev, oracle or smoke runs). The `study` column distinguishes midway and final-v1,
-but final-v1 alone cannot distinguish dev from held-out. Supply finalized v3 outcomes if they
+but final-v1 alone cannot distinguish dev from evaluation tasks. Supply finalized v3 outcomes if they
 are available. `--scores` accepts these CSV columns:
 
 ```text
 run_id,outcome,score_version,source_artifact,source_line,required_missed
 ```
 
-`outcome` is `success` or `failure`, and `score_version` is `final-score-v3` for held-out
+`outcome` is `success` or `failure`, and `score_version` is `final-score-v3` for evaluation tasks
 (`midpoint-score-v1` for a supplied pilot CSV). `source_line` and `required_missed` may be blank;
 the latter is the count of missed frozen requirements, not the number of optional discoveries.
 Missing scores remain `unknown`: a completed runner or a frozen Harbor reward is not an
@@ -64,7 +64,7 @@ absent native trace is not treated as a measured zero.
   the other arms. Absent metrics are not imputed.
 - The checked-in midway traces do not contain a fingerprint-matched repeat pair under this
   classifier. The test fixture exercises repeat overlays, including changed outputs and errors.
-  For the final audit, select one apparent stall and one useful repeat from held-out traces and
+  For the final audit, select one apparent stall and one useful repeat from evaluation traces and
   inspect both source locators by hand before interpreting either.
 - The pilot has no CI-rules or GX validation streams; those panels are exercised with fixtures
-  and require measured held-out traces for the report.
+  and require measured evaluation traces for the report.

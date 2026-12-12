@@ -1,4 +1,4 @@
-"""Prepare and run the model-free C4 acceptance on a frozen candidate (held-out tasks, no model calls).
+"""Prepare and run the model-free C4 acceptance on a frozen candidate (evaluation tasks, no model calls).
 
 Phases: ``verify`` (offline: package, seal and verifier pins), ``run`` (Docker: oracle, empty-plan and
 one nop control per project), ``replay`` (offline: two independent replay passes), ``gate`` (offline:
@@ -53,7 +53,7 @@ def verify(args) -> dict:
         require(receipt["new_seal_sha256"] == records.file_sha256(seal_path),
                 "candidate seal differs from the corrected-key delta receipt")
     tasks = [t for t in seal["tasks"] if not t["dev"]]
-    require(len(tasks) == 104, f"expected 104 held-out tasks, found {len(tasks)}")
+    require(len(tasks) == 104, f"expected 104 evaluation tasks, found {len(tasks)}")
     for task in tasks:
         directory = package / "harbor" / task["project"] / task["task_id"]
         require(records.file_sha256(directory / "tests/key.json") == task["key_sha256"],

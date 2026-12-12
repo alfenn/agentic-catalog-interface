@@ -1,4 +1,4 @@
-# Held-out results
+# Evaluation results
 
 Each completed run below has its own folder with the run summaries, matrix plan, and accepted trial files, including raw model trajectories. Open `trials/<arm>/<task>/trajectory.jsonl` for the original transcript. Each run folder links to its full GitHub Actions artifact, which also contains snapshots, replay inputs, infrastructure logs, and superseded attempts.
 
@@ -20,9 +20,9 @@ Run 47977544242 is excluded: every Codex command failed in the sandbox (bwrap na
 
 The original grades for the first 24 tasks are preserved in their run folders. See the [fingerprint-linked regrade summary](c4-verifier-fix/fingerprint-regrade-summary.json) for the corrected scores; the 192 linked regrade records themselves are in `c4-verifier-fix/regraded_records/<run_id>.json`.
 
-Analysis inputs that used to be read from local downloads are committed here: `keys/<project>/<task>/key.json` holds the 104 held-out task keys (task packages, keys and results are public by decision), and the Codex runs (both stage-0 Codex folders, stage 1 and wave 79–104) carry their relay budget ledgers in `ledgers/<shard>/ledger.sqlite`.
+Analysis inputs that used to be read from local downloads are committed here: `keys/<project>/<task>/key.json` holds the 104 evaluation task keys (task packages, keys and results are public by decision), and the Codex runs (both stage-0 Codex folders, stage 1 and wave 79–104) carry their relay budget ledgers in `ledgers/<shard>/ledger.sqlite`.
 
-## Dev pilot (F2, 8 dev tasks; not held-out)
+## Dev pilot (F2, 8 development tasks; not evaluation tasks)
 
 `dev_pilot/<arm>/{accounting.csv,results.json,receipt.json}` holds the laptop F2 receipts: the steward and deterministic arms from `~/.capy/work/b5/f2-taskbank5-deterministic`, and the Codex arms from `~/.capy/work/b5/relay-live/f2-codex-dev`, plus `codex_summary.json`. Reward = 1 of 8:
 

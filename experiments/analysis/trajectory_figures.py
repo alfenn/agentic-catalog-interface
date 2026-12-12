@@ -648,7 +648,7 @@ def render(tables: Path, output: Path, *, cohort: str, task_id: str, run_ids=(),
         ("distribution_coverage", coverage, ["metric", "condition", "outcome", "n_available", "n_eligible"]),
     ):
         _write_csv(output / f"{filename}.csv", rows, columns)
-    title = "Midway pilot (not held-out)" if cohort == "pilot" else "Held-out · normalized traces"
+    title = "Midway pilot (not evaluation tasks)" if cohort == "pilot" else "Evaluation · normalized traces"
     for name, figures in (
         ("activity", [_activity_plot(plt, activity, title)]),
         ("popularity", _popularity_plot(plt, popularity, title)),
