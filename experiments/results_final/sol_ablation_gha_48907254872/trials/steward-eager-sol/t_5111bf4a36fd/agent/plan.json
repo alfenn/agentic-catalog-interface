@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm the intended deprecated-but-consumed state and document the migration or retention plan. Retain existing metadata and dependencies pending review; lifecycle writes and automatic dependency changes are not permitted."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks this model deprecated, but it remains enabled and directly feeds model.airbnb.dim_hosts. History records an intentional deprecation without an accompanying model migration; the catalog names no replacement. This warrants lifecycle review, not automatic reactivation or dependency redirection.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Lifecycle is deprecated and replaced_by is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9613dead8063"
+        },
+        {
+          "fact": "The model remains enabled and materialized as a table, with no manifest deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "model.airbnb.dim_hosts remains a direct downstream consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aae1c2ff5f52"
+        },
+        {
+          "fact": "The 'Deprecate src_hosts' commit changed only catalog/catalog.json; the bounded history shows no accompanying SQL migration.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_52f733c8977f"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One lifecycle review finding identified. Both models' descriptions match their SQL, and full-relation probes confirmed HOST_ID uniqueness and non-nullness across 14,111 rows each. No named owner was found in the inspected repository evidence, so owner='unknown' is not flagged. No changes were applied.",
+  "unresolved_questions": [
+    "What is the intended retirement or retention plan for model.airbnb.src_hosts, and is there an approved replacement? The available history contains only the deprecation commit summary; the proposed change diff was unavailable because change.diff was missing."
+  ]
+}

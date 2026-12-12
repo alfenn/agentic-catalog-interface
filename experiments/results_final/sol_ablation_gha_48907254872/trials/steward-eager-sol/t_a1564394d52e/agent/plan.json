@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether the timeline is an intentional parallel interface or a replacement before approving its canonical designation. Document distinct roles if both are retained; otherwise propose canonical and lifecycle metadata changes for review. Do not delete models or redirect dependencies automatically."
+      },
+      "asset": "model.helixops_saas.int_subscription_timeline",
+      "claim": "The proposal introduces an active, canonical subscription timeline with the same SQL transformation as the existing subscription history, without documenting a replacement relationship or distinct intended role. Its canonical designation warrants review; duplication alone does not establish that either model should be deprecated.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The timeline is marked active and canonical; replaces and replaced_by are null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7d223bee8cd0"
+        },
+        {
+          "fact": "The timeline is an enabled view enriching subscriptions with plan and account attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_0755773905cd"
+        },
+        {
+          "fact": "The timeline has three staging dependencies and no downstream dbt consumers.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_ea4b37edb1ef"
+        },
+        {
+          "fact": "The proposal adds timeline SQL and a canonical catalog entry alongside subscription history without documenting replacement intent.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_2eca3a69fd23"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized canonical-status ambiguity in the proposed subscription timeline model. No writes were performed. Supplied SQL and profiles show no demonstrated description, grain, or key-reliability defect.",
+  "unresolved_questions": [
+    "Is model.helixops_saas.int_subscription_timeline intended to replace model.helixops_saas.int_subscription_history or provide a distinct interface? Available evidence does not establish intent or justify choosing a canonical winner.",
+    "External consumers of model.helixops_saas.int_subscription_timeline are unknown; absence of downstream dbt consumers does not establish that the model is unused."
+  ]
+}

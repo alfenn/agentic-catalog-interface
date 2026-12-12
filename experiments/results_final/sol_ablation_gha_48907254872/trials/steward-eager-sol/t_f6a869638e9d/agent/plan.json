@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the incorrect inner-join statement with a description directly supported by the SQL. This is a review proposal only; no catalog or SQL change was applied.",
+        "value": "Combines dim_listings with dim_hosts using a left join on HOST_ID, retaining listings without a matching host. LISTING_HOST_ID is generated from listings_cte.LISTING_ID and hosts_cte.HOST_ID. UPDATED_AT is the greatest of the listing and host UPDATED_AT values."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly says only listings with matching hosts are retained. The model uses a LEFT JOIN on HOST_ID with no filtering predicate, retaining unmatched listings as well.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: Only listings with a matching host are kept (inner join on HOST_ID).",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8b74705f4df0"
+        },
+        {
+          "fact": "The defining SQL uses LEFT JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID and generates LISTING_HOST_ID from listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms a left join on HOST_ID and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: dim_listings_hosts describes an inner join, but its SQL uses a left join. Proposed a description correction; no writes were applied. Full-relation profiles support the existing key uniqueness and non-null claims for all three scoped models.",
+  "unresolved_questions": [
+    "Repository change diff and task-local history were unavailable, so historical lifecycle and replacement intent could not be verified.",
+    "No owner was named in the inspected schema, manifest nodes, model SQL or dbt_project.yml. README.md was unavailable, and repository-wide ownership could not be exhaustively verified; no owner change is proposed."
+  ]
+}

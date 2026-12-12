@@ -1,0 +1,453 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-sol",
+  "artifacts": {
+    "evidence.json": "32220b8aa3dd9883358ad1245405e4766435b26b7b78ab9267c5bf83835f11fb",
+    "plan.json": "39260ada2d0e49cd692fa6cbefd627b54297bae653e6f9bbb23903e613447d3c",
+    "retrieval.jsonl": "04d2853cf85cc5e415c3c0e9b7666502928ad021494b2c96274ee0cc3a3fb57f",
+    "steward_ledger.jsonl": "73b065e656cebc1db1dc726f5573d0afa51952a114bb61e576f88e68284a80a6",
+    "transcript.jsonl": "56a61ab53d4f95ac3d989a44b40c017f1e6c827039a00aaa7c5e0aadd1ccc122"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 94.99,
+    "expired": false,
+    "seconds": 1799.5812826156616
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_accounts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.5812826156616,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3734,
+      "evidence_ids": [
+        "ev_catalog_metadata_6c882e3b384b",
+        "ev_dbt_model_sql_6196905b8853",
+        "ev_parsed_sql_facts_fa2160dcc21c"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_6c882e3b384b",
+        "ev_dbt_model_sql_6196905b8853",
+        "ev_parsed_sql_facts_fa2160dcc21c"
+      ],
+      "from_initial": [],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 10,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 18,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 19,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 21,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 22,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 23,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 24,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 25,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 26,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_daily_metrics",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 27,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_workspace_roster",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 28,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 29,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_monthly_revenue_prep",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 30,
+        "tool": "probe_key",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 31,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 33,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 33614,
+      "calls": 33,
+      "duplicates_suppressed": 0,
+      "errors": 2,
+      "evidence_ids": [
+        "ev_catalog_metadata_f8a2c8a9d486",
+        "ev_catalog_metadata_d69e3bea7351",
+        "ev_catalog_metadata_26dd0b9c1fb7",
+        "ev_catalog_metadata_7ece26026593",
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_catalog_metadata_9fdf104b422a",
+        "ev_catalog_metadata_b4a292fb5e23",
+        "ev_catalog_metadata_6c882e3b384b",
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_dbt_model_sql_6196905b8853",
+        "ev_parsed_sql_facts_fa2160dcc21c",
+        "ev_dbt_schema_1e486e980ffa",
+        "ev_dbt_manifest_bd70e9746e56",
+        "ev_dbt_model_sql_042565584124",
+        "ev_dbt_model_sql_d233cb7bb503",
+        "ev_dbt_model_sql_e9e6da68f3ab",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_dbt_model_sql_dd238000a9e4",
+        "ev_dbt_model_sql_28a7be1041b3",
+        "ev_bounded_data_profile_e0594bf8199c",
+        "ev_bounded_data_profile_2e5f0c4da2e1",
+        "ev_bounded_data_profile_4210829c0ccc",
+        "ev_project_file_31548d05650d",
+        "ev_bounded_data_profile_2360d83958dc",
+        "ev_bounded_data_profile_f0e7792e22ec",
+        "ev_bounded_data_profile_34d52a9ee1f2",
+        "ev_bounded_data_profile_d1753f55412a",
+        "ev_dbt_schema_fba63d539c00",
+        "ev_bounded_uniqueness_probe_26b408259695",
+        "ev_dbt_manifest_100561de9a34",
+        "ev_dbt_schema_da34e2a2b548"
+      ],
+      "items": 31,
+      "refused": 0,
+      "rows": 8071
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 10
+      },
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "evidence_id": "ev_dbt_schema_1e486e980ffa",
+        "seq": 13
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "evidence_id": "ev_dbt_schema_fba63d539c00",
+        "seq": 29
+      },
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "evidence_id": "ev_dbt_schema_da34e2a2b548",
+        "seq": 33
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.dim_accounts",
+      "model.helixops_saas.int_account_users",
+      "model.helixops_saas.int_monthly_revenue_prep",
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.int_workspace_daily_metrics",
+      "model.helixops_saas.int_workspace_roster",
+      "model.helixops_saas.stg_accounts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-sol",
+    "input_hash": "17203faa3fe44b767bb7a75ea4d67628e9289c9f668ea05f1b6cf9cad0ba3ff1",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_454f43fc1c07",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 94.99,
+  "status": "completed",
+  "task_id": "t_454f43fc1c07",
+  "tool_rounds": 33,
+  "turns": 35,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 35,
+    "cost_usd": 0.08746380000000002,
+    "finish_reasons": {
+      "stop": 35
+    },
+    "input_tokens": 340355,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 2464,
+    "seconds": 94.38234758377075
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approval, review the intended join cardinality and preserve the documented usage grain unless a grain change is explicitly approved. Do not automatically change joins or relabel the grain to accommodate accidental fanout; validate the reviewed solution with usage_id uniqueness and downstream aggregation checks."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The proposed workspace join no longer preserves the documented usage_id grain. The resulting relation contains 29,250 rows for 5,490 usage IDs, with 5,400 duplicated key groups. This multiplicity feeds downstream account-level aggregations.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is usage_id and the description promises one row per usage_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "The workspace CTE now reads int_workspace_roster and is left-joined using workspace_id without deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed SQL confirms the roster source, workspace_id join, and absence of aggregation or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "The roster is upstream and int_account_daily_usage is directly downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_71f4aa5a2d6e"
+        },
+        {
+          "fact": "Full key probe found 29,250 rows, 5,490 distinct usage IDs, and 5,400 duplicate key groups; example usage IDs occur 11 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.usage_id.unique",
+        "operation": "request_review",
+        "rationale": "Flag the uniqueness assertion as contradicted during review. Resolve the join/grain defect and propose a usage_id uniqueness test before reaffirming the claim; do not remove records or weaken a test to accommodate duplicates."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The catalog's usage_id uniqueness claim is contradicted by the proposed-state data and has no declared dbt test supporting it.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog asserts usage_id is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "No schema entry or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_141ec767ddd8"
+        },
+        {
+          "fact": "The manifest has no column declarations, primary key, or enforced contract for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_c9d46b80b0af"
+        },
+        {
+          "fact": "Full-relation usage_id profiling reports uniqueness violated, with 5,400 duplicated values.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_95c30ba97bca"
+        }
+      ],
+      "field": "columns.usage_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "After resolving the intended join and grain, review a replacement description that accurately names the approved workspace source and verified cardinality. Do not preserve the current one-row guarantee or invent a new business grain without verification."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The description still names stg_workspaces as the workspace source and promises one row per usage_id, while the proposed SQL reads int_workspace_roster and the resulting usage IDs repeat.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description names stg_workspaces and states one row per usage_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "The proposed SQL reads int_workspace_roster for workspace attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed sources include int_workspace_roster rather than a direct stg_workspaces reference; joins remain left joins without filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "The full probe disproves the description's one-row-per-usage_id statement in the proposed state.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the five scoped models. Three prioritized findings concern model.helixops_saas.int_workspace_daily_metrics: join/grain drift, a violated uniqueness claim, and a stale description. No writes were applied.",
+  "unresolved_questions": [
+    "Is membership-driven workspace fanout intentional, or should model.helixops_saas.int_workspace_daily_metrics continue to preserve one row per usage_id? Approval and a verified final join design are needed before proposing definitive replacement description text.",
+    "The downstream numerical impact on model.helixops_saas.int_account_daily_usage has not been quantified against a pre-change baseline."
+  ]
+}

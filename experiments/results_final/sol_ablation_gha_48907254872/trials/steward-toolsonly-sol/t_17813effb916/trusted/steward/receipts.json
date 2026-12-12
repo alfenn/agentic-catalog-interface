@@ -1,0 +1,307 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-sol",
+  "artifacts": {
+    "evidence.json": "e51e3c60eca8f7f26099b389a767ef2d3a30d38e76584c7430317086d0a364a0",
+    "plan.json": "12e66fb353c48e2bb5cda1577dbc72a71f2faef490f2d3417a2e529ae6f848b4",
+    "retrieval.jsonl": "a684f154dc0eae19805c334f3d548189540a6dc485818ba11661576b608e5dc7",
+    "steward_ledger.jsonl": "c3cf9f8b726d7433a76d0a4390ea04824a1a7d58918e84a0c8058afec0204e48",
+    "transcript.jsonl": "693602552ec223ef3303b8b6816567671451647809ac095ab25433968853c69e"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 52.905,
+    "expired": false,
+    "seconds": 1799.573837518692
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_support_sla",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.573837518692,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 4824,
+      "evidence_ids": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "from_initial": [],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 10,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 12,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 18,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 27321,
+      "calls": 18,
+      "duplicates_suppressed": 0,
+      "errors": 2,
+      "evidence_ids": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_catalog_metadata_0fe7584d8114",
+        "ev_dbt_schema_0455b9081005",
+        "ev_dbt_schema_6e4776a28e87",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_dbt_manifest_1aa951b90bf0",
+        "ev_bounded_data_profile_6959b1aae3d3",
+        "ev_bounded_data_profile_f0e7792e22ec",
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_project_file_31548d05650d",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_dbt_model_sql_5bc0119be4a7",
+        "ev_parsed_sql_facts_dcd36d9aaf15",
+        "ev_lineage_6427d3593f26",
+        "ev_lineage_5ea31339f690"
+      ],
+      "items": 16,
+      "refused": 0,
+      "rows": 640
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 3
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "evidence_id": "ev_dbt_schema_6e4776a28e87",
+        "seq": 4
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 10
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.stg_support_tickets"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-sol",
+    "input_hash": "92092a13140eb3057a58818b183c9138f3459ae3902385df591dcc213a6b00d1",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_17813effb916",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 52.905,
+  "status": "completed",
+  "task_id": "t_17813effb916",
+  "tool_rounds": 18,
+  "turns": 20,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 20,
+    "cost_usd": 0.055132999999999995,
+    "finish_reasons": {
+      "stop": 20
+    },
+    "input_tokens": 173278,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1522,
+    "seconds": 52.61578106880188
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Have a reviewer identify a repository-backed owner. If the repository names no owner, explicitly use the permitted value unknown rather than null. No named owner can be justified from the evidence inspected, and change_review permits no applied writes."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The catalog owner is null, which violates the required-owner convention. Neither the model's schema documentation nor its manifest supplies a named owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b66a278839b9"
+        },
+        {
+          "fact": "No dbt schema entry exists for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2b2c42a62d43"
+        },
+        {
+          "fact": "The model manifest has empty meta and config.meta objects and no group assignment; it supplies no named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_767bdc5ebe55"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the new host-count model has a null owner. Descriptions match the inspected SQL, and full-relation probes support both catalog grain keys. No changes were applied.",
+  "unresolved_questions": [
+    "Who owns model.airbnb.dim_host_listing_counts? No named owner was found in the inspected model metadata or dbt_project.yml; .github/CODEOWNERS and README.md were unavailable. Confirm whether another repository source names an owner before choosing a named owner or the permitted unknown value."
+  ]
+}

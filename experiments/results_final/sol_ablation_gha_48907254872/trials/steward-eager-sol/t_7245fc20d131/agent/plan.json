@@ -1,0 +1,74 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace build date with query date to accurately describe the view's time-dependent expression; submit for review without changing SQL.",
+        "value": "One row per user_id: users from stg_users left-joined to their account's attributes from stg_accounts, with days_since_last_login measured to the query date. Test users are included."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The description says days_since_last_login is measured to the build date, but this model is a view whose NOW() expression is evaluated when queried.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that days_since_last_login is measured to the build date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d69e3bea7351"
+        },
+        {
+          "fact": "days_since_last_login uses date_diff against cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_042565584124"
+        },
+        {
+          "fact": "The model is materialized as a view.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b1f610212dee"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the temporal endpoint while preserving the supported remainder of the description; submit for review without changing SQL.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the query date for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The description says unresolved ticket age is measured to the build date, but this model is a view whose NOW() expression is evaluated when queried.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description specifies the build date as the endpoint for unresolved ticket age.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "For unresolved tickets, ticket_age_days uses date_diff against cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        },
+        {
+          "fact": "The model is materialized as a view.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_2e6480090ed9"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two description inaccuracies identified in view-based models: NOW() uses the query date, not a fixed build date. Proposed corrections only; no writes applied. Current profiles do not contradict the cataloged key claims, and the monthly revenue composite grain passed a full-relation probe.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and change.diff is missing, so historical lifecycle changes could not be verified.",
+    "README.md, CODEOWNERS, and .github/CODEOWNERS were unavailable. Inspected manifest metadata and dbt_project.yml name no owners; unknown owners were not flagged or replaced. Are ownership declarations maintained elsewhere?"
+  ]
+}

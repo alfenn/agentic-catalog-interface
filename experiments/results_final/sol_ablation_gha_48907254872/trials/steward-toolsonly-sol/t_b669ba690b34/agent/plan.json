@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and align the catalog domain with the model's documented sentiments and observed data. This is a catalog-claim correction, not a request to weaken an existing test or remove records. Column-claim writes are not permitted in remediation, so this proposal is not applied.",
+        "value": [
+          "positive",
+          "negative",
+          "neutral"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog restricts REVIEW_SENTIMENT to neutral and positive, but a full-relation profile found 2,835 negative rows among 10,005 rows. The dbt column documentation explicitly includes negative, and no accepted-values test is declared for this model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog accepted-values claim lists only neutral and positive.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "REVIEW_SENTIMENT documentation includes positive, neutral, and negative; the model has no declared tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest's REVIEW_SENTIMENT documentation also includes negative.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "A full scan of 10,005 rows found 2,835 negative values violating the catalog claim, with no null sentiment values.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_5dabbbbdc3ac"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped catalog entries against dbt definitions, lineage, and warehouse profiles. Found one supported issue: the daily aggregate's accepted-values claim excludes observed negative reviews. No writes were performed; column-claim changes require review.",
+  "unresolved_questions": [
+    "Repository change history was unavailable: no task-local history was present and the change-diff file was missing. Historical lifecycle changes could not be verified."
+  ]
+}

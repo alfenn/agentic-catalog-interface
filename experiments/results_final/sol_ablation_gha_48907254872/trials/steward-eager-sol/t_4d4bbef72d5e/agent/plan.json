@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the explicit repository owner into the catalog. This remediation is policy-eligible, but the available tools are read-only, so the correction is proposed rather than applied.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null, although dbt schema and manifest metadata explicitly name marketplace-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "The model's schema configuration sets meta.owner to marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The manifest confirms marketplace-analytics in config.meta.owner and model meta.owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue: a missing owner for model.airbnb.monthly_agg_reviews. Repository metadata identifies the owner. Proposed the correction for review; no writes were applied. Descriptions match the defining SQL, and warehouse checks support the existing column claims and monthly key.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the proposed-change diff file is missing, so historical lifecycle changes could not be independently assessed.",
+    "No write tool is available to create the permitted trial-local owner draft in project/catalog/overrides.json; the proposed correction still requires application and review."
+  ]
+}

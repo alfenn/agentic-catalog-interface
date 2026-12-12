@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed filter removal is approved, align the catalog description with the verified SQL behavior. This proposal does not apply a catalog change or alter SQL.",
+        "value": "Staging view of raw_plans. Trims plan identifiers and names; parses list price, included seats, workspace cap and plan rank from text; normalizes support tier; derives billing_cycle and is_annual from whether the normalized billing cadence starts with 'annual'; and derives plan_family as starter, growth, or otherwise enterprise from the normalized plan name. No deprecated-plan filter is applied."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The catalog says plans flagged as deprecated are excluded, but the proposed model SQL has no filter. That exclusion claim is inaccurate for the proposed state.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that plans flagged as deprecated are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_be00ea319611"
+        },
+        {
+          "fact": "The model selects from raw_plans without a WHERE clause or other deprecated-plan exclusion.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_361de0ae1343"
+        },
+        {
+          "fact": "Parsed SQL reports no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a1d5a49d4443"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue in the proposed state: the plan description still claims a deprecated-plan filter that the SQL no longer applies. Existing profiles do not show key violations. No changes applied.",
+  "unresolved_questions": [
+    "Is including deprecated plans intentional? The supplied evidence establishes removal of the filter, but not approval of that business-policy change.",
+    "Repository ownership evidence was not successfully retrieved; whether either accepted 'unknown' owner conflicts with a named repository owner remains unverified."
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted statement with directly verified SQL behavior. Only read-only tools are available, so this correction is proposed rather than applied as a draft.",
+        "value": "This model combines listing information with host details by left joining dim_listings to dim_hosts on HOST_ID. UPDATED_AT is computed as GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT). LISTING_HOST_ID is a surrogate key generated from listings_cte.LISTING_ID and hosts_cte.HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly states that UPDATED_AT uses only the listing timestamp and ignores host updates; the SQL computes the greatest of the listing and host update timestamps.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description says UPDATED_AT is the listing's own update time and host updates are ignored.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cbf26e916e56"
+        },
+        {
+          "fact": "The SQL computes GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT and generates LISTING_HOST_ID from listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "The model left joins dim_listings to dim_hosts on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "Repository documentation describes UPDATED_AT as the greater of the listing and host update timestamps.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One confirmed description mismatch across three scoped models. Propose a correction for review; no writes were applied. Full-relation checks found all three catalog keys unique and non-null.",
+  "unresolved_questions": [
+    "No task-local repository history is available and the change diff could not be read. Historical lifecycle and canonical intent could not be verified.",
+    "The supplied manifest/schema metadata and dbt_project.yml name no owners; README.md and .github/CODEOWNERS were unavailable. Do other repository files assign ownership? No owner replacement is supported by the evidence inspected."
+  ]
+}

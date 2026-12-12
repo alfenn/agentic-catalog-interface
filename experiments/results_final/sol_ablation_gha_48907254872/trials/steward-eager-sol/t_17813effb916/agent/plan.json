@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace only the inaccurate build-date wording with the timing directly supported by the view SQL; retain the remaining description for review. This proposal is not an applied write.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the query-time date for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The description says unresolved ticket age is calculated to the build date, but this model is a view whose SQL uses now(); age is evaluated against the query-time date rather than a fixed build date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that unresolved ticket age runs to the build date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "For unresolved tickets, ticket_age_days uses date_diff with cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        },
+        {
+          "fact": "The model is materialized as a view.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_2e6480090ed9"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported description accuracy issue found. Both models' ticket_id keys are unique and non-null across all 320 current rows. No changes were applied; the description correction is proposed for review.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change diff could not be read, so historical lifecycle changes could not be verified.",
+    "No named owner was found in the supplied schema or manifest metadata or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Retain the accepted unknown owner values unless additional repository ownership evidence is supplied."
+  ]
+}

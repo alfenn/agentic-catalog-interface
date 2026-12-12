@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "request_review",
+        "rationale": "Do not approve the new unconditional claim and test as written. Review the intended nullability contract against the model's explicit open-ticket behavior, and revise the proposed metadata and validation accordingly. Do not remove records, change model SQL to satisfy the assertion, or weaken an existing test merely to pass."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed catalog claim and unconditional dbt not_null test are contradicted by 43 null resolved_at values among 320 rows. The model explicitly flags tickets with null resolved_at as open, so the new assertion conflicts with supported model behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The unapproved change adds resolved_at.not_null=true to the catalog and a new resolved_at not_null dbt test.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_eb2de5480ba3"
+        },
+        {
+          "fact": "The proposed catalog asserts resolved_at is non-null while its description explicitly accommodates tickets without a resolved time.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4a4d9d514cee"
+        },
+        {
+          "fact": "The proposed schema declares an unconditional ERROR-severity not_null test on resolved_at.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7e8f175821d2"
+        },
+        {
+          "fact": "The manifest's compiled model permits null resolved_at and sets is_open_ticket=true when resolved_at is null.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a8715255e908"
+        },
+        {
+          "fact": "A full-relation profile scanned 320 rows and found 43 null resolved_at values; the not_null verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_05235cca72eb"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed resolved_at non-null claim and new dbt test contradict observed data and the model's explicit handling of unresolved tickets. No changes were applied.",
+  "unresolved_questions": [
+    "Repository evidence does not establish an approved business requirement that resolved_at must be populated for every ticket. Confirm the intended nullability contract before approving a replacement claim or validation rule."
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the inaccurate transformation statement with a description directly supported by the SQL. This is a proposal only; no catalog draft was written.",
+        "value": "Incremental model configured with LISTING_ID as its unique key. MINIMUM_NIGHTS values of 0 are converted to 1; other values are retained from the source listing."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog incorrectly states that MINIMUM_NIGHTS is copied unchanged and can remain 0. The defining SQL explicitly converts 0 to 1.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says MINIMUM_NIGHTS is copied unchanged from the source listing and can be 0.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_020a5a22a71f"
+        },
+        {
+          "fact": "The model selects CASE WHEN MINIMUM_NIGHTS = 0 THEN 1 ELSE MINIMUM_NIGHTS END AS MINIMUM_NIGHTS and configures incremental materialization with unique_key LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms an incremental model sourced from model.airbnb.src_listings, with unique_key LISTING_ID and MINIMUM_NIGHTS in its output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets against catalog metadata, dbt definitions and warehouse profiles. Found one supported description drift. Current key-column profiles show no nulls or duplicates across 17,499 rows per asset. No writes were performed; the description correction is proposed for review because only read-only tools are available.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and the change-diff file is missing; historical lifecycle changes could not be assessed.",
+    "No named owner was found in the inspected model schemas, manifest nodes, SQL or project configuration. A README was unavailable; ownership documentation outside these inspected sources remains unverified."
+  ]
+}

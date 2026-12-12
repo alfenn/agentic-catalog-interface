@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the explicitly documented repository owner instead of approving its removal. This is a review proposal only, not an applied write.",
+        "value": "support-analytics"
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed catalog state sets owner to null, violating the owner convention even though both dbt schema and manifest explicitly name support-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog metadata has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2cb9fc780133"
+        },
+        {
+          "fact": "The model's schema configuration names support-analytics as meta.owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a4e7da87945e"
+        },
+        {
+          "fact": "The manifest confirms support-analytics in the model's owner metadata.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ca73a5b7fd08"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed change removes a repository-documented owner. Restore it through review; no changes were applied.",
+  "unresolved_questions": []
+}

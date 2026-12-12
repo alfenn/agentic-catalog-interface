@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align catalog grain with the documented listing-level output, configured key, and current full-relation uniqueness evidence. Requires review; do not alter SQL or apply a grain write.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares grain [HOST_ID], but HOST_ID is not unique: the full-relation probe found 1,445 duplicate host groups across 17,499 rows. LISTING_ID is non-null and unique across that relation and is the configured dbt incremental key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID], while its description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "The model projects listing records from model.airbnb.src_listings without host-level aggregation and configures LISTING_ID as its unique key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL has no grouping, aggregation, DISTINCT, or joins; unique_key is LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "The model reads model.airbnb.src_listings and feeds model.airbnb.dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "Full scan of 17,499 rows found 1,445 duplicate HOST_ID groups; one host occurs 75 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5b011ac76125"
+        },
+        {
+          "fact": "Full scan found 17,499 distinct LISTING_ID values, zero duplicate groups, and zero null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped catalog entries against dbt definitions and warehouse evidence. One supported issue requires review: model.airbnb.dim_listings declares HOST_ID grain despite repeated host IDs. No writes were performed; grain changes are proposal-only.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change diff file is missing, so historical lifecycle or replacement changes could not be verified.",
+    "No named owner appeared in the inspected dbt metadata or project configuration; README.md and .github/CODEOWNERS were unavailable. Confirm whether another repository ownership source exists before replacing accepted owner values of unknown."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review changing the catalog grain to subscription_id to align with the documented row semantics, SQL and current full-relation probes. Do not change SQL or apply a grain write automatically.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog declares account_id as the grain, but the full warehouse probe finds 102 rows across 90 accounts, including 12 duplicated account_id groups. SQL preserves subscription rows through left joins, and subscription_id is unique and non-null across all 102 current rows. The catalog description also states one row per subscription_id.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [account_id], while its description states one row per subscription_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c05677e96a7"
+        },
+        {
+          "fact": "Selects subscription_id and account_id from staged subscriptions, with left joins to plans and accounts and no account-level aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e9e6da68f3ab"
+        },
+        {
+          "fact": "Parsed SQL confirms the two left joins and no grouping, aggregation, distinct operation or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a4ebca1de3d6"
+        },
+        {
+          "fact": "Confirms the staging dependencies and downstream model.helixops_saas.int_account_billing_snapshot.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e462f2808a1d"
+        },
+        {
+          "fact": "Full account_id probe scanned 102 rows, found 90 distinct keys and 12 duplicate-key groups; account_id is not unique.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3f2a0c1083a5"
+        },
+        {
+          "fact": "Full subscription_id probe found 102 distinct keys in 102 rows, no duplicates and no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_ee47fd233136"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five scoped catalog entries against dbt SQL, manifest metadata and warehouse profiles. Found one supported grain mismatch requiring review. No writes were performed; grain changes are proposal-only under the remediation policy.",
+  "unresolved_questions": [
+    "Repository history was unavailable: the history tool reported no task-local history, and the proposed change-diff file was absent. Historical lifecycle and replacement intent could not be verified."
+  ]
+}

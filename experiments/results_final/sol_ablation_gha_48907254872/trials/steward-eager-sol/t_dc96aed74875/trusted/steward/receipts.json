@@ -1,0 +1,195 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "f77557a36473c20fd9b0377d8495250ad94ebe7d4846acd2ca73a16bcf3661b7",
+    "plan.json": "6eefe6062a2fe8b50bde74d66f51c8d651f8d38492cbd2d5fff0abfbc2221297",
+    "retrieval.jsonl": "6a97944a4acd2f66f07e395bf7052ddbff23760370dc48703f2161fd2e7d3adb",
+    "steward_ledger.jsonl": "cbf688ce045972317865fdd630748b82d57490cb670468f2c1b789b6390e0797",
+    "transcript.jsonl": "770c41e3ad4aed1a4e684f0a38c3311f9f14c04b2cc267f0a4b01d3bc0baf1fd"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 24.718,
+    "expired": false,
+    "seconds": 1799.677577972412
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.677577972412,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 2,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 8992,
+      "evidence_ids": [
+        "ev_bounded_data_profile_467085577416",
+        "ev_catalog_metadata_9b60f90da2be",
+        "ev_dbt_manifest_5524961e7560",
+        "ev_dbt_model_sql_78efef96eb1e",
+        "ev_dbt_schema_99e36fb3b436"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_bounded_data_profile_467085577416",
+        "ev_catalog_metadata_9b60f90da2be",
+        "ev_dbt_manifest_5524961e7560",
+        "ev_dbt_model_sql_78efef96eb1e",
+        "ev_dbt_schema_99e36fb3b436"
+      ],
+      "items": 5
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Check history for documented owners and metadata corrections.",
+        "scope_relation": null,
+        "seq": 16,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check project metadata for repository ownership evidence.",
+        "scope_relation": null,
+        "seq": 18,
+        "tool": "read_project_file",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 748,
+      "calls": 4,
+      "duplicates_suppressed": 0,
+      "errors": 2,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_project_file_31548d05650d"
+      ],
+      "items": 2,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 23372,
+      "evidence_ids": [
+        "ev_catalog_metadata_7ece26026593",
+        "ev_dbt_schema_abbf51929aa3",
+        "ev_dbt_model_sql_e9e6da68f3ab",
+        "ev_parsed_sql_facts_a4ebca1de3d6",
+        "ev_dbt_manifest_764b4ff12330",
+        "ev_lineage_e462f2808a1d",
+        "ev_bounded_data_profile_e103199583bb",
+        "ev_catalog_metadata_9b60f90da2be",
+        "ev_dbt_schema_99e36fb3b436",
+        "ev_dbt_model_sql_78efef96eb1e",
+        "ev_parsed_sql_facts_9606615dd286",
+        "ev_dbt_manifest_5524961e7560",
+        "ev_lineage_66d5183403c8",
+        "ev_bounded_data_profile_467085577416"
+      ],
+      "items": 14
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_subscription_history",
+        "evidence_id": "ev_dbt_schema_abbf51929aa3",
+        "seq": 2
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 16
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_subscription_history",
+      "model.helixops_saas.stg_subscriptions"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "ccb911133f84763b4f6b8263430880cbbe411740a7b9e8071e274717d7fff1b6",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_dc96aed74875",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 24.717,
+  "status": "completed",
+  "task_id": "t_dc96aed74875",
+  "tool_rounds": 4,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.0370083,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 79604,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 988,
+    "seconds": 24.414467811584473
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

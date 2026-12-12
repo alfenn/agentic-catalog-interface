@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the incorrect maximum claim with the aggregation directly verified in SQL. No write-capable tool is available, so this correction is proposed rather than applied as a draft.",
+        "value": "No rows are filtered. active_users is the sum of input active_users values for each account_id and usage_date."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog says active_users is the highest daily count of any single workspace, but the model computes SUM(active_users), grouped by account_id and usage_date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description claims active_users is the highest daily active-user count of any single workspace in the account.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8606b8e72164"
+        },
+        {
+          "fact": "The model selects sum(active_users) as active_users and groups by account_id and usage_date, with no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_330adbdaa2cb"
+        },
+        {
+          "fact": "Parsed SQL confirms SUM(active_users), grouping on account_id and usage_date, and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a59cb0848382"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: the account daily usage description incorrectly documents active_users as a maximum rather than a sum. Proposed a verified correction; no writes were applied. No other contradictions were established from the supplied SQL and warehouse profiles.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change-diff file is missing; historical lifecycle changes could not be assessed.",
+    "Ownership could not be exhaustively verified: README.md and .github/CODEOWNERS were unavailable. The supplied model manifests and dbt_project.yml name no owner, so owner=unknown was not reported as a defect."
+  ]
+}

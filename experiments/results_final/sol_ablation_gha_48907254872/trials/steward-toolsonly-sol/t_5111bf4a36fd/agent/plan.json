@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm whether deprecation remains intended despite active downstream use. If intended, document the migration or continued-support plan and any verified replacement; otherwise propose restoring active status. Lifecycle writes and automatic dependency redirection are not permitted."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks this asset deprecated without a replacement, but it remains enabled and directly feeds model.airbnb.dim_hosts. History records an intentional catalog deprecation; the current evidence does not establish a migration or retirement plan for its active dependency.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Lifecycle is deprecated and replaced_by is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9613dead8063"
+        },
+        {
+          "fact": "The model remains enabled and materialized as a table, with no dbt deprecation_date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        },
+        {
+          "fact": "model.airbnb.dim_hosts directly depends on this asset; model.airbnb.dim_listings_hosts depends on it transitively.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_621a32746c47"
+        },
+        {
+          "fact": "Commit d9bad62 is titled 'Deprecate src_hosts' and changes catalog/catalog.json.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_52f733c8977f"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed both scoped assets against catalog metadata, dbt definitions, repository history, lineage, and warehouse profiles. One lifecycle concern requires review; no writes were performed. Both HOST_ID columns were non-null and unique across all 14,111 rows in each relation, and both catalog descriptions match the model SQL.",
+  "unresolved_questions": [
+    "What migration or continued-support plan accompanies the historical deprecation of model.airbnb.src_hosts? No replacement or retirement plan was established by the available evidence.",
+    "The proposed repository change diff was unavailable because /workspace/change.diff does not exist; repository history was used instead."
+  ]
+}

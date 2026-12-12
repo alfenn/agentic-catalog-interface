@@ -1,0 +1,60 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the catalog grain to match its description, SQL and verified warehouse key. Grain writes are prohibited in remediation, so this is a review proposal only; leave SQL and warehouse records unchanged.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog declares account_id alone as the grain, although its description specifies account_id and usage_date. The warehouse contains 30 rows per account_id; the composite account_id, usage_date is unique and non-null across all 2,430 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [account_id], while the description states one row per account_id and usage_date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c3d0171c8272"
+        },
+        {
+          "fact": "SQL projects account_id and usage_date from int_account_daily_usage and left joins dim_accounts without collapsing dates.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2dfa055d1e06"
+        },
+        {
+          "fact": "Parsed SQL confirms both key columns are output, an account_id left join, and no aggregation or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_168376b25cde"
+        },
+        {
+          "fact": "The model depends on int_account_daily_usage and dim_accounts and feeds mart_account_360.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        },
+        {
+          "fact": "Full-relation account_id probe found 81 duplicate key groups across 2,430 rows, with 30 rows per account.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3ebc168278cd"
+        },
+        {
+          "fact": "Full-relation composite-key probe found 2,430 distinct account_id, usage_date tuples, zero duplicate groups and zero null-key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_80ff2a0736a3"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped catalog entries against dbt sources and warehouse evidence. Found one supported issue: the daily usage fact's catalog grain omits usage_date. Proposed a metadata correction for review; no writes were performed.",
+  "unresolved_questions": [
+    "Repository history was unavailable in this workspace, and the change-diff file was missing; historical lifecycle or replacement changes could not be assessed.",
+    "The inspected dbt schema entries, manifest metadata and project configuration name no catalog owner. Existing owner values of unknown were retained; no owner was inferred."
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended aggregation grain before approval. If listing-level aggregation is intended, review the catalog grain and incremental key together using the observed composite key as a candidate, not an inferred business key. Otherwise, review reverting the added grouping. Do not change SQL automatically."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The proposed SQL adds LISTING_ID to the aggregation, but the catalog grain and incremental unique_key remain DATE_SENTIMENT_ID, which is generated without LISTING_ID. DATE_SENTIMENT_ID is not a row key in the inspected relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [DATE_SENTIMENT_ID].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_64671500db15"
+        },
+        {
+          "fact": "SQL groups by LISTING_ID along with review date, sentiment, and DATE_SENTIMENT_ID; the surrogate key uses only sentiment and date, and unique_key remains DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_03109428a4df"
+        },
+        {
+          "fact": "Parsed grouping includes LISTING_ID and confirms unique_key DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8025ccafb423"
+        },
+        {
+          "fact": "The model reads model.airbnb.fct_reviews; no downstream dbt nodes were returned within one hop.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_582ec07aafab"
+        },
+        {
+          "fact": "Full-relation probe found 9,211 duplicated DATE_SENTIMENT_ID groups across 407,147 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_8025de422973"
+        },
+        {
+          "fact": "The tuple (DATE_SENTIMENT_ID, LISTING_ID) was unique and non-null across all 407,147 inspected rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_6ef1e781642d"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review the contradicted reliability claim alongside the grain decision. Require an agreed key and corresponding validation before asserting row uniqueness. Do not remove records or weaken tests to make a claim pass."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog claims DATE_SENTIMENT_ID is unique, but the full-relation profile contradicts that claim; a single value occurs 467 times.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "DATE_SENTIMENT_ID has unique=true in the catalog.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_64671500db15"
+        },
+        {
+          "fact": "The schema describes date-sentiment uniqueness but declares no tests for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest retains the uniqueness wording and configures DATE_SENTIMENT_ID as the incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_803a5c39c795"
+        },
+        {
+          "fact": "Full profile found 10,005 distinct values in 407,147 rows, with 9,211 duplicated values; uniqueness verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d026548119cf"
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "After the intended grain is approved, revise the model description in the catalog and dbt documentation to state the actual grouping and incremental behavior. If the proposed SQL is retained, explicitly include LISTING_ID and remove the assertion that the date-sentiment key ensures output-row uniqueness."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The description still presents a daily sentiment aggregate whose generated key ensures uniqueness. It omits the new LISTING_ID grouping and incorrectly implies that the date-sentiment key uniquely identifies output rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description documents daily sentiment aggregation and says the sentiment/date surrogate key ensures uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_64671500db15"
+        },
+        {
+          "fact": "The proposed SQL includes LISTING_ID in its output and GROUP BY while leaving the surrogate-key inputs unchanged.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_03109428a4df"
+        },
+        {
+          "fact": "Parsed SQL confirms COUNT(*) grouped by REVIEW_DATE, REVIEW_SENTIMENT, LISTING_ID, and DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8025ccafb423"
+        },
+        {
+          "fact": "DATE_SENTIMENT_ID has repeated values in the inspected output relation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_8025de422973"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three prioritized issues affect model.airbnb.daily_agg_reviews: grain/key misalignment, a contradicted uniqueness claim, and stale model documentation. No supported catalog issue was found for model.airbnb.fct_reviews. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is the intended output grain now listing/date/sentiment, or should the proposed LISTING_ID grouping be reverted? The change does not establish the intended business contract.",
+    "If listing-level aggregation is approved, which incremental key and migration strategy should be adopted? The observed composite-key uniqueness does not establish a durable business-key guarantee."
+  ]
+}

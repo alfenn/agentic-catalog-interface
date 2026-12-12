@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacement of HOST_ID-only grain with the documented listing-host tuple, supported by SQL structure and the current full-relation probe. Grain writes are not permitted, so this proposal is not applied.",
+        "value": [
+          "LISTING_ID",
+          "HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID as the grain, but HOST_ID repeats across listing-host rows: 1,445 duplicate key groups exist among 17,499 rows. The SQL joins listings to hosts without aggregation and generates LISTING_HOST_ID from listing and host identifiers. The documented LISTING_ID/HOST_ID combination is unique and non-null in the current warehouse snapshot.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID], while the description documents listing-host combinations.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_defc17f6be99"
+        },
+        {
+          "fact": "SQL left-joins listings to hosts on HOST_ID and generates LISTING_HOST_ID from listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms the left join, no aggregation or grouping, and incremental unique_key LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "Direct upstream dependencies are model.airbnb.dim_listings and model.airbnb.dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_24cdd2a51567"
+        },
+        {
+          "fact": "Full HOST_ID probe scanned 17,499 rows and found 1,445 duplicate key groups; one HOST_ID occurs 75 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_7929b8245cfa"
+        },
+        {
+          "fact": "Full LISTING_ID/HOST_ID probe found 17,499 distinct tuples, zero duplicate groups and zero null-key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2163e4263d02"
+        },
+        {
+          "fact": "Repository documentation describes a surrogate key for each unique LISTING_ID/HOST_ID combination.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets against catalog metadata, dbt definitions and full-relation warehouse key profiles. Found one supported issue: incorrect grain metadata on model.airbnb.dim_listings_hosts. No writes were applied; grain changes require review. Existing key uniqueness and not-null claims held in the inspected warehouse snapshot.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and no change.diff exists; historical lifecycle changes could not be verified.",
+    "Confirm the intended durable grain of model.airbnb.dim_listings_hosts before approving the proposed tuple; warehouse uniqueness establishes the current snapshot, not a future guarantee."
+  ]
+}

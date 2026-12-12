@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align grain with the existing description and verified current relation, subject to review of the intended long-term key contract. Grain writes are not permitted; do not alter model SQL or records.",
+        "value": [
+          "ticket_id"
+        ]
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog declares opened_by_user_id as the grain, but 320 rows contain only 269 distinct opener IDs, with 45 duplicate key groups. The catalog description instead states one row per ticket_id; a full-relation probe confirms 320 distinct, non-null ticket IDs. The SQL preserves source rows without grouping or deduplication.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Declared grain is opened_by_user_id, while the description states one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0da0b2ff06bb"
+        },
+        {
+          "fact": "Projects ticket_id and opened_by_user_id from raw support tickets without aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "No joins, grouping, DISTINCT, or filters change the source row grain.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_dcd36d9aaf15"
+        },
+        {
+          "fact": "The model feeds model.helixops_saas.int_support_sla, making accurate grain metadata important to downstream consumers.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_72f17ece6169"
+        },
+        {
+          "fact": "Full scan: 320 rows, 269 distinct opened_by_user_id values, 45 duplicate key groups; the declared grain is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d2c3e8a46c81"
+        },
+        {
+          "fact": "Full scan: ticket_id has 320 distinct values across 320 rows, no nulls and no duplicate groups.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_942918c86c32"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the staging model's catalog grain contradicts its SQL, description, and warehouse rows. Propose a grain correction for review; no writes applied. Existing ticket_id reliability claims are consistent with the supplied profiles.",
+  "unresolved_questions": [
+    "Repository history and the proposed change diff were unavailable, so historical intent could not be verified.",
+    "No named owner was found in dbt_project.yml or the supplied schema and manifest evidence; README.md and .github/CODEOWNERS were unavailable. Ownership could not be conclusively verified. The existing owner value unknown is not reported as an issue without repository evidence naming an owner."
+  ]
+}

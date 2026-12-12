@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.full_name.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted uniqueness claim after review. Column-claim writes are prohibited even in remediation. Do not delete records, change SQL, or weaken tests to make the claim hold.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The catalog claims full_name is unique, but a full-relation profile found only 673 distinct names across 1,071 rows, with 284 duplicated values. No dbt schema test or manifest constraint supports this claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares columns.full_name.claims.unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5087e0d26891"
+        },
+        {
+          "fact": "No schema documentation or declared tests are present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2772d71f13fb"
+        },
+        {
+          "fact": "The model manifest has no column declarations, constraints, or primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "Full-relation profiling scanned 1,071 rows and found 673 distinct full_name values and 284 duplicated values; Owen Petrova occurs seven times. The uniqueness verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_e28ad3df29df"
+        }
+      ],
+      "field": "columns.full_name.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed all five scoped assets. One confirmed catalog hygiene issue: full_name is incorrectly claimed unique in model.helixops_saas.int_workspace_roster. No writes were applied; the correction is proposed for review. Other supplied descriptions and key profiles show no confirmed contradictions.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the proposed change diff could not be read, so historical lifecycle changes could not be verified.",
+    "No named owner was found in the supplied model metadata or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Ownership elsewhere in the repository remains unverified. The existing owner=unknown values are not treated as confirmed issues."
+  ]
+}

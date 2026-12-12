@@ -1,0 +1,118 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve whether this remains an account-grain model before approving the change. If so, review restoring a single revenue row per account and rerun the key probe. If multiple revenue rows are intentional, explicitly design and validate the new grain and expose its distinguishing columns; do not relabel the grain automatically."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The latest_revenue CTE retains up to three rows per account and joins on account_id alone, violating the documented one-row-per-account grain. A full key probe found 248 rows, 90 distinct account IDs, and 79 duplicate key groups.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "latest_revenue filters to rn <= 3 and is left joined using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "ROW_NUMBER partitions by account_id, orders by invoice_month descending, and retains ranks through three before the final join.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        },
+        {
+          "fact": "The model depends directly on model.helixops_saas.fct_monthly_revenue.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4f15b63fcb75"
+        },
+        {
+          "fact": "Full account_id probe returned verdict violated: 248 rows, 90 distinct keys, 79 duplicate key groups, and zero null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1d11fe3793b6"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.unique",
+        "operation": "request_review",
+        "rationale": "Review the violated uniqueness contract alongside the join fanout. If account grain is retained, repair the proposed logic through code review and add account_id uniqueness and not-null tests. Do not remove records or weaken the claim merely to accommodate the regression."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog's account_id uniqueness claim is false in the proposed state, and no dbt schema tests or manifest constraints enforce it.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "account_id has unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "No model schema documentation or declared tests were found.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "The manifest contains no column declarations, primary key, or constraints for the model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_eac702126686"
+        },
+        {
+          "fact": "The untruncated profile contains 248 rows but only 90 distinct account_id values, with duplicate_count 158.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_c935044dc97c"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Reconcile the description with the reviewed grain decision. Preserve it if the latest-month behavior is restored; otherwise prepare an evidence-backed replacement documenting the approved multi-row behavior. Do not automatically rewrite documentation to legitimize an unapproved semantic change."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The description promises one row per account with latest-month revenue, but the proposed SQL retains the three most recent revenue rows per account and emits each row's revenue under latest_month column names.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description states one row per account_id with latest-month revenue.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_14af68da776a"
+        },
+        {
+          "fact": "Revenue ranks through three are retained; recurring_revenue_usd and total_revenue_usd are projected as latest_month revenue fields without aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2945ebfcdbac"
+        },
+        {
+          "fact": "Parsed SQL confirms rn <= 3 and the final account_id-only revenue join.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_92f79edb3fb5"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change introduces account-level join fanout in model.helixops_saas.mart_account_health, contradicting its documented grain, uniqueness claim, and latest-month description. Three findings require review; no changes were applied.",
+  "unresolved_questions": [
+    "Is retaining three revenue rows per account intentional, or should model.helixops_saas.mart_account_health preserve its existing single-account, latest-month contract? No approved business requirement was supplied.",
+    "Repository ownership evidence was not collected; no owner assignment is proposed. The supplied owner=unknown values alone do not establish a convention violation."
+  ]
+}

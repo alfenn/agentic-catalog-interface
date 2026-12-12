@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted uniqueness claim after review. Column-claim writes are prohibited even in remediation; do not delete records or change SQL to enforce this unsupported claim.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog claims CREATED_AT is unique, but a full-relation profile found two duplicated timestamp values, each occurring twice, across 17,499 rows. The dbt schema and manifest declare no supporting uniqueness test or constraint for this column.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.CREATED_AT.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a5a55239ba7b"
+        },
+        {
+          "fact": "No schema entry or declared tests exist for model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "The manifest declares no column constraints or primary key for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "Full profiling of CREATED_AT scanned 17,499 rows and found 17,497 distinct values; two timestamp values each occur twice, violating uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8bbd7674c104"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the source catalog incorrectly claims CREATED_AT is unique. Both scoped models' LISTING_ID keys are unique and non-null across all 17,499 rows; their descriptions match the SQL. No writes were applied.",
+  "unresolved_questions": [
+    "Task-local repository history and the change diff are unavailable, so historical lifecycle changes could not be assessed.",
+    "No owner was named in the inspected manifest or dbt_project.yml, and .github/CODEOWNERS was unavailable. Other repository ownership evidence was not established; retain the existing unknown owners rather than inventing replacements."
+  ]
+}

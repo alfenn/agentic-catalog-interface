@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified dbt description into the catalog for review. This description repair is policy-eligible for a trial-local draft in remediation mode, but no write tool is available, so this is a proposal only.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is null, although dbt schema documentation and the manifest provide a description supported by the defining SQL and current key profile.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b392632e8db"
+        },
+        {
+          "fact": "The schema supplies the proposed description and declares LISTING_ID unique and not_null tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b65dbd5070cf"
+        },
+        {
+          "fact": "The manifest contains the same description and configures incremental materialization keyed on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_35c63ae5ca59"
+        },
+        {
+          "fact": "SQL reads src_listings, replaces MINIMUM_NIGHTS values of zero with one, and removes '$' from PRICE_STR before casting to NUMERIC.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "The full-relation LISTING_ID probe scanned 17,499 rows and found no duplicate keys or null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets against catalog metadata, dbt documentation, SQL, manifest, lineage, and warehouse profiles. One supported hygiene issue: a missing model description. Full-relation profiles found no violations of the cataloged key uniqueness or not-null claims. No writes were applied; the available tools are read-only.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change diff file is missing; historical lifecycle or replacement changes could not be assessed.",
+    "No named owner was found in the inspected manifest metadata or dbt project configuration; README.md and .github/CODEOWNERS were unavailable. The existing 'unknown' owners were not changed."
+  ]
+}

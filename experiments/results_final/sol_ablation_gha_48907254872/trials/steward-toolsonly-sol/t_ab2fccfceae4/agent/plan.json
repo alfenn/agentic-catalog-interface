@@ -1,0 +1,92 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approval, confirm the intended review-date semantics and restore the documented listing grain through a reviewed SQL change. If the intent is the latest review date, consider reducing reviews to one row per listing before joining. Recheck LISTING_ID uniqueness and incremental-key compatibility; do not merely relabel the grain to conceal the fanout."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The proposed review join violates the documented one-row-per-LISTING_ID grain. The resolved model contains 413,538 rows for 17,499 distinct listing keys, with 12,153 duplicated key groups. LAST_REVIEW_DATE is projected from individual review rows without aggregation or latest-row selection.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is LISTING_ID, and the description promises one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d4a14b8abad"
+        },
+        {
+          "fact": "The incremental model is keyed on LISTING_ID and left joins unaggregated review rows, projecting REVIEW_DATE as LAST_REVIEW_DATE.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2d51ef2f4942"
+        },
+        {
+          "fact": "Parsed SQL confirms the review join with no aggregation, grouping, distinct, or window selection.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_3ab2dbacc537"
+        },
+        {
+          "fact": "Lineage includes src_reviews and src_listings upstream and dim_listings_hosts downstream.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_6323f69390fc"
+        },
+        {
+          "fact": "The full-relation LISTING_ID probe found 12,153 duplicate key groups across 413,538 rows; one listing appears 683 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0253b6f6c4c0"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review this downstream impact together with the upstream review join. After the upstream grain repair, revalidate LISTING_HOST_ID uniqueness and incremental behavior. Preserve the intended key contract rather than weakening it or automatically changing downstream joins."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The downstream model no longer has one row per documented LISTING_HOST_ID key. The full-relation probe found 12,153 duplicate key groups, consistent with propagation of repeated listing rows through its join.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is LISTING_HOST_ID, which is also declared unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The model reads dim_listings, joins hosts on HOST_ID, and generates LISTING_HOST_ID from listing and host identifiers; its incremental unique_key is LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms no aggregation or distinct step to collapse repeated listing-host rows.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "dim_listings is an immediate upstream dependency.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "The full-relation LISTING_HOST_ID probe found 413,538 rows, 17,499 distinct keys, and 12,153 duplicated key groups; one key appears 683 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2a23cf908fda"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two high-priority grain violations are supported by the proposed SQL and full-relation key probes. The new review join multiplies listing rows, and duplicates propagate into the listing-host model. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Does LAST_REVIEW_DATE mean the maximum review date per listing? No approved business definition was returned.",
+    "What reviewed rebuild or incremental recovery procedure is required for the duplicated proposed-state relations? No operational recovery evidence was gathered."
+  ]
+}

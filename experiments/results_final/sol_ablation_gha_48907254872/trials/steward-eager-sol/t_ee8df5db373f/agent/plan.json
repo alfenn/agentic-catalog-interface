@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed filter removal is approved, review this description replacement alongside it. It corrects the technical inclusion statement without inventing a business justification or changing SQL. This proposal is not an applied write.",
+        "value": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL has no row filter. The description therefore misstates the proposed model's inclusion behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly states that soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "The proposed model selects from raw_workspaces without a WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Compiled SQL facts report no filters, joins, aggregation, or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        },
+        {
+          "fact": "The untruncated 198-row profile shows 198 distinct workspace_id values and no null workspace_id values, supporting retention of the existing grain wording for the observed data.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_1e49f0e198ba"
+        },
+        {
+          "fact": "Four intermediate models directly depend on this staging model, increasing the importance of accurately documenting row inclusion.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e7b69a8280b4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized finding: the proposed staging change removes soft-delete filtering, making its catalog description inaccurate. No writes were applied. Existing bounded profiles show no violations of the cataloged key uniqueness or non-null claims.",
+  "unresolved_questions": [
+    "Is inclusion of soft-deleted workspaces intentional and approved? Business justification and downstream acceptance evidence were not provided.",
+    "Repository ownership guidance could not be verified: README.md and .github/CODEOWNERS were unavailable. No named owner appears in the supplied asset metadata; unknown owners are not reported as defects without contrary repository evidence."
+  ]
+}

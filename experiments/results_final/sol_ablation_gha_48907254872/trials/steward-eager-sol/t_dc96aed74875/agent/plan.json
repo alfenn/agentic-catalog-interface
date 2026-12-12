@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified dbt description into the catalog for review. This description repair is eligible for a remediation draft, but only read-only tools are available, so no patch was applied.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null, although the dbt schema and manifest contain a model description supported by the SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b60f90da2be"
+        },
+        {
+          "fact": "The dbt schema supplies the proposed model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_99e36fb3b436"
+        },
+        {
+          "fact": "The manifest contains the same description for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5524961e7560"
+        },
+        {
+          "fact": "SQL parses dates and numeric text, normalizes statuses, and applies no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_78efef96eb1e"
+        },
+        {
+          "fact": "The untruncated 102-row profile reports 102 distinct subscription_id values and no null subscription_id values, consistent with the documented grain.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_467085577416"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the staging model lacks a catalog description despite having dbt documentation. The intermediate model's description matches its SQL, and both subscription_id claims are consistent with the supplied profiles. No writes were applied.",
+  "unresolved_questions": [
+    "Task-local repository history and the change diff were unavailable, so historical ownership or lifecycle changes could not be assessed. No named owner was found in the inspected repository metadata; owner=unknown is therefore not reported as an issue."
+  ]
+}

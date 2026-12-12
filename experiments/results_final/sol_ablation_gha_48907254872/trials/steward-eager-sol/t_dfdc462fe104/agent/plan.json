@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed inner join is approved, update the description to reflect its retention behavior. This proposal is not applied and does not change SQL.",
+        "value": "Combines dim_listings with dim_hosts using an inner join on HOST_ID, retaining only listings with a matching host. LISTING_HOST_ID is generated from the listing's LISTING_ID and the matched host's HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog promises a left join that retains every listing, but the proposed SQL uses an inner join on HOST_ID, excluding listings without a matching host.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description explicitly states that hosts are attached with a left join and listings without matching hosts remain.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc126b611081"
+        },
+        {
+          "fact": "The proposed SQL uses INNER JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID; LISTING_HOST_ID is generated from the listing ID and matched host ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9cce230992d5"
+        },
+        {
+          "fact": "Parsed SQL confirms the inner join on HOST_ID between dim_listings and dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b0c70682ab04"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority description mismatch is supported in the proposed state. A metadata correction is proposed for review; no changes are applied.",
+  "unresolved_questions": [
+    "Is excluding listings without matching hosts intentional? The desired retention behavior requires review before approving the SQL change and corresponding description.",
+    "The provided profiles are truncated to 10,000 rows and do not establish full-relation key uniqueness or non-nullness; they show no counterexamples for the claimed keys.",
+    "Repository ownership declarations were unavailable at CODEOWNERS and .github/CODEOWNERS. No named owner was established; unknown owners are not reported as defects without contrary repository evidence."
+  ]
+}

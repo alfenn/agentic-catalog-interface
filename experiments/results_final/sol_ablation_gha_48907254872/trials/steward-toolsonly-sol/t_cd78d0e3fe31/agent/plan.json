@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the stale catalog description with the verified repository description. This description-only repair is eligible for a remediation draft, but no write tool is available; the proposal is not applied and requires review.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n"
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly states that UPDATED_AT uses only the listing timestamp and ignores host updates. The model computes GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT), consistent with the dbt description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description says UPDATED_AT is the listing's own update time and host updates are ignored.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cbf26e916e56"
+        },
+        {
+          "fact": "The SELECT computes UPDATED_AT with GREATEST of the listing and host timestamps and left joins the dimensions on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms the two dimension sources, left join on HOST_ID, and UPDATED_AT output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "The repository model description explicitly documents capturing the most recent UPDATED_AT timestamp between the two tables.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped catalog entries against dbt documentation, manifest, SQL, lineage, and full-relation key profiles. Found one supported description error. Profiled key uniqueness and non-null claims hold in the current warehouse. No writes were applied; the available tools are read-only.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and the proposed-change diff file is absent, so historical lifecycle or canonical transitions could not be verified.",
+    "Applying the verified description correction to project/catalog/overrides.json requires an authorized draft-writing mechanism; only read-only tools were available."
+  ]
+}

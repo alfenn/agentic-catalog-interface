@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the inaccurate status-count statement while preserving the supported join description. The replacement is directly supported by SQL. Only read-only tools are available, so this is a proposal for review, not an applied catalog draft.",
+        "value": "Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog says open_invoice_count counts only invoices with status 'open' and excludes past-due invoices, but the SQL counts both 'open' and 'past_due'.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description explicitly excludes past-due invoices from open_invoice_count.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cae1feb0340b"
+        },
+        {
+          "fact": "The acct_rollup expression sums invoices where invoice_status in ('open', 'past_due'); subscriptions and latest invoices are combined using a full outer join.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a4f9de001303"
+        },
+        {
+          "fact": "Parsed SQL confirms the open/past_due conditional aggregation and the full outer join.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_031f9474270f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the billing snapshot description incorrectly excludes past-due invoices from open_invoice_count. Propose a verified description correction; no writes were applied. No other catalog contradictions were established in the seven scoped assets.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and the proposed change diff could not be read, so historical lifecycle changes could not be verified.",
+    "No owner is named in the supplied manifest/schema evidence or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Ownership evidence elsewhere in the repository remains unverified. Retain existing 'unknown' owners rather than invent assignments."
+  ]
+}

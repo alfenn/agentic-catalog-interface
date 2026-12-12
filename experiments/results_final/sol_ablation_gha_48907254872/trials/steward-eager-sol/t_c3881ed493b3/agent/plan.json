@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed metric change is approved, replace the catalog description with this SQL-supported explanation and align the repository model and REVIEW_TOTALS documentation in the same review. Do not change SQL to match stale documentation. This proposal is not applied.",
+        "value": "Incremental model sourced from fct_reviews. REVIEW_TOTALS counts distinct non-null LISTING_ID values for each review date and sentiment. DATE_SENTIMENT_ID is generated from REVIEW_SENTIMENT and REVIEW_DATE cast to DATE and is configured as the incremental unique key. Incremental runs filter source rows to REVIEW_DATE = CURRENT_DATE."
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog says REVIEW_TOTALS counts review rows, but the proposed SQL computes COUNT(DISTINCT LISTING_ID). The metric therefore counts distinct non-null listing IDs within each date-and-sentiment group, not reviews.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description explicitly states that REVIEW_TOTALS counts reviews, one per review row.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_05d2a47381c4"
+        },
+        {
+          "fact": "The proposed model selects COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS and groups by REVIEW_DATE, REVIEW_SENTIMENT, and DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b49a0a7769e6"
+        },
+        {
+          "fact": "Parsed SQL confirms COUNT(DISTINCT LISTING_ID) as the final aggregation and the date, sentiment, and surrogate-key grouping.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_80f044bea8d2"
+        },
+        {
+          "fact": "Repository documentation also describes REVIEW_TOTALS as the total count of reviews for a sentiment on a date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog description drift finding in the proposed change. No writes were applied.",
+  "unresolved_questions": [
+    "Is changing REVIEW_TOTALS from review-row counts to distinct listing-ID counts intentional? Business approval of the metric change is not supplied."
+  ]
+}

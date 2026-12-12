@@ -1,0 +1,267 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "114be0439157e2d3777de9848a29ffecf688b2097822b867b8d548b5eaf1f318",
+    "plan.json": "0c46e1754fa29e52352dec085c583e0d45bd01c8061c721dc4d9bd688efbdddc",
+    "retrieval.jsonl": "101bf3497925ede8abf6944463965d4036d317187adcdb5da78443a9484f2b6e",
+    "steward_ledger.jsonl": "80f8874a2fe9f480a4ed5557f5ffea2f50bab2f4d8d333dc44c069c1c6cb8055",
+    "transcript.jsonl": "d907cb82b1129885ce6d11a6782ab9dfd4de4d55a433f45867de2e3340b8103c"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 32.099,
+    "expired": false,
+    "seconds": 1799.4849772453308
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_support_sla",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.4849772453308,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 11068,
+      "evidence_ids": [
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_repository_diff_or_history_4907e209017c"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_repository_diff_or_history_4907e209017c"
+      ],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Verify proposed replacement lifecycle changes and whether consumer migration is included.",
+        "scope_relation": null,
+        "seq": 52,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Look for documented staged migration or ownership evidence relevant to the replacement pair.",
+        "scope_relation": null,
+        "seq": 53,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check project-level owner declarations for the scoped models.",
+        "scope_relation": null,
+        "seq": 54,
+        "tool": "read_project_file",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 2266,
+      "calls": 4,
+      "duplicates_suppressed": 1,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_project_file_31548d05650d"
+      ],
+      "items": 2,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 100692,
+      "evidence_ids": [
+        "ev_catalog_metadata_5238a07d63ec",
+        "ev_dbt_schema_50a66772337f",
+        "ev_dbt_model_sql_6e558b065773",
+        "ev_parsed_sql_facts_7086d1100681",
+        "ev_dbt_manifest_a95d9715c6b3",
+        "ev_lineage_8fa3fc29105a",
+        "ev_bounded_data_profile_6026c06ade56",
+        "ev_catalog_metadata_e0f6929894c0",
+        "ev_dbt_schema_0455b9081005",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_bounded_data_profile_c167c6100f92",
+        "ev_catalog_metadata_1244998e0da2",
+        "ev_dbt_schema_1abcb7710ffc",
+        "ev_dbt_model_sql_2474e9e4323c",
+        "ev_parsed_sql_facts_9a4c15a32519",
+        "ev_dbt_manifest_4d2c7f7d3c55",
+        "ev_lineage_98fd0cf4d7ad",
+        "ev_bounded_data_profile_9c5274b14f5d",
+        "ev_catalog_metadata_14af68da776a",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_dbt_model_sql_e6d66278c7ae",
+        "ev_parsed_sql_facts_9d5406e83cde",
+        "ev_dbt_manifest_9d60a109f0b4",
+        "ev_lineage_4f15b63fcb75",
+        "ev_bounded_data_profile_0364d4f87d0e",
+        "ev_catalog_metadata_4d69e2f23f51",
+        "ev_dbt_schema_fba63d539c00",
+        "ev_dbt_model_sql_6196905b8853",
+        "ev_parsed_sql_facts_fa2160dcc21c",
+        "ev_dbt_manifest_100561de9a34",
+        "ev_lineage_87872e84f728",
+        "ev_bounded_data_profile_025c5655cb09",
+        "ev_catalog_metadata_4fdb74bfb320",
+        "ev_dbt_schema_6e4776a28e87",
+        "ev_dbt_model_sql_5bc0119be4a7",
+        "ev_parsed_sql_facts_dcd36d9aaf15",
+        "ev_dbt_manifest_1aa951b90bf0",
+        "ev_lineage_5f0d8ab99493",
+        "ev_bounded_data_profile_107439be0c79",
+        "ev_catalog_metadata_e7acf8958c85",
+        "ev_dbt_schema_b8cdf9445cf8",
+        "ev_dbt_model_sql_154c2fbb9415",
+        "ev_parsed_sql_facts_b19c38bf867b",
+        "ev_dbt_manifest_096ab8f3b850",
+        "ev_lineage_956304b69ed8",
+        "ev_bounded_data_profile_1e49f0e198ba",
+        "ev_repository_diff_or_history_4907e209017c"
+      ],
+      "items": 50
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.fct_support_tickets",
+        "evidence_id": "ev_dbt_schema_50a66772337f",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 9
+      },
+      {
+        "asset": "model.helixops_saas.int_ticket_sla",
+        "evidence_id": "ev_dbt_schema_1abcb7710ffc",
+        "seq": 16
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "evidence_id": "ev_dbt_schema_83cf80be042c",
+        "seq": 23
+      },
+      {
+        "asset": "model.helixops_saas.stg_accounts",
+        "evidence_id": "ev_dbt_schema_fba63d539c00",
+        "seq": 30
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "evidence_id": "ev_dbt_schema_6e4776a28e87",
+        "seq": 37
+      },
+      {
+        "asset": "model.helixops_saas.stg_workspaces",
+        "evidence_id": "ev_dbt_schema_b8cdf9445cf8",
+        "seq": 44
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.fct_support_tickets",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.int_ticket_sla",
+      "model.helixops_saas.mart_account_health",
+      "model.helixops_saas.stg_accounts",
+      "model.helixops_saas.stg_support_tickets",
+      "model.helixops_saas.stg_workspaces"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "6e2eb815883b237235a03ea8b07dab30e2c0b45760e1eb5c23fc8c35fd34aee3",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_c83cc321941c",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 32.099,
+  "status": "completed",
+  "task_id": "t_c83cc321941c",
+  "tool_rounds": 4,
+  "turns": 6,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 6,
+    "cost_usd": 0.10831960000000002,
+    "finish_reasons": {
+      "stop": 6
+    },
+    "input_tokens": 208122,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1177,
+    "seconds": 30.993606567382812
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

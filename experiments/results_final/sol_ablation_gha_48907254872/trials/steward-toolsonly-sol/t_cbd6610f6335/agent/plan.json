@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm whether deprecation with an existing consumer is intentional. Document the retirement decision and any replacement or migration plan, or propose correcting lifecycle if deprecation was erroneous. Lifecycle writes and automatic dependency redirection are not permitted."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The catalog marks this model deprecated without a replacement, but it remains enabled and directly consumed by model.helixops_saas.mart_account_360. History records an intentional catalog-only deprecation; the continuing dependency needs an explicit retirement or continued-support decision rather than an automatic status reversal.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "Lifecycle is deprecated, canonical is false, and replaced_by is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7770315464c1"
+        },
+        {
+          "fact": "The model is enabled and materialized as a table, with no manifest deprecation_date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a95d9715c6b3"
+        },
+        {
+          "fact": "model.helixops_saas.mart_account_360 directly depends on this model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_8fa3fc29105a"
+        },
+        {
+          "fact": "Commit a15e6eb, titled Deprecate fct_support_tickets, changed only catalog/catalog.json.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_8842fa60c703"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped catalog entries against model SQL, parsed SQL facts, dbt documentation and manifests, repository history, and warehouse key profiles. One lifecycle inconsistency requires review. All profiled keys had no nulls or duplicates. No changes were applied.",
+  "unresolved_questions": [
+    "What is the intended retirement or continued-support plan for model.helixops_saas.fct_support_tickets while model.helixops_saas.mart_account_360 still consumes it? The available history provides no migration rationale or replacement.",
+    "The proposed change diff was unavailable: get_change_diff failed because /workspace/change.diff does not exist."
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm the intended migration stage and preferred model before approval. If the replacement is ready to become canonical, propose marking this existing model noncanonical and documenting its reviewed lifecycle transition. Otherwise clarify the staged replacement and defer the canonical handoff. Do not delete models or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The existing model remains active and canonical despite declaring model.airbnb.dim_listing_hosts as its replacement. The proposed change leaves both models enabled and canonical without an explicit canonical handoff, making the preferred asset ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The existing model is active, canonical=true, and replaced_by=model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3da80ce43e9b"
+        },
+        {
+          "fact": "The existing model remains enabled as its own incremental relation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_c2152d0bd008"
+        },
+        {
+          "fact": "The existing model still depends directly on the host and listing dimensions; no downstream dbt models are recorded within the collected one-hop lineage.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "The proposal adds the replacement as canonical=true and sets the existing model's replaced_by pointer, but does not change the existing model's active lifecycle or canonical status.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_881a5691e3ae"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized lifecycle/canonical ambiguity in the proposed replacement. No changes applied. The proposed model's LISTING_HOST_ID uniqueness and non-null claims hold across all 17,499 current rows.",
+  "unresolved_questions": [
+    "Is the replacement ready for a canonical handoff, or is temporary coexistence intentional? Repository evidence does not specify the transition criteria or retirement date.",
+    "Are there consumers outside dbt that require the existing relation? Collected dbt lineage cannot establish their absence.",
+    "No named owner was found in the supplied schema/manifest evidence; root and .github CODEOWNERS files were unavailable. Are ownership declarations maintained elsewhere? The accepted unknown owner values were not treated as findings."
+  ]
+}

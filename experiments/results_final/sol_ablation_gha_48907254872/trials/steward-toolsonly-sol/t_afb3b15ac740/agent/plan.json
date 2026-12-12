@@ -1,0 +1,58 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the grain with the existing catalog description, SQL structure and verified current relation. Grain writes are prohibited, so this is a review proposal only; current uniqueness does not guarantee future uniqueness.",
+        "value": [
+          "ticket_id"
+        ]
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog declares opened_by_user_id as the grain, but that column repeats across tickets: 320 rows contain 269 distinct users, with 45 duplicate-key groups. The catalog description instead states one row per ticket_id, and a full-relation probe confirms 320 distinct, non-null ticket IDs.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The grain is [opened_by_user_id], while the description states one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_0da0b2ff06bb"
+        },
+        {
+          "fact": "The staging SQL projects ticket_id and opened_by_user_id from raw support tickets without grouping or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        },
+        {
+          "fact": "Parsed SQL confirms no joins, aggregation, grouping, filters or DISTINCT that would establish user-level grain.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_dcd36d9aaf15"
+        },
+        {
+          "fact": "The model reads raw_support_tickets and feeds int_support_sla.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_72f17ece6169"
+        },
+        {
+          "fact": "A full scan finds 45 repeated opened_by_user_id groups among 320 rows; user U3881 appears four times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d2c3e8a46c81"
+        },
+        {
+          "fact": "The full relation contains 320 distinct ticket_id values, no duplicate key groups and no null ticket IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_942918c86c32"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue: the staging model's declared grain is contradicted by its SQL and warehouse data. Proposed a correction for review; no writes were performed.",
+  "unresolved_questions": [
+    "Repository history was unavailable and the proposed change diff was absent, so historical lifecycle changes could not be assessed."
+  ]
+}

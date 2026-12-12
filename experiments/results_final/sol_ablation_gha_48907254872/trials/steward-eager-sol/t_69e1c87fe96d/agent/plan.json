@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Ask the reviewer to establish repository-supported ownership and populate the catalog owner. Use 'unknown' only after confirming that the repository names no owner; do not infer an owner from upstream models."
+      },
+      "asset": "model.airbnb.dim_listing_prices",
+      "claim": "The proposed model has a null owner, which violates the catalog convention requiring a nonempty owner value.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry for model.airbnb.dim_listing_prices has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6877ed652f48"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model to supply ownership evidence.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_54d006b4563e"
+        },
+        {
+          "fact": "The model manifest has empty meta and config.meta objects and no group assignment; it supplies no named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1afc585438f7"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the new model has a null owner. The declared LISTING_ID grain holds across all 17,499 current rows. No changes were applied.",
+  "unresolved_questions": [
+    "Does another repository file identify the owner of model.airbnb.dim_listing_prices? The supplied schema and manifest do not name one, and a root CODEOWNERS file was unavailable. Repository-wide absence of ownership evidence has not been established."
+  ]
+}

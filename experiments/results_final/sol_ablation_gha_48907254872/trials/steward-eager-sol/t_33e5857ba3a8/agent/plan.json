@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the repository-supported owner instead of approving its removal. This is a review-only proposal, not an applied change.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog state sets owner to null even though the model's repository schema and manifest explicitly name host-experience as owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog metadata has owner null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8a5047a31f33"
+        },
+        {
+          "fact": "models/source/_src_hosts.yml declares config.meta.owner as host-experience for src_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4084e78a2fb5"
+        },
+        {
+          "fact": "The manifest node for model.airbnb.src_hosts records host-experience in both meta.owner and config.meta.owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e804e351062b"
+        },
+        {
+          "fact": "The proposed catalog diff changes src_hosts.owner from host-experience to null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_6dc065c86604"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed change removes the documented owner of model.airbnb.src_hosts. Restore it for review; no writes were applied. No supported issue was identified for model.airbnb.dim_hosts.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted catalog uniqueness claim after review. Column-claim writes are not permitted in remediation; leave warehouse records and dbt tests unchanged.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog claims CREATED_AT is unique, but a full-relation profile found two duplicated timestamp values across 17,499 rows, with each value occurring twice. No dbt uniqueness test is declared for this column.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.CREATED_AT.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a5a55239ba7b"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "The manifest contains no column declarations or enforced contract for this model; its configured unique_key is LISTING_ID, not CREATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "A full scan of 17,499 rows found 17,497 distinct CREATED_AT values. Timestamps 2021-10-23 11:59:22 and 2021-11-08 20:44:08 each occur twice; the uniqueness verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8bbd7674c104"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped assets against catalog metadata, dbt definitions, and warehouse profiles. Found one contradicted column reliability claim. Proposed a catalog correction for review; no writes were made.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and the change-diff file is absent; historical lifecycle and ownership changes could not be verified.",
+    "No named owner was found in the inspected manifest, schemas, model SQL, or dbt project configuration; README.md and .github/CODEOWNERS were unavailable. Confirm whether another repository location names an owner before replacing the accepted catalog value unknown."
+  ]
+}

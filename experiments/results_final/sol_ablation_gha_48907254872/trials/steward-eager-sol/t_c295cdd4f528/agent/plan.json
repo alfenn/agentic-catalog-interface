@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing LISTING_NAME with the explicitly configured and currently verified LISTING_ID key. Grain writes are prohibited even in remediation, so this proposal is not applied; current uniqueness does not establish a permanent business guarantee.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog declares LISTING_NAME as the grain, but the current relation contains 307 duplicate LISTING_NAME groups. LISTING_ID is a supported candidate correction: it is explicitly configured as unique_key and is unique and non-null across all 17,499 current rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [LISTING_NAME].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8460d3112aee"
+        },
+        {
+          "fact": "SQL configures unique_key=LISTING_ID, projects raw ID as LISTING_ID and NAME as LISTING_NAME, and does not aggregate or deduplicate rows.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c35b64cda802"
+        },
+        {
+          "fact": "Parsed SQL confirms unique_key LISTING_ID with no grouping, distinct, joins, or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fdf5075625be"
+        },
+        {
+          "fact": "The model reads the listings source and feeds model.airbnb.dim_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aa9ecadf4832"
+        },
+        {
+          "fact": "Full-relation LISTING_NAME probe scanned 17,499 rows and found 307 duplicate key groups; Airbnb Apartment occurs 28 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_af5883abbb7e"
+        },
+        {
+          "fact": "Full-relation LISTING_ID probe found 17,499 distinct keys, no duplicate groups, and no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_54e11459bc83"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: model.airbnb.src_listings declares a non-unique grain. Propose a correction for review; no writes were applied. Both models' LISTING_ID not-null and uniqueness claims hold across all 17,499 current rows, and their descriptions match the defining SQL.",
+  "unresolved_questions": [
+    "Repository change diff was unavailable and task-local history was absent, so historical ownership and lifecycle changes could not be verified.",
+    "No owner was named in the supplied model metadata or dbt_project.yml; CODEOWNERS and .github/CODEOWNERS were unavailable. No replacement owner is proposed."
+  ]
+}

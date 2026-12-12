@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and correct the contradicted catalog guarantee. Column-claim writes are prohibited; do not delete records or alter SQL to satisfy stale metadata.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog asserts resolved_at is never null, but the full-relation profile found 43 nulls among 320 rows. No dbt schema tests or enforced model contract support this claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares columns.resolved_at.not_null=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ae4916983a05"
+        },
+        {
+          "fact": "No schema entry or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "The manifest has no column constraints and its contract is not enforced; compiled SQL permits null resolved_at values.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        },
+        {
+          "fact": "A full scan of 320 rows found 43 null resolved_at values and returned not_null=violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_a1aa53b433d3"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the build-date reference with the query-time behavior directly supported by the SQL and view materialization. This proposal is not an applied repair.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the current date at query time for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The description says unresolved ticket age is measured to the build date, but this model is a view whose SQL uses now(); the reference date is evaluated at query time rather than fixed at build time.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description defines unresolved ticket age as measured to the build date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "For unresolved tickets, ticket_age_days uses date_diff with cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        },
+        {
+          "fact": "The model is materialized as a view.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_2e6480090ed9"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported findings: a contradicted resolved_at not-null claim and an inaccurate time reference in the SLA model description. Both changes are proposed for review; no writes were applied. Unknown owners are not flagged without repository evidence naming an owner.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and the proposed change diff could not be read, so historical intent could not be verified.",
+    "README.md was unavailable. The inspected project configuration and scoped manifest nodes name no owner; confirm whether another repository ownership declaration exists before replacing either accepted unknown owner."
+  ]
+}

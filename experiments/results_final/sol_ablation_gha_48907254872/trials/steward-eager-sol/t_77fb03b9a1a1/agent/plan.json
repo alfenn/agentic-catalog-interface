@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Confirm the responsible owner using repository evidence before assigning one. If repository review establishes that no owner is named, propose the permitted unknown placeholder. No owner is invented or applied."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog owner is null, which violates the catalog convention requiring a nonempty owner even when no repository owner is known. The schema and manifest provide no named owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry has owner=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f9e880f886fe"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The model manifest has empty meta and no group or named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One confirmed hygiene issue: a missing owner on model.helixops_saas.fct_daily_account_usage. No supported description or grain drift was identified in the supplied evidence; its composite grain also passed a full-relation uniqueness probe. No writes were made.",
+  "unresolved_questions": [
+    "Who owns model.helixops_saas.fct_daily_account_usage? No named owner was found in the supplied model metadata or dbt_project.yml; README.md and checked CODEOWNERS paths were unavailable. Repository-wide ownership evidence remains incomplete, so existing unknown owners cannot be conclusively assessed.",
+    "Task-local repository history and the proposed change diff were unavailable; historical lifecycle changes could not be verified."
+  ]
+}

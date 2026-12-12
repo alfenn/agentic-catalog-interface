@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.segment.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the authoritative segment domain, then propose the appropriate catalog correction or a separate data-quality investigation. Do not automatically expand the domain, weaken tests, or remove records merely to eliminate the contradiction."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog restricts segment to mid_market and smb, but a full-relation profile found enterprise in 21 of 90 rows. No dbt schema declaration or manifest column contract supports the catalog restriction.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares segment accepted_values as mid_market and smb.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9a1d3007808d"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "The model manifest has no column declarations or constraints and its contract is not enforced.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9d60a109f0b4"
+        },
+        {
+          "fact": "A full scan of 90 segment values found 21 enterprise rows outside the catalog's accepted values; results were not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_56fb48c63018"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Identified one supported catalog hygiene issue across six scoped assets: the segment accepted-values claim contradicts warehouse data. No writes were applied; domain review is proposed. No other catalog contradiction was established from the available evidence.",
+  "unresolved_questions": [
+    "What is the authoritative segment domain for model.helixops_saas.mart_account_health? No repository declaration establishing whether enterprise is permitted was available.",
+    "Task-local repository history was unavailable and no change diff was present, so historical lifecycle changes could not be verified.",
+    "No named owner was found in the supplied schema or manifest evidence or in dbt_project.yml; CODEOWNERS, .github/CODEOWNERS, and README.md were unavailable. The existing unknown owners are not treated as issues without contrary repository evidence."
+  ]
+}

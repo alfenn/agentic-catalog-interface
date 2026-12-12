@@ -1,0 +1,162 @@
+{
+  "accepted": false,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "ce3776d4fa4ef883390573441db1e8743cb3ca37bc6dc8596946f4db8bcdc931",
+    "retrieval.jsonl": "fdc1d3b6c669354cd6152c08d4d27722146774b2e8559afa85d680888614c53a",
+    "steward_ledger.jsonl": "1ccbbf800a710b0bb6227f69f3ac9160d2158aa356cb24da819b69dee185887d",
+    "transcript.jsonl": "15ca70f0d1f07de00cf6955d099ec0e42ba19b8fa6568134bb7ad9146ed58f7d"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 17.494,
+    "expired": false,
+    "seconds": 1799.0493702888489
+  },
+  "effort": "medium",
+  "error": "protocol_error: response is not one valid JSON object (Extra data: line 4 column 1 (char 231)); reply with only the JSON object, no surrounding prose",
+  "limits": {
+    "agent_timeout_sec": 1799.0493702888489,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 3,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "from_fetched": [],
+      "from_initial": [],
+      "items": 0
+    },
+    "expansions": [],
+    "fetched": {
+      "bytes": 0,
+      "calls": 0,
+      "duplicates_suppressed": 0,
+      "errors": 0,
+      "evidence_ids": [],
+      "items": 0,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 21661,
+      "evidence_ids": [
+        "ev_catalog_metadata_64671500db15",
+        "ev_dbt_schema_d54952d19133",
+        "ev_dbt_model_sql_03109428a4df",
+        "ev_parsed_sql_facts_8025ccafb423",
+        "ev_dbt_manifest_803a5c39c795",
+        "ev_lineage_582ec07aafab",
+        "ev_bounded_data_profile_5910489f1fed",
+        "ev_catalog_metadata_bdc769559681",
+        "ev_dbt_schema_9dd9d08c056f",
+        "ev_dbt_model_sql_645141c39f54",
+        "ev_parsed_sql_facts_28c98b1444cc",
+        "ev_dbt_manifest_eda29a590f70",
+        "ev_lineage_8e488dce30e0",
+        "ev_bounded_data_profile_5ba8c6cb3e2e",
+        "ev_repository_diff_or_history_81d8d8c95e2f"
+      ],
+      "items": 15
+    },
+    "missing": [],
+    "truncations": [
+      {
+        "evidence_id": "ev_bounded_data_profile_5910489f1fed",
+        "seq": 7,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      },
+      {
+        "evidence_id": "ev_bounded_data_profile_5ba8c6cb3e2e",
+        "seq": 14,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      }
+    ],
+    "visible_scope": [
+      "model.airbnb.daily_agg_reviews",
+      "model.airbnb.fct_reviews"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "563c261b02f1f9034748a18c9fdaeb7b0305f10b1822cdcaa4196fb9f27a5fb9",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_16c4de67bbd8",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 17.494,
+  "status": "invalid_final",
+  "task_id": "t_16c4de67bbd8",
+  "tool_rounds": 0,
+  "turns": 3,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 3,
+    "cost_usd": 0.0256968,
+    "finish_reasons": {
+      "stop": 3
+    },
+    "input_tokens": 32269,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 530,
+    "seconds": 16.72903275489807
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

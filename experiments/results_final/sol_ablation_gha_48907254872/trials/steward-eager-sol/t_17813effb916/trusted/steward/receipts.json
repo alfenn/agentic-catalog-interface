@@ -1,0 +1,214 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "5b463bd83f6e45b127961636cd508cf9074a3a5db4fd2cd5efaf073b8a5f94c4",
+    "plan.json": "3c97afb8d1efbe61b6f86f133c8ddabaed839305e88506beab294b093f4aeaa9",
+    "retrieval.jsonl": "0c306ee1a4604dc771b27a1f3e8df2293a9a966a4eda2811b860d98cd5589a6f",
+    "steward_ledger.jsonl": "44571cba4b891ea56c376d914d7e3bb556597203a1b2cea8ea915d42e99acc9c",
+    "transcript.jsonl": "d957772d3967da53add53b3b37e94c3e0cc36f5ec68d5166ac37b6bfaf690abe"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 28.597,
+    "expired": false,
+    "seconds": 1799.7092049121857
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.int_support_sla",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.7092049121857,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 0,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 4824,
+      "evidence_ids": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9"
+      ],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Inspect repository history for scoped ownership and documentation changes.",
+        "scope_relation": null,
+        "seq": 16,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check project-level ownership metadata and model configuration.",
+        "scope_relation": null,
+        "seq": 19,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "reason": "Verify catalog ticket_id grain and uniqueness after the two left joins.",
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "probe_key",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "reason": "Verify staging catalog ticket_id grain and uniqueness against warehouse.",
+        "scope_relation": "in_scope",
+        "seq": 21,
+        "tool": "probe_key",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 2006,
+      "calls": 7,
+      "duplicates_suppressed": 0,
+      "errors": 3,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_project_file_31548d05650d",
+        "ev_bounded_uniqueness_probe_1a6ff61118df",
+        "ev_bounded_uniqueness_probe_942918c86c32"
+      ],
+      "items": 4,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 29085,
+      "evidence_ids": [
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_schema_0455b9081005",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_bounded_data_profile_c167c6100f92",
+        "ev_catalog_metadata_0fe7584d8114",
+        "ev_dbt_schema_6e4776a28e87",
+        "ev_dbt_model_sql_5bc0119be4a7",
+        "ev_parsed_sql_facts_dcd36d9aaf15",
+        "ev_dbt_manifest_1aa951b90bf0",
+        "ev_lineage_72f17ece6169",
+        "ev_bounded_data_profile_107439be0c79"
+      ],
+      "items": 14
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.stg_support_tickets",
+        "evidence_id": "ev_dbt_schema_6e4776a28e87",
+        "seq": 9
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 16
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.stg_support_tickets"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "92092a13140eb3057a58818b183c9138f3459ae3902385df591dcc213a6b00d1",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_17813effb916",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 28.597,
+  "status": "completed",
+  "task_id": "t_17813effb916",
+  "tool_rounds": 7,
+  "turns": 8,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0544069,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 105293,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1070,
+    "seconds": 28.11137580871582
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

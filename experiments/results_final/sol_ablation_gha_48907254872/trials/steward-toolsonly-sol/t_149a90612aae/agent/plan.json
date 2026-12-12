@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the incorrect maximum claim with the aggregation directly verified in SQL. Do not imply distinct users across workspaces. This is a review proposal, not an applied repair.",
+        "value": "No rows are filtered. active_users is the sum of daily active-user counts across the account's workspaces for each account_id and usage_date."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog says active_users is the highest daily active-user count of any single workspace, but the model computes SUM(active_users) grouped by account_id and usage_date. The no-filter statement is consistent with the SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description defines active_users as the highest single-workspace count.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8606b8e72164"
+        },
+        {
+          "fact": "The model selects sum(active_users) as active_users, groups by account_id and usage_date, and has no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_330adbdaa2cb"
+        },
+        {
+          "fact": "Parsed SQL confirms SUM(active_users), grouping by account_id and usage_date, and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a59cb0848382"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped catalog entries against dbt SQL, schema/manifest evidence and warehouse checks. Found one supported description defect. Proposed a verified correction; no writes were applied because only read-only tools are available. Checked warehouse keys and column claims showed no violations in the examined relations.",
+  "unresolved_questions": [
+    "The proposed repository diff was unavailable and task-local history was absent, so historical lifecycle or replacement changes could not be verified.",
+    "No write tool is available to create a trial-local description draft in project/catalog/overrides.json; the proposed correction remains unapplied."
+  ]
+}

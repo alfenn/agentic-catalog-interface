@@ -1,0 +1,58 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with the explicit dbt key and current full-relation uniqueness evidence. Grain writes are prohibited by the remediation policy; this proposal requires review and has not been applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares grain [LISTING_NAME], but LISTING_NAME repeats across rows. LISTING_ID is the configured dbt key and is unique and non-null in the current full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [LISTING_NAME], while its description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6d29d5b7b8ea"
+        },
+        {
+          "fact": "The model configures unique_key=LISTING_ID and projects rows from src_listings without aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms the LISTING_ID key, no joins, no grouping, and no DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "The model reads model.airbnb.src_listings and feeds model.airbnb.dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "Full scan of 17,499 rows found 307 duplicate LISTING_NAME groups; one name occurs 28 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5fc246d57484"
+        },
+        {
+          "fact": "Full scan found 17,499 distinct LISTING_ID values, no duplicate groups, and no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three in-scope catalog entries against dbt definitions and warehouse checks. One supported issue requires review: the declared grain of model.airbnb.dim_listings is not unique. No writes were performed.",
+  "unresolved_questions": [
+    "Repository evolution could not be audited: get_change_diff found no change.diff, and read_history reported no task-local history. Historical lifecycle or replacement changes therefore remain unverified."
+  ]
+}

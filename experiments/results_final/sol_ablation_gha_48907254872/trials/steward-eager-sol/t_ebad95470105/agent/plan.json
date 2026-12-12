@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "propose_metadata_change",
+        "rationale": "Retain active status pending review of deprecation intent, consumer impact, and a documented migration or supported continued-use plan. Existing consumers do not by themselves prohibit deprecation, but the supplied change does not explain the transition. Do not automatically redirect dependencies or modify SQL.",
+        "value": "active"
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The proposed change marks this model deprecated while it remains enabled and directly consumed by model.helixops_saas.fct_support_tickets and model.helixops_saas.mart_account_health. The available change provides no replacement or migration plan, so the lifecycle transition needs review before approval.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog-only diff changes this model's lifecycle from active to deprecated and canonical from true to false without accompanying migration changes.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_33fa1148d6e0"
+        },
+        {
+          "fact": "The proposed catalog state is deprecated, with replaced_by and replaces both null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ffbc23850dea"
+        },
+        {
+          "fact": "The model remains enabled and materialized as a view, with no manifest deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a828296969d9"
+        },
+        {
+          "fact": "The model has direct downstream consumers model.helixops_saas.fct_support_tickets and model.helixops_saas.mart_account_health.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e2b231b9bd47"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized finding: the proposed deprecation affects an enabled model with two direct consumers and no documented replacement or migration plan in the available evidence. Propose lifecycle review; no changes applied. Current profiles do not contradict the declared key claims, and missing dbt tests alone are not treated as failed reliability claims.",
+  "unresolved_questions": [
+    "Is model.helixops_saas.int_support_sla intentionally deprecated despite its existing consumers? No replacement, migration schedule, or continued-support policy was supplied.",
+    "What repository convention justifies changing canonical to false for model.helixops_saas.int_support_sla? The boolean change alone does not establish a separate hygiene defect.",
+    "Repository ownership evidence remains unavailable: CODEOWNERS, .github/CODEOWNERS, and README.md were not found. All scoped catalog owners are unknown, which is permitted when the repository names no owner; no replacement owner is inferred."
+  ]
+}

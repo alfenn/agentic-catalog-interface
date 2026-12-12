@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the grain with the existing description, SQL structure, and observed key uniqueness. Grain writes are prohibited even in remediation, so this proposal requires review and is not applied. Do not change join logic or remove records.",
+        "value": [
+          "subscription_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_subscription_history",
+      "claim": "The catalog declares account_id grain, but the relation contains 102 rows for 90 accounts, including 12 account_id values appearing twice. The existing description specifies one row per subscription_id, and all 102 subscription_id values are unique and non-null in the current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The grain is [account_id], while the description explicitly states one row per subscription_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3c05677e96a7"
+        },
+        {
+          "fact": "SQL selects subscription_id and account_id from subscriptions, left joining plans and accounts without account-level aggregation or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e9e6da68f3ab"
+        },
+        {
+          "fact": "Parsed SQL confirms two left joins and no aggregation, grouping, DISTINCT, or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a4ebca1de3d6"
+        },
+        {
+          "fact": "The model feeds model.helixops_saas.int_account_billing_snapshot, making an incorrect account-level grain declaration relevant to downstream use.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e462f2808a1d"
+        },
+        {
+          "fact": "Full-relation account_id probe scanned 102 rows and found 90 distinct keys, 12 duplicate key groups, and no null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3f2a0c1083a5"
+        },
+        {
+          "fact": "Full-relation subscription_id probe found 102 distinct keys across 102 rows, with no duplicate groups or null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_ee47fd233136"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited five scoped assets. One high-priority grain mismatch is supported by SQL, lineage, and full-relation key probes. Propose a metadata correction for review; no writes were performed. No other catalog inaccuracies were established from available evidence.",
+  "unresolved_questions": [
+    "Repository change evidence was unavailable: change.diff was missing and task-local history was absent, so historical and lifecycle changes could not be verified.",
+    "No named asset owners were found in the supplied model metadata or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Are ownership declarations maintained elsewhere? Existing owner=unknown values are not reported as defects without repository evidence naming an owner."
+  ]
+}

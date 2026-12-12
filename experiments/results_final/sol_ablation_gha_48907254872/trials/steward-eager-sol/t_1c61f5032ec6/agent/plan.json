@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm the intended transition status and align lifecycle and canonical metadata with the replacement plan while documenting the remaining dependency. Do not mark the model retired while it is still consumed without an approved migration decision. Lifecycle/canonical writes and automatic dependency redirection are not permitted; this proposal applies nothing."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog still labels this model active and canonical despite recording a replacement and repository history explicitly introducing that replacement. Migration remains incomplete: the model is enabled and still feeds model.airbnb.dim_listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Lifecycle is active, canonical is true, and replaced_by identifies model.airbnb.stg_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b8f40501447"
+        },
+        {
+          "fact": "Commit 8f30b35 states 'Introduce stg_listings to replace src_listings' and changes the catalog while adding the replacement SQL.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_192da7c1aa13"
+        },
+        {
+          "fact": "model.airbnb.src_listings remains enabled and materialized as a table.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "model.airbnb.dim_listings still directly depends on model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_aa9ecadf4832"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized lifecycle inconsistency requires review. Descriptions match the SQL, and full-relation profiles confirm LISTING_ID uniqueness and non-nullness for all three scoped models (17,499 rows each). No writes were performed.",
+  "unresolved_questions": [
+    "What lifecycle and canonical status should model.airbnb.src_listings have during migration, and when should its remaining consumer migrate? History establishes replacement intent but not an approved cutover date.",
+    "The proposed change diff was unavailable because change.diff was missing; lifecycle assessment therefore uses repository history and current artifacts.",
+    "No named owner was found in the supplied model metadata or inspected dbt_project.yml, and .github/CODEOWNERS was absent. Additional repository ownership evidence was unavailable; existing owner='unknown' values were not treated as defects."
+  ]
+}

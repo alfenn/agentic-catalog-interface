@@ -1,0 +1,60 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align structured grain with the documented account-day representation and verified current key. Review and apply only through the authorized workflow; grain writes are not permitted in remediation, and no SQL change is proposed.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog declares account_id-only grain, but account_id repeats across usage dates. The current relation is unique and non-null on (account_id, usage_date), consistent with its catalog description and SQL projection.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Structured grain is [account_id], while the description states one row per account_id and usage_date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c3d0171c8272"
+        },
+        {
+          "fact": "The model selects account_id and usage_date from model.helixops_saas.int_account_daily_usage and left joins model.helixops_saas.dim_accounts on account_id without collapsing dates.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2dfa055d1e06"
+        },
+        {
+          "fact": "Parsed SQL confirms both key columns in the output, an account_id left join, and no final aggregation or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_168376b25cde"
+        },
+        {
+          "fact": "Lineage confirms the daily-usage and account-dimension inputs and downstream consumption by model.helixops_saas.mart_account_360.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        },
+        {
+          "fact": "Full-relation probing found 81 account_id groups across 2,430 rows; every account_id occurs 30 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_3ebc168278cd"
+        },
+        {
+          "fact": "Full-relation probing of (account_id, usage_date) found 2,430 distinct keys, zero duplicate key groups, and zero null-key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_80ff2a0736a3"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority grain inconsistency is supported across the four scoped assets. Propose a catalog correction for review; no writes were performed. Current profiles do not contradict the declared account_id reliability claims.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change-diff file is missing, so historical changes could not be assessed.",
+    "No owner was named in the supplied dbt metadata or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Are there other repository ownership declarations? Retain unknown unless repository evidence supports a named owner."
+  ]
+}

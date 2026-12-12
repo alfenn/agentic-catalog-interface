@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the intended region domain and reconcile the catalog claim with an approved dbt test. APAC is observed, but observation alone does not establish the intended business domain. Do not remove records or silently broaden the claim. Column-claim writes are prohibited by the remediation policy."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog restricts region to EMEA and NA, but a full-relation profile found 630 APAC rows among 2,430 rows. No dbt schema test declares or enforces the catalog's accepted-values claim.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims region has accepted values EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_253e31c83d01"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The manifest identifies the model's resolved relation and contains no column declarations or enforced contract.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "Full profiling scanned 2,430 rows without truncation: NA 990, EMEA 810, and APAC 630; the accepted-values claim was violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_1f4b386182f7"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped catalog entries against dbt definitions and warehouse profiles. Found one confirmed reliability-claim issue. No writes were made; the column-claim change requires review. Task-local repository history and the change diff were unavailable.",
+  "unresolved_questions": [
+    "Is APAC an approved region for model.helixops_saas.fct_daily_account_usage, or does its presence indicate an upstream data-quality issue? Repository documentation and tests did not establish the intended domain.",
+    "Task-local repository history was absent and the change-diff file was unavailable, so historical lifecycle or replacement changes could not be verified."
+  ]
+}

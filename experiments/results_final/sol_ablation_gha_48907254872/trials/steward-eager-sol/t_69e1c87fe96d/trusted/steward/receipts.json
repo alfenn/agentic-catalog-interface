@@ -1,0 +1,195 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "b070d11d25d02c4c0d254ee2a8aaf210ae92799e7fdadb9735a4e173fffba07b",
+    "plan.json": "992ea87633a038f44909e8d6fabe3bfe045283a390e3b44475e074641c0ecfd4",
+    "retrieval.jsonl": "a4ff6ead653869faa48041fc12da6cb3b2345886c4e8554be50922ac5a61e5ff",
+    "steward_ledger.jsonl": "4d0774b1fa8217c8876a6afc94a94daa59531f644dec5a57d7f472af7880f010",
+    "transcript.jsonl": "c89e88679f10b9901bb53649bbc9ea7b06cc10e04207e278dcd3b57bc4848c28"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 19.655,
+    "expired": false,
+    "seconds": 1798.6069118976593
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.dim_listing_prices",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1798.6069118976593,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 3269,
+      "evidence_ids": [
+        "ev_catalog_metadata_6877ed652f48",
+        "ev_dbt_manifest_1afc585438f7",
+        "ev_dbt_schema_54d006b4563e"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_catalog_metadata_6877ed652f48",
+        "ev_dbt_manifest_1afc585438f7",
+        "ev_dbt_schema_54d006b4563e"
+      ],
+      "items": 3
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_listing_prices",
+        "reason": "Verify the newly declared listing grain beyond the truncated profile.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "probe_key",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 629,
+      "calls": 2,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_bounded_uniqueness_probe_ee6132363e23"
+      ],
+      "items": 1,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 23998,
+      "evidence_ids": [
+        "ev_catalog_metadata_6877ed652f48",
+        "ev_dbt_schema_54d006b4563e",
+        "ev_dbt_model_sql_2b7919dd26c2",
+        "ev_parsed_sql_facts_e2ea933a6098",
+        "ev_dbt_manifest_1afc585438f7",
+        "ev_lineage_3cc24aa3e088",
+        "ev_bounded_data_profile_3ce69c912f2b",
+        "ev_catalog_metadata_7363c59a25c7",
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_dbt_model_sql_a43c5aa80cc2",
+        "ev_parsed_sql_facts_0a04e5c4fa79",
+        "ev_dbt_manifest_c2152d0bd008",
+        "ev_lineage_755f344abafe",
+        "ev_bounded_data_profile_83e4c1c85d08",
+        "ev_repository_diff_or_history_008b705043c3"
+      ],
+      "items": 15
+    },
+    "missing": [
+      {
+        "asset": "model.airbnb.dim_listing_prices",
+        "evidence_id": "ev_dbt_schema_54d006b4563e",
+        "seq": 2
+      }
+    ],
+    "truncations": [
+      {
+        "evidence_id": "ev_bounded_data_profile_3ce69c912f2b",
+        "seq": 7,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      },
+      {
+        "evidence_id": "ev_bounded_data_profile_83e4c1c85d08",
+        "seq": 14,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      }
+    ],
+    "visible_scope": [
+      "model.airbnb.dim_listing_prices",
+      "model.airbnb.dim_listings_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "bc07de03673adb6e34aeedb569c20569cea3aad708055ece790784c0ee710ca5",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_69e1c87fe96d",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 19.655,
+  "status": "completed",
+  "task_id": "t_69e1c87fe96d",
+  "tool_rounds": 2,
+  "turns": 4,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 4,
+    "cost_usd": 0.0318027,
+    "finish_reasons": {
+      "stop": 4
+    },
+    "input_tokens": 46327,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 788,
+    "seconds": 19.310566186904907
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

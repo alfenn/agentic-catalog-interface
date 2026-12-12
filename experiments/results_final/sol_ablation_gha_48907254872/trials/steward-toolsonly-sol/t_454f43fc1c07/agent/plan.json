@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted retention statement with the behavior verified in source and compiled SQL. The account_id profile found 90 distinct, non-null identifiers across 90 rows. Do not change SQL to match stale metadata. This proposal is not an applied catalog repair.",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts whose source deletion flag parses as true are excluded; false, null, or unrecognized deletion flags are retained."
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The description says accounts flagged as deleted are retained, but the model explicitly excludes rows whose parsed deletion flag is true.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that accounts flagged as deleted are kept so history stays complete.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6c882e3b384b"
+        },
+        {
+          "fact": "The final WHERE clause requires coalesce(bool_from_text(is_deleted_flag), false) = false, excluding true deletion flags.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_6196905b8853"
+        },
+        {
+          "fact": "Compiled SQL facts confirm the final deletion filter; recognized true flags are excluded, while false or unrecognized/null flags are retained.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fa2160dcc21c"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed catalog metadata and model SQL for all eight scoped assets and checked their declared keys against warehouse data. Found one supported description error. No writes were performed; the verified correction is proposed for review because only read-only tools are available.",
+  "unresolved_questions": [
+    "Repository history was unavailable, and the change-diff file was absent; historical lifecycle changes could not be assessed.",
+    "Repository-wide ownership evidence could not be fully verified. All scoped catalog owners are 'unknown'; no owner assignment is proposed without a named repository owner.",
+    "No write tool is exposed. The proposed description correction still needs an authorized trial-local draft in project/catalog/overrides.json and review."
+  ]
+}

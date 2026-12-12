@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and correct the catalog's non-null guarantee to reflect the model's explicit handling of unresolved tickets and the observed nulls. Column-claim writes are not permitted; do not remove records or weaken tests.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog claims resolved_at is non-null, but a full-relation profile found 43 nulls among 320 rows. The model explicitly handles unresolved timestamps as null, so the catalog guarantee contradicts both the SQL and current data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares columns.resolved_at.not_null=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ae4916983a05"
+        },
+        {
+          "fact": "No dbt schema entry or declared tests exist for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6e4776a28e87"
+        },
+        {
+          "fact": "The manifest contains no column constraints or enforced contract; compiled SQL permits null resolved_at values and uses them to flag open tickets.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1aa951b90bf0"
+        },
+        {
+          "fact": "A full scan of 320 rows found 43 null resolved_at values and returned not_null=violated, with no truncation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_a1aa53b433d3"
+        },
+        {
+          "fact": "The SQL explicitly checks the converted resolved timestamp for null and flags those tickets as open.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped catalog entries against dbt definitions, lineage and warehouse profiles. Found one contradicted reliability claim. No changes were applied; the column-claim correction requires review. Repository history was unavailable.",
+  "unresolved_questions": [
+    "Task-local repository history was unavailable and no change diff was present, so historical lifecycle or replacement changes could not be verified."
+  ]
+}

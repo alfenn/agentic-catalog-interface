@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.accepted_values",
+        "operation": "request_review",
+        "rationale": "Hold approval of the proposed restriction and obtain confirmation of the intended domain. If 't' is valid, review a corresponding correction to both the catalog claim and dbt test; if it is invalid, investigate upstream data without deleting records or weakening the test merely to pass. Observed values alone do not establish the intended business domain."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog claim and dbt test allow only 'f', but a full profile found 1,920 rows containing 't' among 14,111 rows. The proposed restriction is therefore violated by existing data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog declares IS_SUPERHOST accepted_values as ['f'].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cc8a47f65442"
+        },
+        {
+          "fact": "The proposed schema declares an ERROR-severity accepted_values test on IS_SUPERHOST allowing only 'f', without a row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d64415fbf658"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and its schema patch models/source/_src_hosts.yml, including IS_SUPERHOST.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_034d443a5667"
+        },
+        {
+          "fact": "A full, untruncated profile scanned 14,111 rows and found 1,920 accepted-values violations, all with value 't'; 15 nulls were counted separately.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_7c982129f67e"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed IS_SUPERHOST accepted-values restriction contradicts observed data. No changes were applied.",
+  "unresolved_questions": [
+    "Is 't' an authorized IS_SUPERHOST value, or does it represent an upstream data defect? No authoritative domain definition was supplied.",
+    "Repository ownership documentation could not be checked in CODEOWNERS, .github/CODEOWNERS, or README.md because those paths were unavailable. No named owner was established, so no owner replacement is proposed."
+  ]
+}

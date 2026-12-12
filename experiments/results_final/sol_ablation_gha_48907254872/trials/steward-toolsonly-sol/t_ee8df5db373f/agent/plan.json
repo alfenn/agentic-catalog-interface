@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL is approved, replace the stale exclusion statement with the observed filter behavior. Review the SQL change's intent before approving this metadata correction; do not change SQL merely to match existing documentation.",
+        "value": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. No rows are filtered based on soft-delete status."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL removes that exclusion and has no remaining row filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description explicitly states: Soft-deleted workspaces are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2d6585e7ce55"
+        },
+        {
+          "fact": "The proposed model selects from raw_workspaces through src without a WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9c516c886a60"
+        },
+        {
+          "fact": "Parsed compiled SQL reports no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_208ba4a841a3"
+        },
+        {
+          "fact": "The proposed change removes the predicate excluding rows whose soft_delete_ind converts to true.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_27957398b4f7"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found across the five scoped models: the proposed removal of the soft-delete filter makes the stg_workspaces description inaccurate. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is including soft-deleted workspaces intentional? The diff establishes the filter removal but does not provide its business rationale or approval."
+  ]
+}

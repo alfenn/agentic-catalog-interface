@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Review repository ownership evidence and populate the owner with a verified named owner; use unknown only after confirming that the repository names none. No owner is inferred and no write is applied."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, which violates the required-owner convention. The inspected dbt schema and manifest provide no named owner, so an owner cannot be assigned safely.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6f187b70e409"
+        },
+        {
+          "fact": "No dbt schema documentation is present for this asset.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "The manifest node has empty meta and no configured group or owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed catalog metadata for all seven scoped assets against dbt definitions and warehouse key profiles. One confirmed documentation issue requires review: a null owner. Inspected key profiles showed no nulls or duplicates. No changes were applied; only read-only tools were available.",
+  "unresolved_questions": [
+    "What repository-backed owner should be recorded for model.helixops_saas.dim_accounts? No named owner was found in the inspected sources; README.md and .github/CODEOWNERS were unavailable.",
+    "Repository history and the proposed change diff were unavailable, so historical lifecycle or replacement intent could not be verified.",
+    "The other six assets use owner unknown. Their inspected manifest metadata names no owner, but unavailable ownership documentation prevents exhaustive confirmation of that convention."
+  ]
+}

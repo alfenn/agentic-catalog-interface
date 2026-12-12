@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted retention statement with the verified filter behavior while preserving the rest of the description. Review this proposal before applying; no catalog-write tool is available in this session.",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts whose source deletion flag resolves to true are excluded; false, null, or unrecognized deletion flags are retained."
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The catalog says source-deleted accounts are retained, but the SQL excludes rows whose deletion flag resolves to true. Null or unrecognized deletion flags are retained.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that accounts flagged as deleted are kept for complete history.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6c882e3b384b"
+        },
+        {
+          "fact": "The defining SQL filters with coalesce(bool_from_text(is_deleted_flag), false) = false.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_6196905b8853"
+        },
+        {
+          "fact": "The compiled predicate excludes recognized true deletion flags and retains false or null conversions.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fa2160dcc21c"
+        },
+        {
+          "fact": "Seven direct downstream models depend on this asset, increasing the impact of misleading deletion coverage documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_f9c639993ab6"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue found across eight scoped models: the account-staging description contradicts its deletion filter. A correction is proposed; no writes were applied. Existing key profiles show no violations, and the monthly-revenue composite key holds across all 432 rows.",
+  "unresolved_questions": [
+    "Task-local repository history and the proposed change diff were unavailable, so historical intent could not be checked.",
+    "No named owner was found in the supplied model metadata or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Other repository ownership evidence was not established, so no owner was inferred and the existing unknown values were not treated as proven violations."
+  ]
+}

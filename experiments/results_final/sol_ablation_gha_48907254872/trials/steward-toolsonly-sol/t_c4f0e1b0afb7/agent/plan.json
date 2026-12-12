@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and add this SQL-supported description to the catalog and dbt model documentation. It describes row-count semantics without assuming distinct users or treating all counts as current memberships. This proposal is not applied.",
+        "value": "One row per workspace_id present in int_workspace_roster. member_count counts all roster rows, admin_count counts rows where role = 'admin', and current_member_count counts rows where is_current_membership is true. No membership-status filter is applied."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The proposed model has a null catalog description, no description in its dbt schema, and an empty manifest description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ff36231777dd"
+        },
+        {
+          "fact": "The schema entry specifies owner data-platform but supplies no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd88ff7450e4"
+        },
+        {
+          "fact": "The manifest description is an empty string.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_8e5a0b631a5e"
+        },
+        {
+          "fact": "The SQL groups int_workspace_roster rows by workspace_id, counting all rows, rows with role = 'admin', and rows where is_current_membership is true.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_e260fd953108"
+        },
+        {
+          "fact": "Parsed SQL confirms grouping by workspace_id, the three aggregates, and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_1c7c90ca27a5"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue in the two scoped models: the newly proposed member-count model lacks a required description. Propose documentation for review only; no changes were applied.",
+  "unresolved_questions": []
+}

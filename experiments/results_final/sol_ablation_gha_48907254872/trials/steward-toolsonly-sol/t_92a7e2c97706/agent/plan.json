@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review and document the replacement's migration state and whether the old model should be deprecated; reconcile its canonical status as part of that review. Preserve the existing relation and dependencies until migration is approved. Lifecycle and canonical writes, SQL changes, and automatic dependency redirection are not permitted."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog marks this model active and canonical while also naming a replacement. Repository history confirms replacement intent, but the old model remains enabled and is still consumed by model.helixops_saas.mart_account_360; retirement is incomplete.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Lifecycle is active and canonical is true despite replaced_by naming model.helixops_saas.fct_account_usage_daily.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a6107b254dac"
+        },
+        {
+          "fact": "The November 17 commit explicitly introduces model.helixops_saas.fct_account_usage_daily to replace model.helixops_saas.fct_daily_account_usage.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_682f262f3aa2"
+        },
+        {
+          "fact": "The old model remains enabled and materialized as a table, with no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "model.helixops_saas.mart_account_360 remains a direct downstream consumer of the old model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_b4e175847b51"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five scoped catalog entries against repository metadata, SQL, history, and warehouse profiles. One lifecycle inconsistency requires review. Observed key profiles support the documented grains and column claims. No writes were performed.",
+  "unresolved_questions": [
+    "What lifecycle designation and canonical status should model.helixops_saas.fct_daily_account_usage have during migration, and when will its remaining consumer move? No approved migration schedule was available in the retrieved evidence.",
+    "The proposed change diff was unavailable because /workspace/change.diff was absent; repository history was used instead."
+  ]
+}

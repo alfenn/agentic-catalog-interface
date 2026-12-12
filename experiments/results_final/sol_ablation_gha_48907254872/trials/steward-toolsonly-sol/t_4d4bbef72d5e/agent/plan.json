@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the explicitly documented repository owner into the catalog. This repair is eligible for a remediation draft, but no write tool is available; the proposal has not been applied and requires review.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null, although the dbt schema and manifest explicitly name marketplace-analytics as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4c8df59eec20"
+        },
+        {
+          "fact": "The model's schema configuration declares meta.owner as marketplace-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6f158e9241ae"
+        },
+        {
+          "fact": "The manifest confirms marketplace-analytics in both model meta and config.meta.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_57f9d462b61b"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both in-scope assets against catalog metadata, dbt definitions, lineage, and warehouse profiles. One supported issue: a missing catalog owner with an explicit repository owner. Descriptions match the SQL, and tested column claims hold in the inspected warehouse data. No writes were performed; the owner repair is proposed because only read-only tools are available.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and the change-diff tool could not find its input file; historical lifecycle changes could not be verified."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Confirm the responsible owner using repository-backed evidence before updating the catalog. No owner is invented and no patch is applied."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog owner is null, which violates the required-owner convention. No named owner was found in the inspected repository evidence.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6af56f1732a8"
+        },
+        {
+          "fact": "No dbt schema entry exists for this model to supply ownership documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_95d8a27b8ce6"
+        },
+        {
+          "fact": "The model manifest has empty meta and no configured group; it supplies no named owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bfc90dddc0f1"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue: a missing owner for model.airbnb.src_hosts. Both models' HOST_ID keys are unique and non-null across all 14,111 rows checked. Descriptions match the model SQL. No changes were applied.",
+  "unresolved_questions": [
+    "Who owns model.airbnb.src_hosts? No named owner was available in the inspected repository evidence; README.md and .github/CODEOWNERS were unavailable.",
+    "Repository lifecycle history could not be assessed for either scoped model: no task-local history was present and the change diff was unavailable. No lifecycle change is proposed."
+  ]
+}

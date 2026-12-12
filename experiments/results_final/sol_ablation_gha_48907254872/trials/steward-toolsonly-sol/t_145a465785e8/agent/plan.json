@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "request_review",
+        "rationale": "Hold approval of the new active-only guarantee and associated test pending review of the intended status contract. Reconcile that contract with the existing archived rows before submitting a supported metadata/test correction. Do not remove records, change joins or filters, or weaken the test merely to make it pass."
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed accepted-values claim permits only active, but a full-relation profile found 96 archived rows among 1,071 rows. The newly declared ERROR-severity dbt test therefore conflicts with the current relation; declaring the test does not establish the catalog guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims workspace_status accepts only active.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8d95c017104"
+        },
+        {
+          "fact": "The proposed schema declares an ERROR-severity accepted_values test on workspace_status with values [active] and no where condition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_02acc978dbde"
+        },
+        {
+          "fact": "The manifest resolves this asset to the roster view and projects w.workspace_status through a left join without an active-only filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_03df24d8e3e4"
+        },
+        {
+          "fact": "The full profile scanned 1,071 rows: 975 active and 96 archived, with 96 accepted-values violations and no truncation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_fa1f8e4ba100"
+        },
+        {
+          "fact": "Parsed roster SQL has no filters and includes workspace_status in its output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_84845f23cf33"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue in the proposed change: the new active-only workspace-status claim and test contradict existing data. No changes were applied.",
+  "unresolved_questions": [
+    "What authoritative contract defines the permitted workspace_status values for model.helixops_saas.int_workspace_roster? Observed values establish the contradiction but do not establish the complete intended domain."
+  ]
+}

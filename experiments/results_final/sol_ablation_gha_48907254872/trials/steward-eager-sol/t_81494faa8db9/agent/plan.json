@@ -1,0 +1,64 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align catalog grain with the SQL configuration, declared tests, existing description, and warehouse observations. Grain writes are not permitted; this proposal requires review and is not applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares HOST_ID as the grain, but HOST_ID repeats across listings. LISTING_ID is the configured, tested key and is unique and non-null across the current 17,499-row relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID], while its description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_53f1cf89d2f8"
+        },
+        {
+          "fact": "SQL projects listing records from src_listings and configures LISTING_ID as the incremental unique_key; it does not aggregate by host.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms no grouping, aggregation, or joins and identifies LISTING_ID as unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "The model reads src_listings and feeds dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "LISTING_ID has declared unique and not_null tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "Full-relation HOST_ID probe found 1,445 duplicate key groups across 17,499 rows; one host occurs 75 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5b011ac76125"
+        },
+        {
+          "fact": "Full-relation LISTING_ID probe found 17,499 distinct keys, no duplicate groups, and no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog grain error confirmed across the three scoped models. Propose correction for review; no writes applied. Full-relation checks supported the examined key reliability claims.",
+  "unresolved_questions": [
+    "Repository history and the proposed change diff were unavailable, so historical lifecycle or change-related drift could not be assessed.",
+    "No owner is named in the supplied model metadata or the inspected dbt_project.yml. README.md was unavailable and repository-wide ownership was not established; retain unknown owners pending any additional repository ownership evidence."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the repository-supported owner rather than accepting the proposed null. This is a review proposal only, not an applied write.",
+        "value": "support-analytics"
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed catalog state has a null owner, although both the dbt schema and manifest explicitly name support-analytics. A null owner violates the catalog convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change replaces int_invoice_finance's owner support-analytics with null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_50399c0e9f4b"
+        },
+        {
+          "fact": "The merged catalog owner for model.helixops_saas.int_invoice_finance is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2cb9fc780133"
+        },
+        {
+          "fact": "The model's schema configuration declares meta.owner as support-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_a4e7da87945e"
+        },
+        {
+          "fact": "The model's manifest metadata and config.meta both declare owner support-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ca73a5b7fd08"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change removes a repository-supported owner from model.helixops_saas.int_invoice_finance. Restore it for review; no changes were applied.",
+  "unresolved_questions": []
+}

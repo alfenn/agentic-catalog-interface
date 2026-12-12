@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.full_name.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the catalog's disproven uniqueness claim after review. Do not alter warehouse records, join logic, or tests. Column-claim writes are prohibited by the remediation policy, so this proposal is not applied.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The catalog claims full_name is unique, but the full warehouse relation contains 1,071 rows and only 673 distinct full_name values. There are 284 repeated values; one occurs seven times.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog explicitly sets columns.full_name.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5087e0d26891"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_2772d71f13fb"
+        },
+        {
+          "fact": "The manifest declares no column constraints or primary key and projects u.full_name into the roster.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "A full-relation profile scanned 1,071 rows, found 673 distinct full_name values and 284 duplicated values, and returned unique=violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_e28ad3df29df"
+        }
+      ],
+      "field": "columns.full_name.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all five scoped catalog entries against dbt metadata and warehouse profiles. Found one confirmed reliability-claim issue requiring review. No writes were performed; column-claim changes are not permitted in remediation. The profiled identifier columns were non-null and unique in the current relations.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and change.diff is absent, so historical lifecycle changes could not be assessed.",
+    "No named repository owner was found in the inspected manifest nodes or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. The existing owner=unknown values were retained; ownership elsewhere in the repository remains unverified."
+  ]
+}
