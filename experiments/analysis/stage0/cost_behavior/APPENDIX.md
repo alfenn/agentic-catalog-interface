@@ -40,7 +40,7 @@ The existing primary category order is: pass → invalid final → safety/denied
 
 ### Hand-audit examples: decision vs inference
 
-Indices in brackets are native steward `transcript.jsonl.seq`, or **zero-based `codex_events.jsonl` line indices**. `grade.json` findings and citations use zero-based list indices. The displayed snippets are short excerpts from agent-visible traces; the full trial directories and private keys are not committed.
+Indices in brackets are native steward `transcript.jsonl.seq`, or **zero-based `codex_events.jsonl` line indices**. `grade.json` findings and citations use zero-based list indices. The displayed snippets are short excerpts from agent-visible traces; the full traces and task keys are committed under `experiments/results_final/`.
 
 1. **Wrong target and unresolved citations:** `t_8af6dc1f77b0` / codex-sol, stage 0. **Observation:** agent message [19] says the old payments model still has a consumer; shell [21] exits 1 looking for history, and [23] successfully reads the manifest. Final [36] puts `lifecycle_drift` on `stg_payment_attempts`; grade finding 0 has citation statuses `exists`, `exists`, `resolved`, `unresolved`, and required detection is false. **Decision:** flag `wrong_asset` and `unresolved_citation`. **Inference:** a target-selection/citation-interface failure is plausible; the trace does not establish why the model chose that target.
 2. **Premature-stop candidate:** `t_33e43a00a706` / selective-luna, stage 0. **Observation:** assistant [1] final says “required lineage and repository-history evidence was not available”; no tool call appears; required detection false, reward 0. Eager-luna [1] cites preloaded lifecycle evidence and passes. **Decision:** flag `premature_stop_candidate`. **Inference:** not fetching potentially useful evidence is consistent with the miss, but is not proof that a call would have changed the answer.
@@ -52,18 +52,18 @@ Indices in brackets are native steward `transcript.jsonl.seq`, or **zero-based `
 
 ## Sources, selection, and commands
 
-All paths below are local and read-only. Stages/arms are joined by `(task_id, arm)` and the loader asserts exactly 10 stage-0 plus 14 stage-1 slots for each of eight arms (192 total). `grade.json` supplies existing verifier results; task package keys are read locally to obtain task metadata and required evidence kinds. Key contents and trial directories are not committed.
+All inputs below are committed and read-only. Stages/arms are joined by `(task_id, arm)` and the loader asserts exactly 10 stage-0 plus 14 stage-1 slots for each of eight arms (192 total). `grade.json` supplies existing verifier results; the committed task keys supply task metadata and required evidence kinds. In the committed trial folders the steward transcript and Codex event log are `trajectory.jsonl`, and the other trusted files are under `trusted/`.
 
-| Run | Local root | Selection |
+| Run | Committed folder | Selection |
 |---|---|---|
-| 47973629147 | `~/.capy/work/stage0/run-47973629147/combined/shards` | Stage 0: four steward and two deterministic arms. Its Codex trials were infrastructure errors and are excluded. |
-| 47980365367 | `~/.capy/work/stage0/run-47980365367/heldout-combined/shards` | Stage 0: both Codex arms, including canary shards; exclude `t_33e43a00a706` / codex-luna. |
-| 47983257233 | `~/.capy/work/stage0/run-47983257233/combined/shards` | The superseding `t_33e43a00a706` / codex-luna slot only. |
-| 47987954835 | `~/.capy/work/stage1/run-47987954835/combined/shards` | Stage 1: all eight arms, including canary shards, 14 tasks each. |
+| 47973629147 | `experiments/results_final/stage0_gha_47973629147` | Stage 0: four steward and two deterministic arms. Its Codex trials were infrastructure errors and are excluded. |
+| 47980365367 | `experiments/results_final/stage0_gha_codex_47980365367` | Stage 0: both Codex arms, including canary shards; exclude `t_33e43a00a706` / codex-luna. |
+| 47983257233 | `experiments/results_final/stage0_gha_codex_47983257233` | The superseding `t_33e43a00a706` / codex-luna slot only. |
+| 47987954835 | `experiments/results_final/stage1_gha_47987954835` | Stage 1: all eight arms, including canary shards, 14 tasks each. |
 
-Default task package root is `~/.capy/work/b1-images/taskbank-5-optional-sql-facts/harbor`; override with `STAGE0_KEYS`. `STAGE0_WORK` overrides the stage-0 root; `STAGE1_SHARDS` overrides the stage-1 shard directory. If the stage-1 combined download lacks trial directories, fetch individual artifacts with `gh run download 47987954835 -R alfenn/agentic-catalog-interface -D <dir>` and arrange shard contents at the configured root; this is a download only, not a Docker or model call. The authoritative selection rationale is also in `experiments/results_final/README.md`.
+Task keys default to `experiments/results_final/keys/`; override with `STAGE0_KEYS` (a Harbor task package root). To read the raw GHA downloads instead, set `STAGE0_WORK` to the stage-0 download root and `STAGE1_SHARDS` to the stage-1 shard directory (`gh run download 47987954835 -R alfenn/agentic-catalog-interface -D <dir>`; a download only, not a Docker or model call). The authoritative selection rationale is also in `experiments/results_final/README.md`.
 
-From repository root, after dependencies and artifacts have been made available:
+From repository root:
 
 ```sh
 uv run --group report python -m experiments.analysis.stage0.build
@@ -74,7 +74,7 @@ uv run --group report python -m experiments.analysis.stage0.trace t_8af6dc1f77b0
 uv run --group report python -m experiments.analysis.stage0.trace t_33e43a00a706 selective-luna
 ```
 
-The commands read local artifacts and keys only; no model/API call, Docker or secret is required by the analysis. `build` regenerates `../data/{trials,actions,funnel,citations}.csv`; `generate` writes this directory's taxonomy and graphics. A missing selected trial or incomplete model telemetry aborts the run rather than silently excluding it.
+The commands read the committed artifacts and keys only; no model/API call, Docker or secret is required by the analysis. `build` regenerates `../data/{trials,actions,funnel,citations}.csv`; `generate` writes this directory's taxonomy and graphics. A missing selected trial or incomplete model telemetry aborts the run rather than silently excluding it.
 
 ## Denominators, telemetry and missing data
 

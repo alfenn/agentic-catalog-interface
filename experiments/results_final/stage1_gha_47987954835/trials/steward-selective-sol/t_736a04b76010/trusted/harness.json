@@ -1,0 +1,258 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "selective",
+  "backend": "run_steward_arm",
+  "condition": "steward-selective-sol",
+  "effort": "medium",
+  "error": null,
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6.1-sol",
+  "operations": [],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-sol",
+    "input_hash": "f44eed70a2b4d8106b58a3e19cc37b374dc89fe04f3bf68198bd39c334ff05fb",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_736a04b76010",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "completed",
+  "steward": {
+    "accepted": true,
+    "arm": "steward-selective-sol",
+    "artifacts": {
+      "evidence.json": "8e71775a32adcfb142528d21ab79470d937e3cfe00c6f480064d818398dc40b4",
+      "plan.json": "b4e4b32e6db02c1ef6f2054752bd4069ab9e1df0cc7db5225aede46fc8337ad4",
+      "retrieval.jsonl": "e6982fc2e84a7c8a206eba52b727e728d45709e7caefd8eddc4766d60b76ffed",
+      "steward_ledger.jsonl": "cbba03a7c2666a0c80ecc8faae742414b6e4007c4965752abe0f76eea922b57e",
+      "transcript.jsonl": "d506e52331d5a8524c75fc5cfe242310f7a36a5f04de414a4a0d67812288fa48"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 5.0,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 21.849,
+      "expired": false,
+      "seconds": 1799.7176806926727
+    },
+    "effort": "medium",
+    "error": null,
+    "execution": [
+      {
+        "asset": "model.helixops_saas.int_account_users",
+        "class": "propose",
+        "outcome": "not_a_write"
+      }
+    ],
+    "limits": {
+      "agent_timeout_sec": 1799.7176806926727,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6.1-sol",
+        "per_call_budget": false,
+        "reasoning_effort": "medium",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "change_review",
+    "model": "openai/gpt-6.1-sol",
+    "output_truncations": 0,
+    "patch_submissions": [],
+    "policy": "selective",
+    "protocol_rejections": 0,
+    "repair_used": false,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 6505,
+        "evidence_ids": [
+          "ev_bounded_data_profile_6588bb043d49",
+          "ev_catalog_metadata_2e6016258298",
+          "ev_dbt_manifest_854173fd708f",
+          "ev_dbt_schema_649b155a4a55"
+        ],
+        "from_fetched": [
+          "ev_bounded_data_profile_6588bb043d49",
+          "ev_catalog_metadata_2e6016258298",
+          "ev_dbt_manifest_854173fd708f",
+          "ev_dbt_schema_649b155a4a55"
+        ],
+        "from_initial": [],
+        "items": 4
+      },
+      "expansions": [
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Inspect proposed accepted-values test and declared key.",
+          "scope_relation": "in_scope",
+          "seq": 2,
+          "tool": "get_dbt_schema",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Check transformations and joins supporting the changed column claim and existing grain.",
+          "scope_relation": "in_scope",
+          "seq": 3,
+          "tool": "get_sql_facts",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Validate proposed region domain against the resolved relation with full aggregation.",
+          "scope_relation": "in_scope",
+          "seq": 4,
+          "tool": "profile_column",
+          "trigger": "declared_column_claim"
+        },
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Verify manifest identity and test context for unsupported region reliability claim.",
+          "scope_relation": "in_scope",
+          "seq": 5,
+          "tool": "get_manifest_node",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Confirm merged catalog region claim and full model description.",
+          "scope_relation": "in_scope",
+          "seq": 6,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.helixops_saas.int_account_users",
+          "reason": "Check declared user_id uniqueness as required by the scope's key trigger.",
+          "scope_relation": "in_scope",
+          "seq": 7,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": null,
+          "reason": "Verify exact unapproved additions and whether model SQL changed before proposing review.",
+          "scope_relation": null,
+          "seq": 8,
+          "tool": "get_change_diff",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 9687,
+        "calls": 7,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_dbt_schema_649b155a4a55",
+          "ev_parsed_sql_facts_b1f610212dee",
+          "ev_bounded_data_profile_6588bb043d49",
+          "ev_dbt_manifest_854173fd708f",
+          "ev_catalog_metadata_2e6016258298",
+          "ev_bounded_uniqueness_probe_7a85886d1f3b",
+          "ev_repository_diff_or_history_565b3745afb5"
+        ],
+        "items": 7,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 8934,
+        "evidence_ids": [
+          "ev_scope_index_25c33c796f1c"
+        ],
+        "items": 1
+      },
+      "missing": [],
+      "truncations": [],
+      "visible_scope": [
+        "model.helixops_saas.dim_accounts",
+        "model.helixops_saas.int_account_engagement",
+        "model.helixops_saas.int_account_users",
+        "model.helixops_saas.stg_accounts",
+        "model.helixops_saas.stg_users"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-selective-sol",
+      "input_hash": "f44eed70a2b4d8106b58a3e19cc37b374dc89fe04f3bf68198bd39c334ff05fb",
+      "project": "helixops_saas",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_736a04b76010",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 21.849,
+    "status": "completed",
+    "task_id": "t_736a04b76010",
+    "tool_rounds": 7,
+    "turns": 8,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 8,
+      "cost_usd": 0.0310735,
+      "finish_reasons": {
+        "stop": 8
+      },
+      "input_tokens": 69119,
+      "model": "openai/gpt-6.1-sol",
+      "output_tokens": 866,
+      "seconds": 21.670119524002075
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796705264.3433697,
+  "t_start": 1796705242.1636007,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 8,
+    "cost_usd": 0.0310735,
+    "finish_reasons": {
+      "stop": 8
+    },
+    "input_tokens": 69119,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 866,
+    "seconds": 21.670119524002075
+  }
+}

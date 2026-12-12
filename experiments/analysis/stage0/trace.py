@@ -13,7 +13,7 @@ def main(task, arm, width=260):
     g = load.jd(tdir / "verifier/grade.json")
     print(f"## {task} {arm} reward={g['reward']} status={g['status']}")
     if arm in load.STEWARD_ARMS:
-        for rec in load.jl(load.trusted(tdir) / "steward/transcript.jsonl"):
+        for rec in load.jl(load.trace(tdir, "steward/transcript.jsonl")):
             if rec["type"] == "user":
                 continue
             body = rec.get("content") or json.dumps(rec.get("arguments"))
@@ -21,7 +21,7 @@ def main(task, arm, width=260):
         for ev in load.jl(load.trusted(tdir) / "steward/retrieval.jsonl")[:3]:
             print("retrieval:", json.dumps(ev)[:200])
     elif arm in load.CODEX_ARMS:
-        for i, e in enumerate(load.jl(load.trusted(tdir) / "codex_events.jsonl")):
+        for i, e in enumerate(load.jl(load.trace(tdir, "codex_events.jsonl"))):
             it = e.get("item") or {}
             if e["type"] != "item.completed":
                 continue

@@ -1,8 +1,8 @@
-"""Build per-trial, per-action and funnel tables for stages 0 and 1 from downloaded GHA artifacts.
+"""Build per-trial, per-action and funnel tables for stages 0 and 1 from the committed GHA run folders.
 
     uv run --group report python -m experiments.analysis.stage0.build [--out experiments/analysis/stage0/data]
 
-Reads only (never writes to) the artifact trees named in load.py. Needs no network, Docker or model calls.
+Reads only (never writes to) the inputs named in load.py. Needs no network, Docker or model calls.
 """
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import argparse
 import csv
 import json
 import re
-import sqlite3
 import sys
 from collections import Counter
 from datetime import datetime
@@ -75,7 +74,7 @@ def args_key(name, args):
 
 
 def steward_actions(tdir: Path) -> tuple[list[dict], dict]:
-    tr = load.jl(load.trusted(tdir) / "steward/transcript.jsonl")
+    tr = load.jl(load.trace(tdir, "steward/transcript.jsonl"))
     acts, stats = [], Counter()
     last_final = None
     for rec in tr:
@@ -114,7 +113,7 @@ def steward_actions(tdir: Path) -> tuple[list[dict], dict]:
 
 
 def codex_actions(tdir: Path) -> tuple[list[dict], dict, set[str]]:
-    ev = load.jl(load.trusted(tdir) / "codex_events.jsonl")
+    ev = load.jl(load.trace(tdir, "codex_events.jsonl"))
     acts, kinds, stats = [], set(), Counter()
     last_msg = None
     for i, e in enumerate(ev):
@@ -167,18 +166,8 @@ CODEX_COST: dict = {}
 
 def codex_cost_table():
     for root in (load.CODEX_RUN, load.CODEX_RERUN, load.STAGE1_RUN):
-        for shard in root.glob("*"):
-            db = shard / "ledger.sqlite"
-            if not db.exists():
-                continue
-            per, calls = Counter(), Counter()
-            for aid, actual in sqlite3.connect(db).execute("select id, actual from attempts where status='settled'"):
-                per[aid.split("/")[0]] += (actual or 0) / 1e6
-                calls[aid.split("/")[0]] += 1
-            for rec in shard.glob("*/records/*.json"):
-                d = json.loads(rec.read_text())
-                if d["run_id"] in per:
-                    CODEX_COST[(d["run_key"]["task_id"], d["run_key"]["condition"], root.parent.parent.name)] = (per[d["run_id"]], calls[d["run_id"]])
+        for (task, cond), cost in load.codex_costs(root).items():
+            CODEX_COST[(task, cond, load.run_name(root))] = cost
 
 
 def requirement_view(g: dict, k: dict) -> dict:

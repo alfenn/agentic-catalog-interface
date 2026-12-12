@@ -1,0 +1,239 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "selective",
+  "backend": "run_steward_arm",
+  "condition": "steward-selective-luna",
+  "effort": "low",
+  "error": null,
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6-luna",
+  "operations": [],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-selective-luna",
+    "input_hash": "787a9d9e92a28380bec81de9192525e2735233402f66303aabd9b46cbdea2d76",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_a61cdf16df32",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "completed",
+  "steward": {
+    "accepted": true,
+    "arm": "steward-selective-luna",
+    "artifacts": {
+      "evidence.json": "20f674d39380220243d7c2b649cbd60462aa784664e2d3d1a030b8b7d0e6edfa",
+      "plan.json": "aa66f846f7853341cff561b644da29641a7a39225991aa9a37956d4b685e300c",
+      "retrieval.jsonl": "cc52eda970902c244796932e8fa56269399775ac8dac9a1240c0e59f53a97bb2",
+      "steward_ledger.jsonl": "643e9610f12bbbb10953036bb7c411e445d91e50bb1a3d75c3a99dd29c320cb5",
+      "transcript.jsonl": "48218cc067ba60f74b98891cda33a9102da202c0d98eeac7cd20ea13d9ef8821"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 0.25,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 16.076,
+      "expired": false,
+      "seconds": 1798.662146806717
+    },
+    "effort": "low",
+    "error": null,
+    "execution": [
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "class": "propose",
+        "outcome": "not_a_write"
+      }
+    ],
+    "limits": {
+      "agent_timeout_sec": 1798.662146806717,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6-luna",
+        "per_call_budget": false,
+        "reasoning_effort": "low",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "change_review",
+    "model": "openai/gpt-6-luna",
+    "output_truncations": 0,
+    "patch_submissions": [],
+    "policy": "selective",
+    "protocol_rejections": 1,
+    "repair_used": false,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 6467,
+        "evidence_ids": [
+          "ev_catalog_metadata_a9075d657cb1",
+          "ev_dbt_model_sql_ab10c56d94a6",
+          "ev_parsed_sql_facts_5c7b57c6e731",
+          "ev_scope_index_9a86d61c67f4"
+        ],
+        "from_fetched": [
+          "ev_catalog_metadata_a9075d657cb1",
+          "ev_dbt_model_sql_ab10c56d94a6",
+          "ev_parsed_sql_facts_5c7b57c6e731"
+        ],
+        "from_initial": [
+          "ev_scope_index_9a86d61c67f4"
+        ],
+        "items": 4
+      },
+      "expansions": [
+        {
+          "asset": "model.airbnb.dim_hosts",
+          "reason": "Verify catalog description and claims affected by the proposed HOST_NAME expression change.",
+          "scope_relation": "in_scope",
+          "seq": 2,
+          "tool": "get_catalog_metadata",
+          "trigger": null
+        },
+        {
+          "asset": "model.airbnb.dim_hosts",
+          "reason": "Check dbt documentation and declared tests for HOST_ID and HOST_NAME.",
+          "scope_relation": "in_scope",
+          "seq": 3,
+          "tool": "get_dbt_schema",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.airbnb.dim_hosts",
+          "reason": "Determine whether the proposed expression change alters row filtering, grouping, joins, or HOST_NAME behavior.",
+          "scope_relation": "in_scope",
+          "seq": 4,
+          "tool": "get_sql_facts",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.airbnb.dim_hosts",
+          "reason": "Check whether the declared HOST_ID uniqueness claim still holds after the proposed model change.",
+          "scope_relation": "in_scope",
+          "seq": 5,
+          "tool": "probe_key",
+          "trigger": "changed_grouping_or_declared_uniqueness"
+        },
+        {
+          "asset": "model.airbnb.dim_hosts",
+          "reason": "Verify the current HOST_NAME expression against the catalog description.",
+          "scope_relation": "in_scope",
+          "seq": 6,
+          "tool": "get_model_sql",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 3321,
+        "calls": 5,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_catalog_metadata_a9075d657cb1",
+          "ev_dbt_schema_8ff163e71eee",
+          "ev_parsed_sql_facts_5c7b57c6e731",
+          "ev_bounded_uniqueness_probe_5937f85a4db8",
+          "ev_dbt_model_sql_ab10c56d94a6"
+        ],
+        "items": 5,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 4523,
+        "evidence_ids": [
+          "ev_scope_index_9a86d61c67f4"
+        ],
+        "items": 1
+      },
+      "missing": [],
+      "truncations": [],
+      "visible_scope": [
+        "model.airbnb.dim_hosts",
+        "model.airbnb.dim_listings_hosts",
+        "model.airbnb.src_hosts"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-selective-luna",
+      "input_hash": "787a9d9e92a28380bec81de9192525e2735233402f66303aabd9b46cbdea2d76",
+      "project": "airbnb",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_a61cdf16df32",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 16.076,
+    "status": "completed",
+    "task_id": "t_a61cdf16df32",
+    "tool_rounds": 5,
+    "turns": 7,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 7,
+      "cost_usd": 0.001387155,
+      "finish_reasons": {
+        "stop": 7
+      },
+      "input_tokens": 44794,
+      "model": "openai/gpt-6-luna",
+      "output_tokens": 1103,
+      "seconds": 15.906616926193237
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796705204.6166632,
+  "t_start": 1796705187.139052,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.001387155,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 44794,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 1103,
+    "seconds": 15.906616926193237
+  }
+}

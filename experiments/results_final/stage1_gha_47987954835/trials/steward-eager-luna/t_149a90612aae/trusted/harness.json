@@ -1,0 +1,256 @@
+{
+  "agent": "catalog-steward",
+  "agent_version": "b5-1",
+  "arm": "eager",
+  "backend": "run_steward_arm",
+  "condition": "steward-eager-luna",
+  "effort": "low",
+  "error": "invalid final plan: finding missing_required_metadata lacks required evidence kinds: ['dbt_manifest']",
+  "failure_status": "invalid_final",
+  "limits": {
+    "max_turns": null
+  },
+  "model": "openai/gpt-6-luna",
+  "operations": [],
+  "policy": "catalog_steward.authorization",
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-luna",
+    "input_hash": "c24ec32a5e67e2f678a8d3d849099eab6e891f4adc11f3c5ba2ef44c2feb7ce7",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_149a90612aae",
+    "task_revision": "r1"
+  },
+  "schema": "b5-harness/1",
+  "status": "invalid_final",
+  "steward": {
+    "accepted": false,
+    "arm": "steward-eager-luna",
+    "artifacts": {
+      "evidence.json": "b7cd27dcf7cb083ad03e3058b0aad55762758750490694d476880d42fab9f041",
+      "retrieval.jsonl": "530bf0797ac56acaaa594a90aca0d93197d8a05f43ea9f85b5479d2b0d6746ea",
+      "steward_ledger.jsonl": "ae594fccf203ee2ff08b8d7306dbf8c6e0624b350f6e50f6e0ec726fa5aa2558",
+      "transcript.jsonl": "89de15a18478201275aa3f8058a5f62ddcdfb76144599fa9f85797ef73000db3"
+    },
+    "budget": {
+      "allowed": true,
+      "budget_usd": 150.0,
+      "mode": "preflight",
+      "remaining_before_usd": 150.0,
+      "reserve_usd": 0.25,
+      "spent_before_usd": 0
+    },
+    "collection_errors": [],
+    "deadline": {
+      "elapsed": 22.542,
+      "expired": false,
+      "seconds": 1799.5558867454529
+    },
+    "effort": "low",
+    "error": "invalid final plan: finding missing_required_metadata lacks required evidence kinds: ['dbt_manifest']",
+    "limits": {
+      "agent_timeout_sec": 1799.5558867454529,
+      "contract_scope": {
+        "action_surface": "repository_patch_or_proposal",
+        "max_assets": 20,
+        "max_findings": 5,
+        "max_lineage_hops": 2,
+        "max_probe_rows": 10000,
+        "modes": [
+          "remediation",
+          "change_review"
+        ],
+        "stack": "dbt-duckdb"
+      },
+      "final_repair_turns": 1,
+      "max_consecutive_errors": 3,
+      "max_turns": null,
+      "provider": {
+        "context_window_tokens": null,
+        "max_retries": 4,
+        "max_tokens": 32768,
+        "model": "openai/gpt-6-luna",
+        "per_call_budget": false,
+        "reasoning_effort": "low",
+        "request_timeout_sec": 1800.0,
+        "response_cache": false,
+        "temperature": 0.0
+      }
+    },
+    "mode": "remediation",
+    "model": "openai/gpt-6-luna",
+    "output_truncations": 0,
+    "patch_submissions": [
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "attempt": 1,
+        "event": "patch_submitted",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "value_sha256": "dd0fc314e9b032da98ff1e5c8504503de0442e5c7e12393c087a4418caec1d71"
+      },
+      {
+        "asset": "model.helixops_saas.int_account_daily_usage",
+        "attempt": 2,
+        "event": "patch_submitted",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "value_sha256": "dd0fc314e9b032da98ff1e5c8504503de0442e5c7e12393c087a4418caec1d71"
+      }
+    ],
+    "policy": "eager",
+    "protocol_rejections": 0,
+    "repair_used": true,
+    "response_cache": false,
+    "retrieval": {
+      "cited": {
+        "bytes": 0,
+        "evidence_ids": [],
+        "from_fetched": [],
+        "from_initial": [],
+        "items": 0
+      },
+      "expansions": [
+        {
+          "asset": null,
+          "reason": "Check task-local repository changes for catalog ownership or metadata history relevant to the scoped findings.",
+          "scope_relation": null,
+          "seq": 29,
+          "tool": "read_history",
+          "trigger": null
+        }
+      ],
+      "fetched": {
+        "bytes": 210,
+        "calls": 1,
+        "duplicates_suppressed": 0,
+        "errors": 0,
+        "evidence_ids": [
+          "ev_repository_diff_or_history_e24a23b75b19"
+        ],
+        "items": 1,
+        "refused": 0,
+        "rows": 0
+      },
+      "initial": {
+        "bytes": 49188,
+        "evidence_ids": [
+          "ev_catalog_metadata_5af979bfb1f0",
+          "ev_dbt_schema_d70d54acc83d",
+          "ev_dbt_model_sql_2dfa055d1e06",
+          "ev_parsed_sql_facts_168376b25cde",
+          "ev_dbt_manifest_a9a30a1b6042",
+          "ev_lineage_b4e175847b51",
+          "ev_bounded_data_profile_8a6a32a076ee",
+          "ev_catalog_metadata_8606b8e72164",
+          "ev_dbt_schema_b716ecec8c4f",
+          "ev_dbt_model_sql_330adbdaa2cb",
+          "ev_parsed_sql_facts_a59cb0848382",
+          "ev_dbt_manifest_34ec4547d43b",
+          "ev_lineage_7bd701a93862",
+          "ev_bounded_data_profile_3a4563f37dfb",
+          "ev_catalog_metadata_04404ae65d82",
+          "ev_dbt_schema_cf702857bbb9",
+          "ev_dbt_model_sql_151f46cf9cc4",
+          "ev_parsed_sql_facts_ddf4eef16cf3",
+          "ev_dbt_manifest_5cda9e798cdc",
+          "ev_lineage_8e8b9d4bbd99",
+          "ev_bounded_data_profile_78c269c5609a",
+          "ev_catalog_metadata_9fdf104b422a",
+          "ev_dbt_schema_141ec767ddd8",
+          "ev_dbt_model_sql_dd238000a9e4",
+          "ev_parsed_sql_facts_32e21ee9d1a6",
+          "ev_dbt_manifest_1b36b0dba691",
+          "ev_lineage_686529a175dc",
+          "ev_bounded_data_profile_7c6b58674cfd"
+        ],
+        "items": 28
+      },
+      "missing": [
+        {
+          "asset": "model.helixops_saas.fct_daily_account_usage",
+          "evidence_id": "ev_dbt_schema_d70d54acc83d",
+          "seq": 2
+        },
+        {
+          "asset": "model.helixops_saas.int_account_daily_usage",
+          "evidence_id": "ev_dbt_schema_b716ecec8c4f",
+          "seq": 9
+        },
+        {
+          "asset": "model.helixops_saas.int_account_engagement",
+          "evidence_id": "ev_dbt_schema_cf702857bbb9",
+          "seq": 16
+        },
+        {
+          "asset": "model.helixops_saas.int_workspace_daily_metrics",
+          "evidence_id": "ev_dbt_schema_141ec767ddd8",
+          "seq": 23
+        },
+        {
+          "asset": null,
+          "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+          "seq": 29
+        }
+      ],
+      "truncations": [],
+      "visible_scope": [
+        "model.helixops_saas.fct_daily_account_usage",
+        "model.helixops_saas.int_account_daily_usage",
+        "model.helixops_saas.int_account_engagement",
+        "model.helixops_saas.int_workspace_daily_metrics"
+      ]
+    },
+    "run_key": {
+      "attempt": 1,
+      "condition": "steward-eager-luna",
+      "input_hash": "c24ec32a5e67e2f678a8d3d849099eab6e891f4adc11f3c5ba2ef44c2feb7ce7",
+      "project": "helixops_saas",
+      "replicate": 1,
+      "study": "final-v1",
+      "task_id": "t_149a90612aae",
+      "task_revision": "r1"
+    },
+    "schema": "steward-receipts/1",
+    "seconds": 22.541,
+    "status": "invalid_final",
+    "task_id": "t_149a90612aae",
+    "tool_rounds": 1,
+    "turns": 3,
+    "usage": {
+      "cached_calls": 0,
+      "calls": 3,
+      "cost_usd": 0.00410052,
+      "finish_reasons": {
+        "stop": 3
+      },
+      "input_tokens": 57835,
+      "model": "openai/gpt-6-luna",
+      "output_tokens": 3256,
+      "seconds": 21.07320809364319
+    },
+    "versions": {
+      "config_frozen": false,
+      "config_version": "2.0.0-dev",
+      "git_sha": "7fed66a2a22b0f6bf8e8a737ef22af92529baa86",
+      "index": "selective-index-v1",
+      "prompt": "final-steward-v1"
+    }
+  },
+  "t_end": 1796705069.140988,
+  "t_start": 1796705046.1470058,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 3,
+    "cost_usd": 0.00410052,
+    "finish_reasons": {
+      "stop": 3
+    },
+    "input_tokens": 57835,
+    "model": "openai/gpt-6-luna",
+    "output_tokens": 3256,
+    "seconds": 21.07320809364319
+  }
+}

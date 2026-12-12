@@ -1,7 +1,8 @@
 # Independent citation sensitivity audit
 
-Run from the repository root with the same artifact and dataset environment used by
-`experiments/analysis/stage0/load.py`. No Docker or model call is used.
+Run from the repository root. The audit replays verifier bundles, which are only in the full GHA
+artifacts, so set `STAGE0_WORK`, `STAGE1_SHARDS` and `STAGE0_KEYS` to the downloaded trees read by
+`experiments/analysis/stage0/load.py` (its committed defaults lack the bundles). No Docker or model call is used.
 
 ```sh
 uv run --locked --group harbor python experiments/analysis/citation_audit/audit.py \
@@ -70,7 +71,7 @@ also require corrected reward/status parity:
 uv run --locked --group harbor python experiments/analysis/citation_audit/counterfactual.py \
   --mapping "$HOME/.capy/work/citation-audit/private/mapping.private.json" \
   --reviews "$HOME/.capy/work/citation-audit/private/reviews-final.json" \
-  --regrade-records "$HOME/.capy/work/b5/fingerprint-c4/regraded/records" \
+  --regrade-records experiments/results_final/c4-verifier-fix/regraded_records \
   --out "$HOME/.capy/work/citation-audit/private/resolution-counterfactual.json"
 ```
 
