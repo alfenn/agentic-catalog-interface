@@ -300,7 +300,7 @@ The stronger model adds 26 passes to the steward and 14 to Codex (interaction \(
 
 \subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
 
-On all 104 tasks, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51; Figure~\ref{fig:lunabehavior}). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table~\ref{tbl:decision}). At Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table~\ref{tbl:contrasts}(d), Figure~\ref{fig:solbehavior}); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.~15.3 (Appendix~\ref{app:tokens}).
+On all 104 tasks, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table~\ref{tbl:decision}). At Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table~\ref{tbl:contrasts}(d)); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.~15.3 (Appendix~\ref{app:tokens}).
 
 \section{Related Work}\label{sec:related}
 
@@ -712,19 +712,7 @@ Eager- and tools-only-Sol (each) & \multicolumn{4}{c}{all 104 in run 48907254872
 \label{fig:costpasses}
 \end{figure}
 
-\begin{figure}[p]
-\centering\includegraphics[width=\linewidth]{figures/full104_luna.pdf}
-\caption{\textbf{Eager and selective Luna pass at the same rate (51 vs.\ 52 of 104) but fail differently.} Every panel uses all 104 trials per setup (one trial per task, one replicate). A: outcome of every trial, from the per-arm outcome tally in Table\ \ref{tbl:faults}. Eager's 53 non-passes are mostly pending extras (35), which are scored 0 only because review is outstanding and which blind review could turn into passes; selective's 52 are mostly missed required findings (36), which review cannot recover. B: paired outcomes on the same tasks. The two setups disagree on 39 tasks, split 19 (eager only) vs.\ 20 (selective only); exact McNemar two-sided $p = 1.0$. C: pass share by task type. Eager passed more seeded tasks than selective (40 of 80 vs.\ 30), with the largest gap on unsupported reliability claims (10 of 16 vs.\ 4). Selective and tools-only each passed 22 of 24 clean controls, versus 11 for eager, whose 13 non-passes had pending extras. Trials that did not produce a valid final plan under the harness validator (6 eager, 9 selective, 16 tools-only across all 104 tasks per setup) are not invalid benchmark tasks: they count as failures and stay in the denominators. These rows have \texttt{status=invalid\_final} and \texttt{valid\_final\_plan=False} in the per-trial results table. The preregistered selective-vs.-eager decision on the fixed 52-task subset is in Table\ \ref{tbl:decision}. Descriptive results before blind review.}
-\label{fig:lunabehavior}
-\end{figure}
-
-\begin{figure}[p]
-\centering\includegraphics[width=\linewidth]{figures/full104_sol.pdf}
-\caption{\textbf{Sol context ablation: the panels of Figure~\ref{fig:lunabehavior} for the three Sol steward arms.} A: outcome of every trial, matching the Sol columns of Table\ \ref{tbl:faults}; segments under 3 trials are unlabelled (eager: 1 missed, 1 invalid; selective: 2 missed, 1 invalid; tools-only: 1 missed). Unlike at Luna, the three contexts fail alike: mostly pending extras (23, 18, 22), with almost no missed required findings. B: eager and selective Sol disagree on only 8 tasks, 2 vs.\ 6 (exact McNemar $p = 0.29$). C: across the three contexts, passes differ by at most 1 of 16 tasks in each seeded family and by 2 of 24 clean controls (20, 22, 20). One replicate; provisional, before blind review.}
-\label{fig:solbehavior}
-\end{figure}
-
-\textbf{Figures and reproducibility.} The analysis scripts in the repository regenerate the cost and Luna figures. The cost figure uses the run summary, and the Luna figure joins accepted rows of the per-trial results table to the task metadata, all from the full 104-task results. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex cost covers all 104 trials (relay ledgers where they exist, otherwise the relay record of the accepted attempt). The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets; exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
+\textbf{Figures and reproducibility.} The analysis scripts in the repository regenerate the cost figure from the run summary of the full 104-task results. A pass is reward 1. Cost is realized model/relay spend, not infrastructure cost, and Codex cost covers all 104 trials (relay ledgers where they exist, otherwise the relay record of the accepted attempt). The mechanism, citation-audit and taxonomy analyses are historical 24-task subsets; exact repeats there compare full unwrapped commands, correcting an older 300-character truncation that falsely counted two distinct Codex-Sol commands on \texttt{t\_734cb1c97419} as repeats. Pending items have not been reviewed and are not confirmed false positives.
 
 \begin{figure}[p]
 \centering
