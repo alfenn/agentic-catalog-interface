@@ -1,7 +1,8 @@
 """Full-104 cost, Luna and Sol figures from accepted results in experiments/results_final/full104.
 
 The exploratory eager- and tools-only-Sol arms (post-hoc, added after unblinding) are read from
-experiments/results_final/full104_sol_ablation and drawn with hollow markers or outlined bars.
+experiments/results_final/full104_sol_ablation. The cost figure draws them like the other steward arms; the Sol
+figure draws them with outlined bars.
 """
 import argparse
 import csv
@@ -49,12 +50,12 @@ for k, v in A.items():
     star = "*" if g == "codex" else ""
     ax.annotate(f"{short[k]}{star} ({v['passes']})", (x, y), xytext=(lx, ly), fontsize=8, va="center",
                 arrowprops=dict(arrowstyle="-", color="gray", lw=0.5))
-for k, mk in zip(EXPLORATORY, ("D", "p")):
+for k in EXPLORATORY:
     v = X[k]
     x, y = 100 * v["cost_usd_mean"], 100 * v["passes"] / v["n"]
-    ax.scatter(x, y, marker=mk, s=50 if mk == "D" else 70, facecolors="white", edgecolors=style["steward"][0], linewidths=1.3, zorder=4,
-               label=f"{short[k]} (exploratory, post-hoc)")
-    ax.annotate(f"{short[k]} ({v['passes']})", (x, y), xytext=label_at[k], fontsize=8, va="center",
+    color, mk, _ = style["steward"]
+    ax.scatter(x, y, marker=mk, s=55, color=color, zorder=3)
+    ax.annotate(f"{short[k].rstrip(chr(0x2020))} ({v['passes']})", (x, y), xytext=label_at[k], fontsize=8, va="center",
                 arrowprops=dict(arrowstyle="-", color="gray", lw=0.5))
 ax.set_xlim(-0.3, 10.5); ax.set_ylim(15, 85)
 ax.set_xlabel("model cost per task (US cents)", fontsize=9)
