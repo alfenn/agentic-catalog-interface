@@ -1130,7 +1130,7 @@ Finds the ID and its kind in the evidence record written on the host, the host's
 \end{figure}
 
 \begin{table}[h]
-\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from the hygiene contract (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}; example payloads are in Figure~\ref{fig:catalog-interface}.}
+\caption{\textbf{Tool catalogue: what each tool returns, the bound built into it, and how much it returned per call.} All four steward arms expose the same 13 typed read-only tools (each also takes a logged \texttt{reason}); Codex CLI 0.167.0 has a sandboxed shell and \texttt{apply\_patch}, with web search, MCP, plugins and memories disabled. \emph{Built-in bound}: limits enforced in code, with values from the hygiene contract (\texttt{max\_assets} 20, \texttt{max\_lineage\_hops} 2, \texttt{max\_probe\_rows} 10,000); \emph{none} means the whole object is returned. \emph{Tokens/call}: mean (median) tokens of the tool output as logged in the trajectory, counted with tiktoken \texttt{o200k\_base} because the gpt-6 tokenizer is not public (it reproduces provider token counts; Table~\ref{tbl:toolvolume}); steward rows pool all calls in the four steward arms, because per-call size barely differs between them; Codex rows give Luna and Sol separately; the first Codex row comes from the second Codex sample, run with relay telemetry, and the shell rows from the logged output of the original runs. Shell sub-rows count an invocation once per program group it contains, so they overlap. \texttt{get\_compiled\_sql} was never called. Usage and per-arm volume are in Table~\ref{tbl:toolvolume}; example payloads are in Figure~\ref{fig:catalog-interface}.}
 \label{tbl:tools}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1154,7 +1154,8 @@ Tool & Returns & Built-in bound & Tokens/call \\
 \texttt{profile\_column} & null, distinct, accepted-value counts & full-relation scan; $\le$20 counterexamples; 30\,s / 2\,GB guard & 226 (198) \\
 \texttt{probe\_key} & uniqueness of a key tuple & full-relation scan; $\le$8 key columns; $\le$20 counterexamples; 30\,s / 2\,GB guard & 232 (183) \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Codex CLI 0.167.0: logged shell output, not model-facing results (Appendix\ \ref{app:configs})}} \\
+\multicolumn{4}{@{}l}{\emph{Codex CLI 0.167.0: tool results the model received (telemetry rerun), then logged shell output}} \\
+tool result as received & what the model saw from each tool call & native output budget, 10,000 tokens by default (Appendix\ \ref{app:configs}) & L 2.95k (1.74k)\newline S 2.93k (1.54k) \\
 shell (all invocations) & command log (stdout and stderr) & model-facing limits are separate (Appendix\ \ref{app:configs}) & L 50.1k (1.6k)\newline S 16.6k (0.6k) \\
 \quad \texttt{rg}/\texttt{grep} & text search & -- & L 83.2k (2.4k)\newline S 39.9k (1.4k) \\
 \quad \texttt{cat}/\texttt{head}/\texttt{sed}/\dots & file reads & -- & L 54.2k (2.2k)\newline S 30.6k (1.8k) \\
@@ -1168,7 +1169,7 @@ shell (all invocations) & command log (stdout and stderr) & model-facing limits 
 \end{table}
 
 \begin{table}[h]
-\caption{\textbf{Tool use and returned volume per model arm on all 104 evaluation tasks (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials. \emph{Initial context} is the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model, and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it. Tokens are counted with tiktoken \texttt{o200k\_base} as a proxy for the unpublished gpt-6 tokenizer; on the steward it reproduces the provider's \texttt{input\_tokens}: the first call is exactly the tiktoken count of the first message plus 3,775 (system prompt and tool schemas) in all 416 trials, and 83\% of the 2,924 call-to-call increments equal the tiktoken count of the added reply and tool result plus 10 framing tokens. \emph{Content cost} prices initial plus returned tokens once at the realized fresh-input price of the arm's model, fitted by least squares to the 3,340 steward ledger rows (\texttt{cost\_usd} on fresh, cached and output tokens, max residual \$0.0000015 per call): gpt-6-luna \$0.125, \$0.01 and \$0.50 per million fresh-input, cached-input and output tokens; gpt-6.1-sol \$2.50, \$0.10 and \$10. Content that stays in context is re-read on each later call, mostly at the cached price. Codex content is not priced: logged shell output does not identify the model-facing results (Appendix\ \ref{app:configs}). \emph{Billed input} is the provider-reported input summed over all model calls (as in Table~\ref{tbl:tokens}), with the share served from cache. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools.}
+\caption{\textbf{Tool use and returned volume per model arm on all 104 evaluation tasks (one replicate).} Upper block: mean calls per trial (trials with at least one call, of 104); -- = not available to the arm. Lower block, over all 104 trials. \emph{Initial context} is the first user message (task instruction plus the eager evidence bundle, the selective scope index, or nothing for tools-only; the Codex prompt is not in its trajectory, n/l). \emph{Returned} is the tool output as logged: the steward \texttt{tool\_result} content exactly as sent back to the model, and the Codex \texttt{aggregated\_output} of each shell call as the CLI logged it. Tokens are counted with tiktoken \texttt{o200k\_base} as a proxy for the unpublished gpt-6 tokenizer; on the steward it reproduces the provider's \texttt{input\_tokens}: the first call is exactly the tiktoken count of the first message plus 3,775 (system prompt and tool schemas) in all 416 trials, and 83\% of the 2,924 call-to-call increments equal the tiktoken count of the added reply and tool result plus 10 framing tokens. \emph{Content cost} prices initial plus returned tokens once at the realized fresh-input price of the arm's model, fitted by least squares to the 3,340 steward ledger rows (\texttt{cost\_usd} on fresh, cached and output tokens, max residual \$0.0000015 per call): gpt-6-luna \$0.125, \$0.01 and \$0.50 per million fresh-input, cached-input and output tokens; gpt-6.1-sol \$2.50, \$0.10 and \$10. Content that stays in context is re-read on each later call, mostly at the cached price. For Codex, the \emph{received} rows and its content cost come from the second Codex sample, run with relay telemetry that records each tool result the model actually received; its content cost prices those results once at the fresh-input price and excludes the initial prompt. \emph{Billed input} is the provider-reported input summed over all model calls (as in Table~\ref{tbl:tokens}), with the share served from cache. Failed calls are error results or non-zero exits. \texttt{ci-rules} and \texttt{gx-only} call no tools.}
 \label{tbl:toolvolume}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1207,8 +1208,10 @@ Failed calls, total (share) & 0 (0\%) & 2 (0.7\%) & 9 (1.8\%) & 21 (1.3\%) & 72 
 Initial context, k tokens & 14.3 (10.9) & 2.9 (2.5) & 0.5 (0.4) & 2.9 (2.5) & n/l & n/l \\
 Returned per call, k tokens & 0.24 (0.19) & 0.35 (0.25) & 0.45 (0.25) & 0.34 (0.22) & 50.1 (1.6) & 16.5 (0.6) \\
 Returned per trial, k tokens & 0.06 (0) & 1.0 (0.3) & 2.2 (0) & 5.2 (5.1) & 243 (258) & 162 (17) \\
+Codex results received per call, k tokens & -- & -- & -- & -- & 2.95 (1.74) & 2.93 (1.54) \\
+Codex results received per trial, k tokens & -- & -- & -- & -- & 14.3 (14.3) & 17.5 (17.3) \\
 Initial + returned, k tokens (KB) & 14.4 (48.7) & 3.9 (14.5) & 2.6 (9.5) & 8.1 (28.7) & n/l & n/l \\
-Content cost, \textcent{} per trial & 0.18 & 0.05 & 0.03 & 2.02 & -- & -- \\
+Content cost, \textcent{} per trial & 0.18 & 0.05 & 0.03 & 2.02 & 0.18 & 4.37 \\
 Billed input, k tokens (cached) & 35.3 (58\%) & 43.6 (90\%) & 55.3 (94\%) & 177.8 (95\%) & 119.5 (85\%) & 169.7 (88\%) \\
 Calls logging $\ge$1 MB of output & 0 & 0 & 0 & 0 & 44 & 43 \\
 \bottomrule
@@ -1217,7 +1220,7 @@ Calls logging $\ge$1 MB of output & 0 & 0 & 0 & 0 & 44 & 43 \\
 
 Eager Luna answers from its preload and calls a tool in only 21 trials, mostly \texttt{probe\_key} (11) and \texttt{read\_history} (10). Selective and tools-only Luna call tools in only about half their trials (52 and 50; tools-only's median is zero calls), so the weak model often answers or abstains without reading, which matches tools-only's 16 invalid final plans. Selective Sol reads in every trial (15.3 calls on average), led by \texttt{probe\_key}, \texttt{get\_dbt\_schema}, \texttt{get\_sql\_facts} and \texttt{profile\_column}, which are the evidence kinds the grain and reliability-claim families require. Codex uses about twice as many shell calls on Sol as on Luna, mainly through more DuckDB queries (3.09 vs. 0.75 per trial); 14\% of its shell calls exit non-zero (158 of 211 are \texttt{git} exit 128 outside a repository or \texttt{rg} with no match).
 
-Steward volume shows what it puts in front of the model; Codex shell volume describes the logs, not the model input. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's manifest file or a catalog file, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls.
+Steward volume shows what it puts in front of the model; Codex shell volume describes the logs, not the model input. Eager preloads 14.3k tokens on average (5.3k on \texttt{t\_ca2e60fe2ee8}, against selective's 1.9k), about 0.18\textcent{} per trial at Luna's fresh-input price, and fetches only 56 tokens per trial. Selective starts from a 2.9k-token message, 2.4k more than the bare tools-only instruction, and fetches 1.0k tokens with Luna and 5.2k with Sol; even selective Sol thus sees 8.1k tokens of content, under 60\% of eager's, though at Sol's 20-times-higher price that is 2.0\textcent{} per trial. A typed call returns about 350 tokens (\texttt{get\_manifest\_node} is the largest at 1.3k), so content is a small share of what the steward is billed: billed input (35--178k tokens per trial) is dominated by the growing context being re-sent on every call, mostly from cache; the system prompt with tool schemas alone is 3.8k tokens per call. A Codex shell call logs a median of 1.6k (Luna) or 0.6k (Sol) tokens but a mean of 50k or 17k: 87 calls print about 1 MB (0.3--0.4M tokens) each, 64 of them reading or searching dbt's manifest file or a catalog file, so Codex logs 243k (Luna) and 162k (Sol) tokens of shell output per trial; for Luna that is twice the 120k input tokens it was billed over all calls. Far less of this reaches the model: in the telemetry rerun, a tool result Codex actually received averaged about 2.9k tokens (median 1.5--1.7k), roughly eight times a typed steward call, or 14k (Luna) and 17k (Sol) tokens per trial.
 
 \clearpage
 
@@ -1530,35 +1533,27 @@ command & \hl{hR}{not run on replay}}};
 \end{figure}
 
 \begin{table}[!ht]
-\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. Codex result costs are unavailable.}
+\caption{\textbf{Cost of the Figure~\ref{fig:config-example} runs against the average run of the same arm} (task \texttt{t\_ca2e60fe2ee8}; averages over all 104 evaluation tasks). Steward \emph{effective cost} of a tool result or initial message: its tiktoken \texttt{o200k\_base} tokens priced on every model call that carries it, the first send plus each resend on later turns, with the share the ledger reports as served from cache at the cached-input price and the rest at the fresh-input price (Luna \$0.125 fresh / \$0.01 cached, Sol \$2.50 / \$0.10 per million tokens, fitted from the ledgers). \emph{Run cost} is realized ledger spend, including the system prompt and output tokens. The \texttt{codex-sol} rerun columns come from the second Codex sample, run with relay telemetry that records each tool result the model actually received (same task, a different trial); a result's effective cost prices its first send at the fresh-input rate and each later turn that carries it at the cached-input rate. The original Codex runs did not record these results (n/a).}
 \label{tbl:config-cost}
 \centering\scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lcccccccc@{}}
 \toprule
- & \multicolumn{2}{c}{\texttt{steward-eager-luna}} & \multicolumn{2}{c}{\texttt{steward-selective-luna}} & \multicolumn{2}{c}{\texttt{codex-sol}} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
- & this run & avg run & this run & avg run & this run & avg run \\
+ & \multicolumn{2}{c}{\texttt{steward-eager-luna}} & \multicolumn{2}{c}{\texttt{steward-selective-luna}} & \multicolumn{2}{c}{\texttt{codex-sol}} & \multicolumn{2}{c}{\texttt{codex-sol} rerun} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+ & this run & avg run & this run & avg run & this run & avg run & this run & avg run \\
 \midrule
-Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.15 \\
-Tool calls & 0 & 0.23 & 6 & 2.90 & 7 & 9.83 \\
-Tokens per tool result & -- & 242 & 341 & 354 & n/a & n/a \\
-Resends per tool result & -- & 1.17 & 3.0 & 5.11 & n/a & n/a \\
-Effective cost per tool call (\textcent) & -- & 0.0033 & 0.0049 & 0.0059 & n/a & n/a \\
-Initial message tokens & 5,337 & 14,295 & 1,922 & 2,892 & n/a & n/a \\
-Initial message effective cost (\textcent) & 0.072 & 0.192 & 0.038 & 0.048 & n/a & n/a \\
-Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.48 \\
+Model calls (turns) & 2 & 1.88 & 8 & 5.56 & 6 & 7.15 & 6 & 6.96 \\
+Tool calls & 0 & 0.23 & 6 & 2.90 & 7 & 9.83 & 5 & 5.96 \\
+Tokens per tool result & -- & 242 & 341 & 354 & n/a & n/a & 3,390 & 2,933 \\
+Resends per tool result & -- & 1.17 & 3.0 & 5.11 & n/a & n/a & 2.0 & 2.65 \\
+Effective cost per tool call (\textcent) & -- & 0.0033 & 0.0049 & 0.0059 & n/a & n/a & 0.94 & 0.82 \\
+Initial message tokens & 5,337 & 14,295 & 1,922 & 2,892 & n/a & n/a & n/a & n/a \\
+Initial message effective cost (\textcent) & 0.072 & 0.192 & 0.038 & 0.048 & n/a & n/a & n/a & n/a \\
+Run cost, realized (\textcent) & 0.141 & 0.270 & 0.166 & 0.159 & 8.81 & 9.48 & 7.98 & 9.20 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-**Why Codex single-send tool-result cost is unavailable.** A single-send estimate would count the tokens in each result actually sent to the model once at the fresh-input rate, excluding invocation text, resends and cache discounts. It is distinct from the resend-aware steward estimates in Table~\ref{tbl:config-cost} and from realized Codex run spend, which Table~\ref{tbl:config-cost} reports over all 104 trials.
-
-In Codex CLI 0.167.0, Code Mode dispatches nested tools, including shell commands, and returns their results to the script. The script can omit, slice, transform, repeat or combine those results before emitting text. The native rendering cap applies to the emitted cell observation, not each nested command. Its configurable budget defaults to 10,000 tokens, counting text by a byte-based approximation rather than the provider tokenizer. Separately, the study harness asks for at most 10,000 rows in a data query but does not enforce that row limit.
-
-Harbor preserves the CLI's completed-command JSONL: \texttt{aggregated\_output} is a terminal transcript, not the model-facing prompt item. The study relay records turn-level receipts, not the transmitted result payloads or their mapping to commands. Thus tool call counts and shell volume are available, but applying default truncation once per logged command would describe a hypothetical forwarding policy, not a historical estimate or a general bound.
-
-**Future measurement.** At the trusted relay, after request rewriting, log a proxy token count for each model-facing result on its first appearance, keyed by a per-trial output ID or ordinal, without saving raw contents. Price those counts at the fresh-input rate. This measures one transmission per actual result, not marginal provider billing. A per-command breakdown would also require recording which command produced each Code Mode result: one emitted result can combine several commands.
 
 \clearpage
 
