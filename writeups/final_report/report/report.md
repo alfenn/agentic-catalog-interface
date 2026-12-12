@@ -189,7 +189,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 **Decision rule for selectivity.** Fixed before any evaluation run and applied to contrast 1 on v3 records after unblinding, selectivity *helped* only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
-**Deviations from the December 3 protocol.** Table\ \ref{tbl:deviations} (Appendix\ \ref{app:moved}) lists each change, all recorded in the evaluation protocol in the repository. Each preceded any model output on the evaluation tasks except the two Sol ablation arms, run after the main results were seen; what had been seen is recorded there.
+**Deviations from the December 3 protocol.** Each change is recorded in the evaluation protocol in the repository. Each preceded any model output on the evaluation tasks except the two Sol ablation arms, run after the main results were seen; what had been seen is recorded there.
 
 
 # Results {#sec:results}
@@ -521,31 +521,11 @@ Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at m
 
 The repository README gives the commands to rebuild the report and rerun the analysis, including the trajectory export and plots, the matched development-task pilot and the E2 exercise.
 
-## E. Deviations, comparator attribution and GitHub enforcement tables {#app:moved}
+## E. Comparator attribution and GitHub enforcement tables {#app:moved}
 
 **Model-free checks.** The local validator rebuilt all 56 tasks per project: oracle plans passed; empty plans passed only the 14 clean controls per project (not Harbor release acceptance). Each comparator caught only its intended defect class; neither detected the prose-only contradiction (Table\ \ref{tbl:attr}). Reports show zero LLM calls, unchanged protected inputs and a byte-identical sample rerun.
 
 **GitHub enforcement (E2).** Sandbox PRs required the catalog-policy check and one approval. The check failed missing ownership and an unauthorized override, and an unreviewed SQL push lost its approval, so all three were blocked; the synchronized change merged without \texttt{--admin} once one approval setting was disabled rather than bypassed (Table\ \ref{tbl:e2}). This tests only the exercised path.
-
-\begin{table}[h]
-\caption{Protocol deviations. All but the last preceded model output on the evaluation tasks.}
-\label{tbl:deviations}
-\centering\small
-\begin{tabular}{@{}p{1.55in}p{1.6in}p{2.1in}@{}}
-\toprule
-Dec 3 plan & Final & Reason \\
-\midrule
-40 tasks, one required project, Airbnb optional & 104-task bank on both projects, all evaluated & A single project confounds project with harness effects \\
-12 steward turns; 30 min Codex timeout & No turn cap; one 1,800 s cap for all model arms & Midway used 1--3 steward turns; a cap penalized only one harness \\
-\texttt{steward-sol}, optional Claude Code & Dropped; added eager/tools-only/selective, \texttt{ci-rules}, \texttt{gx-only} & Isolate selectivity; deterministic baselines required \\
-Exact-key v2 headline; extras added to every key & v3 headline; supported extras credited only to arms that made them & Midway extras were unmatched labels, not necessarily false \\
-Codex via ChatGPT subscription & OpenRouter Responses relay; shared \$150 ceiling & Keep the credential outside the trial; bound spend \\
-Three fresh replicates per model arm (1,872 trials) & One replicate per model arm; full 104-task bank (624 model trials, 832 total slots), after staged subsets & Spend ceiling and time; tasks are the unit of analysis; the initial half was fixed from keys alone; the full bank was subsequently run \\
-Keys and controls as first generated & \texttt{taskbank-4} and \texttt{taskbank-5}; nine-control sensitivity analysis & Pre-seal key audits (above) \\
-Eight arms; no further runs after unblinding & Exploratory \texttt{steward-eager-sol} and \texttt{steward-toolsonly-sol}, one replicate on all 104 tasks (run 48907254872, \$14.06); reported separately, outside every preregistered analysis & Post-hoc, after all results were seen: completes the Sol context ablation to mirror Luna's \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \begin{table}[h]
 \caption{Comparator attribution on predeclared cases. bold = fires.}
