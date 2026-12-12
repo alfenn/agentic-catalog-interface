@@ -1,4 +1,4 @@
-# Full 104-task held-out statistics (PROVISIONAL, pending adjudication)
+# Full 104-task evaluation statistics (PROVISIONAL, pending adjudication)
 
 All scores are provisional: pending extras and pending description reviews score 0. One replicate per slot. Arms use the short names below (`steward-` prefix dropped).
 

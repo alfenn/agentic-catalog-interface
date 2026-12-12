@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish the held-out bundle as GitHub release assets from the laptop that built it.
+# Publish the evaluation bundle as GitHub release assets from the laptop that built it.
 # Usage: make_bundle.sh [--repo OWNER/REPO] [--tag TAG] [--inbound DIR] [--dry-run]
 # The release notes carry one "<sha256>  <asset>" line per asset; heldout-matrix.yml verifies them.
 # Task packages hold private keys: the release is public by decision (see README.md).
@@ -63,7 +63,7 @@ for a in "${assets[@]}"; do
 done
 
 {
-  echo "Held-out bundle for heldout-matrix.yml (public by decision: task packages, keys and results)."
+  echo "Evaluation bundle for heldout-matrix.yml (public by decision: task packages, keys and results)."
   echo
   echo "Asset checksums (verified in CI):"
   echo

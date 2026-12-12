@@ -1,4 +1,4 @@
-# Held-out stages on GitHub Actions (free public ARM runners)
+# Evaluation stages on GitHub Actions (free public ARM runners)
 
 Start at the [final Harbor evaluation setup](../../final_harbor_eval/README.md) for the browsable tasks and deployment overview. This page documents the workflow's dispatch and budget options.
 

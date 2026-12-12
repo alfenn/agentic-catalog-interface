@@ -1,4 +1,4 @@
-"""Select the predeclared stratified half of the held-out bank (one task list for every arm).
+"""Select the predeclared stratified half of the evaluation bank (one task list for every arm).
 
 Within each project x family x mode cell, sort task IDs, shuffle with a fixed seed and keep half.
 Only task IDs are written; families stay in the sealed keys.
@@ -86,7 +86,7 @@ def select_five(harbor_root: Path, ten: dict[str, list[str]]) -> tuple[dict[str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--harbor", type=Path, required=True, help="sealed held-out package harbor/ root")
+    parser.add_argument("--harbor", type=Path, required=True, help="sealed evaluation package harbor/ root")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--per-cell", type=int, help="keep this many per cell (a prefix of the half, so nested in it)")
     parser.add_argument("--ten", action="store_true", help="ten-task stage 0 nested in the per-cell=1 stage")

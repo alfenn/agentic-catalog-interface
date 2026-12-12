@@ -21,7 +21,7 @@ root, image = pathlib.Path(sys.argv[1]), sys.argv[2]
 mapping = json.loads((root / "verifier-mapping.json").read_text())
 assert mapping["image"]["tag"] == image, "verifier mapping does not match"
 tasks = sorted((root / "harbor").glob("*/*/tests/Dockerfile"))
-assert len(tasks) == 104, f"expected 104 held-out tasks, got {len(tasks)}"
+assert len(tasks) == 104, f"expected 104 evaluation tasks, got {len(tasks)}"
 for path in tasks:
     assert path.read_text().splitlines()[0] == f"FROM {image}", f"wrong verifier: {path}"
 PY

@@ -204,7 +204,7 @@ def merge_main(args: argparse.Namespace) -> int:
 
 
 def render(summary: dict[str, Any]) -> str:
-    lines = ["## Held-out matrix", "",
+    lines = ["## Evaluation matrix", "",
              f"- plan digest `{summary['plan_digest']}`, {summary['planned_slots']} planned slots, "
              f"{summary['trials_replayed']} trials replayed offline, {len(summary['replay_mismatches'])} mismatches",
              f"- ledger total ${summary['ledger_total_usd']:.4f} of ${summary['ceiling_usd']:.2f} ceiling",

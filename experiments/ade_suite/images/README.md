@@ -85,9 +85,9 @@ These are sampled arm64 `docker history` layer sizes, not total image sizes or
 hard maxima. Catalog-only and metadata-only images share the warehouse
 layer; the latter check the warehouse hash after compilation. An Airbnb SQL
 candidate that changes the built state includes a new ~334 MB DuckDB file.
-In the packaged banks, 24/52 Airbnb and 22/52 HelixOps held-out tasks rebuild;
+In the packaged banks, 24/52 Airbnb and 22/52 HelixOps evaluation tasks rebuild;
 the dev roots add three and two rebuilds, respectively. Keeping one image per
-task would add an estimated **9.0 GB** for held-out or **10.0 GB** for held-out
+task would add an estimated **9.0 GB** for evaluation tasks or **10.0 GB** for evaluation
 plus dev, before verifier images, BuildKit cache, and retained receipts.
 
 For F3, the full plan is 1,872 model trials + 208 deterministic trials +
@@ -132,4 +132,4 @@ The scanner currently inspects the shared project image layers, the task's
 merged agent-visible filesystem and image metadata/history. The merged scan
 does **not** inspect a file deleted by a later task layer, or attest actual
 runtime mounts or adapter environment. Verify those separately before signing
-the B4/F2 boundary; a discovery check or dev-only scan is not a held-out pass.
+the B4/F2 boundary; a discovery check or dev-only scan is not an evaluation-task pass.

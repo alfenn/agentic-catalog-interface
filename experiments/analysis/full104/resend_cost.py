@@ -1,4 +1,4 @@
-"""Resend-aware cost of steward tool calls, per call for one example task and averaged over the 104 held-out tasks.
+"""Resend-aware cost of steward tool calls, per call for one example task and averaged over the 104 evaluation tasks.
 
     PYTHONPATH=. uv run --group report python -m experiments.analysis.full104.resend_cost
 

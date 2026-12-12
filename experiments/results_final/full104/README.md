@@ -1,6 +1,6 @@
-# Full 104-task held-out summary (provisional)
+# Full 104-task evaluation summary (provisional)
 
-Compact aggregate of all 104 held-out tasks x 8 arms (832 slots, one replicate each; 80 seeded tasks, 24 clean). It is **descriptive**: no significance claims, and all scores are provisional pending adjudication.
+Compact aggregate of all 104 evaluation tasks x 8 arms (832 slots, one replicate each; 80 seeded tasks, 24 clean). It is **descriptive**: no significance claims, and all scores are provisional pending adjudication.
 
 Files: `summary.json` (arm aggregates, matched pairs, ledger totals, sources), `arm_table.md`, `per_trial.csv` (one row per slot: wave, task, family, reward, status, safety gate, pending counts, latency, cost, tokens, source, run id). Regenerate with `uv run python -m experiments.analysis.full104.summarize` (reads only committed inputs under `experiments/results_final/`: the tasks 1-24 regrade records in `c4-verifier-fix/regraded_records/`, the wave archives including `wave_79_104_gha_48013867618/`, the Codex relay ledgers in `<run>/ledgers/<shard>/ledger.sqlite`, and the task keys in `keys/<project>/<task>/key.json`; no network, Docker or model calls).
 

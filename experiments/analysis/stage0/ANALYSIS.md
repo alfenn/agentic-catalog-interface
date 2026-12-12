@@ -1,4 +1,4 @@
-# Trajectories across 24 held-out tasks
+# Trajectories across 24 evaluation tasks
 
 **Cost and behavior extension:** [publication and slide figures, trace taxonomy, and reproducibility appendix](cost_behavior/APPENDIX.md).
 
@@ -67,7 +67,7 @@ Selective-sol's [10] `probe_key(usage_id)` found 29,250 rows and 5,490 distinct 
 
 ## Limitations and reproducibility
 
-- These are 24 selected held-out tasks, one replicate each, with four clean controls; comparisons are descriptive, not causal or statistically significant. They use **pre-verifier-fix** grades and are **pre-adjudication**; pending items currently give reward 0. The historical verifier's evidence-matching behavior, not a later fixed verifier, is what is measured.
+- These are 24 selected evaluation tasks, one replicate each, with four clean controls; comparisons are descriptive, not causal or statistically significant. They use **pre-verifier-fix** grades and are **pre-adjudication**; pending items currently give reward 0. The historical verifier's evidence-matching behavior, not a later fixed verifier, is what is measured.
 - On stage-0 `t_b669ba690b34`, selective-sol proposed the correct three-value set in a different order from the keyed list; the provisional `one_of` value check is order-sensitive. Conversely, on stage-1 `t_b06fa4c49c1b`, eager proposed a different grain representation from the keyed value; this analysis reports the mismatch without adjudicating semantic equivalence.
 - Sources are selected as documented in `experiments/results_final/README.md`: stage-0 steward/deterministic run 47973629147; Codex run 47980365367, except the disconnected `t_33e43a00a706` codex-luna slot from rerun 47983257233. Stage 1 uses the 112 full trials in run 47987954835. Superseded Codex infrastructure failures are excluded.
 - The harness can give eager more evidence than selective initially sees; action counts exclude preloads. Protocol `error` records, final-plan rejections and shell exits are different events and should not be conflated. Complete evidence and detected findings are not nested because semantic review can leave `detected` false while `evidence_ok` is true.

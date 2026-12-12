@@ -1,6 +1,6 @@
 # Codex telemetry rerun aggregates
 
-Second sample of `codex-luna` and `codex-sol` on all 104 held-out tasks (one replicate each), run in four waves with the relay telemetry from 6bcc8957:
+Second sample of `codex-luna` and `codex-sol` on all 104 evaluation tasks (one replicate each), run in four waves with the relay telemetry from 6bcc8957:
 [1–24](../codex_telemetry_gha_48927640121/), [25–52](../codex_telemetry_gha_48929620884/), [53–78](../codex_telemetry_gha_48931682765/), [79–104](../codex_telemetry_gha_48933681470/).
 Ledger total $10.00 (2.2802 + 2.7430 + 2.5428 + 2.4345); every one of the 208 trials completed and replayed offline with 0 mismatches.
 
