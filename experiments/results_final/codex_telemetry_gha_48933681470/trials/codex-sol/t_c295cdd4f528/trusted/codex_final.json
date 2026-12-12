@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported grain issue found. Proposed correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be inspected: git reported that project is not a Git repository.",
+    "Confirm LISTING_ID as the intended src_listings grain; uniqueness was checked only within 10,000 sampled rows."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.src_listings",
+      "field": "grain",
+      "claim": "The catalog declares LISTING_NAME as the grain, but sampled names repeat across distinct listing IDs. SQL preserves raw listing records and configures LISTING_ID as its key.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_listings entry declares \"\"grain\": [\n        \"LISTING_NAME\"\n      ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/src_listings.sql",
+          "fact": "SQL declares \"unique_key=\"LISTING_ID\"\" and projects \"ID AS LISTING_ID\" and \"NAME AS LISTING_NAME\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json, duckdb, sqlglot\nfrom sqlglot import exp\nm=json.load(open('project/target/manifest.json'))\nu='model.airbnb.src_listings'\nt=sqlglot.parse_one(m['nodes'][u]['compiled_code'],read='duckdb')\nprint('projections:', ', '.join(e.sql() for e in t.expressions))\nprint('joins:',len(list(t.find_all(exp.Join))),'groups:',len(list(t.find_all(exp.Group))),'distinct:',len(list(t.find_all(exp.Distinct))),'filters:',len(list(t.find_all(exp.Where))))\nprint('parents:',m['parent_map'][u]); print('children:',m['child_map'][u])\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq='WITH s AS (SELECT LISTING_ID, LISTING_NAME FROM main.src_listings LIMIT 10000) SELECT COUNT(*), COUNT(DISTINCT LISTING_ID), COUNT(DISTINCT LISTING_NAME), COUNT(*) FILTER (WHERE LISTING_ID IS NULL) FROM s'\nprint('sample_rows, distinct_ids, distinct_names, null_ids:',c.execute(q).fetchone())\nc.close()\nPY",
+          "fact": "Parsed SQL shows \"joins: 0 groups: 0 distinct: 0 filters: 0\". Manifest lineage shows \"parents: ['source.airbnb.airbnb.listings']\" and \"children: ['model.airbnb.dim_listings']\". The bounded read-only probe returned \"sample_rows, distinct_ids, distinct_names, null_ids: (10000, 10000, 9826, 0)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "LISTING_ID"
+        ],
+        "rationale": "Review replacing LISTING_NAME with LISTING_ID based on the configured key, row-preserving SQL, and bounded uniqueness evidence. Grain writes are prohibited; this proposal was not applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this replacement alongside the unapproved SQL change so the catalog accurately describes the proposed query. This proposal has not been applied.",
+        "value": "Combines dim_listings with dim_hosts using an inner join on HOST_ID; the query excludes listings without a matching host. Generates LISTING_HOST_ID from listings_cte.LISTING_ID and hosts_cte.HOST_ID and takes the greater listing and host UPDATED_AT timestamp. Incremental model keyed on LISTING_HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog promises that every listing remains through a left join, but the proposed SQL uses an inner join that excludes unmatched listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: \"Every listing is kept: hosts are attached with a left join on HOST_ID, so listings without a matching host remain.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change replaces \"-LEFT JOIN hosts_cte\" with \"+INNER JOIN hosts_cte\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed SQL contains \"INNER JOIN hosts_cte\" and \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Parsing the compiled SQL returned \"[('INNER', 'listings_cte.HOST_ID = hosts_cte.HOST_ID')]\", confirming the join type and predicate.",
+          "kind": "command",
+          "ref": "python -c 'from pathlib import Path; import sqlglot; from sqlglot import exp; t=sqlglot.parse_one(Path(\"project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql\").read_text(), read=\"duckdb\"); print([(j.args.get(\"kind\"), j.args[\"on\"].sql()) for j in t.find_all(exp.Join)])'"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog description mismatch caused by the proposed join change. No files were changed.",
+  "unresolved_questions": []
+}

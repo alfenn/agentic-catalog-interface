@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The catalog claim is not backed by dbt tests. Reliability claims cannot be patched under the write policy; the current snapshot is insufficient evidence for proposing a durable guarantee.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog marks LISTING_ID as unique and not null, while the dbt schema and manifest define no tests or column metadata for src_listings. The current bounded warehouse profile has no duplicates or nulls, but does not establish an ongoing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings entry contains \"\\\"LISTING_ID\\\": {\\n          \\\"claims\\\": {\\n            \\\"accepted_values\\\": null,\\n            \\\"not_null\\\": true,\\n            \\\"unique\\\": true\\n          }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema tests shown are for dim_listings and dim_listings_hosts: \"  - name: dim_listings\\n    columns:\\n      - name: LISTING_ID\\n        tests:\\n          - unique\\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest node has no columns metadata: \"model.airbnb.src_listings columns={} description=''\".",
+          "kind": "command",
+          "ref": "python manifest inspection of model.airbnb.src_listings"
+        },
+        {
+          "fact": "The bounded profile returned: \"src_listings rows=17499 distinct_ids=17499 null_ids=0 duplicate_groups=[]\".",
+          "kind": "command",
+          "ref": "read-only DuckDB bounded LISTING_ID profile"
+        }
+      ],
+      "field": "columns.LISTING_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The catalog claim is not backed by dbt tests. Reliability claims cannot be patched under the write policy; the current snapshot is insufficient evidence for proposing a durable guarantee.",
+        "value": null
+      },
+      "asset": "model.airbnb.stg_listings",
+      "claim": "The catalog marks LISTING_ID as unique and not null, while the dbt schema and manifest define no tests or column metadata for stg_listings. The current bounded warehouse profile has no duplicates or nulls, but does not establish an ongoing reliability guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_listings entry contains \"\\\"LISTING_ID\\\": {\\n          \\\"claims\\\": {\\n            \\\"accepted_values\\\": null,\\n            \\\"not_null\\\": true,\\n            \\\"unique\\\": true\\n          }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema tests shown are for dim_listings and dim_listings_hosts: \"  - name: dim_listings\\n    columns:\\n      - name: LISTING_ID\\n        tests:\\n          - unique\\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest node has no columns metadata: \"model.airbnb.stg_listings columns={} description=''\".",
+          "kind": "command",
+          "ref": "python manifest inspection of model.airbnb.stg_listings"
+        },
+        {
+          "fact": "The bounded profile returned: \"stg_listings rows=17499 distinct_ids=17499 null_ids=0 duplicate_groups=[]\".",
+          "kind": "command",
+          "ref": "read-only DuckDB bounded LISTING_ID profile"
+        }
+      ],
+      "field": "columns.LISTING_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited the three in-scope listing assets. The source and staging catalog entries assert `LISTING_ID` uniqueness and non-nullness without corresponding dbt tests. The bounded warehouse snapshot currently satisfies both claims, but does not establish that they are enforced or reliable over time. No catalog override was written because reliability claims are outside the permitted patch fields.",
+  "unresolved_questions": []
+}

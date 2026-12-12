@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review the deprecation and canonical status while active downstream models still reference this asset; specify a replacement in the catalog if one exists.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The proposed change marks int_support_sla deprecated and noncanonical, but leaves replaced_by null while downstream models still depend on it. Review whether the lifecycle change is intended and document a replacement if one exists.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed diff contains: \"-      \\\"canonical\\\": true,\\n+      \\\"canonical\\\": false,\" and \"-      \\\"lifecycle\\\": \\\"active\\\",\\n+      \\\"lifecycle\\\": \\\"deprecated\\\",\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The catalog entry includes: \"\\\"lifecycle\\\": \\\"deprecated\\\",\\n      \\\"name\\\": \\\"int_support_sla\\\",\\n      \\\"owner\\\": \\\"unknown\\\",\\n      \\\"replaced_by\\\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model SQL includes: \"sla as (\\n    select * from {{ ref('int_support_sla') }}\\n)\".",
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql"
+        },
+        {
+          "fact": "The model SQL includes: \"from {{ ref('int_support_sla') }}\\n    group by 1\".",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The manifest child map output was: \"['model.helixops_saas.fct_support_tickets', 'model.helixops_saas.mart_account_health']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\nm=json.load(open('project/target/manifest.json'))\\nprint(m['child_map']['model.helixops_saas.int_support_sla'])\\nPY"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported lifecycle metadata concern in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

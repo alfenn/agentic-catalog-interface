@@ -1,0 +1,88 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Review the aggregation's intended meaning before approving the change. This replacement documents the proposed SQL and is proposed only; it has not been applied.",
+        "value": "All invoice statuses are included. amount_paid_usd sums payment amounts across all payment statuses, including failed and pending attempts; invoices without payments receive 0. outstanding_amount_usd is the greater of invoice total minus that sum and 0. is_fully_paid is true when that outstanding amount is at most USD 0.01."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The description promises paid-only aggregation, but the proposed SQL sums payments across all statuses, including failed attempts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description states \"All invoice statuses are included. amount_paid_usd sums only payments with status 'paid'.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change replaces \"-        sum(case when payment_status = 'paid' then amount_usd else 0 end) as amount_paid_usd,\" with \"+        sum(amount_usd) as amount_paid_usd,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The payment rollup reads \"from payments\" without a status filter and calculates \"sum(amount_usd) as amount_paid_usd\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_invoice_finance.sql"
+        },
+        {
+          "fact": "Parsed compiled SQL confirms \"int_invoice_finance: SUM(amount_usd) AS amount_paid_usd\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom pathlib import Path\nfor name in ['int_invoice_finance','int_monthly_revenue_prep']:\n t=sqlglot.parse_one(Path(f'project/target/compiled/helixops_saas/models/intermediate/{name}.sql').read_text(),read='duckdb')\n for a in t.find_all(sqlglot.exp.Alias):\n  if a.alias in ('amount_paid_usd','collected_revenue_usd','outstanding_revenue_usd','fully_paid_invoice_count'):\n   print(name+': '+a.sql(dialect='duckdb'))\nPY"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[('failed', 28, 34550.0), ('paid', 422, 886101.5)]\", demonstrating that failed attempts contribute nonzero amounts.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"SELECT payment_status, count(*) AS attempts, sum(amount_usd) AS amount_usd FROM (SELECT payment_status, amount_usd FROM main.stg_payments LIMIT 10000) GROUP BY 1 ORDER BY 1 LIMIT 10\"\nprint(c.execute(q).fetchall())\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If reviewers accept the upstream aggregation change, review this description with it so downstream users can understand the actual calculations. No metadata change has been applied.",
+        "value": "One row per account_id and invoice_month, aggregating int_invoice_finance: invoice count; recurring, one-time, subtotal, tax and total amounts; collected_revenue_usd, which sums payment-attempt amounts across all payment statuses, including failed and pending; and outstanding_revenue_usd, which sums invoice totals minus those payment-attempt amounts, floored at zero per invoice. Includes counts of open and past-due invoices and fully_paid_invoice_count, which counts invoices whose calculated outstanding amount is at most USD 0.01. Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The description calls the monthly amounts collected and outstanding revenue and describes fully paid invoice counts, although these now inherit an aggregation that includes failed payment attempts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description promises \"sums of recurring, one-time, subtotal, tax, total, collected and outstanding amounts; and counts of open, past-due and fully paid invoices.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model references \"select * from {{ ref('int_invoice_finance') }}\" and computes \"sum(f.amount_paid_usd) as collected_revenue_usd\" and \"sum(f.outstanding_amount_usd) as outstanding_revenue_usd\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "Upstream calculations include \"sum(amount_usd) as amount_paid_usd\", \"greatest(i.total_usd - coalesce(p.amount_paid_usd, 0), 0) as outstanding_amount_usd\", and \"case when greatest(i.total_usd - coalesce(p.amount_paid_usd, 0), 0) <= 0.01 then true else false end as is_fully_paid\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_invoice_finance.sql"
+        },
+        {
+          "fact": "Parsed SQL confirms \"int_monthly_revenue_prep: SUM(f.amount_paid_usd) AS collected_revenue_usd\" and \"int_monthly_revenue_prep: SUM(CASE WHEN f.is_fully_paid THEN 1 ELSE 0 END) AS fully_paid_invoice_count\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom pathlib import Path\nfor name in ['int_invoice_finance','int_monthly_revenue_prep']:\n t=sqlglot.parse_one(Path(f'project/target/compiled/helixops_saas/models/intermediate/{name}.sql').read_text(),read='duckdb')\n for a in t.find_all(sqlglot.exp.Alias):\n  if a.alias in ('amount_paid_usd','collected_revenue_usd','outstanding_revenue_usd','fully_paid_invoice_count'):\n   print(name+': '+a.sql(dialect='duckdb'))\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two description-drift findings supported by SQL and bounded warehouse checks. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is counting failed and pending payment attempts toward paid amounts intentional? The proposed descriptions require review alongside that decision."
+  ]
+}

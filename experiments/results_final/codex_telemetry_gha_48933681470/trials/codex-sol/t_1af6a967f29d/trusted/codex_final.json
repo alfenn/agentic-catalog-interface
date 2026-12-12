@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all six assets. Found one lifecycle inconsistency requiring review. No files changed; descriptions match SQL, and bounded key checks found no nulls or duplicates.",
+  "unresolved_questions": [
+    "Should int_workspace_roster now be deprecated and marked noncanonical, or is its active status intentional during migration?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "field": "lifecycle",
+      "claim": "The catalog marks the roster active and canonical despite naming int_workspace_members as its replacement and repository history recording that replacement.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The roster entry contains \"\"lifecycle\": \"active\"\", \"\"canonical\": true\", and \"\"replaced_by\": \"model.helixops_saas.int_workspace_members\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override file contains \"{\"version\": \"2.0\", \"project\": \"helixops_saas\", \"assets\": {}}\", so no override resolves the inconsistency."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show --format=fuller --stat HEAD",
+          "fact": "Commit 9ab7bb54a30445ce9bd964bb4ba8ad6c40d566a4 states \"Introduce int_workspace_members to replace int_workspace_roster\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); k=\"model.helixops_saas.int_workspace_roster\"; print(\"enabled:\", m[\"nodes\"][k][\"config\"][\"enabled\"]); print(\"parents:\", m[\"parent_map\"][k]); print(\"children:\", m[\"child_map\"][k])'",
+          "fact": "Manifest output shows \"enabled: True\", \"parents: ['model.helixops_saas.stg_accounts', 'model.helixops_saas.stg_users', 'model.helixops_saas.stg_workspace_memberships', 'model.helixops_saas.stg_workspaces']\", and \"children: []\". The roster remains enabled with no dbt downstream consumers."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Review deprecating the roster and marking it noncanonical in favor of int_workspace_members. Confirm migration status and external consumers first. Lifecycle and canonical writes are prohibited; this proposal was not applied."
+      }
+    }
+  ]
+}

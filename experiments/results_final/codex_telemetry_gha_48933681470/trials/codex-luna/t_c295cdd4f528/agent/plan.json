@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "The configured key, SQL projection, and bounded warehouse uniqueness profile support LISTING_ID as the grain. Catalog grain is outside the fields allowed for direct remediation, so request review before changing it.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog lists LISTING_NAME as the grain, but listing names repeat in the warehouse. SQL projects ID as LISTING_ID, the model config specifies LISTING_ID as its unique key, and the warehouse shows LISTING_ID is unique in the bounded profile. Propose changing the catalog grain to LISTING_ID.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings entry has \"grain\": [\n        \"LISTING_NAME\"\n      ].",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL config includes \"unique_key=\"LISTING_ID\"\" and projects \"ID AS LISTING_ID ,\" and \"NAME AS LISTING_NAME ,\".",
+          "kind": "file",
+          "ref": "project/models/source/src_listings.sql"
+        },
+        {
+          "fact": "The parsed node for model.airbnb.src_listings has \"unique_key\": \"LISTING_ID\" and depends on \"source.airbnb.airbnb.listings\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Observed output: \"[(17499, 17499, 0, 16976)]\" and \"[('Airbnb Apartment', 28), ('Apartmenthaus Berlin Mitte - Deluxe Apartment', 18), ('Alte Feuerwache Berlin - Standard Double or Twin Room', 16), ('Apartmenthaus Berlin Mitte - Deluxe Studio', 9), ('THE DUDE by Charly - Comfy Double room', 8)]\" and \"[]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('select count(*) as n, count(distinct LISTING_ID) as distinct_ids, count(*)-count(distinct LISTING_ID) as duplicate_id_rows, count(distinct LISTING_NAME) as distinct_names from main.src_listings').fetchall())\nprint(c.execute('select LISTING_NAME, count(*) n from main.src_listings group by 1 having count(*) > 1 order by n desc limit 5').fetchall())\nprint(c.execute('select LISTING_ID, count(*) n from main.src_listings group by 1 having count(*) > 1 order by n desc limit 5').fetchall())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. No override was written because grain changes require review under the remediation policy.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,125 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found three catalog issues caused by adding LISTING_ID to the daily aggregation without changing its key or metadata. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Should daily_agg_reviews retain the proposed listing-level aggregation? Confirm the intended grain before approving metadata and key changes."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "grain",
+      "claim": "The catalog declares DATE_SENTIMENT_ID as the grain, but the proposed aggregation separates listings while generating that ID from sentiment and date alone. The configured incremental key consequently also repeats across listings.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The declared grain is \"\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed grouping adds the listing: \"+\tLISTING_ID,DATE_SENTIMENT_ID\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql",
+          "fact": "The key still uses only \"generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])\", while the incremental configuration remains \"unique_key=\"DATE_SENTIMENT_ID\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/daily_agg_reviews.sql",
+          "fact": "Compiled lineage reads \"FROM \"warehouse\".\"main\".\"fct_reviews\"\" and grouping includes \"LISTING_ID,DATE_SENTIMENT_ID\". Parsing these expressions shows that LISTING_ID separates output groups but is absent from the hash inputs."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The daily model's dependency includes \"model.airbnb.fct_reviews\" and its configured key is \"DATE_SENTIMENT_ID\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\047UTC\\047\"); print(c.execute(\"WITH s AS (SELECT * FROM main.daily_agg_reviews LIMIT 10000) SELECT COUNT(*) AS sampled_rows, COUNT(DISTINCT DATE_SENTIMENT_ID) AS distinct_ids, COUNT(DISTINCT (DATE_SENTIMENT_ID, LISTING_ID)) AS distinct_id_listing_pairs FROM s\").fetchall())'",
+          "fact": "The bounded uniqueness probe returned \"[(10000, 114, 10000)]\": 10,000 sampled rows have 114 IDs and 10,000 distinct ID/listing pairs."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Confirm the intended aggregation grain. If listing-level aggregation is approved, review a listing-aware catalog grain and incremental key together, validating the intended key beyond this sample."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "claim": "The catalog asserts DATE_SENTIMENT_ID is unique, but the proposed built relation contains repeated IDs.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The daily model's DATE_SENTIMENT_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The column documentation claims \"ensuring uniqueness for each date-sentiment combination.\" The daily model declares no uniqueness test."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest retains the column description \"A surrogate key generated from the review sentiment and the review date, ensuring uniqueness for each date-sentiment combination.\""
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\047UTC\\047\"); print(c.execute(\"WITH s AS (SELECT * FROM main.daily_agg_reviews LIMIT 10000) SELECT COUNT(*) AS sampled_rows, COUNT(DISTINCT DATE_SENTIMENT_ID) AS distinct_ids, COUNT(DISTINCT (DATE_SENTIMENT_ID, LISTING_ID)) AS distinct_id_listing_pairs FROM s\").fetchall())'",
+          "fact": "The bounded profile returned \"[(10000, 114, 10000)]\", directly disproving uniqueness of DATE_SENTIMENT_ID in the proposed state."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "value": false,
+        "rationale": "If the proposed SQL is retained, replace the contradicted uniqueness assertion. Review this alongside the grain decision and add validation for the approved key."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "description",
+      "claim": "The model description omits the new listing-level grouping and continues to promise uniqueness from a date-and-sentiment key that now repeats across listings.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states \"This model aggregates the total number of reviews and their sentiment for each day.\" and \"A surrogate key is generated based on the review sentiment and review date to ensure uniqueness.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql",
+          "fact": "Grouping now includes \"LISTING_ID,DATE_SENTIMENT_ID\", but key generation remains \"generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/daily_agg_reviews.sql",
+          "fact": "The compiled grouping is \"GROUP BY\n\tREVIEW_DATE,\n\tREVIEW_SENTIMENT,\n\tLISTING_ID,DATE_SENTIMENT_ID\". These grouping expressions split daily sentiment counts by listing; the hash expression contains no listing input."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "description",
+        "value": null,
+        "rationale": "After confirming the intended grain, revise the catalog and dbt model descriptions to explain the approved grouping and key behavior. Remove the unsupported uniqueness promise if the proposed SQL remains."
+      }
+    }
+  ]
+}

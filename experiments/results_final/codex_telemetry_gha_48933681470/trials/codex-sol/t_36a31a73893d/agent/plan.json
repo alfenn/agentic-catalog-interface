@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote only this in-scope description to project/catalog/overrides.json and verified the replacement against parsed SQL and bounded warehouse checks. The trial-local draft requires review.",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses are lower-cased and trimmed: 'paid' and 'settled' map to 'paid', 'past_due' maps to 'past_due', and all other statuses map to 'open'."
+      },
+      "asset": "model.helixops_saas.stg_invoices",
+      "claim": "The catalog incorrectly says settled invoices remain open; SQL maps normalized settled statuses to paid.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The original description states: \"Only invoices whose source status is literally 'paid' are reported as paid; settled invoices remain open.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model explicitly maps both statuses: \"when lower(trim(inv_stat_cd)) in ('paid', 'settled') then 'paid'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_invoices.sql"
+        },
+        {
+          "fact": "Parsed SQL returned \"CASE WHEN LOWER(TRIM(inv_stat_cd)) IN ('paid', 'settled') THEN 'paid' WHEN LOWER(TRIM(inv_stat_cd)) IN ('past_due') THEN 'past_due' ELSE 'open' END AS invoice_status\" and \"WHERE clauses: 0\".",
+          "kind": "command",
+          "ref": "python -c \"import sqlglot; t=sqlglot.parse_one(open('project/target/compiled/helixops_saas/models/staging/stg_invoices.sql').read(), read='duckdb'); print(next(e.sql(dialect='duckdb') for e in t.expressions if e.alias=='invoice_status')); print('WHERE clauses:', len(list(t.find_all(sqlglot.exp.Where))))\""
+        },
+        {
+          "fact": "The bounded read-only warehouse check returned \"[('paid', 137)]\", confirming settled source invoices are reported as paid.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb', read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute(\\\"WITH r AS (SELECT trim(inv_id) AS invoice_id FROM main.raw_invoices WHERE lower(trim(inv_stat_cd))='settled' LIMIT 10000), s AS (SELECT invoice_id, invoice_status FROM main.stg_invoices LIMIT 10000) SELECT invoice_status, count(*) FROM r JOIN s USING(invoice_id) GROUP BY 1 LIMIT 10000\\\").fetchall()); c.close()\""
+        },
+        {
+          "fact": "The verified draft replacement is \"Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source statuses are lower-cased and trimmed: 'paid' and 'settled' map to 'paid', 'past_due' maps to 'past_due', and all other statuses map to 'open'.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and corrected the description in the trial-local draft overrides. Review is still required. No supported issue found for int_invoice_finance.",
+  "unresolved_questions": [
+    "Repository history could not be audited because the workspace contains no usable Git repository."
+  ]
+}

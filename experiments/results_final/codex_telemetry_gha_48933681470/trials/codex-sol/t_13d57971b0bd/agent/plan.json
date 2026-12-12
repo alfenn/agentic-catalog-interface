@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted uniqueness claim after review. Column-claim writes are outside the permitted remediation scope; this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog claims CREATED_AT is unique, but a bounded sample contains a repeated non-null timestamp.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings CREATED_AT entry contains \"\"claims\": {\n            \"unique\": true\n          }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The listing uniqueness test is attached to dim_listings.LISTING_ID: \"- name: dim_listings\n    columns:\n      - name: LISTING_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The src_listings node has \"\"columns\": {}\". Inspection of manifest test dependencies found no tests depending on src_listings.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The src_listings profile returned \"[(10000, 0, 10000, 10000, 9999)]\": 10,000 non-null timestamps but only 9,999 distinct values. The duplicate probe returned \"duplicate_created_at [(datetime.datetime(2021, 10, 23, 11, 59, 22), 2)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor model in ['src_listings','dim_listings']:\n q=f'''WITH sample AS (SELECT * FROM main.{model} LIMIT 10000)\n SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE LISTING_ID IS NULL) AS null_listing_ids,\n count(DISTINCT LISTING_ID) AS distinct_listing_ids,\n count(CREATED_AT) AS nonnull_created_at, count(DISTINCT CREATED_AT) AS distinct_created_at FROM sample'''\n print(model, c.execute(q).description)\n print(c.fetchall())\nq='''WITH sample AS (SELECT CREATED_AT FROM main.src_listings LIMIT 10000)\nSELECT CREATED_AT, count(*) AS occurrences FROM sample WHERE CREATED_AT IS NOT NULL GROUP BY CREATED_AT HAVING count(*) > 1 ORDER BY occurrences DESC, CREATED_AT LIMIT 5'''\nprint('duplicate_created_at',c.execute(q).fetchall())\nPY"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim. Proposed correction for review; no files changed. Both descriptions match the SQL, and unknown owners are acceptable because the repository names none.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, limiting lifecycle review."
+  ]
+}

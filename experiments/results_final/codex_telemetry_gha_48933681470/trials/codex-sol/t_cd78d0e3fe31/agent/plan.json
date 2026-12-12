@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote the SQL-verified dbt description verbatim to the permitted trial-local override. The draft requires review.",
+        "value": "This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\nIt merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\nA surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`.\n"
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog incorrectly states that UPDATED_AT ignores host updates; SQL takes the greatest listing and host update timestamp.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The base description states: \"UPDATED_AT is the listing's own update time; host updates are ignored.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The parsed SELECT expression \"GREATEST(listings_cte.UPDATED_AT, hosts_cte.UPDATED_AT) AS UPDATED_AT\" includes both timestamps.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The verified model documentation states: \"It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest description contains the same correction: \"It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The written draft includes: \"It merges the data based on `HOST_ID`, ensuring the most recent `UPDATED_AT` timestamp between the two tables is captured.\" The full replacement exactly matches the manifest description.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three assets. Repaired one description in the trial-local draft override; review is still required. Bounded warehouse samples showed no key violations. Repository history was unavailable.",
+  "unresolved_questions": []
+}

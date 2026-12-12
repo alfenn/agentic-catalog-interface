@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Added the exact description verified in both the dbt schema and parsed manifest to project/catalog/overrides.json, as allowed for an in-scope description correction.",
+        "value": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog description is null, though dbt provides a verified model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"unique_id\": \"model.airbnb.src_hosts\", \"description\": null",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"description: 'Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.'\"",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "\"description\": \"Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Patched the missing description for model.airbnb.src_hosts in the trial-local catalog overrides. The replacement matches the dbt schema description and still requires review.",
+  "unresolved_questions": []
+}

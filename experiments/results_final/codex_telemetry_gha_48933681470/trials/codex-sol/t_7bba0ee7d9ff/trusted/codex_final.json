@@ -1,0 +1,48 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all five assets. Found one grain mismatch requiring review. No files changed.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git log reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.int_subscription_history",
+      "field": "grain",
+      "claim": "The catalog declares account_id grain, but the SQL preserves subscriptions and the bounded warehouse probe found 102 distinct subscriptions across 90 accounts.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The int_subscription_history entry declares \"grain\": [\n        \"account_id\"\n      ], while its description states \"One row per subscription_id from stg_subscriptions with plan attributes from stg_plans and account attributes from stg_accounts (left joins). effective_monthly_value_usd applies the discount to the plan's list price and divides annual plans by 12. All subscription statuses are included.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_subscription_history.sql",
+          "fact": "The projection includes \"s.subscription_id,\" and preserves subscription rows through \"from subs s\nleft join plans p using (plan_id)\nleft join accounts a using (account_id)\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "Manifest lineage identifies upstream models \"model.helixops_saas.stg_subscriptions\", \"model.helixops_saas.stg_plans\", and \"model.helixops_saas.stg_accounts\"; the downstream consumer is \"model.helixops_saas.int_account_billing_snapshot\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb,re; from pathlib import Path; s=Path(\"project/target/compiled/helixops_saas/models/intermediate/int_subscription_history.sql\").read_text(); print({\"left_joins\":len(re.findall(r\"left join\",s)),\"group_by\":len(re.findall(r\"group by\",s))}); c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT count(*), count(DISTINCT account_id), count(DISTINCT subscription_id) FROM (SELECT account_id, subscription_id FROM main.int_subscription_history LIMIT 10000) b\").fetchall())'",
+          "fact": "Parsed SQL facts were \"{'left_joins': 2, 'group_by': 0}\". The read-only, bounded profile returned \"[(102, 90, 102)]\": rows, distinct accounts, and distinct subscriptions."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "subscription_id"
+        ],
+        "rationale": "Align grain with the SQL, existing description, and observed uniqueness. Grain writes are prohibited, so this correction is proposed for review only."
+      }
+    }
+  ]
+}

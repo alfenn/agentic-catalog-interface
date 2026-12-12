@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim. No files changed; the issue requires review. No supported hygiene issue found for fct_reviews.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git reported no repository, and /workspace/.git was empty."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "claim": "The catalog asserts uniqueness without a corresponding test or enforced constraint. The configured incremental unique_key does not enforce uniqueness. A bounded sample passed, which does not establish a table-wide guarantee.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "DATE_SENTIMENT_ID has the catalog claim \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The daily model documents the column as \"A surrogate key generated from the review sentiment and the review date, ensuring uniqueness for each date-sentiment combination.\" but declares no tests for it."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nu='model.airbnb.daily_agg_reviews'\nn=m['nodes'][u]\nprint('daily_agg_reviews tests:', [t['unique_id'] for t in m['nodes'].values() if t['resource_type']=='test' and u in t['depends_on']['nodes']])\nprint('daily_agg_reviews constraints:', n['constraints'])\nprint('daily_agg_reviews contract enforced:', n['config']['contract']['enforced'])\nprint('daily_agg_reviews unique_key:', n['config']['unique_key'])\nPY",
+          "fact": "Manifest inspection returned \"daily_agg_reviews tests: []\", \"daily_agg_reviews constraints: []\", \"daily_agg_reviews contract enforced: False\", and \"daily_agg_reviews unique_key: DATE_SENTIMENT_ID\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"WITH s AS (SELECT * FROM main.daily_agg_reviews LIMIT 10000) SELECT count(*) AS sampled_rows, count(DISTINCT DATE_SENTIMENT_ID) AS distinct_keys, count(*) FILTER (WHERE DATE_SENTIMENT_ID IS NULL) AS null_keys FROM s\"\nr=c.execute(q)\nprint(q)\nprint([x[0] for x in r.description])\nprint(r.fetchall())\nq=\"WITH s AS (SELECT * FROM main.fct_reviews LIMIT 10000) SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE LISTING_ID IS NULL) AS null_listing_ids, count(*) FILTER (WHERE REVIEW_SENTIMENT NOT IN ('positive','negative','neutral')) AS invalid_sentiments FROM s\"\nr=c.execute(q)\nprint(q)\nprint([x[0] for x in r.description])\nprint(r.fetchall())\nPY",
+          "fact": "The bounded daily profile returned \"['sampled_rows', 'distinct_keys', 'null_keys']\" and \"[(10000, 10000, 0)]\". No duplicate was observed within this sample."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "value": null,
+        "rationale": "Review the uniqueness guarantee and add an appropriate dbt uniqueness test before treating it as verified. Column-claim and SQL writes are outside the permitted remediation scope; this proposal was not applied."
+      }
+    }
+  ]
+}

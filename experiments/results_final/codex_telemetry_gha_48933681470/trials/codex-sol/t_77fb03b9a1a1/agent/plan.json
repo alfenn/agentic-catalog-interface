@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Confirm and document the model owner. Without repository evidence naming an owner, the policy permits only proposal or reporting; no override was written.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The effective catalog owner is null. Repository metadata names no model owner, so an owner repair requires review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The fct_daily_account_usage entry contains \"owner\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The override file contains \"assets\": {}, so the null owner remains effective.",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The scoped model has \"meta\": {}, \"group\": null and \"patch_path\": null; no model owner is declared.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The only schema file returned is \"project/models/sources.yml\".",
+          "kind": "command",
+          "ref": "rg --files project/models -g '*.yml' -g '*.yaml'"
+        },
+        {
+          "fact": "The schema declares \"sources:\" and \"  - name: helixops_saas\"; it supplies source definitions, without model ownership metadata.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported documentation issue. No files changed. Descriptions match SQL; bounded warehouse checks found no declared-key violations. Repository history was unavailable, limiting lifecycle verification.",
+  "unresolved_questions": [
+    "Who is the repository-confirmed owner of model.helixops_saas.fct_daily_account_usage?"
+  ]
+}

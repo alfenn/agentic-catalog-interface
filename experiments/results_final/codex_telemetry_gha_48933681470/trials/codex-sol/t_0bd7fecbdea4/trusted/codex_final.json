@@ -1,0 +1,199 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Five high-impact grain issues result from retaining two invoices per account. All actions are review proposals; no files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is retaining two invoices per account intentional? Review this decision before changing the documented grains or uniqueness claims."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "field": "grain",
+      "claim": "The proposed invoice filter breaks the documented account grain and latest-invoice description: 79 account IDs occur twice among 169 rows.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposal changes the invoice selection to \"+    select * from inv_ranked where rn <= 2\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql",
+          "fact": "The invoice ranking is \"row_number() over (partition by account_id order by invoice_date desc, invoice_id desc) as rn\". The subsequent \"full outer join latest_inv li on ls.account_id = li.account_id\" retains both ranked invoices without aggregation."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The snapshot's depends_on.nodes lists \"model.helixops_saas.int_subscription_history\" and \"model.helixops_saas.int_invoice_finance\", confirming its subscription and invoice lineage."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog describes \"One row per account_id combining the account's latest subscription\" and \"its most recent invoice and that invoice's latest payment\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH b AS (SELECT account_id FROM main.int_account_billing_snapshot LIMIT 10000), g AS (SELECT account_id, count(*) n FROM b GROUP BY account_id) SELECT sum(n)::BIGINT AS sampled_rows, count(*) AS distinct_keys, count(*) FILTER (WHERE n > 1) AS duplicate_keys, max(n) AS max_rows_per_key FROM g').fetchall())\"",
+          "fact": "The bounded uniqueness probe returned \"[(169, 90, 79, 2)]\": 169 rows, 90 account keys, 79 duplicate keys, maximum multiplicity two."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review restoring latest_inv to rn = 1 to preserve the documented account grain and latest-invoice meaning. If retaining two invoices is intentional, require an explicit grain and downstream contract design before proposing replacement metadata."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_monthly_revenue",
+      "field": "grain",
+      "claim": "Joining the expanded billing snapshot duplicates 421 account-month keys, contradicting the catalog grain and making revenue sums susceptible to double counting.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description promises \"Mart table with one row per account_id and invoice_month from int_monthly_revenue_prep\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_monthly_revenue.sql",
+          "fact": "The billing CTE reads \"select account_id, plan_name, latest_subscription_status, has_past_due_invoice from {{ ref('int_account_billing_snapshot') }}\". The final \"left join billing b using (account_id)\" has no deduplication, so multiple snapshot matches repeat each revenue row."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model's depends_on.nodes lists \"model.helixops_saas.int_monthly_revenue_prep\" and \"model.helixops_saas.int_account_billing_snapshot\", confirming the revenue and billing inputs."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH b AS (SELECT account_id, invoice_month FROM main.fct_monthly_revenue LIMIT 10000), g AS (SELECT account_id, invoice_month, count(*) n FROM b GROUP BY account_id, invoice_month) SELECT sum(n)::BIGINT AS sampled_rows, count(*) AS distinct_keys, count(*) FILTER (WHERE n > 1) AS duplicate_keys, max(n) AS max_rows_per_key FROM g').fetchall())\"",
+          "fact": "The bounded uniqueness probe returned \"[(853, 432, 421, 2)]\": 853 rows, 432 account-month keys, 421 duplicate keys, maximum multiplicity two."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Require review of the upstream billing cardinality and preservation of one row per account-month. Recheck uniqueness after an approved correction before accepting the existing grain and description."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "grain",
+      "claim": "The billing join duplicates 258 ticket IDs, violating the documented ticket grain and inflating downstream ticket counts.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog promises \"Mart table with one row per ticket_id from int_support_sla\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "The billing CTE reads \"select account_id, plan_name, plan_family, support_tier from {{ ref('int_account_billing_snapshot') }}\". The final \"left join billing b using (account_id)\" repeats tickets for multiple billing matches."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model's depends_on.nodes lists \"model.helixops_saas.int_support_sla\" and \"model.helixops_saas.int_account_billing_snapshot\"; its child_map includes \"model.helixops_saas.mart_account_360\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH b AS (SELECT ticket_id FROM main.fct_support_tickets LIMIT 10000), g AS (SELECT ticket_id, count(*) n FROM b GROUP BY ticket_id) SELECT sum(n)::BIGINT AS sampled_rows, count(*) AS distinct_keys, count(*) FILTER (WHERE n > 1) AS duplicate_keys, max(n) AS max_rows_per_key FROM g').fetchall())\"",
+          "fact": "The bounded uniqueness probe returned \"[(578, 320, 258, 2)]\": 578 rows, 320 ticket keys, 258 duplicate keys, maximum multiplicity two."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review preserving a single billing match per ticket and verify ticket uniqueness after the approved correction. Retain the existing uniqueness contract pending that decision rather than weakening it to accommodate fanout."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.mart_account_360",
+      "field": "grain",
+      "claim": "The account mart contains two rows for 79 accounts despite its account grain. Its lifetime ticket counts also aggregate the duplicated support fact.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description promises \"Mart table with one row per account_id from dim_accounts\" and \"lifetime ticket counts and averages from fct_support_tickets\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "Billing comes from \"select * from {{ ref('int_account_billing_snapshot') }}\" and is joined through \"left join billing b using (account_id)\" without deduplication. The support rollup uses \"count(*) as lifetime_ticket_count\" over \"from {{ ref('fct_support_tickets') }}\", so duplicated tickets are counted repeatedly."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The mart's depends_on.nodes includes \"model.helixops_saas.dim_accounts\", \"model.helixops_saas.int_account_billing_snapshot\" and \"model.helixops_saas.fct_support_tickets\", confirming both affected paths."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH b AS (SELECT account_id FROM main.mart_account_360 LIMIT 10000), g AS (SELECT account_id, count(*) n FROM b GROUP BY account_id) SELECT sum(n)::BIGINT AS sampled_rows, count(*) AS distinct_keys, count(*) FILTER (WHERE n > 1) AS duplicate_keys, max(n) AS max_rows_per_key FROM g').fetchall())\"",
+          "fact": "The bounded uniqueness probe returned \"[(169, 90, 79, 2)]\": 169 rows, 90 account keys, 79 duplicate keys, maximum multiplicity two."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review restoring the account grain through the upstream billing correction, then validate both account uniqueness and ticket rollups after an approved rebuild before accepting the catalog description."
+      }
+    },
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.mart_account_health",
+      "field": "grain",
+      "claim": "The billing join produces two health rows for 79 accounts, contradicting the catalog account grain and repeating account health and revenue measures.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description promises \"Mart table with one row per account_id from dim_accounts with billing, engagement, support\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql",
+          "fact": "The billing CTE reads \"select * from {{ ref('int_account_billing_snapshot') }}\". The final \"left join billing b using (account_id)\" retains every billing match without aggregation or deduplication."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model's depends_on.nodes includes \"model.helixops_saas.dim_accounts\", \"model.helixops_saas.int_account_billing_snapshot\" and \"model.helixops_saas.fct_monthly_revenue\", confirming its affected billing and revenue lineage."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH b AS (SELECT account_id FROM main.mart_account_health LIMIT 10000), g AS (SELECT account_id, count(*) n FROM b GROUP BY account_id) SELECT sum(n)::BIGINT AS sampled_rows, count(*) AS distinct_keys, count(*) FILTER (WHERE n > 1) AS duplicate_keys, max(n) AS max_rows_per_key FROM g').fetchall())\"",
+          "fact": "The bounded uniqueness probe returned \"[(169, 90, 79, 2)]\": 169 rows, 90 account keys, 79 duplicate keys, maximum multiplicity two."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review preserving one billing match per account, then verify account uniqueness after the approved correction before accepting the existing grain and description."
+      }
+    }
+  ]
+}

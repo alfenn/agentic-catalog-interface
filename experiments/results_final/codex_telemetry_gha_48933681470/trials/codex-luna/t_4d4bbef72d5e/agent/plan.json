@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "owner",
+        "operation": "update_catalog_field",
+        "rationale": "The catalog owner was null, and both the dbt schema and parsed manifest name marketplace-analytics. Added this evidence-backed owner value as a trial-local override.",
+        "value": "marketplace-analytics"
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog owner is null even though the dbt model names marketplace-analytics as its owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog entry: \"\\\"name\\\": \\\"monthly_agg_reviews\\\",\\n      \\\"owner\\\": null,\\n      \\\"replaced_by\\\": null\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model metadata: \"config:\\n      meta:\\n        owner: marketplace-analytics\"",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "Parsed dbt config: \"\\\"meta\\\": {\\n      \\\"owner\\\": \\\"marketplace-analytics\\\"\\n    }\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Draft override written: \"\\\"model.airbnb.monthly_agg_reviews\\\": {\\n      \\\"owner\\\": \\\"marketplace-analytics\\\"\\n    }\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and patched the missing owner for monthly_agg_reviews using the owner named in the dbt project. The override is a trial-local draft that still requires review.",
+  "unresolved_questions": []
+}

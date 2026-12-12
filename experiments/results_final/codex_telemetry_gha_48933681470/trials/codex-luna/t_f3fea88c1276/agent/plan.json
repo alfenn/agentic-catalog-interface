@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The proposed SQL directly supports this wording. Review whether the broader amount calculation is intended before updating the catalog description, since downstream collected and latest invoice amounts also use this value.",
+        "value": "All invoice statuses are included. amount_paid_usd sums amount_usd across payment attempts regardless of payment status."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The catalog says `amount_paid_usd` sums only paid payments, while the proposed SQL sums `amount_usd` for all payment statuses. This also affects downstream amounts that consume `amount_paid_usd`.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is \"All invoice statuses are included. amount_paid_usd sums only payments with status 'paid'.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The payment rollup contains \"sum(amount_usd) as amount_paid_usd\" with no payment-status filter.",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_invoice_finance.sql"
+        },
+        {
+          "fact": "The downstream revenue model contains \"sum(f.amount_paid_usd) as collected_revenue_usd\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "The downstream billing snapshot selects \"li.amount_paid_usd as latest_invoice_amount_paid_usd\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change: `int_invoice_finance` now sums payment amounts across all statuses, but its catalog description still says the amount includes only paid payments. Propose a description change for review; no files were changed.",
+  "unresolved_questions": []
+}

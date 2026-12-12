@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review the intended grain and the downstream effects of retaining two invoices per account. If the two-invoice output is intentional, document its actual grain and assess dependent models; if the account-level grain is intended, review the SQL change.",
+        "value": [
+          "account_id",
+          "invoice_id"
+        ]
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog declares account_id as the grain, but the proposed SQL keeps up to two invoice rows per account and joins those rows to the account-level subscription data. A bounded warehouse probe found 169 rows for 90 accounts, including 79 extra rows from duplicates.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed SQL contains \"latest_inv as (\\n    select * from inv_ranked where rn <= 2\\n)\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "The catalog entry contains \"\\\"grain\\\": [\\n        \\\"account_id\\\"\\n      ]\" for this asset.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The manifest records \"model.helixops_saas.int_subscription_history\", \"model.helixops_saas.int_invoice_finance\" as dependencies for the snapshot, and records \"model.helixops_saas.int_account_billing_snapshot\" as a dependency of both downstream marts.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded probe returned \"[(169, 90, 79)]\" and duplicate examples \"[('A1001', 2), ('A1002', 2), ('A1004', 2)\".",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('select count(*) as rows, count(distinct account_id) as accounts, count(*)-count(distinct account_id) as extra_rows from int_account_billing_snapshot').fetchall()); print(c.execute('select account_id, count(*) as n from int_account_billing_snapshot group by account_id having count(*) > 1 order by n desc, account_id limit 10').fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review whether the intended output is an account-level snapshot or a multiple-invoice result, then update the description to match the approved SQL and semantics.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog says the snapshot contains the account's most recent invoice, but the proposed SQL selects up to two invoices per account. The existing latest_invoice_* fields may therefore contain values from more than the most recent invoice for an account.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description says \"One row per account_id combining the account's latest subscription from int_subscription_history ... with its most recent invoice and that invoice's latest payment from int_invoice_finance\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL says \"latest_inv as (\\n    select * from inv_ranked where rn <= 2\\n)\" and later selects \"li.invoice_id as latest_invoice_id\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "The bounded SQL result was \"[(169, 90, 79)]\", consistent with multiple invoice rows for accounts.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('select count(*) as rows, count(distinct account_id) as accounts, count(*)-count(distinct account_id) as extra_rows from int_account_billing_snapshot').fetchall())\""
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed filter allows two invoices per account into a snapshot cataloged as one row per account. This creates duplicate account rows and makes the latest-invoice description inaccurate. Both changes should be reviewed; no files were changed.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,80 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review the intended grain and key together. The proposed grouping distinguishes listings, but the generated key omits LISTING_ID; the catalog grain should not claim DATE_SENTIMENT_ID alone until this mismatch is resolved.",
+        "value": [
+          "LISTING_ID",
+          "REVIEW_DATE",
+          "REVIEW_SENTIMENT"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog claims DATE_SENTIMENT_ID is the grain, but the proposed model groups by LISTING_ID while generating that key from only REVIEW_SENTIMENT and REVIEW_DATE. The warehouse probe shows duplicate DATE_SENTIMENT_ID values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed SQL adds LISTING_ID to the select and group by: \"+\tLISTING_ID ,\" and \"+\tLISTING_ID,DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The key inputs omit LISTING_ID while the grouping includes it: \"{{dbt_utils.generate_surrogate_key(['REVIEW_SENTIMENT','REVIEW_DATE::DATE'])}} AS DATE_SENTIMENT_ID\" and \"LISTING_ID,DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "The lineage summary lists fct_reviews as an upstream dependency of daily_agg_reviews: \"model.airbnb.fct_reviews\": {\"type\": \"model\", \"succ\": [9, 11, 12, 13, 15, 16, 17, 18]} and \"model.airbnb.daily_agg_reviews\": {\"type\": \"model\"}.",
+          "kind": "file",
+          "ref": "project/target/graph_summary.json"
+        },
+        {
+          "fact": "The bounded probe returned \"[(407147, 10005)]\" and duplicate keys including \"('b24b0da2d4ea1efd5e1028f373c1bc79', 8)\".",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\\"UTC\\\"\"); print(c.execute(\"SELECT COUNT(*) AS rows, COUNT(DISTINCT DATE_SENTIMENT_ID) AS distinct_keys FROM main.daily_agg_reviews\").fetchall()); print(c.execute(\"SELECT DATE_SENTIMENT_ID, COUNT(*) AS n FROM main.daily_agg_reviews GROUP BY 1 HAVING COUNT(*) > 1 LIMIT 10\").fetchall())'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose reviewing the model and REVIEW_TOTALS descriptions to account for the per-listing grouping. Avoid supplying replacement wording until the intended aggregation grain is confirmed.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog description and REVIEW_TOTALS column description say counts are per sentiment and date, while the proposed model groups by LISTING_ID as well, so the count is per listing, sentiment, and date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description says \"This model aggregates the total number of reviews and their sentiment for each day.\" The column description says \"The total count of reviews for a specific sentiment on a given date.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The selected output includes \"LISTING_ID ,\" and the grouping includes \"LISTING_ID,DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "The parsed compiled SQL retains the selected \"LISTING_ID\" and groups by \"LISTING_ID,DATE_SENTIMENT_ID\".",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/daily_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found two supported catalog hygiene issues in the proposed daily aggregate change. Both are proposals for review; no files were changed.",
+  "unresolved_questions": []
+}

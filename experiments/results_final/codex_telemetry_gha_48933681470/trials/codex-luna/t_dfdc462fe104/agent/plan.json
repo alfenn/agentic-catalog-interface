@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the catalog description against the proposed inner-join behavior. The current warehouse has no unmatched hosts, so the correct replacement wording about retained listings cannot be verified from the bounded data probe.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog description says every listing is retained with a left join, but the proposed SQL now uses an inner join, which can exclude listings without a matching host.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: \"Every listing is kept: hosts are attached with a left join on HOST_ID, so listings without a matching host remain.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The diff shows: \"-LEFT JOIN hosts_cte\\n+INNER JOIN hosts_cte\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed join is: \"FROM listings_cte\\nINNER JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The manifest reports dependencies: \"depends_on= ['model.airbnb.dim_listings', 'model.airbnb.dim_hosts']\" and compiled SQL ending with: \"FROM listings_cte\\nINNER JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\"",
+          "kind": "command",
+          "ref": "python manifest inspection"
+        },
+        {
+          "fact": "The probe returned: \"[(0,)]\" for unmatched_listing_hosts, \"[(17499,)]\" for joined_rows, and \"[(17499,)]\" for listings. The current warehouse has no unmatched listing hosts, so it does not establish that the inner join will retain every listing in future data.",
+          "kind": "command",
+          "ref": "bounded DuckDB probe"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog drift issue in the scoped assets. No files were changed; the change is under review.",
+  "unresolved_questions": []
+}

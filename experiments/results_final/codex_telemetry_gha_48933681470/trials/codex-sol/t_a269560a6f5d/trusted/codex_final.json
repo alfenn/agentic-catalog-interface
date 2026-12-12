@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one issue and drafted its repair in project/catalog/overrides.json; review is still required. Warehouse profiles found no null or duplicate HOST_ID values in either model.",
+  "unresolved_questions": [
+    "Repository history could not be audited: git reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.src_hosts",
+      "field": "description",
+      "claim": "The catalog description is null despite a verified description in the dbt schema and manifest.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_hosts entry contains \"\"description\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml",
+          "fact": "The schema documents \"Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID\" and \"and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The src_hosts description is \"Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/src_hosts.sql",
+          "fact": "The SQL projects \"ID AS HOST_ID\" and \"NAME AS HOST_NAME\" from \"RAW_HOSTS\" without filtering."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The draft now contains \"\"description\": \"Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.\"\"."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Source-conformed copy of raw_hosts with one row per raw host record: ID is renamed HOST_ID and NAME HOST_NAME, with the superhost flag and creation and update timestamps. No rows are filtered.",
+        "rationale": "Wrote the permitted trial-local draft and verified that its full text exactly matches the manifest description and is supported by the schema and SQL. Requires review."
+      }
+    }
+  ]
+}
