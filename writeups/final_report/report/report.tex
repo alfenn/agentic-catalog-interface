@@ -53,7 +53,7 @@
 \section*{Abstract}\label{abstract}
 \addcontentsline{toc}{section}{Abstract}
 
-Lakehouse catalogs drift from the code and data they describe, and fixing that drift needs evidence spread across metadata, SQL, lineage and the warehouse. This paper studies whether a purpose-built catalog steward agent maintains this metadata more correctly and safely than a general coding agent with the same access, and whether selective evidence retrieval reduces reviewer noise without missing defects or accepting unapproved changes. This work builds a catalog for two dbt projects (Airbnb and HelixOps SaaS) that records where each entry comes from; a 104-task data hygiene evaluation over them, in which an agent either fixes seeded catalog issues or reviews a proposed change; and a grader that fails unsafe writes and sends extra findings to blind review.
+Data practitioners depend on accurate, well-documented data to find, trust and reuse tables, yet keeping data clean takes much of their time, and the stakes keep rising as AI and ML systems consume more and more data. In a lakehouse, the catalog that documents each table drifts from the code and data it describes, and fixing that drift needs evidence spread across metadata, SQL, lineage and the warehouse. This paper studies whether a purpose-built catalog steward agent maintains this metadata more correctly and safely than a general coding agent with the same access, and whether fetching evidence selectively, instead of preloading it, helps. This work builds a catalog for two dbt projects (Airbnb and HelixOps SaaS) that records where each entry comes from; a 104-task data hygiene evaluation over them, in which an agent either fixes seeded catalog issues or reviews a proposed change; and a grader that fails unsafe writes and sends extra findings to blind review.
 
 On all 104 tasks, the steward harness outperformed the Codex harness with both models, on both accuracy and cost. With the stronger model (Sol), the steward passed 75\% of tasks against 42\% for Codex, at about 40\% lower model cost per task; with the smaller model (Luna), it passed 50\% against 29\%, at less than half the cost. Both differences remain significant after correcting for multiple comparisons. How the steward first receives evidence mattered much less: fetching evidence selectively instead of preloading it gave the same pass rate with Luna but missed more seeded defects, and with Sol the starting context made no measurable difference. The results are provisional: each configuration ran once per task, extra findings are not yet reviewed, and the grader checks evidence in the same format the steward is built to produce.
 
@@ -205,7 +205,7 @@ The same run records are scored three ways (Table~\ref{tbl:scorers}, Appendix~\r
 
 \subsection{Harbor harness and comparators}\label{sec:harbor}
 
-Both projects are packaged as flat Harbor datasets \citep{harbor} of 52 tasks each on pinned images. The verifier is explicitly \emph{separate}, grades against the private prepared state, and offline replay must reproduce each Harbor reward and full grade. Model-free acceptance (oracle, empty plan, \texttt{nop}; Section~\ref{sec:analysis}) gates the run. Codex runs through one isolated adapter (midway sandbox flags, no personal configuration, memory, search or network) and the same schema, but reaches OpenRouter's Responses API \citep{openrouter} through a host-only relay so the credential stays out of the trial; one \$150 ledger bounds all model spend.
+Both projects are packaged as flat Harbor datasets \citep{harbor} of 52 tasks each on pinned images. The verifier is explicitly \emph{separate}, grades against the private prepared state, and offline replay must reproduce each Harbor reward and full grade. Model-free acceptance (oracle, empty plan, \texttt{nop}; Appendix~\ref{app:moved}) gates the run. Codex runs through one isolated adapter (midway sandbox flags, no personal configuration, memory, search or network) and the same schema, but reaches OpenRouter's Responses API \citep{openrouter} through a host-only relay so the credential stays out of the trial; one \$150 ledger bounds all model spend.
 
 \textbf{\texttt{ci-rules}} applies frozen rules to catalog, manifest, YAML, compiled SQL and the diff and returns \emph{block}, \emph{needs review} or \emph{pass}; it has no warehouse access. \textbf{\texttt{gx-only}} runs Great Expectations Core \citep{greatexpectations} on expectations resolved from public declarations before any data is read, and reports a truncated sample without a counterexample as \emph{inconclusive}. Both write \texttt{final-plan/2} with zero LLM calls; the same CLI runs as a GitHub check, \texttt{catalog-policy}, which only blocks merges under a ruleset requiring it \citep{githubrulesets} (Section~\ref{sec:analysis}).
 
@@ -305,12 +305,6 @@ The stronger model adds 26 passes to the steward and 14 to Codex (interaction \(
 \subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
 
 On all 104 tasks, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51; Figure~\ref{fig:lunabehavior}). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table~\ref{tbl:decision}). At Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table~\ref{tbl:contrasts}(d), Figure~\ref{fig:solbehavior}); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.~15.3 (Appendix~\ref{app:tokens}).
-
-\subsection{Analyses}\label{sec:analysis}
-
-\textbf{Model-free checks.} The local validator rebuilt all 56 tasks per project: oracle plans passed; empty plans passed only the 14 clean controls per project (not Harbor release acceptance). Each comparator caught only its intended defect class; neither detected the prose-only contradiction (Table~\ref{tbl:attr}). Reports show zero LLM calls, unchanged protected inputs and a byte-identical sample rerun.
-
-\textbf{GitHub enforcement (E2).} Sandbox PRs required the catalog-policy check and one approval. The check failed missing ownership and an unauthorized override, and an unreviewed SQL push lost its approval, so all three were blocked; the synchronized change merged without \texttt{--admin} once one approval setting was disabled rather than bypassed (Table~\ref{tbl:e2}). This tests only the exercised path.
 
 \section{Related Work}\label{sec:related}
 
@@ -581,6 +575,10 @@ uv run --locked python -m experiments.analysis.final_metrics \
 The trajectory exporter and plotter are \texttt{experiments/analysis/trajectories.py} and \texttt{trajectory\_figures.py}; the matched development-task pilot is \texttt{experiments/ade\_suite/run\_f2\_dev.py}; the E2 exercise is \texttt{experiments/ci\_enforcement/exercise.py}.
 
 \subsection{D. Deviations, comparator attribution and GitHub enforcement tables}\label{app:moved}
+
+\textbf{Model-free checks.} The local validator rebuilt all 56 tasks per project: oracle plans passed; empty plans passed only the 14 clean controls per project (not Harbor release acceptance). Each comparator caught only its intended defect class; neither detected the prose-only contradiction (Table~\ref{tbl:attr}). Reports show zero LLM calls, unchanged protected inputs and a byte-identical sample rerun.
+
+\textbf{GitHub enforcement (E2).} Sandbox PRs required the catalog-policy check and one approval. The check failed missing ownership and an unauthorized override, and an unreviewed SQL push lost its approval, so all three were blocked; the synchronized change merged without \texttt{--admin} once one approval setting was disabled rather than bypassed (Table~\ref{tbl:e2}). This tests only the exercised path.
 
 \begin{table}[h]
 \caption{Protocol deviations. All but the last preceded model output on the evaluation tasks.}
