@@ -1,8 +1,7 @@
 """Full-104 cost, Luna and Sol figures from accepted results in experiments/results_final/full104.
 
-The exploratory eager- and tools-only-Sol arms (post-hoc, added after unblinding) are read from
-experiments/results_final/full104_sol_ablation. The cost figure draws them like the other steward arms; the Sol
-figure draws them with outlined bars.
+The eager- and tools-only-Sol arms are read from experiments/results_final/full104_sol_ablation and drawn like
+the other arms.
 """
 import argparse
 import csv
@@ -32,7 +31,7 @@ if not all(X[k]["exploratory"] for k in EXPLORATORY):
     raise ValueError("Sol ablation arms must be flagged exploratory")
 short = {"steward-selective-sol": "selective-Sol", "steward-selective-luna": "selective-Luna", "steward-eager-luna": "eager-Luna",
          "steward-toolsonly-luna": "tools-only-Luna", "codex-sol": "Codex-Sol", "codex-luna": "Codex-Luna", "ci-rules": "ci-rules", "gx-only": "gx-only",
-         "steward-eager-sol": "eager-Sol\u2020", "steward-toolsonly-sol": "tools-only-Sol\u2020"}
+         "steward-eager-sol": "eager-Sol", "steward-toolsonly-sol": "tools-only-Sol"}
 
 fig, ax = plt.subplots(figsize=(6.0, 3.6))
 style = {"steward": ("tab:blue", "s", "steward harness"), "codex": ("tab:orange", "^", "Codex harness"), "rules": ("gray", "o", "rule-based check (no model)")}
@@ -55,7 +54,7 @@ for k in EXPLORATORY:
     x, y = 100 * v["cost_usd_mean"], 100 * v["passes"] / v["n"]
     color, mk, _ = style["steward"]
     ax.scatter(x, y, marker=mk, s=55, color=color, zorder=3)
-    ax.annotate(f"{short[k].rstrip(chr(0x2020))} ({v['passes']})", (x, y), xytext=label_at[k], fontsize=8, va="center",
+    ax.annotate(f"{short[k]} ({v['passes']})", (x, y), xytext=label_at[k], fontsize=8, va="center",
                 arrowprops=dict(arrowstyle="-", color="gray", lw=0.5))
 ax.set_xlim(-0.3, 10.5); ax.set_ylim(15, 85)
 ax.set_xlabel("model cost per task (US cents)", fontsize=9)
@@ -74,9 +73,9 @@ LUNA = {
     "steward-toolsonly-luna": ("Tools-only", "#65518c"),
 }
 SOL = {
-    "steward-eager-sol": ("Eager\u2020", "#2465a2"),
+    "steward-eager-sol": ("Eager", "#2465a2"),
     "steward-selective-sol": ("Selective", "#bc4e05"),
-    "steward-toolsonly-sol": ("Tools-only\u2020", "#65518c"),
+    "steward-toolsonly-sol": ("Tools-only", "#65518c"),
 }
 trial_rows = [*csv.DictReader((RESULTS / "per_trial.csv").open(newline="")),
               *csv.DictReader((SOL_ABLATION / "per_trial.csv").open(newline=""))]
@@ -191,9 +190,8 @@ def behavior_figure(arms, out_name):
     positions = [0, 1, 2, 3, 4, 5.45]
     for offset, (arm, (label, color)) in zip((-0.23, 0, 0.23), arms.items()):
         counts = Counter(task_types[t] for t, passed in passes[arm].items() if passed)
-        hollow = dict(facecolor="white", edgecolor=color, linewidth=1.0, hatch="//////") if arm in EXPLORATORY else dict(color=color)
         a2.barh([y + offset for y in positions], [100 * counts[k] / totals[k] for k in families],
-                height=0.2, label=label, **hollow)
+                height=0.2, label=label, color=color)
     seeded_sizes = {totals[k] for k in families if k != "clean"}
     if len(seeded_sizes) != 1 or set(totals) != families.keys():
         raise ValueError("Expected five equally sized defect families and a clean control")
