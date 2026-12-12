@@ -281,7 +281,11 @@ def test_attempt_relay_end_to_end_with_token_and_ledger(harness):
         assert response.status == 200 and response.read() == sse(CALL, DONE)
         client.close()
     assert budget.rows["attempt1/turn-01"] == ("settled", 0.0123)
-    assert ledger.summary() == {"turns": [{"turn": 1, "cost_usd": 0.0123}], "turn_count": 1, "cost_usd": 0.0123}
+    context = {"request_bytes": ledger.receipts[0]["context"]["request_bytes"], "input_items": 1,
+               "instructions_chars": len(VALID["instructions"]), "tool_outputs": 0, "tool_output_chars": 0,
+               "new_tool_outputs": [], "resent_tool_output_chars": 0}
+    assert ledger.summary() == {"turns": [{"turn": 1, "cost_usd": 0.0123, "usage": {"input_tokens": 10}, "context": context}],
+                                "turn_count": 1, "cost_usd": 0.0123}
     assert KEY not in json.dumps(ledger.summary()) and token not in json.dumps(ledger.summary())
 
 
@@ -348,3 +352,39 @@ def test_lite_exec_call_and_output_items_round_trip(harness):
     bad = {**custom, "name": "fetch"}
     relay, _, log = harness(FakeResponse(sse({"type": "response.output_item.done", "item": bad}, done)))
     assert call(relay, LITE)[0] == [200] and log["settled"] == [None] and relay.diagnostics
+
+
+def test_context_metrics_separate_new_and_resent_tool_results_and_log_input_deltas(harness, tmp_path):
+    relay, upstream, log = harness()
+    contexts = []
+    relay._record_turn, relay._payload_log, relay._token = contexts.append, tmp_path / "inputs.jsonl", "tok" * 8
+    auth = {**HEADERS, "Authorization": "Bearer " + "tok" * 8}
+    exec_call = {"type": "function_call", "name": "exec_command", "call_id": "call_1", "arguments": '{"cmd":"env"}'}
+    first = {"type": "function_call_output", "call_id": "call_1", "output": "RELAY=" + "tok" * 8 + " \u00e9"}
+    turn1 = {**VALID, "input": [*VALID["input"], exec_call, first]}
+    usage = {"input_tokens": 120, "input_tokens_details": {"cached_tokens": 64}, "output_tokens": 9,
+             "output_tokens_details": {"reasoning_tokens": 4}, "cost": 0.002}
+    upstream.response = FakeResponse(sse(CALL, {**DONE, "response": {**DONE["response"], "usage": usage}}))
+    assert call(relay, turn1, headers=auth)[0] == [200]
+    second_call = {**exec_call, "call_id": "call_2", "arguments": '{"cmd":"ls"}'}
+    second = {"type": "function_call_output", "call_id": "call_2", "output": [{"type": "input_text", "text": "a\nb"}]}
+    upstream.response = FakeResponse(sse(CALL, DONE))
+    assert call(relay, {**turn1, "input": [*turn1["input"], second_call, second]}, headers=auth)[0] == [200]
+    assert log["settled"] == [Decimal("0.002"), Decimal("0.0123")] and relay.diagnostics == []
+
+    one, two = contexts
+    assert one["usage"] == {"input_tokens": 120, "cached_input_tokens": 64, "output_tokens": 9, "reasoning_output_tokens": 4}
+    [new1] = one["new_tool_outputs"]
+    assert (new1["ordinal"], new1["call_id"], new1["name"], new1["call_chars"]) == (1, "call_1", "exec_command", 13)
+    assert new1["output_chars"] == len(first["output"]) and new1["output_bytes"] == len(first["output"].encode())
+    assert one["resent_tool_output_chars"] == 0 and one["tool_outputs"] == 1
+    [new2] = two["new_tool_outputs"]
+    assert (new2["ordinal"], new2["call_id"], new2["output_chars"]) == (2, "call_2", 3)
+    assert two["resent_tool_output_chars"] == len(first["output"]) and two["tool_outputs"] == 2
+    assert two["usage"] == {"input_tokens": 10}
+
+    text = (tmp_path / "inputs.jsonl").read_text()
+    assert "tok" * 8 not in text and "[relay-token]" in text
+    a, b = [json.loads(line) for line in text.splitlines()]
+    assert (a["turn"], a["prefix_items_kept"], len(a["items"]), a["instructions"]) == (1, 0, 3, VALID["instructions"])
+    assert (b["turn"], b["prefix_items_kept"], b["items"], "instructions" in b) == (2, 3, [second_call, second], False)

@@ -19,6 +19,14 @@ with a `--budget-projection` produced from per-turn dev preflights (`launch pref
   at the arm's padded per-turn maximum and settled with OpenRouter's `usage.cost`, or `None`
   (unknown: blocks further reservations). A unknown turn is settled later with
   `python -m catalog_steward.matrix_budget reconcile --ledger … --cap-usd … --attempt <run_id> --usd <key-usage delta>`.
+- **Context observability:** every forwarded turn's receipt (`row["relay"]["turns"][i]` in `results.json`) carries
+  `usage` (provider `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_output_tokens`) and `context`:
+  the request size, and each tool result (`function_call_output` / `custom_tool_call_output`) on the first turn that
+  carries it, keyed by `call_id` with its producing call's name and input size, output characters, UTF-8 bytes and
+  SHA-256, plus the characters of results resent from earlier turns. The launcher also writes the exact forwarded
+  input items to `jobs/<slot>__a<attempt>.model_inputs.jsonl` (turn 1 in full, then only appended items, with
+  `prefix_items_kept`; the relay token redacted), so per-result tokens and cost can be computed offline. Code Mode
+  can combine several nested commands into one `exec` result, so per-command attribution still needs the script.
 - **Projection:** a preflight that reports `turn_cost_usd` projects per-turn reserve × padded max turns per attempt.
 
 - **Request shape (observed, Codex 0.167.0):** `gpt-6-luna` and `gpt-6.1-sol` are `use_responses_lite` /
