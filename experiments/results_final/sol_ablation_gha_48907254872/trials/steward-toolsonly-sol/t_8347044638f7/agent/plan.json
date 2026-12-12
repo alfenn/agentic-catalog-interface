@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this replacement for both the catalog and dbt schema description so subscription selection, account coverage, and the ratio calculation match the defining SQL. This is a proposal only.",
+        "value": "One row per account_id present in int_account_billing_snapshot, with contracted_seats from its selected subscription (active subscriptions ranked first, then start_date descending and subscription_id descending). Left-joins active_user_count from int_account_engagement, defaulting missing counts to 0. seat_utilization is active_user_count divided by contracted_seats, rounded to four decimal places, when contracted_seats is positive; otherwise it is null."
+      },
+      "asset": "model.helixops_saas.int_account_seat_utilization",
+      "claim": "The description says contracted seats come from the latest subscription without qualifying that the billing input ranks active subscriptions before start date. An older active subscription can therefore supply contracted_seats instead of the chronologically latest subscription. The description also leaves the billing-driven account population implicit.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed description states 'Contracted seats from the latest subscription next to active users, one row per account.'",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_98d5d32d745b"
+        },
+        {
+          "fact": "The model takes contracted_seats directly from int_account_billing_snapshot and left-joins int_account_engagement on account_id; it does not independently select a subscription.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_bc1e2d8a0f4a"
+        },
+        {
+          "fact": "Parsed SQL confirms the billing-driven left join, with no additional filtering, ranking, or aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_7e7d605e9940"
+        },
+        {
+          "fact": "The catalog documents the seat-utilization model's billing input as selecting subscriptions with active subscriptions ranked first, then latest start date, while the new model's description omits that qualification.",
+          "kind": "evidence_id",
+          "ref": "ev_project_file_41e2844f9f16"
+        },
+        {
+          "fact": "The same unqualified description appears in the new model's dbt schema documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4757a18c6d72"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One prioritized description issue in the proposed seat-utilization model. Existing account_id reliability claims are consistent with the observed data. No changes were applied.",
+  "unresolved_questions": [
+    "No task-local repository history was available, and README.md was absent. No named owners for the two existing models were found in the inspected sources; their accepted 'unknown' owners were retained without inference."
+  ]
+}

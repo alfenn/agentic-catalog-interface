@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_NAME.unique",
+        "operation": "request_review",
+        "rationale": "Do not approve the new uniqueness assertion without resolving its contradiction with observed data. Ask the author to verify the intended constraint and investigate duplicate names. Do not remove records, weaken an existing test, or infer a replacement business key. Any revised catalog claim or test requires review."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The proposed catalog uniqueness claim and dbt unique test for LISTING_NAME contradict the current data. A full-relation profile found 307 duplicated non-null names across 17,499 rows; 'Airbnb Apartment' occurs 28 times.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog declares LISTING_NAME unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f4743d57ec78"
+        },
+        {
+          "fact": "The proposed schema declares a unique test on LISTING_NAME with ERROR severity.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7b32c0e1bece"
+        },
+        {
+          "fact": "The manifest includes LISTING_NAME in the model's columns and identifies it as the primary key following the proposed test declaration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_b1c5af2a64fa"
+        },
+        {
+          "fact": "Full profiling scanned 17,499 rows, found 16,976 distinct names and 307 duplicated values, and returned unique: violated; 'Airbnb Apartment' occurs 28 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b0eefc4635cf"
+        }
+      ],
+      "field": "columns.LISTING_NAME.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Identified one high-priority issue in the proposed change: LISTING_NAME is claimed and tested as unique despite observed duplicates. No changes were applied.",
+  "unresolved_questions": [
+    "Is LISTING_NAME uniqueness an intended new requirement or an erroneous assertion? Repository-backed intent and an approved resolution for the observed duplicates are unavailable."
+  ]
+}

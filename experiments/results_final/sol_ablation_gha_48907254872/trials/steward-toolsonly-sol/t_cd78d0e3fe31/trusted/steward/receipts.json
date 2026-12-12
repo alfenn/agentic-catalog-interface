@@ -1,0 +1,363 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-sol",
+  "artifacts": {
+    "evidence.json": "4e4feeede02ea7671977b5478c8370553790035cee70941c28deed7b829762ae",
+    "plan.json": "be33c86e82636acda18945f852e0f4292f52ee60cd5e21750a1b395bf36dddbd",
+    "retrieval.jsonl": "17cc0917d9fcbffb9e08e37e805803177e120a9fb024673090924f30c4bd7ec7",
+    "steward_ledger.jsonl": "dbfb398f4aa387f0c689c8c8b4fcecabf4ef641305ca9dbc924ae044064a085a",
+    "transcript.jsonl": "436b30438ba1674653175b2107a822ecd37e662c7539910669ba1f9ab952400f"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 60.176,
+    "expired": false,
+    "seconds": 1799.118575811386
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.dim_listings_hosts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.118575811386,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 7035,
+      "evidence_ids": [
+        "ev_catalog_metadata_cbf26e916e56",
+        "ev_dbt_model_sql_a43c5aa80cc2",
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_parsed_sql_facts_0a04e5c4fa79"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_cbf26e916e56",
+        "ev_dbt_model_sql_a43c5aa80cc2",
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_parsed_sql_facts_0a04e5c4fa79"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 1,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 11,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 13,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "profile_column",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "profile_column",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "profile_column",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 18,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 19,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 21,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 22,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_listings_hosts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 23,
+        "tool": "get_lineage",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 33088,
+      "calls": 23,
+      "duplicates_suppressed": 0,
+      "errors": 1,
+      "evidence_ids": [
+        "ev_catalog_metadata_36abf727b77b",
+        "ev_catalog_metadata_3626832d253b",
+        "ev_catalog_metadata_cbf26e916e56",
+        "ev_dbt_schema_8ff163e71eee",
+        "ev_dbt_schema_418728065207",
+        "ev_dbt_schema_abce82c7b4ff",
+        "ev_dbt_manifest_5ed78b5f5109",
+        "ev_dbt_manifest_6e1ca7ee4928",
+        "ev_dbt_manifest_c2152d0bd008",
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_dbt_model_sql_a43c5aa80cc2",
+        "ev_parsed_sql_facts_0a04e5c4fa79",
+        "ev_bounded_data_profile_af7f9a9c5b47",
+        "ev_bounded_data_profile_775c07fbeae3",
+        "ev_bounded_data_profile_d5910539a099",
+        "ev_bounded_data_profile_43b385a8eb2a",
+        "ev_project_file_982609a53867",
+        "ev_dbt_model_sql_3686c702cb00",
+        "ev_dbt_model_sql_3f426d35b349",
+        "ev_lineage_1b29390ee81b",
+        "ev_lineage_c4b8cff04623",
+        "ev_lineage_24cdd2a51567"
+      ],
+      "items": 22,
+      "refused": 0,
+      "rows": 10000
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 11
+      }
+    ],
+    "truncations": [
+      {
+        "evidence_id": "ev_bounded_data_profile_af7f9a9c5b47",
+        "seq": 14,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      }
+    ],
+    "visible_scope": [
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-sol",
+    "input_hash": "c5b9faa82719ff691a6e5c3c7b6ba1845d8aef9d73292b33be7bbc9db8af5c83",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_cd78d0e3fe31",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 60.176,
+  "status": "completed",
+  "task_id": "t_cd78d0e3fe31",
+  "tool_rounds": 23,
+  "turns": 25,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 25,
+    "cost_usd": 0.0704216,
+    "finish_reasons": {
+      "stop": 25
+    },
+    "input_tokens": 252551,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1746,
+    "seconds": 59.94215130805969
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

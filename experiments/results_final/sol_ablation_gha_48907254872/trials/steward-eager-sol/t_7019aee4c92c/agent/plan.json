@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.ROOM_TYPE.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm whether Hotel room is valid and reconcile the catalog restriction and repository tests with the approved domain. Do not automatically expand the domain, weaken a constraint, or remove records; column-claim writes are not permitted."
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog restricts ROOM_TYPE to Entire home/apt, Private room, and Shared room, but a full-relation profile found 165 rows containing Hotel room. No dbt schema test declares or enforces the catalog restriction.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "ROOM_TYPE accepted_values lists only Entire home/apt, Private room, and Shared room.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5c1aff71e997"
+        },
+        {
+          "fact": "No schema entry or declared tests were found for model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_603cf3bc73a3"
+        },
+        {
+          "fact": "The manifest contains no column definitions or enforced model contract for model.airbnb.src_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_da249e049b0e"
+        },
+        {
+          "fact": "A full scan of 17,499 rows found 165 ROOM_TYPE values equal to Hotel room, violating the catalog accepted-values list.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_fa1afb155d40"
+        }
+      ],
+      "field": "columns.ROOM_TYPE.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue across the two scoped assets: src_listings has an accepted-values claim contradicted by warehouse data. Descriptions match the defining SQL, and full-relation probes support both LISTING_ID grain claims. No changes were applied; the column-claim issue requires review.",
+  "unresolved_questions": [
+    "Is Hotel room an approved ROOM_TYPE value or an upstream data-quality defect? Repository evidence does not establish the intended domain.",
+    "Repository change evidence was unavailable: change.diff was missing and no task-local history was present, limiting historical and lifecycle verification.",
+    "No owner was named in the inspected manifest or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Catalog owner unknown was retained without inventing an owner."
+  ]
+}

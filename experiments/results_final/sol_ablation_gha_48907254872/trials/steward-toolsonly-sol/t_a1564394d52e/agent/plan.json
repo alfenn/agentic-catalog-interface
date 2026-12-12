@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether the new model is an alternative or an intended replacement before approving canonical status. If it is an alternative, review setting its canonical flag to false. If it is a replacement, review explicit replacement and lifecycle metadata together with a consumer migration plan. Do not delete assets or redirect dependencies automatically."
+      },
+      "asset": "model.helixops_saas.int_subscription_timeline",
+      "claim": "The new model is marked active and canonical, while model.helixops_saas.int_subscription_history remains active and canonical with the same documented definition and grain. No replacement relationship is recorded. This leaves the authoritative subscription model ambiguous; the new model currently has no downstream dbt consumers.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds model.helixops_saas.int_subscription_timeline as active and canonical, with no replacement relationship, without reclassifying the existing subscription model.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_2eca3a69fd23"
+        },
+        {
+          "fact": "The new model's merged metadata has canonical=true, lifecycle=active, grain=[subscription_id], and null replaces and replaced_by values.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7d223bee8cd0"
+        },
+        {
+          "fact": "The proposed catalog lists model.helixops_saas.int_subscription_timeline and model.helixops_saas.int_subscription_history with identical descriptions and grains, both active and canonical, with no replacement relationship.",
+          "kind": "evidence_id",
+          "ref": "ev_project_file_ff81327da61b"
+        },
+        {
+          "fact": "The new model is an enabled view depending on model.helixops_saas.stg_subscriptions, model.helixops_saas.stg_plans, and model.helixops_saas.stg_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_0755773905cd"
+        },
+        {
+          "fact": "The new model has no downstream dbt consumers in the bounded lineage result.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_7eb4acd8df3b"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One issue warrants review before approval: the proposed model creates competing active, canonical subscription definitions without documenting their relationship. No changes were applied.",
+  "unresolved_questions": [
+    "Repository evidence does not establish whether model.helixops_saas.int_subscription_timeline should replace model.helixops_saas.int_subscription_history or coexist with it, nor which should be authoritative. Reviewer confirmation is required before selecting final canonical or lifecycle values."
+  ]
+}

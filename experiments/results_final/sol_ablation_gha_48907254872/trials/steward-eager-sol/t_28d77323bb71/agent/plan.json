@@ -1,0 +1,53 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified dbt description into the catalog. This description repair is policy-eligible for a review-required trial-local draft in remediation, but the available tools are read-only, so it remains a proposal rather than an applied change.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is null although the dbt schema and manifest contain a description supported by the model SQL and current warehouse key profile.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2b392632e8db"
+        },
+        {
+          "fact": "The schema supplies the complete model description, including source, transformations and incremental key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_b65dbd5070cf"
+        },
+        {
+          "fact": "The manifest repeats that description and configures incremental materialization keyed on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_35c63ae5ca59"
+        },
+        {
+          "fact": "SQL reads src_listings, replaces zero MINIMUM_NIGHTS with one, and removes dollar signs before casting price to NUMERIC.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "All 17,499 rows have distinct, non-null LISTING_ID values, supporting the documented current grain.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d5910539a099"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue across the three scoped assets: a missing model description. Proposed a verified replacement; no writes were applied. Full-relation profiles confirmed the existing catalog key uniqueness and not-null claims for all three assets.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change-diff file is missing; historical lifecycle or replacement changes could not be checked.",
+    "No owner was named in the inspected model metadata, schema or project configuration. Repository-wide ownership could not be established; retain the existing unknown owners rather than invent assignments.",
+    "Applying the proposed description repair to project/catalog/overrides.json requires a permitted write interface, which was not available."
+  ]
+}

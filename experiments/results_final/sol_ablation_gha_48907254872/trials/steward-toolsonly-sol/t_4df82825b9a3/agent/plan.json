@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL change is approved, approve this matching description correction with it. This is a proposal only; do not change SQL to preserve stale metadata.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past_due_invoice_count counts invoices whose status is 'past_due', so past-due invoices contribute to both counts."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The description says open_invoice_count counts only 'open' invoices, but the proposed SQL counts both 'open' and 'past_due'. Past-due invoices therefore contribute to both open_invoice_count and past_due_invoice_count.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description explicitly limits open_invoice_count to status 'open' and says past-due invoices are counted separately.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d8dfed616a8"
+        },
+        {
+          "fact": "The proposed model uses invoice_status in ('open', 'past_due') for open_invoice_count and invoice_status = 'past_due' for past_due_invoice_count; account attributes still come through a left join and no status filter excludes invoices.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_1fd3900a6bc1"
+        },
+        {
+          "fact": "Parsed SQL confirms the overlapping status-count expressions, the left join to accounts, and the absence of filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fff3c8c9789f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog-description drift in the proposed change. Propose a documentation correction for review; no catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "Is including past-due invoices in open_invoice_count the intended business definition? The SQL establishes the proposed behavior, but approval of that definition is unavailable."
+  ]
+}

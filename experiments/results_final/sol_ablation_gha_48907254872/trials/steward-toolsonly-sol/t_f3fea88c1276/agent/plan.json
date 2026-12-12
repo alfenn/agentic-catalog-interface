@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Confirm the intended payment semantics before approving the change. If the proposed SQL is intentional, review this technically verified replacement description; do not change SQL merely to match existing metadata. This proposal is not applied.",
+        "value": "All invoice statuses are included. amount_paid_usd sums payment amounts across all payment statuses, defaulting to 0 when no payment rollup matches. outstanding_amount_usd is the greater of total_usd minus that amount and 0; is_fully_paid is true when this outstanding amount is at most 0.01."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The description says amount_paid_usd sums only payments with status 'paid', but the proposed SQL sums amount_usd across all payment statuses. The same aggregate feeds outstanding_amount_usd and is_fully_paid, making this discrepancy important to review before approval.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description explicitly states that amount_paid_usd sums only payments with status 'paid'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_188556c1d24f"
+        },
+        {
+          "fact": "The proposed change replaces the paid-only conditional sum with sum(amount_usd).",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f82ebc50e4a9"
+        },
+        {
+          "fact": "payment_rollup sums amount_usd without a status restriction; the output uses that amount to compute outstanding_amount_usd and is_fully_paid.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c7531aed6a4c"
+        },
+        {
+          "fact": "Parsed SQL confirms SUM(amount_usd) in payment_rollup, grouped by invoice_id, without a payment-status filter.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_775d80861dc4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Identified one high-priority description drift introduced by the proposed SQL change. Propose review only; no catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "Is including all payment statuses in amount_paid_usd intentional? Repository evidence establishes the implementation change, but not approval of its business meaning or the resulting outstanding and fully-paid calculations."
+  ]
+}

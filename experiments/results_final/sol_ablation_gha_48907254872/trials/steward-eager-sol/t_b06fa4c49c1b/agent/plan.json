@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review and replace the contradicted host-only grain. The documented listing-host tuple is a candidate, but its uniqueness and intended durable meaning require verification before approval. Do not change join logic; grain writes are prohibited."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID grain, but the warehouse contains multiple rows per HOST_ID. The model joins listing rows to hosts rather than aggregating to one row per host.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [HOST_ID], while its description documents listing-host combinations.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_defc17f6be99"
+        },
+        {
+          "fact": "SQL selects listing rows, left joins hosts on HOST_ID, and generates LISTING_HOST_ID from listing and host IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms the left join, no aggregation or DISTINCT, and incremental unique_key LISTING_HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "The model directly depends on model.airbnb.dim_listings and model.airbnb.dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "Full HOST_ID probe scanned 17,499 rows and found 1,445 duplicate key groups; HOST_ID 108025548 occurs 75 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_7929b8245cfa"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog grain mismatch is supported. Propose review and correction; no writes were applied.",
+  "unresolved_questions": [
+    "What is the intended durable grain of model.airbnb.dim_listings_hosts? A verified listing-host tuple uniqueness probe is unavailable in this run.",
+    "Repository ownership guidance and history have not been verified by successfully returned tool evidence in this run; owner values of unknown alone do not establish a hygiene issue.",
+    "The supplied data profiles are truncated. They do not establish full-relation uniqueness or non-null guarantees for the catalog's claimed keys."
+  ]
+}

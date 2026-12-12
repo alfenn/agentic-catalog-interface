@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the inaccurate status explanation with directly verified SQL behavior. Preserve SQL and submit the catalog correction for review; the available tools are read-only.",
+        "value": "Staging view of raw_invoices with one row per invoice_id. No rows are filtered. Source invoice statuses are trimmed and lowercased: 'paid' and 'settled' map to 'paid', 'past_due' maps to 'past_due', and all other statuses map to 'open'. is_paid_invoice is true for normalized source statuses 'paid' and 'settled'; is_open_invoice is true for normalized source statuses 'open' and 'past_due'."
+      },
+      "asset": "model.helixops_saas.stg_invoices",
+      "claim": "The catalog incorrectly says only literal 'paid' source statuses become paid and settled invoices remain open. SQL lowercases and trims source statuses, maps both 'paid' and 'settled' to 'paid', and marks both as paid invoices.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says settled invoices remain open and only literal 'paid' source statuses are paid.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f2c520f035c9"
+        },
+        {
+          "fact": "Both invoice_status and is_paid_invoice recognize lower(trim(inv_stat_cd)) values 'paid' and 'settled' as paid; 'past_due' maps to 'past_due', and other statuses map to 'open'.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_08bf8850acef"
+        },
+        {
+          "fact": "The model reads raw_invoices without filters, joins, aggregation, or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_133e3a0631bd"
+        },
+        {
+          "fact": "The untruncated profile covers 432 rows with 432 distinct, non-null invoice_id values, supporting retention of the existing grain statement for the observed relation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_eff9067e6bb0"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: the status-mapping description for model.helixops_saas.stg_invoices contradicts its SQL. A correction is proposed for review; no writes were performed. No supported drift was found in model.helixops_saas.int_invoice_finance.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the proposed change diff could not be read, so historical intent could not be assessed.",
+    "No owner is named in the supplied manifests or dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Ownership elsewhere in the repository remains unverified. The existing 'unknown' owners are not reported as defects without contrary repository evidence."
+  ]
+}

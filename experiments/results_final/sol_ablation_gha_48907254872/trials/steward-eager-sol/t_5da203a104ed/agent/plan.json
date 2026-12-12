@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This technical description is directly supported by the model SQL. Review and add it to the catalog and dbt documentation; this proposal is not applied.",
+        "value": "Aggregates model.airbnb.dim_listings by HOST_ID, returning one row per HOST_ID with LISTING_COUNT as COUNT(*) and ROOM_TYPE_COUNT as COUNT(DISTINCT ROOM_TYPE)."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The catalog description is null, and neither the dbt schema nor manifest supplies a model description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f25ca7bd874c"
+        },
+        {
+          "fact": "The schema entry declares an owner but no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3d8aa03fee54"
+        },
+        {
+          "fact": "The manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f83ea12a832f"
+        },
+        {
+          "fact": "The SQL groups model.airbnb.dim_listings by HOST_ID and calculates COUNT(*) AS LISTING_COUNT and COUNT(DISTINCT ROOM_TYPE) AS ROOM_TYPE_COUNT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_add0f81b3ae3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue in the two-model scope: the new host-count aggregation lacks a required model description. Propose documentation for review only; no changes applied.",
+  "unresolved_questions": [
+    "Repository-wide ownership evidence for model.airbnb.dim_listings was not established; .github/CODEOWNERS was unavailable. Its existing owner value of unknown is not treated as an issue without evidence of a named repository owner."
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.accepted_values",
+        "operation": "request_review",
+        "rationale": "Hold approval of the new claim and test pending verification of the intended domain and investigation of the observed 't' records. Review the catalog claim and dbt test together against an authoritative contract; do not delete records or weaken the test solely to make it pass."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed accepted-values restriction to ['f'] is contradicted by 1,920 rows containing 't' in a full profile of 14,111 rows. The new dbt test has severity ERROR and would reject these observed values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims IS_SUPERHOST accepts only 'f'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cc8a47f65442"
+        },
+        {
+          "fact": "The proposed schema declares an unfiltered IS_SUPERHOST accepted_values test allowing only 'f', with severity ERROR.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d64415fbf658"
+        },
+        {
+          "fact": "The manifest identifies model.airbnb.src_hosts and includes its IS_SUPERHOST column; the model passes this column through from the raw source.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_034d443a5667"
+        },
+        {
+          "fact": "A full, untruncated profile scanned 14,111 rows and found 1,920 accepted-values violations, all with value 't'; it also found 12,176 'f' values and 15 nulls.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_7c982129f67e"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed IS_SUPERHOST accepted-values claim and matching dbt test contradict current data. No changes were applied.",
+  "unresolved_questions": [
+    "What authoritative repository or source-system contract establishes the intended IS_SUPERHOST domain? The available evidence establishes observed values, not whether 't' records are valid or defective."
+  ]
+}

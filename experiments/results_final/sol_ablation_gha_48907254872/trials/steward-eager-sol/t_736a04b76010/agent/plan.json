@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Hold approval of this restriction pending confirmation of the intended region domain. Review the catalog claim and dbt test together against that authoritative domain. Do not delete APAC records or broaden the test solely to make it pass."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The proposed accepted values [EMEA, NA] exclude APAC, which occurs in 251 of 908 rows. Both the catalog claim and the new ERROR-severity dbt test contradict the current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog restricts region to EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2e6016258298"
+        },
+        {
+          "fact": "The region accepted_values test allows only EMEA and NA and has ERROR severity.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_649b155a4a55"
+        },
+        {
+          "fact": "The manifest identifies the model and its schema patch containing the region declaration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_854173fd708f"
+        },
+        {
+          "fact": "A full-relation profile scanned 908 rows and found 251 APAC rows violating the proposed accepted values; results were not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_d71affc1a9d0"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed region restriction contradicts existing data and would cause the new dbt test to fail. No changes were applied.",
+  "unresolved_questions": [
+    "Is APAC a valid region for this model? An authoritative business-domain definition was not supplied; observed values alone do not establish the intended accepted-values contract."
+  ]
+}

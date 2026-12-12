@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the description with the directly verified SQL behavior. Only read-only tools are available, so this correction is proposed for review rather than applied as a trial-local draft.",
+        "value": "Incremental model keyed on HOST_ID. Null source HOST_NAME values are replaced with 'anonymous'."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says HOST_NAME is left null when the source name is missing, but the defining SQL replaces null names with 'anonymous'.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that HOST_NAME is left null when the source has no host name.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c35749b10d4f"
+        },
+        {
+          "fact": "The model selects COALESCE(HOST_NAME,'anonymous') AS HOST_NAME and configures incremental materialization with unique_key HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3686c702cb00"
+        },
+        {
+          "fact": "Parsed SQL confirms incremental materialization, unique_key HOST_ID, and HOST_NAME in the output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: dim_hosts incorrectly describes null host-name handling. Propose a verified description correction; no writes were applied. Full-relation probes found no duplicate or null keys for the three scoped models' catalog keys.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the change diff could not be read; historical lifecycle changes could not be assessed.",
+    "No owner was named in the supplied model metadata or inspected dbt_project.yml; README.md and .github/CODEOWNERS were unavailable. Confirm whether another repository file assigns owners before changing the accepted 'unknown' values."
+  ]
+}

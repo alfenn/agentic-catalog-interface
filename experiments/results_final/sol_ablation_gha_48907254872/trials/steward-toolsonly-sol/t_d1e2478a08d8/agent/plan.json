@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.segment.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the intended segment domain with repository-backed documentation before changing the catalog claim. If enterprise is valid, propose adding it and a corresponding dbt test; otherwise investigate the upstream discrepancy. Do not automatically broaden the claim merely to fit observed data, modify records, or weaken tests."
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog restricts segment to mid_market and smb, but a full-relation warehouse profile found enterprise in 21 of 90 rows. The current accepted-values claim is contradicted by the data, and no dbt schema test establishes the intended domain.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares segment accepted_values as [mid_market, smb].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9a1d3007808d"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_83cf80be042c"
+        },
+        {
+          "fact": "The manifest node has no documented columns or enforced contract; segment is selected from dim_accounts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_9d60a109f0b4"
+        },
+        {
+          "fact": "The full profile scanned all 90 rows: 37 mid_market, 32 smb, and 21 enterprise; 21 rows violate the catalog's accepted-values list.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b402cd882579"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all six scoped catalog entries against dbt SQL, parsed SQL facts, manifest metadata, schema availability, and warehouse checks. Found one supported issue: the account-health segment accepted-values claim excludes an observed value. No changes were applied; column-claim changes require review.",
+  "unresolved_questions": [
+    "Is enterprise an intended segment value? The warehouse establishes its presence, but the available dbt schema and manifest do not establish an authoritative accepted-values domain.",
+    "Repository evolution could not be assessed: the change-diff file is unavailable and the history tool reports no task-local history. Lifecycle or replacement changes therefore remain unverified."
+  ]
+}

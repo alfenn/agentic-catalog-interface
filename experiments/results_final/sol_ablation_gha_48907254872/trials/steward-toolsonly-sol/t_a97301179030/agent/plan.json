@@ -1,0 +1,124 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approval, confirm the intended grain. If ROOM_TYPE is intended, review a coordinated key, incremental configuration, test and catalog-grain change, including migration of existing data. The observed composite tuple is a candidate, not an established business key. Do not change joins or SQL automatically."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The proposed SQL groups by ROOM_TYPE in addition to month and sentiment, but the catalog grain and incremental unique_key remain DATE_SENTIMENT_ID, whose expression excludes ROOM_TYPE. The existing key is no longer unique.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [DATE_SENTIMENT_ID].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_15142de3689b"
+        },
+        {
+          "fact": "SQL adds ROOM_TYPE to the grouping but generates DATE_SENTIMENT_ID from month, year and sentiment only; incremental unique_key remains DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d047d6beff6d"
+        },
+        {
+          "fact": "Parsed grouping includes ROOM_TYPE and a left join to dim_listings on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8e2e80fbacb6"
+        },
+        {
+          "fact": "The model depends on fct_reviews and dim_listings.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_a3019c68cd48"
+        },
+        {
+          "fact": "Full-relation probe found 379 duplicate DATE_SENTIMENT_ID groups among 1,169 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_d67ba8563b70"
+        },
+        {
+          "fact": "The tuple (DATE_SENTIMENT_ID, ROOM_TYPE) is unique and non-null across the current 1,169 rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_7f6c08c92f77"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "operation": "request_review",
+        "rationale": "Flag the uniqueness guarantee as contradicted pending resolution of the grain/key mismatch. Preserve the failing test as a diagnostic; do not weaken it or remove records merely to pass. Review any revised claim and tests together with the intended key."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog's DATE_SENTIMENT_ID uniqueness claim and corresponding dbt test are contradicted by the current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "DATE_SENTIMENT_ID has unique=true in the catalog.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_15142de3689b"
+        },
+        {
+          "fact": "Schema declares an ERROR-severity unique test on DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_9b2774c5a3d2"
+        },
+        {
+          "fact": "Manifest identifies DATE_SENTIMENT_ID as the primary key and incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_7cd38bcb293f"
+        },
+        {
+          "fact": "Full profile found 398 distinct IDs across 1,169 rows, with 379 duplicated values; uniqueness verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_107f0397f488"
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this technical description if the proposed SQL is retained; revise it alongside any approved key repair. This proposal does not apply a catalog change.",
+        "value": "Review counts grouped by sentiment, room type and calendar month (MONTH_YEAR, MONTH, YEAR), after a left join from fct_reviews to dim_listings on LISTING_ID. DATE_SENTIMENT_ID is generated from month, year and sentiment only and does not distinguish room types. Incremental runs process only reviews from the current month and year."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The description still presents counts per sentiment and month keyed by DATE_SENTIMENT_ID, omitting the new ROOM_TYPE grouping and dim_listings join and incorrectly implying that DATE_SENTIMENT_ID identifies each output row.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description states counts per sentiment and calendar month from fct_reviews, keyed by DATE_SENTIMENT_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_15142de3689b"
+        },
+        {
+          "fact": "Proposed SQL left joins dim_listings, selects and groups by ROOM_TYPE, and retains the current-month/year incremental filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d047d6beff6d"
+        },
+        {
+          "fact": "Parsed sources include fct_reviews and dim_listings; final grouping includes ROOM_TYPE.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_8e2e80fbacb6"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three prioritized findings affect model.airbnb.monthly_agg_reviews: the added ROOM_TYPE grouping no longer matches the configured key, the uniqueness claim is contradicted by data, and the description omits the new dimension and source. No changes were applied. No supported finding was identified for model.airbnb.fct_reviews.",
+  "unresolved_questions": [
+    "Is ROOM_TYPE intended to become part of the aggregate grain, and what key and migration strategy should support that decision?",
+    "Repository-wide ownership evidence was not available from the reads performed: both manifest nodes have empty ownership metadata, and CODEOWNERS and .github/CODEOWNERS were absent. Confirm whether another repository file names owners before treating owner=unknown as fully validated."
+  ]
+}

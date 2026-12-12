@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.UPDATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and correct the contradicted catalog uniqueness claim. Do not remove records or weaken tests. Column-claim updates cannot be applied under the remediation write policy.",
+        "value": false
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog claims UPDATED_AT is unique, but a full-relation warehouse profile found two timestamp values occurring twice each among 17,499 rows. Neither the dbt schema nor manifest declares UPDATED_AT uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.UPDATED_AT.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bf5da78c1f4b"
+        },
+        {
+          "fact": "Declared tests cover LISTING_ID uniqueness and non-nullness and positive MINIMUM_NIGHTS; none declares UPDATED_AT unique.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "The incremental unique key and primary key are LISTING_ID, not UPDATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_6e1ca7ee4928"
+        },
+        {
+          "fact": "Full profiling scanned 17,499 rows and found 17,497 distinct UPDATED_AT values. Both 2021-10-23 11:59:22 and 2021-11-08 20:44:08 occur twice; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_2c27d084555b"
+        }
+      ],
+      "field": "columns.UPDATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped catalog entries against dbt metadata, SQL, lineage and warehouse profiles. One supported hygiene issue requires review. No changes were applied; column-claim writes are prohibited.",
+  "unresolved_questions": [
+    "Repository-change and historical lifecycle verification is unavailable: get_change_diff could not find /workspace/change.diff, and read_history reported no task-local history.",
+    "No named owner was found in the inspected model metadata or dbt_project.yml. README.md was unavailable, so repository-wide ownership evidence could not be exhaustively checked; existing owner=unknown values were left unchanged."
+  ]
+}

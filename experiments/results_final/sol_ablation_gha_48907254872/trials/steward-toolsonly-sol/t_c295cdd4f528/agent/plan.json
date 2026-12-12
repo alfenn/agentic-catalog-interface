@@ -1,0 +1,60 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing LISTING_NAME with LISTING_ID, supported by repository configuration and full-relation validation. Grain writes are prohibited by the remediation policy; this proposal is not applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog declares one row per LISTING_NAME, but LISTING_NAME repeats: 307 duplicate key groups contain 830 rows. SQL preserves raw listing records without grouping or deduplication. LISTING_ID is the configured unique_key and is unique and non-null in the current full relation, making it a supported replacement candidate for review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is [LISTING_NAME], while the description states one row per raw listing record.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8460d3112aee"
+        },
+        {
+          "fact": "SQL projects ID as LISTING_ID and NAME as LISTING_NAME from raw listings, with unique_key configured as LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c35b64cda802"
+        },
+        {
+          "fact": "Parsed SQL contains no joins, grouping, distinct or filters; configured unique_key is LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fdf5075625be"
+        },
+        {
+          "fact": "The asset reads the listings source and feeds dim_listings and, transitively, dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_cf52b7e02d59"
+        },
+        {
+          "fact": "Full-relation LISTING_NAME probe scanned 17,499 rows and found 307 duplicate key groups containing 830 rows; Airbnb Apartment occurs 28 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_af5883abbb7e"
+        },
+        {
+          "fact": "Full-relation LISTING_ID probe found 17,499 distinct keys, no duplicate groups and no null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_54e11459bc83"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited both scoped assets against catalog metadata, dbt definitions and warehouse profiles. Found one supported issue: src_listings declares a grain that is not unique. Propose correction for review; no writes were performed. LISTING_ID uniqueness and non-null claims hold across all 17,499 rows in each asset.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace and the proposed change diff is absent, so historical lifecycle changes could not be verified.",
+    "No named owner appeared in the inspected model/schema metadata or dbt_project.yml; README.md and .github/CODEOWNERS were absent. Ownership beyond those inspected sources remains unverified; existing unknown owners were left unchanged.",
+    "Confirm that LISTING_ID is the intended durable grain, rather than only a key that holds in the current warehouse snapshot."
+  ]
+}

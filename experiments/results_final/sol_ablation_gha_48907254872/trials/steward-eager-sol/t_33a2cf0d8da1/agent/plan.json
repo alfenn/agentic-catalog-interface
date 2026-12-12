@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether this view is retained for compatibility. If so, review setting canonical=false and recording its relationship to model.airbnb.dim_listing_hosts, with an explicitly approved lifecycle designation. Do not drop the view or redirect consumers automatically."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The proposed change moves the transformation into model.airbnb.dim_listing_hosts and converts this model to a pass-through view, yet this model remains canonical and active with no replacement relationship. Its catalog metadata does not distinguish the forwarding model from the new transformation model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "This model remains canonical=true, lifecycle=active, and replaced_by=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The model is now materialized as a view and depends only on model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_dc5eb8c8b0ee"
+        },
+        {
+          "fact": "The model's direct upstream dependency is model.airbnb.dim_listing_hosts; no downstream dbt models are shown.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_834cc9fb923c"
+        },
+        {
+          "fact": "The change replaces this model's join SQL with a select-all reference to model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_4c76d2056863"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the catalog description with the verified implementation description and align the dbt model documentation through review; do not change SQL to match the stale text.",
+        "value": "View selecting all columns from model.airbnb.dim_listing_hosts without additional joins, filters, or transformations."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The description attributes the joins, timestamp calculation, and surrogate-key generation directly to this model, although its defining SQL now only selects from model.airbnb.dim_listing_hosts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says this model joins the listing and host tables and generates the surrogate key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The defining SQL configures a view and selects all columns from model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_240f1d70fb0a"
+        },
+        {
+          "fact": "Parsed SQL identifies one upstream model, select-all output, and no joins or aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_24484b513489"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two review-only findings: the former join model now serves as a pass-through view, but its lifecycle/canonical metadata and description still present it as the primary transformation. No changes were applied. A full-relation probe confirmed the new model's LISTING_HOST_ID is unique and non-null across 17,499 rows.",
+  "unresolved_questions": [
+    "Is model.airbnb.dim_listings_hosts intentionally retained as a compatibility view, and what lifecycle and replacement metadata should represent that decision? The diff establishes the implementation change but not a retirement policy.",
+    "Repository ownership evidence is incomplete: the inspected manifest and dbt_project.yml name no owner, and README.md was unavailable. Retain unknown rather than invent an owner.",
+    "Neither listing-host model declares dbt tests for LISTING_HOST_ID. The new model's full-relation probe passes, but ongoing uniqueness and non-null test coverage remains a review decision."
+  ]
+}

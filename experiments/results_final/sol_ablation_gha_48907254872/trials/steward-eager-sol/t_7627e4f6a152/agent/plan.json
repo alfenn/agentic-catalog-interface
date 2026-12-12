@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.not_null",
+        "operation": "request_review",
+        "rationale": "Reject the proposed not_null=true addition and retain the prior absence of this guarantee. If non-null values are intended as a future requirement, investigate upstream nulls separately and validate before asserting it; do not remove records or weaken tests."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed catalog state claims IS_SUPERHOST is never null, but a full profile found 15 nulls among 14,111 rows. No dbt not-null test is declared for this column.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog state sets columns.IS_SUPERHOST.claims.not_null to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_223d1277e1b3"
+        },
+        {
+          "fact": "Declared column tests cover HOST_ID only; IS_SUPERHOST has no declared not-null test.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_8ff163e71eee"
+        },
+        {
+          "fact": "The model selects IS_SUPERHOST directly from src_hosts without null replacement or filtering.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5ed78b5f5109"
+        },
+        {
+          "fact": "Full profiling scanned 14,111 rows and found 15 null IS_SUPERHOST values; the not-null verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8e44f210d9e3"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed IS_SUPERHOST not-null claim is contradicted by warehouse data. Recommend rejecting that addition. No writes were applied.",
+  "unresolved_questions": [
+    "Is IS_SUPERHOST intended to allow nulls? The supplied evidence establishes observed nulls, not the intended business requirement."
+  ]
+}

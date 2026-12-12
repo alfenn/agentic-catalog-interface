@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the explicitly documented repository owner into the catalog. This correction is eligible for a remediation draft, but no write tool is available; the proposal is not applied and requires review.",
+        "value": "product-analytics"
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog owner is null, although the dbt schema and manifest explicitly name product-analytics as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_fc5d033db6f8"
+        },
+        {
+          "fact": "The model's schema configuration sets meta.owner to product-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_fb8829f68501"
+        },
+        {
+          "fact": "The manifest node confirms product-analytics in both meta.owner and config.meta.owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_afbd3a9d6ac2"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four scoped catalog entries against dbt metadata, SQL and warehouse checks. Found one supported documentation issue: a missing owner with an explicit repository owner available. Proposed the correction; no writes were performed because only read-only tools are available. No other catalog issues were substantiated by the inspected evidence.",
+  "unresolved_questions": [
+    "Repository evolution could not be assessed: get_change_diff failed because change.diff is absent, and read_history reported no task-local history. Historical lifecycle or replacement intent therefore remains unverified.",
+    "Applying the verified owner correction to project/catalog/overrides.json requires an authorized write mechanism, which is not available in this read-only tool interface."
+  ]
+}

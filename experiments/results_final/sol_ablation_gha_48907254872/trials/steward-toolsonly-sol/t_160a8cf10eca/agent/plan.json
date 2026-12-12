@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL behavior is approved, replace the stale description with this directly supported text. Review the conflict with the existing positive-values test before approval; do not weaken the test merely to make it pass. This is a proposal only.",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is passed through unchanged from src_listings."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says source MINIMUM_NIGHTS values of 0 are recoded to 1, but the proposed SQL passes MINIMUM_NIGHTS through unchanged. The current relation contains 82 rows with value 0, also conflicting with the declared positive-values test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states that a source minimum-nights value of 0 is recoded to 1.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_26cc7ebd093c"
+        },
+        {
+          "fact": "The proposed model selects MINIMUM_NIGHTS directly without the previous CASE expression.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_fbd0949f7864"
+        },
+        {
+          "fact": "Parsed SQL confirms an incremental model sourced from src_listings, with no filters or aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "MINIMUM_NIGHTS has an ERROR-severity test_positive_values test.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "The full-relation profile scanned 17,499 rows and found 82 rows with MINIMUM_NIGHTS equal to 0.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_b7de4868a70a"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority catalog description drift found in the proposed change. No changes applied. Current key probes found no nulls or duplicates for the cataloged keys of all three scoped models.",
+  "unresolved_questions": [
+    "Is passing through zero-valued MINIMUM_NIGHTS intentional? The proposed SQL conflicts with both the catalog description and the existing positive-values test; the intended business rule requires reviewer confirmation."
+  ]
+}

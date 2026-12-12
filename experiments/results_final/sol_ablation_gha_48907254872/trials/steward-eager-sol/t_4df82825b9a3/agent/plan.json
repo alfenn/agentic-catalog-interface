@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL change is approved, update the description alongside it to state the expanded count and overlap accurately. This proposal is not an applied change and does not imply approval of the SQL semantics.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past_due_invoice_count counts only invoices whose status is 'past_due', so past-due invoices contribute to both counts."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog says open_invoice_count counts only invoices with status 'open', but the proposed SQL counts both 'open' and 'past_due'. The separately reported past_due_invoice_count therefore overlaps with open_invoice_count.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly limits open_invoice_count to status 'open' and says past-due invoices are counted separately.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d8dfed616a8"
+        },
+        {
+          "fact": "The proposed model computes open_invoice_count using invoice_status in ('open', 'past_due'), while past_due_invoice_count counts status 'past_due'.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_1fd3900a6bc1"
+        },
+        {
+          "fact": "Parsed aggregation expressions confirm that open_invoice_count includes both statuses and past_due_invoice_count remains a separate aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_fff3c8c9789f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed SQL broadens open_invoice_count to include past-due invoices, contradicting its catalog description. No changes were applied.",
+  "unresolved_questions": [
+    "Should the proposed inclusion of past-due invoices in open_invoice_count be approved? The description proposal is conditional on that approval.",
+    "Repository ownership evidence was not established: README.md and .github/CODEOWNERS were unavailable. All scoped catalog owners are 'unknown'; no replacement owner is proposed."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "request_review",
+        "rationale": "Do not approve the newly introduced active-only catalog claim and test as supported guarantees. Request confirmation of the intended status contract before adopting them. Preserve existing records and SQL behavior; do not weaken the test or broaden its accepted values merely to make it pass. Any revised claim and matching test require explicit review."
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed accepted-values claim of [active] is violated by 96 archived rows out of 1,071 rows in a full-relation profile. The corresponding proposed ERROR-severity dbt test would fail against this data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog workspace_status claims accepted_values of active only.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f8d95c017104"
+        },
+        {
+          "fact": "The proposed schema declares an ERROR-severity accepted_values test restricting workspace_status to active, without a where condition.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_02acc978dbde"
+        },
+        {
+          "fact": "The manifest resolves the roster model and shows workspace_status selected from the left-joined workspaces relation without a status filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_03df24d8e3e4"
+        },
+        {
+          "fact": "Full profiling scanned 1,071 rows: 975 active and 96 archived; the active-only accepted-values verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_8c067e317a68"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed active-only workspace-status claim and dbt test contradict existing roster data. No writes were applied.",
+  "unresolved_questions": [
+    "Is the intended roster contract allowed to include archived workspaces, or does the proposed active-only restriction represent a separately approved business requirement? SQL and observed data establish current behavior, not that requirement.",
+    "Repository ownership evidence remains unavailable: CODEOWNERS, .github/CODEOWNERS, and README.md were not found. No replacement owners are proposed, and the existing unknown values are not classified as defects without evidence of named repository owners."
+  ]
+}

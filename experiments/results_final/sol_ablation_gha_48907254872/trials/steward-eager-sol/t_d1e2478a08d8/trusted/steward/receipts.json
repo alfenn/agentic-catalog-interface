@@ -1,0 +1,269 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "2eb4d32697327fdfe89169befeeceda771e7a2e232767f1edf4c4640a3a88e8d",
+    "plan.json": "5e8cd1f869a690b10c8a4b2beed1710e02eff770fd71c493b2378fe5b958bf19",
+    "retrieval.jsonl": "cb2e19acccea6c4ac4d72bc0a6268d50d89043de3606732cb12b22cde8222f17",
+    "steward_ledger.jsonl": "873afa8ac9df13767531ab8b4c3829cc76d34fde6bd203e6d88a56b13d3ddc6b",
+    "transcript.jsonl": "30ffc0e7539903a59055e2ff052d6119b8c1ccfcb8bd67e8f91a1b5dc8f876c8"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 41.885,
+    "expired": false,
+    "seconds": 1799.6858940124512
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.mart_account_health",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.6858940124512,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "remediation",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 9464,
+      "evidence_ids": [
+        "ev_bounded_data_profile_56fb48c63018",
+        "ev_catalog_metadata_9a1d3007808d",
+        "ev_dbt_manifest_9d60a109f0b4",
+        "ev_dbt_schema_83cf80be042c"
+      ],
+      "from_fetched": [
+        "ev_bounded_data_profile_56fb48c63018"
+      ],
+      "from_initial": [
+        "ev_catalog_metadata_9a1d3007808d",
+        "ev_dbt_manifest_9d60a109f0b4",
+        "ev_dbt_schema_83cf80be042c"
+      ],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": "Inspect repository history for scope changes, ownership declarations, and lifecycle evidence.",
+        "scope_relation": null,
+        "seq": 44,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "reason": "Verify the catalog accepted-values claim and obtain bounded violating values.",
+        "scope_relation": "in_scope",
+        "seq": 47,
+        "tool": "profile_column",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": "Check project-level ownership conventions and metadata for the scoped models.",
+        "scope_relation": null,
+        "seq": 48,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "reason": "Validate the documented composite grain; single-column distinct counts cannot establish tuple uniqueness.",
+        "scope_relation": "in_scope",
+        "seq": 49,
+        "tool": "probe_key",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 2325,
+      "calls": 8,
+      "duplicates_suppressed": 0,
+      "errors": 4,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_e24a23b75b19",
+        "ev_bounded_data_profile_56fb48c63018",
+        "ev_project_file_31548d05650d",
+        "ev_bounded_uniqueness_probe_b82c66e15ad0"
+      ],
+      "items": 4,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 96024,
+      "evidence_ids": [
+        "ev_catalog_metadata_f8a2c8a9d486",
+        "ev_dbt_schema_1e486e980ffa",
+        "ev_dbt_model_sql_8f5af4651403",
+        "ev_parsed_sql_facts_ef0ed7400d9f",
+        "ev_dbt_manifest_bd70e9746e56",
+        "ev_lineage_908cb5ad38b5",
+        "ev_bounded_data_profile_8bdb7a16af0d",
+        "ev_catalog_metadata_e3983b460aaf",
+        "ev_dbt_schema_a3ce2405e378",
+        "ev_dbt_model_sql_5b177234f22a",
+        "ev_parsed_sql_facts_40addd5df008",
+        "ev_dbt_manifest_9ea8f9322c3f",
+        "ev_lineage_66c994c0c3fa",
+        "ev_bounded_data_profile_e3c288a525ba",
+        "ev_catalog_metadata_1220123575e0",
+        "ev_dbt_schema_2fd58b77d00c",
+        "ev_dbt_model_sql_a4f9de001303",
+        "ev_parsed_sql_facts_031f9474270f",
+        "ev_dbt_manifest_3b3dcef0a386",
+        "ev_lineage_f2801dc4487b",
+        "ev_bounded_data_profile_a8de68af781d",
+        "ev_catalog_metadata_04404ae65d82",
+        "ev_dbt_schema_cf702857bbb9",
+        "ev_dbt_model_sql_151f46cf9cc4",
+        "ev_parsed_sql_facts_ddf4eef16cf3",
+        "ev_dbt_manifest_5cda9e798cdc",
+        "ev_lineage_8e8b9d4bbd99",
+        "ev_bounded_data_profile_78c269c5609a",
+        "ev_catalog_metadata_478568c1c5eb",
+        "ev_dbt_schema_0455b9081005",
+        "ev_dbt_model_sql_c0bcb5937476",
+        "ev_parsed_sql_facts_2e6480090ed9",
+        "ev_dbt_manifest_a828296969d9",
+        "ev_lineage_e2b231b9bd47",
+        "ev_bounded_data_profile_c167c6100f92",
+        "ev_catalog_metadata_9a1d3007808d",
+        "ev_dbt_schema_83cf80be042c",
+        "ev_dbt_model_sql_e6d66278c7ae",
+        "ev_parsed_sql_facts_9d5406e83cde",
+        "ev_dbt_manifest_9d60a109f0b4",
+        "ev_lineage_4f15b63fcb75",
+        "ev_bounded_data_profile_0364d4f87d0e"
+      ],
+      "items": 42
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.dim_accounts",
+        "evidence_id": "ev_dbt_schema_1e486e980ffa",
+        "seq": 2
+      },
+      {
+        "asset": "model.helixops_saas.fct_monthly_revenue",
+        "evidence_id": "ev_dbt_schema_a3ce2405e378",
+        "seq": 9
+      },
+      {
+        "asset": "model.helixops_saas.int_account_billing_snapshot",
+        "evidence_id": "ev_dbt_schema_2fd58b77d00c",
+        "seq": 16
+      },
+      {
+        "asset": "model.helixops_saas.int_account_engagement",
+        "evidence_id": "ev_dbt_schema_cf702857bbb9",
+        "seq": 23
+      },
+      {
+        "asset": "model.helixops_saas.int_support_sla",
+        "evidence_id": "ev_dbt_schema_0455b9081005",
+        "seq": 30
+      },
+      {
+        "asset": "model.helixops_saas.mart_account_health",
+        "evidence_id": "ev_dbt_schema_83cf80be042c",
+        "seq": 37
+      },
+      {
+        "asset": null,
+        "evidence_id": "ev_repository_diff_or_history_e24a23b75b19",
+        "seq": 44
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.dim_accounts",
+      "model.helixops_saas.fct_monthly_revenue",
+      "model.helixops_saas.int_account_billing_snapshot",
+      "model.helixops_saas.int_account_engagement",
+      "model.helixops_saas.int_support_sla",
+      "model.helixops_saas.mart_account_health"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "8c29a6a4eb4c4f23eb78cf65f7b9ac909cd4526b8e44797805ac792bc2592496",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_d1e2478a08d8",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 41.885,
+  "status": "completed",
+  "task_id": "t_d1e2478a08d8",
+  "tool_rounds": 8,
+  "turns": 10,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 10,
+    "cost_usd": 0.11839550000000001,
+    "finish_reasons": {
+      "stop": 10
+    },
+    "input_tokens": 329721,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1346,
+    "seconds": 40.39717388153076
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the explicitly documented repository owner, reversing the proposed metadata regression. This proposal requires review and is not applied.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog state sets owner to null even though the dbt schema and manifest explicitly identify host-experience as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog owner for model.airbnb.src_hosts is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8a5047a31f33"
+        },
+        {
+          "fact": "The model's schema configuration names host-experience as owner.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_4084e78a2fb5"
+        },
+        {
+          "fact": "The manifest node confirms meta.owner and config.meta.owner are host-experience.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_e804e351062b"
+        },
+        {
+          "fact": "The proposed change replaces src_hosts owner host-experience with null.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_6dc065c86604"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed both scoped models. Found one owner-documentation regression in the proposed change. Propose restoring the repository-documented owner; no changes were applied.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If reviewers approve the proposed aggregation, replace the stale paid-only description with this SQL-supported explanation. First confirm the intended payment semantics; do not automatically change SQL to match existing metadata. This proposal is not applied.",
+        "value": "All invoice statuses are included. amount_paid_usd sums payment amounts across all payment statuses, with 0 used when no payment rollup exists. outstanding_amount_usd is the greater of total_usd minus that amount and 0; is_fully_paid is true when outstanding_amount_usd is at most 0.01."
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The catalog says amount_paid_usd sums only payments with status 'paid', but the proposed SQL sums amount_usd across all payment statuses. This also changes the inputs to outstanding_amount_usd and is_fully_paid.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: All invoice statuses are included. amount_paid_usd sums only payments with status 'paid'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_188556c1d24f"
+        },
+        {
+          "fact": "payment_rollup uses sum(amount_usd) as amount_paid_usd without a payment-status filter; the final projection uses that sum to calculate outstanding_amount_usd and is_fully_paid.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c7531aed6a4c"
+        },
+        {
+          "fact": "Parsed SQL confirms unconditional SUM(amount_usd) in payment_rollup; the only row filter selects the latest payment.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_775d80861dc4"
+        },
+        {
+          "fact": "Downstream consumers include model.helixops_saas.int_account_billing_snapshot and model.helixops_saas.int_monthly_revenue_prep.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_a96c6d6c57f4"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority description drift finding in the six-model scope. The proposed payment aggregation contradicts the catalog's paid-only statement. No changes were applied.",
+  "unresolved_questions": [
+    "Is summing amounts from all payment statuses intentional? Business approval for changing the meaning of amount_paid_usd and its dependent calculations is not available in the evidence.",
+    "Repository ownership files CODEOWNERS, .github/CODEOWNERS, and README.md were unavailable at those paths. No named owner was established; unknown owners were not treated as defects or replaced."
+  ]
+}

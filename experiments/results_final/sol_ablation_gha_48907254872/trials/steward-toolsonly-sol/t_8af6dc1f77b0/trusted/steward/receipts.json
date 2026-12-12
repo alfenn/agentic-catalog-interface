@@ -1,0 +1,328 @@
+{
+  "accepted": true,
+  "arm": "steward-toolsonly-sol",
+  "artifacts": {
+    "evidence.json": "d500e78c8504bcd32496af88240e12e85937ad5355762837afdeec2d6c8cbac9",
+    "plan.json": "aeb2a08afa813d4d8ea26246d19ce0894b1761e2a78d1271d5df7ef660f0fb46",
+    "retrieval.jsonl": "161434398130c1c17b824c6f097e637a809d6191f5c9e0ae218dcad8c91b8e35",
+    "steward_ledger.jsonl": "5fe84a134aabc1e99eb3f429cb776a4d59fdeaeeeef265956028f67ae80126d4",
+    "transcript.jsonl": "150407d233e985d9499bdd8e04f116f761a249d639bab7640c98694f3c044526"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 78.568,
+    "expired": false,
+    "seconds": 1799.7096598148346
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.helixops_saas.stg_payments",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.7096598148346,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "tools-only",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 8657,
+      "evidence_ids": [
+        "ev_catalog_metadata_b4e07a5209f5",
+        "ev_dbt_manifest_bc754b060b8f",
+        "ev_lineage_daf948459387",
+        "ev_repository_diff_or_history_a59d3a26b1b8"
+      ],
+      "from_fetched": [
+        "ev_catalog_metadata_b4e07a5209f5",
+        "ev_dbt_manifest_bc754b060b8f",
+        "ev_lineage_daf948459387",
+        "ev_repository_diff_or_history_a59d3a26b1b8"
+      ],
+      "from_initial": [],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 1,
+        "tool": "get_change_diff",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 2,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 3,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 4,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 5,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 6,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 7,
+        "tool": "get_manifest_node",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 8,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 9,
+        "tool": "get_lineage",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 10,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 11,
+        "tool": "profile_model",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 12,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 14,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 15,
+        "tool": "get_sql_facts",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 18,
+        "tool": "read_history",
+        "trigger": null
+      },
+      {
+        "asset": null,
+        "reason": null,
+        "scope_relation": null,
+        "seq": 19,
+        "tool": "read_project_file",
+        "trigger": null
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "reason": null,
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "profile_model",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 27608,
+      "calls": 20,
+      "duplicates_suppressed": 0,
+      "errors": 2,
+      "evidence_ids": [
+        "ev_repository_diff_or_history_a59d3a26b1b8",
+        "ev_catalog_metadata_b4e07a5209f5",
+        "ev_catalog_metadata_75a4ebc25c3b",
+        "ev_catalog_metadata_1f58640d4f5a",
+        "ev_dbt_manifest_bc754b060b8f",
+        "ev_lineage_daf948459387",
+        "ev_dbt_manifest_82923adeccc3",
+        "ev_dbt_model_sql_86773b3a5452",
+        "ev_lineage_d397c3d84823",
+        "ev_dbt_schema_9e328d97d00a",
+        "ev_bounded_data_profile_810e4b6ba0e5",
+        "ev_dbt_schema_1306befebf12",
+        "ev_dbt_schema_1271b08551f6",
+        "ev_parsed_sql_facts_cd03c9682734",
+        "ev_dbt_model_sql_e34585942189",
+        "ev_repository_diff_or_history_f750b755b172",
+        "ev_project_file_31548d05650d",
+        "ev_bounded_data_profile_2ecaf2bdee4b"
+      ],
+      "items": 18,
+      "refused": 0,
+      "rows": 882
+    },
+    "initial": {
+      "bytes": 0,
+      "evidence_ids": [],
+      "items": 0
+    },
+    "missing": [
+      {
+        "asset": "model.helixops_saas.stg_payment_attempts",
+        "evidence_id": "ev_dbt_schema_9e328d97d00a",
+        "seq": 10
+      },
+      {
+        "asset": "model.helixops_saas.stg_payments",
+        "evidence_id": "ev_dbt_schema_1306befebf12",
+        "seq": 12
+      },
+      {
+        "asset": "model.helixops_saas.int_invoice_finance",
+        "evidence_id": "ev_dbt_schema_1271b08551f6",
+        "seq": 14
+      }
+    ],
+    "truncations": [],
+    "visible_scope": [
+      "model.helixops_saas.int_invoice_finance",
+      "model.helixops_saas.stg_payment_attempts",
+      "model.helixops_saas.stg_payments"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-toolsonly-sol",
+    "input_hash": "41d22bf0dbda64ca6257d460750e9a93e1f7a790557e5d78ac7ee8eb2dea02c6",
+    "project": "helixops_saas",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_8af6dc1f77b0",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 78.568,
+  "status": "completed",
+  "task_id": "t_8af6dc1f77b0",
+  "tool_rounds": 20,
+  "turns": 22,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 22,
+    "cost_usd": 0.0656363,
+    "finish_reasons": {
+      "stop": 22
+    },
+    "input_tokens": 203921,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 2205,
+    "seconds": 78.37486696243286
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

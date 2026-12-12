@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and add this SQL-supported technical description to the catalog and dbt model documentation. This is a proposal only, not an applied write.",
+        "value": "One row per HOST_ID from dim_listings, with LISTING_COUNT equal to COUNT(*) and ROOM_TYPE_COUNT equal to COUNT(DISTINCT ROOM_TYPE)."
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed model has a null catalog description, no schema description, and an empty manifest description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f25ca7bd874c"
+        },
+        {
+          "fact": "The schema entry declares owner reviews-insights but provides no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_3d8aa03fee54"
+        },
+        {
+          "fact": "The manifest model description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f83ea12a832f"
+        },
+        {
+          "fact": "The SQL groups dim_listings rows by HOST_ID and outputs COUNT(*) as LISTING_COUNT and COUNT(DISTINCT ROOM_TYPE) as ROOM_TYPE_COUNT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_add0f81b3ae3"
+        },
+        {
+          "fact": "Parsed SQL confirms HOST_ID grouping, the two count aggregates, and no filters or joins.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5f8b6dd34a42"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the new host-level aggregate lacks a required model description. Propose documentation for review; no changes were applied. The inspected dim_listings description matches its SQL, and full-relation profiling supports its LISTING_ID uniqueness and not-null claims.",
+  "unresolved_questions": []
+}

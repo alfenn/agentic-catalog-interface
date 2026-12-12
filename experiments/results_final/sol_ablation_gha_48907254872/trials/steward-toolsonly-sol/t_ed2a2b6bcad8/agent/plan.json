@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_month.not_null",
+        "operation": "request_review",
+        "rationale": "Do not approve the new reliability assertion without resolving the observed contradiction. Review whether unresolved tickets are expected to lack a resolved month and determine the intended contract before approving metadata or test changes. Do not remove records or weaken the test merely to obtain a passing result."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The proposed catalog claim and unconditional dbt not_null test are contradicted by 43 null resolved_month values among 320 rows in the full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog state claims resolved_month is not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_f2523e110a47"
+        },
+        {
+          "fact": "The proposed schema declares an unconditional ERROR-severity not_null test on resolved_month.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_019f985fa1f7"
+        },
+        {
+          "fact": "The manifest identifies the model relation and shows resolved_month selected directly from int_support_sla without a null-excluding filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4f7666c52ad7"
+        },
+        {
+          "fact": "A full-relation profile scanned 320 rows and found 43 null resolved_month values; the not_null verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_2ad61946e8e4"
+        }
+      ],
+      "field": "columns.resolved_month.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue is supported: the proposed resolved_month not-null claim and test contradict the current data. No changes were applied.",
+  "unresolved_questions": [
+    "Is resolved_month intentionally nullable for unresolved tickets? The observed nulls are verified, but the intended business nullability contract and an approved resolution are not available in the reviewed evidence."
+  ]
+}

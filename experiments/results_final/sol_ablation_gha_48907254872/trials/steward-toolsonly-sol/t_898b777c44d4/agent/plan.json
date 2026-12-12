@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "request_review",
+        "rationale": "Do not approve the uniqueness assertion as a verified guarantee. Review the intended CREATED_AT contract and reconcile the catalog claim with the observed duplicates. Investigate the proposed test failure without deleting records or weakening tests merely to obtain a pass; any metadata or implementation correction requires separate review."
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed catalog claims CREATED_AT is unique and adds a corresponding dbt uniqueness test, but a full-relation profile finds two duplicated timestamp values, each occurring twice, across 14,111 rows. The uniqueness claim is false for the inspected relation, and the proposed test would fail on these data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change adds the CREATED_AT unique catalog claim and a unique test in models/source/_src_hosts.yml.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_f0443d9ef815"
+        },
+        {
+          "fact": "The proposed catalog state asserts columns.CREATED_AT.unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bb0efdd56679"
+        },
+        {
+          "fact": "CREATED_AT has an unfiltered unique test with ERROR severity.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_11f86bc512b6"
+        },
+        {
+          "fact": "The manifest includes CREATED_AT and resolves model.airbnb.src_hosts to the src_hosts relation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_fe086d420d89"
+        },
+        {
+          "fact": "A full profile scanned 14,111 rows and found 14,109 distinct CREATED_AT values; 2021-10-23 11:59:22 and 2021-11-08 20:44:08 each occur twice. The uniqueness verdict is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_ffe02ec2050a"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue: the proposed CREATED_AT uniqueness claim on model.airbnb.src_hosts is contradicted by the current data. No additional supported issues were found in scope. No changes were applied.",
+  "unresolved_questions": [
+    "Is CREATED_AT intended to be unique by contract, making the duplicate timestamps a data defect, or is the proposed uniqueness assertion incorrect? The supplied repository evidence does not establish that business requirement."
+  ]
+}

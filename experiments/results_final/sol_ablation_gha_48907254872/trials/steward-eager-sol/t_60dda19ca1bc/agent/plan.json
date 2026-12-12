@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this SQL-supported technical description for inclusion in the catalog and dbt documentation. It describes the implemented projection without inventing business meaning or asserting a durable key guarantee.",
+        "value": "Projects invoice_id, account_id, invoice_month, invoice_status, payment_attempt_count, failed_payment_count, amount_paid_usd, outstanding_amount_usd, and is_fully_paid from model.helixops_saas.int_invoice_finance without filtering or aggregation."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The required model description is null in the catalog and absent from dbt documentation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_745006c59e26"
+        },
+        {
+          "fact": "The schema entry declares an owner but provides no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6401f5e7ac6a"
+        },
+        {
+          "fact": "The manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f9833c344b6b"
+        },
+        {
+          "fact": "The defining SQL selects nine columns directly from model.helixops_saas.int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_cb99cf860a6b"
+        },
+        {
+          "fact": "The projection has no filters, joins, aggregations, or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a7daf553d5c6"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed invoice-payments model lacks a required description. A documentation correction is proposed for review; no changes were applied.",
+  "unresolved_questions": []
+}

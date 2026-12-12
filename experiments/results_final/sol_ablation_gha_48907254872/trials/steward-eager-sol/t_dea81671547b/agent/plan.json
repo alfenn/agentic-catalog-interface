@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the contradicted description with a directly SQL-supported correction. Only read-only tools are available, so this is a review proposal, not an applied catalog draft.",
+        "value": "Incremental model configured with LISTING_ID as its unique key. MINIMUM_NIGHTS values of 0 from src_listings are converted to 1; other values are passed through unchanged."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says MINIMUM_NIGHTS is copied unchanged and can remain 0, but the model SQL converts source values of 0 to 1.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description states that MINIMUM_NIGHTS is copied unchanged from the source and can be 0.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_020a5a22a71f"
+        },
+        {
+          "fact": "The defining SQL uses CASE WHEN MINIMUM_NIGHTS = 0 THEN 1 ELSE MINIMUM_NIGHTS END AS MINIMUM_NIGHTS.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL identifies an incremental model sourced from model.airbnb.src_listings, configured with unique_key LISTING_ID and projecting MINIMUM_NIGHTS.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: model.airbnb.dim_listings has an inaccurate MINIMUM_NIGHTS description. Propose a correction for review; no writes were performed. Full-relation key probes found no duplicate or null keys for the three scoped models.",
+  "unresolved_questions": [
+    "Repository history is unavailable and the proposed change diff could not be read; historical lifecycle or replacement changes could not be assessed.",
+    "No named owner was found in the supplied model metadata, dbt_project.yml or dimension schema. README.md and .github/CODEOWNERS were unavailable. The existing unknown owners were retained; no owner was inferred."
+  ]
+}

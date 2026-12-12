@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog with the proposed SQL rather than restoring SQL behavior to match stale metadata. Apply only after review and approval of the proposed change.",
+        "value": "Incremental model configured with HOST_ID as its unique key. Selects HOST_ID, HOST_NAME, IS_SUPERHOST, CREATED_AT, and UPDATED_AT from src_hosts without filtering rows or replacing missing host names."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says hosts without a name are labelled 'anonymous', but the proposed SQL passes HOST_NAME through unchanged.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description claims missing host names are labelled 'anonymous'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_a9075d657cb1"
+        },
+        {
+          "fact": "The incremental model is configured with unique_key HOST_ID and selects HOST_NAME directly from src_hosts without substitution.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_ab10c56d94a6"
+        },
+        {
+          "fact": "Parsed SQL confirms an incremental model keyed on HOST_ID with a direct projection from src_hosts and no joins or filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        },
+        {
+          "fact": "The bounded 10,000-row profile contains 14 null HOST_NAME values, corroborating that missing names remain present.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_5673a3239111"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed dim_hosts change removes anonymous-name substitution, leaving its catalog description inaccurate. Propose a description correction for review; no writes applied.",
+  "unresolved_questions": []
+}

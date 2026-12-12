@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed inclusion of deprecated plans is approved, remove the sentence 'Plans flagged as deprecated are excluded.' from the catalog description. Review that change alongside the SQL proposal; do not alter SQL merely to preserve stale documentation."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The description states that plans flagged as deprecated are excluded, but the proposed model SQL has no filter and therefore no longer enforces that exclusion.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description explicitly states: Plans flagged as deprecated are excluded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_be00ea319611"
+        },
+        {
+          "fact": "The proposed SQL selects from raw_plans through src without a WHERE clause.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_361de0ae1343"
+        },
+        {
+          "fact": "Parsed SQL facts confirm an empty filters list.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a1d5a49d4443"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue: the proposed stg_plans change removes deprecated-plan filtering while its description still promises that exclusion. No changes were applied. Current bounded profiles found no null or duplicate declared keys in either scoped model.",
+  "unresolved_questions": [
+    "Is including deprecated plans intentional? Business approval for that behavior change is unavailable in the inspected evidence."
+  ]
+}

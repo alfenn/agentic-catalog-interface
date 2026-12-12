@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the temporal reference to match the view's SQL. This is a review proposal, not an applied repair.",
+        "value": "One row per user_id: users from stg_users left-joined to their account's attributes from stg_accounts, with days_since_last_login measured to the current date when the view is queried. Test users are included."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The description says days_since_last_login is measured to the build date, but this model is a view using now(); the reference date is evaluated when the view is queried, not fixed when it is built.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog describes days_since_last_login as measured to the build date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_d69e3bea7351"
+        },
+        {
+          "fact": "days_since_last_login uses date_diff with cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_042565584124"
+        },
+        {
+          "fact": "The model is materialized as a view and outputs days_since_last_login.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b1f610212dee"
+        },
+        {
+          "fact": "The manifest confirms view materialization and the now()-based expression.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef83d00484e7"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Request a repository-backed owner declaration. If review confirms the repository names no owner, use the permitted unknown placeholder; do not infer ownership from the owner_team data column."
+      },
+      "asset": "model.helixops_saas.dim_accounts",
+      "claim": "The catalog owner is null, which violates the documentation convention. Available model documentation and manifest metadata do not identify an owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6f187b70e409"
+        },
+        {
+          "fact": "No schema documentation is present for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_1e486e980ffa"
+        },
+        {
+          "fact": "The model manifest has empty meta and no group or owner declaration.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bd70e9746e56"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported hygiene findings: an inaccurate time reference in a view description and a missing catalog owner. Proposed changes require review; no writes were applied. Available profiles support the declared single-column keys, and a full probe confirms the daily-usage composite grain.",
+  "unresolved_questions": [
+    "Who owns model.helixops_saas.dim_accounts? No named owner was found in the available model metadata or project configuration; README.md, CODEOWNERS and .github/CODEOWNERS were unavailable.",
+    "Task-local repository history and the proposed change diff were unavailable, so historical lifecycle changes could not be verified."
+  ]
+}

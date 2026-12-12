@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm the intended canonical entry point. If the new model is the replacement, mark this wrapper noncanonical and review its lifecycle and replacement links together. Retain the wrapper unless a separate retirement is approved; do not redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The proposed change turns this model into a pass-through view over model.airbnb.dim_listing_hosts, but retains its active, canonical catalog status with no replacement relationship. The new implementation is also marked canonical, leaving the rename's authoritative entry point ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The retained model is canonical=true and lifecycle=active, with replaces and replaced_by both null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The retained model is now materialized as a view and depends directly on model.airbnb.dim_listing_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_dc5eb8c8b0ee"
+        },
+        {
+          "fact": "Lineage places model.airbnb.dim_listing_hosts immediately upstream of the retained model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_8d218d10f95d"
+        },
+        {
+          "fact": "The proposed change moves the implementation to model.airbnb.dim_listing_hosts, adds it as active and canonical, and replaces this model's implementation with a select-all wrapper.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_4c76d2056863"
+        }
+      ],
+      "field": "canonical",
+      "impact": "high",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the stale implementation narrative with a description directly supported by the proposed SQL, and synchronize the dbt model documentation during review.",
+        "value": "View that selects all columns from model.airbnb.dim_listing_hosts without additional transformations."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The description still attributes the host join, timestamp calculation, and surrogate-key generation to this model, although its defining SQL now only selects from model.airbnb.dim_listing_hosts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says this model joins dim_listings and dim_hosts, calculates the most recent timestamp, and generates the surrogate key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The defining SQL materializes a view containing only select * from ref('dim_listing_hosts').",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_240f1d70fb0a"
+        },
+        {
+          "fact": "Parsed SQL identifies a single source, model.airbnb.dim_listing_hosts, with no joins or aggregations and wildcard output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_24484b513489"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two supported findings in the proposed rename: conflicting canonical status and a stale description on the retained wrapper. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is model.airbnb.dim_listing_hosts intended to become the sole canonical model, and what lifecycle designation and replacement links should the retained wrapper receive? The diff establishes the structural move but does not explicitly approve retirement or canonical policy.",
+    "The new model has no dbt schema entry or declared tests. Its LISTING_HOST_ID was non-null and unique across all 17,499 profiled rows, so no failing reliability claim was found; should not_null and unique tests be added to preserve this expectation?"
+  ]
+}

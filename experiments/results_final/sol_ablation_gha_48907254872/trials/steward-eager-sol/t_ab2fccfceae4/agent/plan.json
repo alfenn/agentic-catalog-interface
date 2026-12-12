@@ -1,0 +1,129 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended review-join cardinality before approval. If listing grain must remain unique, request an explicitly approved review-selection or aggregation rule and revalidate the key. Do not automatically change SQL, weaken the existing unique test, or relabel the grain to conceal duplication."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The proposed output violates the documented one-row-per-LISTING_ID grain. The SQL joins review rows without aggregation or deduplication; a full key probe found 12,153 repeated LISTING_ID groups among 413,538 rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog grain is LISTING_ID and its description promises one row per listing.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d4a14b8abad"
+        },
+        {
+          "fact": "The proposed SQL left-joins src_reviews on listing ID and projects each joined REVIEW_DATE.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2d51ef2f4942"
+        },
+        {
+          "fact": "The SQL has no aggregation, grouping, distinct, or window-based review selection.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_3ab2dbacc537"
+        },
+        {
+          "fact": "The model consumes src_listings and src_reviews and feeds dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_3d4aed573ce6"
+        },
+        {
+          "fact": "The full probe scanned 413,538 rows, found 17,499 distinct LISTING_ID values and 12,153 duplicate key groups; LISTING_ID 34294913 occurs 683 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0253b6f6c4c0"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Include downstream key validation in review of the listing change. Confirm the intended grain, investigate repeated input combinations, and propose uniqueness coverage after that decision. Do not automatically redirect dependencies, delete records, or change join logic."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The downstream output violates its documented LISTING_HOST_ID grain: the full probe found 12,153 repeated surrogate-key groups. Hashing listing and host identifiers does not make repeated input combinations unique.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog grain is LISTING_HOST_ID and the column is claimed unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The model joins dim_listings to dim_hosts and generates LISTING_HOST_ID from listing and host identifiers without deduplicating rows.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "The final left join has no aggregation, distinct, grouping, or windows.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        },
+        {
+          "fact": "The model directly consumes dim_listings and dim_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_622873d1a115"
+        },
+        {
+          "fact": "The full probe scanned 413,538 rows and found 17,499 distinct LISTING_HOST_ID values with 12,153 duplicate key groups; one key occurs 683 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2a23cf908fda"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This proposed replacement describes the current proposed SQL rather than inventing business meaning. Review it together with the grain decision and reverify it if the SQL changes; no description update is applied.",
+        "value": "Incremental model configured with LISTING_ID as its unique_key. Reads src_listings and left-joins src_reviews on LISTING_ID without aggregation or deduplication, so multiple rows per listing can result. Replaces MINIMUM_NIGHTS values of 0 with 1, removes '$' from PRICE_STR and casts it to NUMERIC, and projects each joined REVIEW_DATE as LAST_REVIEW_DATE; it does not compute the latest review date."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The description promises one row per LISTING_ID and omits the reviews join. The proposed SQL can emit multiple rows per listing and projects REVIEW_DATE as LAST_REVIEW_DATE without computing a latest date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description asserts listing-level uniqueness and describes src_listings transformations but not the review join.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5d4a14b8abad"
+        },
+        {
+          "fact": "The SQL directly projects reviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE after a left join.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_2d51ef2f4942"
+        },
+        {
+          "fact": "Parsed facts show both sources and no aggregation or window calculation for a latest review.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_3ab2dbacc537"
+        },
+        {
+          "fact": "The full probe establishes that LISTING_ID repeats in the proposed output.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0253b6f6c4c0"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three prioritized findings: the proposed listing join violates the documented listing grain, downstream surrogate keys repeat, and the listing description is stale. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Must dim_listings retain one row per LISTING_ID, and should LAST_REVIEW_DATE mean the latest review? The intended review-selection rule is not established by the supplied evidence.",
+    "Repository ownership evidence has not been verified. The three 'unknown' owners are acceptable only if the repository names no owner; no owner assignment is proposed."
+  ]
+}

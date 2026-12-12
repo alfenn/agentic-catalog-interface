@@ -1,0 +1,64 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with the documented, configured, tested, and currently verified key. Grain writes are prohibited, so this is an unapplied proposal for review.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares LISTING_NAME as the grain, but listing names are not unique: 307 duplicate-name groups were found across 17,499 rows. LISTING_ID is the configured incremental key, has unique/not-null dbt tests, and is unique and non-null across the current relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is LISTING_NAME, while the description states one row per LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_6d29d5b7b8ea"
+        },
+        {
+          "fact": "SQL configures LISTING_ID as unique_key and projects listing rows without aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3f426d35b349"
+        },
+        {
+          "fact": "Parsed SQL confirms LISTING_ID as unique_key, with no joins, grouping, or DISTINCT.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_c770e34c8056"
+        },
+        {
+          "fact": "The model reads from model.airbnb.src_listings and feeds model.airbnb.dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e084d5bbad8c"
+        },
+        {
+          "fact": "Full-relation LISTING_NAME probe found 307 duplicate-key groups; the name Airbnb Apartment occurs 28 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5fc246d57484"
+        },
+        {
+          "fact": "Full-relation LISTING_ID probe found 17,499 distinct keys across 17,499 rows, with no duplicates or null keys.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_5809ac89f025"
+        },
+        {
+          "fact": "Schema declares unique and not_null tests on LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets. Found one high-priority grain mismatch. No writes were made; the grain correction requires review. Full-relation checks supported the existing key claims, and no description drift was established.",
+  "unresolved_questions": [
+    "Repository change evidence was unavailable: get_change_diff could not find /workspace/change.diff, and task-local history was absent. Historical lifecycle changes could not be assessed.",
+    "No named owner appeared in the supplied scoped schemas/manifests or inspected dbt_project.yml; README.md was unavailable. Additional ownership declarations, if maintained elsewhere, were not available for verification. No owner was inferred."
+  ]
+}

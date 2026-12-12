@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace stale implementation details with a description directly supported by the proposed SQL; submit for review without applying it.",
+        "value": "View selecting all columns and rows from model.airbnb.fct_listing_reviews, with no additional filtering or aggregation."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog still describes this model as incrementally loading filtered rows directly from src_reviews. The proposed model is now a view selecting all columns from model.airbnb.fct_listing_reviews, with no local filtering or incremental loading logic.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description attributes direct source filtering and incremental append behavior to this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The model is configured as a view and contains only SELECT * from ref('fct_listing_reviews').",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_836c951ce974"
+        },
+        {
+          "fact": "Parsed facts identify a view sourced from model.airbnb.fct_listing_reviews, with no filters, joins, or aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a922cf94831d"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether this view is the supported public interface or a transitional compatibility model, then review canonical and lifecycle metadata together. Do not assume deprecation, remove the view, or redirect dependencies automatically."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The proposed migration leaves this forwarding view marked canonical while also introducing its upstream implementation as canonical. The catalog does not distinguish their intended authoritative roles, and existing aggregate models still depend on this view.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "This model remains canonical=true and lifecycle=active, with no replacement relationship recorded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The change converts fct_reviews into a view over the newly added fct_listing_reviews and adds the latter to the catalog with canonical=true.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_7e17499292b4"
+        },
+        {
+          "fact": "The proposed manifest identifies this model as a view depending on model.airbnb.fct_listing_reviews; no deprecation date is set.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1a995075c034"
+        },
+        {
+          "fact": "Daily, monthly, month-over-month, and week-over-week aggregate models still depend directly on this model.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_bb9d3a4ff6ef"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two prioritized findings in the proposed review-model migration: stale model documentation and unresolved canonical designation. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is model.airbnb.fct_reviews intended to remain the canonical public interface, or is model.airbnb.fct_listing_reviews intended to replace it? The diff and manifest do not establish that policy or a retirement schedule.",
+    "The new model.airbnb.fct_listing_reviews has no dbt schema entry or declared tests. Its sampled LISTING_ID values contained no nulls, and a full REVIEW_SENTIMENT profile satisfied the catalog's accepted values; these observations do not establish ongoing test coverage. Should equivalent checks be declared on the new implementation while retaining coverage of the public view?"
+  ]
+}

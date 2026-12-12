@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the inaccurate inner-join statement with behavior directly verified from the SQL. Do not change join logic to match stale metadata. This proposal is not an applied catalog draft.",
+        "value": "Combines model.airbnb.dim_listings with model.airbnb.dim_hosts using a LEFT JOIN on HOST_ID, retaining listings without a matching host. UPDATED_AT is calculated with GREATEST of the listing and host update timestamps. LISTING_HOST_ID is generated from the listing-side LISTING_ID and host-side HOST_ID using dbt_utils.generate_surrogate_key."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says the model uses an inner join and retains only listings with a matching host, but the defining SQL uses a LEFT JOIN on HOST_ID with no filter removing unmatched listings.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description explicitly states that only listings with a matching host are kept through an inner join on HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_8b74705f4df0"
+        },
+        {
+          "fact": "The model selects from listings_cte LEFT JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID; its surrogate key uses listings_cte.LISTING_ID and hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        },
+        {
+          "fact": "Parsed SQL confirms a left join on HOST_ID and no filters.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_0a04e5c4fa79"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped assets against catalog metadata, dbt schemas, manifests, SQL, lineage, and warehouse profiles. Found one supported description mismatch. Key-column uniqueness and non-null claims hold across the current full relations. No changes were applied; the verified description correction is proposed for review because only read-only tools are available.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and get_change_diff failed because change.diff is absent; historical lifecycle or replacement changes could not be verified.",
+    "No owner is named in the inspected model schemas, manifests, SQL, or dbt_project.yml. README.md and both checked CODEOWNERS locations are absent. The existing owner value unknown was retained; broader repository ownership evidence remains unavailable.",
+    "Applying the proposed description as a trial-local draft requires a permitted write mechanism; the available tools are read-only."
+  ]
+}

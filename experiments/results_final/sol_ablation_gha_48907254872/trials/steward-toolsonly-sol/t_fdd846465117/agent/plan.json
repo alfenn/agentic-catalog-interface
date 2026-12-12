@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This full replacement preserves the verified materialization and configured key while correcting the null-handling statement directly from SQL. Review before applying; no catalog write was performed.",
+        "value": "Incremental model keyed on HOST_ID. Null source HOST_NAME values are replaced with 'anonymous'."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says HOST_NAME remains null when the source has no host name, but the defining SQL replaces null HOST_NAME values with 'anonymous' using COALESCE.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_c35749b10d4f"
+        },
+        {
+          "fact": "The model configures incremental materialization with unique_key HOST_ID and selects COALESCE(HOST_NAME,'anonymous') AS HOST_NAME.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_3686c702cb00"
+        },
+        {
+          "fact": "Parsed SQL confirms incremental materialization, unique_key HOST_ID, and HOST_NAME in the output.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_5c7b57c6e731"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three scoped catalog entries against dbt definitions and warehouse profiles. Found one supported description error. Full-relation profiles confirmed the cataloged key columns are non-null and unique in the current warehouse. No changes were applied; the description correction is proposed for review because only read-only tools are available.",
+  "unresolved_questions": [
+    "Repository change evidence was unavailable: change.diff was absent and the history tool reported no task-local history. Historical lifecycle transitions could not be verified.",
+    "No named owner was found in the inspected dbt metadata or dbt_project.yml; .github/CODEOWNERS and README.md were unavailable. Existing owner values of 'unknown' were retained rather than inventing ownership."
+  ]
+}

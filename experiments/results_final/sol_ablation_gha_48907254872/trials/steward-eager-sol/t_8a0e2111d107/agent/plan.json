@@ -1,0 +1,124 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approving the source switch, confirm the intended subscription-selection semantics and review a join design that preserves the approved ticket grain. Re-run key checks and validate downstream support aggregates. Do not automatically change SQL or redefine the grain to accommodate duplication."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The proposed account_id-only join violates the cataloged one-row-per-ticket_id grain. The full key probe found 368 rows for 320 distinct tickets, with 48 duplicated ticket IDs. SQL joins subscription history without filtering, ranking, or aggregation to one row per account. Downstream support rollups may consequently overcount tickets and reweight averages.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain is ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "The billing CTE reads subscription history and is left joined using account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed SQL confirms the account_id join and absence of filters, aggregation, or windows.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "The model feeds model.helixops_saas.mart_account_360.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_4d827ff039ba"
+        },
+        {
+          "fact": "Full probe scanned 368 rows, found 320 distinct ticket_id keys and 48 duplicate key groups, each containing two rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.ticket_id.unique",
+        "operation": "request_review",
+        "rationale": "Treat uniqueness as a violated expectation requiring investigation, not as a reason to weaken the claim or remove records. Propose ticket_id uniqueness and not-null tests for review alongside the join correction, then validate before approval."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The catalog asserts ticket_id uniqueness, but the proposed relation contains duplicates and has no declared dbt tests supporting that assertion.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog claims ticket_id is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "No model schema documentation or declared tests were found.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_50a66772337f"
+        },
+        {
+          "fact": "Manifest contains no documented columns, primary key, or enforced contract.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_985c430c3de3"
+        },
+        {
+          "fact": "The untruncated 368-row profile contains 320 distinct ticket_id values and 48 excess duplicate occurrences.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_a9803f216e11"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This factual replacement describes the proposed SQL without asserting current-plan semantics or ticket uniqueness. Review it only if that SQL is retained; if the proposed change is revised, verify the description against the final implementation instead.",
+        "value": "Table selecting rows from model.helixops_saas.int_support_sla and left joining plan_name, plan_family, and support_tier from model.helixops_saas.int_subscription_history on account_id, without filtering or ranking subscription records. Multiple matching subscription records can produce multiple rows per ticket_id."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The description still says billing attributes come from model.helixops_saas.int_account_billing_snapshot and represent the account's current plan. Proposed SQL instead reads model.helixops_saas.int_subscription_history without selecting a current record; its one-row-per-ticket statement is also contradicted by the key probe.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description names the billing snapshot, current-plan attributes, and one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "SQL selects plan_name, plan_family, and support_tier from subscription history.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed sources include subscription history rather than the billing snapshot, with no current-record filter.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "The ticket_id key is not unique in the proposed relation.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings in the proposed change: ticket-grain fanout, a contradicted uniqueness claim, and stale source/current-plan documentation. Prioritize join review before approval because downstream support aggregates consume these rows. No changes were applied.",
+  "unresolved_questions": [
+    "Should ticket billing attributes reflect the current account plan, the plan at ticket opening, or all subscription records? The supplied evidence does not establish the intended business semantics.",
+    "The supplied profile for model.helixops_saas.mart_account_360 omits its support metrics. Their exact affected values and account-level changes require a targeted comparison before approval."
+  ]
+}

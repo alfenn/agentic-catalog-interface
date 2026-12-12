@@ -1,0 +1,128 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Before approval, confirm whether billing attributes should represent the current subscription or the subscription effective when a ticket opened. Review a join correction that preserves the intended ticket grain and validate it with a ticket_id uniqueness test. Review downstream support counts and averages for fan-out effects. Do not change the declared grain merely to accommodate duplicate tickets."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The declared ticket_id grain is violated: 368 rows contain 320 distinct ticket IDs, with 48 duplicate key groups. The proposed change replaces the billing snapshot with subscription history while retaining an account_id-only left join, without filtering or deduplication. This creates a fan-out risk for downstream support aggregates.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares grain [ticket_id].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "The proposed change replaces int_account_billing_snapshot with int_subscription_history in the billing CTE.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_5774737b7d38"
+        },
+        {
+          "fact": "The billing CTE is left joined using account_id without selecting a single subscription per account.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed SQL confirms the subscription-history source, account_id join, and absence of filters, grouping, DISTINCT, or window selection.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "A full-relation probe found 368 rows, 320 distinct ticket IDs, and 48 duplicate key groups; T10005 occurs twice.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        },
+        {
+          "fact": "The model depends on subscription history and feeds model.helixops_saas.mart_account_360.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_dfdb9908b347"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.ticket_id.unique",
+        "operation": "request_review",
+        "rationale": "Flag the uniqueness assertion as contradicted pending review, add a proposed dbt uniqueness test, and revalidate after the join issue is resolved. Do not remove records or weaken the intended reliability requirement to make validation pass."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The catalog asserts ticket_id uniqueness, but a full-relation profile disproves that claim, and no dbt schema tests are declared for this model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.ticket_id.claims.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "No dbt schema entry or declared tests were found.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_50a66772337f"
+        },
+        {
+          "fact": "The manifest declares no primary key or column constraints, and the model contract is not enforced.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_985c430c3de3"
+        },
+        {
+          "fact": "The full profile reports uniqueness violated: 48 duplicate values among 368 rows, with 320 distinct ticket IDs.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_f623c70377fe"
+        }
+      ],
+      "field": "columns.ticket_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "After the intended join semantics are approved, align the description with the verified source, subscription-selection rule, and validated grain. Do not retain the current-plan or one-row-per-ticket assertions without verification, and do not invent a replacement business interpretation."
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "The description still says the model adds current-plan attributes from int_account_billing_snapshot and has one row per ticket_id. The proposed SQL instead reads unfiltered int_subscription_history, and the ticket-grain claim is contradicted by the probe.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description names int_account_billing_snapshot, current plan attributes, and one row per ticket_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_5238a07d63ec"
+        },
+        {
+          "fact": "The defining SQL selects billing attributes from int_subscription_history and joins on account_id.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_903b0e409a20"
+        },
+        {
+          "fact": "Parsed SQL confirms the history source with no current-subscription filter or ranking.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_388f72ce4d7a"
+        },
+        {
+          "fact": "The full probe disproves one-row-per-ticket_id behavior in the proposed state.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0274a5e1d7b2"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings on model.helixops_saas.fct_support_tickets: ticket-grain violations after the proposed source change, a contradicted uniqueness claim, and a stale description. Downstream support aggregates require review. No changes were applied.",
+  "unresolved_questions": [
+    "Should ticket billing attributes reflect the current subscription or a subscription effective at ticket-open time? The proposed SQL does not establish the intended business rule.",
+    "Repository ownership declarations were not located in the inspected evidence; README.md was unavailable. No owner is inferred or proposed."
+  ]
+}

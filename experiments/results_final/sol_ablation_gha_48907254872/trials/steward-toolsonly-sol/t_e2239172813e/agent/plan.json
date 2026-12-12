@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the full description with this SQL-verified correction. Description remediation is policy-permitted, but the available tools cannot write the trial-local draft; this proposal has not been applied.",
+        "value": "Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The description incorrectly excludes past-due invoices from open_invoice_count. The SQL counts both 'open' and 'past_due' invoices.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog says open_invoice_count counts only status 'open' and excludes past-due invoices.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_cae1feb0340b"
+        },
+        {
+          "fact": "acct_rollup computes open_invoice_count with SUM(CASE WHEN invoice_status IN ('open', 'past_due') THEN 1 ELSE 0 END). The final query full-outer-joins latest subscriptions and latest invoices.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a4f9de001303"
+        },
+        {
+          "fact": "Parsed compiled SQL confirms the open/past_due aggregation and full outer join.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_031f9474270f"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all seven catalog entries against dbt definitions and warehouse key profiles. Found one supported description error. Proposed a verified replacement; no writes were applied because only read-only tools are available. Warehouse checks found no nulls or duplicates in the catalog-declared keys.",
+  "unresolved_questions": [
+    "Repository history is unavailable in this workspace, and get_change_diff failed because change.diff is absent; historical lifecycle and replacement intent could not be verified.",
+    "No named owners were found in the inspected schema, manifest, or project configuration; README.md and .github/CODEOWNERS were unavailable. Are ownership declarations maintained elsewhere? Existing owner='unknown' values were not replaced.",
+    "Can a reviewer apply the proposed description correction to project/catalog/overrides.json as a trial-local draft? No write-capable tool was available."
+  ]
+}

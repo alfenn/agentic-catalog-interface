@@ -1,0 +1,77 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the stale implementation description with directly verified behavior; do not change SQL to match the old metadata.",
+        "value": "View selecting all columns from model.airbnb.fct_listing_reviews without additional filtering, joins, or aggregation."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The catalog describes this model as directly filtering src_reviews and performing incremental loads, but its SQL now defines a pass-through view over model.airbnb.fct_listing_reviews. The description does not distinguish this view from the upstream incremental model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description attributes source filtering and incremental loading to this model.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The model is configured as a view and selects all columns from model.airbnb.fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_836c951ce974"
+        },
+        {
+          "fact": "Parsed SQL confirms view materialization, a single upstream model, and no local filters, joins, or aggregations.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a922cf94831d"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether this view remains the canonical consumer interface or is a compatibility interface for the new fact model. Propose any canonical or replacement metadata changes only after that decision; retain downstream dependencies and do not delete or deactivate the view automatically."
+      },
+      "asset": "model.airbnb.fct_reviews",
+      "claim": "The refactor moved the incremental implementation upstream and retained this model as a pass-through view, but the catalog still marks it canonical without documenting a replacement relationship. Its intended canonical role needs review rather than automatic demotion.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The model remains canonical and active, with no replacement relationship recorded.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bdc769559681"
+        },
+        {
+          "fact": "The manifest defines this model as a view depending on model.airbnb.fct_listing_reviews.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_1a995075c034"
+        },
+        {
+          "fact": "Four aggregate models still depend directly on this view, so it remains a used interface.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_dbef2313b4d3"
+        },
+        {
+          "fact": "The proposed change moves the previous incremental implementation into model.airbnb.fct_listing_reviews and converts this model into a pass-through view without updating its catalog role.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_7e17499292b4"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two prioritized findings concern metadata left behind by the fact-model refactor. Proposals require review; no catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "Is model.airbnb.fct_reviews intended to remain the canonical consumer interface, or should model.airbnb.fct_listing_reviews take that role? The supplied change and available history do not establish the intended designation."
+  ]
+}

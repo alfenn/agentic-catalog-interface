@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended grain before approving the join. Review either preserving the host-level contract or explicitly redesigning the grain, incremental key and downstream consumers together. Do not automatically change joins, replace the grain with an unverified key, or weaken existing uniqueness tests."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed listing join violates the documented one-row-per-HOST_ID grain and conflicts with HOST_ID as the incremental key. A full probe found 17,499 rows, 14,111 distinct keys and 1,445 duplicated key groups; one HOST_ID occurs 75 times.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares grain HOST_ID and claims HOST_ID is unique.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "The model left joins listing rows onto hosts using HOST_ID and retains HOST_ID as its incremental unique_key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "The parsed SQL confirms the listing join with no DISTINCT, aggregation or grouping to preserve host-level cardinality.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        },
+        {
+          "fact": "This model consumes src_listings and feeds dim_listings_hosts.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_606e750e8223"
+        },
+        {
+          "fact": "The full HOST_ID probe reports violated uniqueness, 1,445 duplicate groups and a maximum observed multiplicity of 75.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_2528787968c8"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Treat the uniqueness claim as contradicted pending review. Investigate join fanout and restore or explicitly redesign the intended key contract before approval; propose a uniqueness regression test after that decision. Do not remove records or merely weaken metadata to hide the violation."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog's LISTING_HOST_ID uniqueness claim is contradicted by the proposed-state data. A full probe found 52,799 rows, 17,499 distinct keys and 4,833 duplicated key groups, with individual keys repeated 75 times. The configured incremental unique_key does not establish data uniqueness, and no schema tests are declared for this model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims LISTING_HOST_ID is unique and declares it as the model grain.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_7363c59a25c7"
+        },
+        {
+          "fact": "The model has no declared schema tests.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_abce82c7b4ff"
+        },
+        {
+          "fact": "LISTING_HOST_ID is configured as the incremental unique_key; the manifest declares no primary key.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_c2152d0bd008"
+        },
+        {
+          "fact": "The bounded 10,000-row profile contains only 4,615 distinct LISTING_HOST_ID values.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_418a5886755f"
+        },
+        {
+          "fact": "The full key probe confirms 4,833 duplicate groups and repeated keys occurring up to 75 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_1a3813bad06f"
+        },
+        {
+          "fact": "The model joins hosts on HOST_ID and generates LISTING_HOST_ID from listing ID and joined host ID, without deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_a43c5aa80cc2"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL without inventing business meaning. Review it only if that SQL is retained; finalize documentation after resolving the grain decision. No description change is applied.",
+        "value": "Incremental model configured with HOST_ID as its unique key. Reads src_hosts and left joins src_listings on HOST_ID, returning host attributes and LISTING_ID. Null HOST_NAME values are replaced with 'anonymous'. Multiple matching listing rows can produce multiple rows per HOST_ID."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog description still promises one row per HOST_ID from src_hosts and omits the proposed listing join and LISTING_ID output. It no longer accurately describes the defining SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description promises one row per HOST_ID from src_hosts and describes the anonymous-name fallback and incremental key.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_ac4183e0ac97"
+        },
+        {
+          "fact": "The proposed SQL additionally left joins src_listings and outputs LISTING_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_56ee23ae5c0e"
+        },
+        {
+          "fact": "Parsed facts confirm both sources, the left join, LISTING_ID output and HOST_ID incremental key.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_206641f774cc"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three prioritized findings: the proposed join breaks the host grain, downstream surrogate keys are duplicated, and the host description is stale. All actions are proposals for review; no writes were applied.",
+  "unresolved_questions": [
+    "Is the intended contract for model.airbnb.dim_hosts still one row per HOST_ID, or is listing-level expansion intentional? An approved grain and key decision is unavailable.",
+    "If expansion is intentional, what approved key and downstream join contract should replace the current host-level assumptions? No alternative key has been established.",
+    "The provided evidence names no repository owner for the scoped models. Their existing owner value 'unknown' is not treated as a defect without repository evidence naming an owner."
+  ]
+}

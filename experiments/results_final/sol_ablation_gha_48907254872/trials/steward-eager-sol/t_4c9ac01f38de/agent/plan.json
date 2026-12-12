@@ -1,0 +1,50 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "request_review",
+        "rationale": "Withhold approval of the newly added catalog guarantee and unconditional test. Ask reviewers to reconcile the intended resolution-timestamp contract with the observed nulls before approving either addition. Do not delete records, fabricate timestamps, or weaken an existing test merely to obtain a passing result."
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed not-null guarantee is contradicted by 43 null resolved_at values among 320 rows. The newly proposed unconditional not_null test would fail on the current relation; the model SQL explicitly accommodates missing resolution timestamps.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog state claims resolved_at is not null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_4a4d9d514cee"
+        },
+        {
+          "fact": "The schema declares an unconditional ERROR-severity not_null test on resolved_at.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_7e8f175821d2"
+        },
+        {
+          "fact": "The manifest identifies resolved_at on this enabled staging view; compiled SQL preserves null resolution timestamps and flags them through is_open_ticket.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a8715255e908"
+        },
+        {
+          "fact": "A full-relation profile scanned 320 rows and found 43 null resolved_at values, returning not_null=violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_a1aa53b433d3"
+        },
+        {
+          "fact": "The defining SQL explicitly handles null resolved_at values by returning null resolution_minutes and setting is_open_ticket to true.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_5bc0119be4a7"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-priority issue in the proposed change: the new resolved_at not-null claim and unconditional dbt test contradict observed data. No changes were applied.",
+  "unresolved_questions": [
+    "The intended business contract for unresolved tickets is not established by the supplied evidence. Should resolved_at remain nullable, as the current SQL accommodates, or is there an independently documented requirement that it always be populated?"
+  ]
+}

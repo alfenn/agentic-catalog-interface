@@ -1,0 +1,213 @@
+{
+  "accepted": true,
+  "arm": "steward-eager-sol",
+  "artifacts": {
+    "evidence.json": "9b544c046cdfc99e620505dfed428464cbbbd71adc8467a6d9876e82b07f7830",
+    "plan.json": "4df675674bfb7d191d7560b1ff690f3dcfa7d5d0a9fee8b89e29dfc0c47358ed",
+    "retrieval.jsonl": "17f5327b5f9042e289ea51b1bd69add286aea893c6c25c0127eb7f56ab60354f",
+    "steward_ledger.jsonl": "d995b5184b0773ff6b3cc4dde1618693fcc92e5ca8f16b385f6d5ca2e09a2ca7",
+    "transcript.jsonl": "6c31862c45ebcf125e6eef43bfaa1a5678737ebafad313548c744d287abbc216"
+  },
+  "budget": {
+    "allowed": true,
+    "budget_usd": 150.0,
+    "mode": "preflight",
+    "remaining_before_usd": 150.0,
+    "reserve_usd": 5.0,
+    "spent_before_usd": 0
+  },
+  "collection_errors": [],
+  "deadline": {
+    "elapsed": 34.412,
+    "expired": false,
+    "seconds": 1799.1165697574615
+  },
+  "effort": "medium",
+  "error": null,
+  "execution": [
+    {
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "class": "propose",
+      "outcome": "not_a_write"
+    }
+  ],
+  "limits": {
+    "agent_timeout_sec": 1799.1165697574615,
+    "contract_scope": {
+      "action_surface": "repository_patch_or_proposal",
+      "max_assets": 20,
+      "max_findings": 5,
+      "max_lineage_hops": 2,
+      "max_probe_rows": 10000,
+      "modes": [
+        "remediation",
+        "change_review"
+      ],
+      "stack": "dbt-duckdb"
+    },
+    "final_repair_turns": 1,
+    "max_consecutive_errors": 3,
+    "max_turns": null,
+    "provider": {
+      "context_window_tokens": null,
+      "max_retries": 4,
+      "max_tokens": 32768,
+      "model": "openai/gpt-6.1-sol",
+      "per_call_budget": false,
+      "reasoning_effort": "medium",
+      "request_timeout_sec": 1800.0,
+      "response_cache": false,
+      "temperature": 0.0
+    }
+  },
+  "mode": "change_review",
+  "model": "openai/gpt-6.1-sol",
+  "output_truncations": 0,
+  "patch_submissions": [],
+  "policy": "eager",
+  "protocol_rejections": 1,
+  "repair_used": false,
+  "response_cache": false,
+  "retrieval": {
+    "cited": {
+      "bytes": 4062,
+      "evidence_ids": [
+        "ev_catalog_metadata_f25ca7bd874c",
+        "ev_dbt_manifest_f83ea12a832f",
+        "ev_dbt_model_sql_add0f81b3ae3",
+        "ev_dbt_schema_3d8aa03fee54"
+      ],
+      "from_fetched": [],
+      "from_initial": [
+        "ev_catalog_metadata_f25ca7bd874c",
+        "ev_dbt_manifest_f83ea12a832f",
+        "ev_dbt_model_sql_add0f81b3ae3",
+        "ev_dbt_schema_3d8aa03fee54"
+      ],
+      "items": 4
+    },
+    "expansions": [
+      {
+        "asset": "model.airbnb.dim_host_listing_counts",
+        "reason": "Verify SQL supporting a precise proposed description for the new model.",
+        "scope_relation": "in_scope",
+        "seq": 16,
+        "tool": "get_model_sql",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_host_listing_counts",
+        "reason": "Confirm missing required model description and current owner in the proposed catalog state.",
+        "scope_relation": "in_scope",
+        "seq": 17,
+        "tool": "get_catalog_metadata",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_host_listing_counts",
+        "reason": "Verify schema documentation for the missing-description finding.",
+        "scope_relation": "in_scope",
+        "seq": 18,
+        "tool": "get_dbt_schema",
+        "trigger": null
+      },
+      {
+        "asset": "model.airbnb.dim_host_listing_counts",
+        "reason": "Confirm manifest description is empty and verify the model identity for the required-metadata finding.",
+        "scope_relation": "in_scope",
+        "seq": 20,
+        "tool": "get_manifest_node",
+        "trigger": null
+      }
+    ],
+    "fetched": {
+      "bytes": 0,
+      "calls": 5,
+      "duplicates_suppressed": 4,
+      "errors": 1,
+      "evidence_ids": [],
+      "items": 0,
+      "refused": 0,
+      "rows": 0
+    },
+    "initial": {
+      "bytes": 16611,
+      "evidence_ids": [
+        "ev_catalog_metadata_f25ca7bd874c",
+        "ev_dbt_schema_3d8aa03fee54",
+        "ev_dbt_model_sql_add0f81b3ae3",
+        "ev_parsed_sql_facts_5f8b6dd34a42",
+        "ev_dbt_manifest_f83ea12a832f",
+        "ev_lineage_9fe1f5113d2e",
+        "ev_bounded_data_profile_eec54ecac805",
+        "ev_catalog_metadata_5d4a14b8abad",
+        "ev_dbt_schema_418728065207",
+        "ev_dbt_model_sql_3f426d35b349",
+        "ev_parsed_sql_facts_c770e34c8056",
+        "ev_dbt_manifest_6e1ca7ee4928",
+        "ev_lineage_4a3108952455",
+        "ev_bounded_data_profile_3a5623be3392",
+        "ev_repository_diff_or_history_c9101799c3f8"
+      ],
+      "items": 15
+    },
+    "missing": [],
+    "truncations": [
+      {
+        "evidence_id": "ev_bounded_data_profile_eec54ecac805",
+        "seq": 7,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      },
+      {
+        "evidence_id": "ev_bounded_data_profile_3a5623be3392",
+        "seq": 14,
+        "truncation": {
+          "at_sample_limit": true,
+          "truncated": true
+        }
+      }
+    ],
+    "visible_scope": [
+      "model.airbnb.dim_host_listing_counts",
+      "model.airbnb.dim_listings"
+    ]
+  },
+  "run_key": {
+    "attempt": 1,
+    "condition": "steward-eager-sol",
+    "input_hash": "dec7d123a80022077bede97a21b1c576d9268fba6aae9d38bdc8a873d649e53c",
+    "project": "airbnb",
+    "replicate": 1,
+    "study": "final-v1",
+    "task_id": "t_5da203a104ed",
+    "task_revision": "r1"
+  },
+  "schema": "steward-receipts/1",
+  "seconds": 34.412,
+  "status": "completed",
+  "task_id": "t_5da203a104ed",
+  "tool_rounds": 5,
+  "turns": 7,
+  "usage": {
+    "cached_calls": 0,
+    "calls": 7,
+    "cost_usd": 0.033130400000000004,
+    "finish_reasons": {
+      "stop": 7
+    },
+    "input_tokens": 67381,
+    "model": "openai/gpt-6.1-sol",
+    "output_tokens": 1165,
+    "seconds": 34.2390296459198
+  },
+  "versions": {
+    "config_frozen": false,
+    "config_version": "2.0.0-dev",
+    "git_sha": "fae72ed6a5bb2d965133f3fd950d9cb92437d31e",
+    "index": "selective-index-v1",
+    "prompt": "final-steward-v1"
+  }
+}

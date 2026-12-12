@@ -1,0 +1,88 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the join cardinality before approving the change. Review whether the workspace lookup must remain one row per workspace_id; do not automatically change joins or relax the grain/uniqueness claims. Add regression coverage for usage_id uniqueness and reconcile downstream account counts and sums before approval."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The proposed model does not preserve the documented one-row-per-usage_id grain. A full key probe found 29,250 rows, 5,490 distinct usage_id values and 5,400 duplicated key groups. The catalog's usage_id uniqueness claim is also contradicted. Repeated usage rows flow into the downstream account aggregation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog declares grain [usage_id] and usage_id unique=true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "Usage rows are left joined to int_workspace_roster using workspace_id, without deduplication or aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed SQL confirms the workspace_id left join and no DISTINCT or grouping.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "The model depends on int_workspace_roster and feeds model.helixops_saas.int_account_daily_usage.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_c8cdc39887d0"
+        },
+        {
+          "fact": "Full probe scanned 29,250 rows: 5,490 distinct usage_id keys, 5,400 duplicate key groups, no null keys; example usage_id UD11311 occurs 11 times.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the verified proposed state without asserting uniqueness. Review it together with the join decision; if the SQL proposal changes, verify the description again before approving either change.",
+        "value": "Rows from stg_workspace_usage_daily, left joined to int_workspace_roster on workspace_id for workspace attributes and account_id, then left joined to stg_accounts on account_id for account attributes. No explicit row filters are applied. The workspace join can produce multiple rows per usage_id."
+      },
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "claim": "The catalog description says workspace attributes come from stg_workspaces, but the proposed SQL obtains them from int_workspace_roster. Its one-row-per-usage_id statement is also false in the proposed state.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Description names stg_workspaces as the workspace source and asserts one row per usage_id.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e2ed6a2f0e05"
+        },
+        {
+          "fact": "The workspaces CTE references int_workspace_roster; joins remain left joins and no rows are explicitly filtered.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_b3d17f843a27"
+        },
+        {
+          "fact": "Parsed sources include int_workspace_roster, stg_workspace_usage_daily and stg_accounts; filters are empty.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_105cd116bae1"
+        },
+        {
+          "fact": "Repeated usage_id values disprove the description's stated grain.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_9c6167248a2d"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two prioritized findings in the proposed change: the workspace join violates the documented usage grain, and its catalog description names the previous source. Downstream account aggregates are exposed to repeated usage rows. All actions are proposals; no writes were applied.",
+  "unresolved_questions": [
+    "Is the intended contract still one row per usage_id, or is membership-level expansion intentional? No approved change to the grain or downstream metric semantics was supplied.",
+    "The intended cardinality-preserving join correction and reconciled downstream account totals remain unverified; they require review rather than an automatic SQL or catalog-claim change."
+  ]
+}

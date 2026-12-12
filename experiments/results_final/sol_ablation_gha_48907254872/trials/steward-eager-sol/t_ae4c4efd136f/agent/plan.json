@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog with explicit repository ownership. This correction is eligible for a remediation draft, but only read-only tools are available, so it is proposed rather than applied.",
+        "value": "product-analytics"
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog owner is null, although both the dbt schema and manifest explicitly name product-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The merged catalog entry has owner=null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_fc5d033db6f8"
+        },
+        {
+          "fact": "The model schema sets config.meta.owner to product-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_fb8829f68501"
+        },
+        {
+          "fact": "The manifest confirms meta.owner and config.meta.owner are product-analytics.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_afbd3a9d6ac2"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: a missing catalog owner with explicit dbt ownership evidence. Propose the correction for review; no writes were applied. Current profiles support the declared invoice and account keys, and full probes confirm both account-month grains. No description drift was established.",
+  "unresolved_questions": [
+    "Repository change evidence was unavailable: get_change_diff could not find /workspace/change.diff, and read_history reported no task-local history. Historical lifecycle changes could not be verified.",
+    "No standard CODEOWNERS file was available at CODEOWNERS or .github/CODEOWNERS. The other three scoped models have no owner in their supplied dbt schema or manifest evidence; their catalog value unknown is therefore not reported as an issue."
+  ]
+}

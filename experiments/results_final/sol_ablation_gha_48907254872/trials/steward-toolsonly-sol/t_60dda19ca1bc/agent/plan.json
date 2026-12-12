@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and add this SQL-supported description to the catalog and dbt model documentation; it describes the actual projection without inventing business purpose.",
+        "value": "Invoice-level projection of int_invoice_finance containing invoice_id, account_id, invoice_month, invoice_status, payment_attempt_count, failed_payment_count, amount_paid_usd, outstanding_amount_usd, and is_fully_paid. Includes all source rows without additional filtering, joins, or aggregation."
+      },
+      "asset": "model.helixops_saas.fct_invoice_payments",
+      "claim": "The proposed model has a null catalog description, no description in its dbt schema, and an empty manifest description.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model's catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_745006c59e26"
+        },
+        {
+          "fact": "The schema entry supplies an owner but no model description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_6401f5e7ac6a"
+        },
+        {
+          "fact": "The manifest description is empty.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_f9833c344b6b"
+        },
+        {
+          "fact": "The SQL projects nine columns directly from int_invoice_finance.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_cb99cf860a6b"
+        },
+        {
+          "fact": "The projection has no filters, joins, grouping, or aggregation.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_a7daf553d5c6"
+        },
+        {
+          "fact": "All 432 current rows have distinct, non-null invoice_id values.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_6750b645c850"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed both in-scope models in the proposed state. Found one required-metadata issue: the new payment mart has no model description. No writes were applied.",
+  "unresolved_questions": []
+}

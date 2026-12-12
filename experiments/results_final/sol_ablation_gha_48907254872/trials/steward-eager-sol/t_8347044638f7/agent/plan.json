@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Describe the implemented date predicate and view evaluation timing precisely; do not change SQL or assume an intended business window.",
+        "value": "One row per account_id combining user counts by status and the latest login (from int_account_users), workspace counts (from int_account_workspaces) and usage rollups (from int_account_daily_usage) through full outer joins. avg_active_users_7d averages active_users for usage_date >= the query-time current date minus six days, with no upper date bound; the *_30d columns aggregate all usage rows with no date filter. Missing aggregate values are returned as zero."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "The description ties avg_active_users_7d to a seven-day window before the build date, but this view evaluates NOW() at query time and applies only usage_date >= current date minus six days, with no upper date bound.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description says avg_active_users_7d averages usage dates within the seven days before the build date.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bede302c079f"
+        },
+        {
+          "fact": "The conditional average uses usage_date >= cast(now() as date) - interval 6 day, without an upper bound.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_151f46cf9cc4"
+        },
+        {
+          "fact": "The model is materialized as a view; parsed SQL confirms the NOW()-based conditional average and unfiltered *_30d aggregates.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_ddf4eef16cf3"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One description-accuracy issue identified. The proposed seat-utilization model has repository-backed ownership and no demonstrated grain or reliability violation. No writes were applied.",
+  "unresolved_questions": [
+    "Is avg_active_users_7d intended to exclude future usage dates or use a fixed build-date window? The supplied evidence establishes implementation, not that business intent.",
+    "No additional repository ownership evidence was available: README.md and .github/CODEOWNERS were absent, and task-local history was unavailable. The two existing unknown owners were therefore not treated as issues."
+  ]
+}

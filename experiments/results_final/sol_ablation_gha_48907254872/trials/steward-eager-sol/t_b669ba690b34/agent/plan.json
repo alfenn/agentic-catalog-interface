@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Review expanding the catalog claim to include the documented and observed negative sentiment. Column-claim writes are prohibited; this proposal is not applied. Confirm the intended domain before adding a corresponding dbt test, and do not remove records to satisfy the stale claim.",
+        "value": [
+          "neutral",
+          "positive",
+          "negative"
+        ]
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog restricts REVIEW_SENTIMENT to neutral and positive, but a full-relation profile found 2,835 rows containing negative out of 10,005 rows. No accepted-values test is declared for this model.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "REVIEW_SENTIMENT has the catalog accepted-values claim [neutral, positive].",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b656e5a284f5"
+        },
+        {
+          "fact": "The model declares no tests; its REVIEW_SENTIMENT description explicitly includes negative as an example.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d54952d19133"
+        },
+        {
+          "fact": "The manifest documents REVIEW_SENTIMENT with positive, neutral, and negative examples and declares no column constraints.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_93c70fcca1ee"
+        },
+        {
+          "fact": "The full profile scanned 10,005 rows and found 2,835 negative values violating the catalog claim; the observed distinct values were positive, neutral, and negative.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_43d2c5664584"
+        }
+      ],
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Identified one supported catalog hygiene issue: the daily review aggregate's accepted-values claim excludes an observed sentiment. Proposed review only; no changes were applied. Full-relation checks confirmed its surrogate-key uniqueness and the review fact's LISTING_ID not-null claim.",
+  "unresolved_questions": [
+    "Repository history was unavailable and the change-diff file was missing, so historical drift could not be assessed.",
+    "No named owner was found in the supplied model metadata or dbt_project.yml; README.md was unavailable. Ownership remains unverified, and the existing unknown values were not treated as proven issues.",
+    "Does the intended REVIEW_SENTIMENT domain consist exactly of neutral, positive, and negative? Documentation and observed data support these values, but domain approval requires review."
+  ]
+}

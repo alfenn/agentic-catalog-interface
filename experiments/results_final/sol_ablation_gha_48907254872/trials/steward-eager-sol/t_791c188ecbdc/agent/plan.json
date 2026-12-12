@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.UPDATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the demonstrably false catalog uniqueness claim after review. Column-claim writes are not permitted; do not alter records or SQL to satisfy the claim.",
+        "value": false
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog claims UPDATED_AT is unique, but a full-relation profile found two duplicated timestamp values, each occurring twice, among 17,499 rows. No uniqueness test for UPDATED_AT is declared.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog sets columns.UPDATED_AT.unique to true.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bf5da78c1f4b"
+        },
+        {
+          "fact": "Declared tests cover LISTING_ID uniqueness and non-nullness and positive MINIMUM_NIGHTS; none establish UPDATED_AT uniqueness.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_418728065207"
+        },
+        {
+          "fact": "The model's configured unique key and manifest primary key are LISTING_ID, not UPDATED_AT.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_6e1ca7ee4928"
+        },
+        {
+          "fact": "Full profiling scanned 17,499 rows and found 17,497 distinct UPDATED_AT values, with two values occurring twice; uniqueness is violated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_eb0433435720"
+        }
+      ],
+      "field": "columns.UPDATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One confirmed catalog issue: UPDATED_AT is not unique in model.airbnb.dim_listings. Propose correcting the column claim; no writes were performed. No other catalog defects were established from the available evidence.",
+  "unresolved_questions": [
+    "Repository change evidence is unavailable: get_change_diff could not find /workspace/change.diff, and task-local repository history is absent. Historical lifecycle changes therefore could not be verified.",
+    "No named owner was found in the inspected project configuration, schema or manifest evidence. README.md and .github/CODEOWNERS were unavailable; retain the accepted unknown owners rather than invent assignments."
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Confirm and document the intended replacement and coexistence policy before approving the lifecycle transition. If replacement is not yet established, retain the prior active status pending review. Do not delete either model or redirect dependencies automatically."
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed change marks this model replaced, but it remains enabled with no manifest deprecation date. The change adds a replacement with identical SQL without documenting a retirement or migration decision. The replacement status therefore needs confirmation rather than automatic acceptance.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The proposed catalog state sets lifecycle to replaced, canonical to false, and names a replacement.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_e6abf2749ad5"
+        },
+        {
+          "fact": "The original model remains enabled as a view and has no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_4d8937009234"
+        },
+        {
+          "fact": "The bounded manifest lineage lists no downstream dbt consumers; it does not establish external consumer migration or retirement approval.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_e7b6b9b10af3"
+        },
+        {
+          "fact": "The diff changes this model's replacement metadata and adds a replacement whose SQL duplicates the original; it includes no retirement or migration documentation.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_b33ec8ec1cd3"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One lifecycle transition requires review before approval. Descriptions match the supplied SQL, and bounded profiles show no violations of the declared key claims. No changes were applied.",
+  "unresolved_questions": [
+    "Is the identical replacement an intentional rename, and what approval or migration criteria justify marking model.helixops_saas.int_workspace_roster replaced while it remains enabled? Task-local repository history is unavailable.",
+    "Are there external consumers outside dbt lineage that need migration before replacement is declared?",
+    "Repository ownership documentation could not be verified: README.md, CODEOWNERS, and .github/CODEOWNERS were unavailable. No named owner was established, so unknown owners were not treated as defects."
+  ]
+}

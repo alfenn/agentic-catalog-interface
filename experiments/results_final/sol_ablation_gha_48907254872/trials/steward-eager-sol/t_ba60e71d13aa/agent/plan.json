@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the explicitly documented repository owner. This is a review proposal only, not an applied change.",
+        "value": "data-platform"
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The proposed catalog state sets owner to null, although the dbt schema and manifest explicitly name data-platform. This violates the required-owner convention.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog metadata has owner set to null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_3528dac0d622"
+        },
+        {
+          "fact": "The model's schema configuration declares meta.owner as data-platform.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_bd67aef2f36d"
+        },
+        {
+          "fact": "The manifest confirms data-platform in the model's meta and config.meta owner fields.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_ef1a4a5e03f0"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "The proposed change removes a repository-documented owner. Restore it through review; no writes were applied. No other issues were established from the supplied evidence.",
+  "unresolved_questions": []
+}

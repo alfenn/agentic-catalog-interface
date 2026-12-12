@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace only the inaccurate time endpoint. This is a review proposal, not an applied catalog repair.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the current query date for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The description says unresolved ticket age is calculated to the build date, but this model is a view whose SQL uses now(); the endpoint is the current query date, not a fixed build date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description specifies ticket age 'to the build date for unresolved tickets'.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_478568c1c5eb"
+        },
+        {
+          "fact": "For unresolved tickets, ticket_age_days uses date_diff with cast(now() as date).",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_c0bcb5937476"
+        },
+        {
+          "fact": "The model is materialized as a view rather than a stored build-time result.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_2e6480090ed9"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One low-impact description discrepancy found across the two scoped assets. Both warehouse relations contain 320 rows with unique, non-null ticket_id values. No changes were applied.",
+  "unresolved_questions": [
+    "Repository change comparison and historical lifecycle verification were unavailable: change.diff is absent and the history tool reports no task-local history.",
+    "No named owner was found in the inspected model SQL, schema responses, manifest nodes, or dbt_project.yml. Ownership documentation elsewhere in the repository could not be exhaustively verified; the existing owner value 'unknown' was retained."
+  ]
+}

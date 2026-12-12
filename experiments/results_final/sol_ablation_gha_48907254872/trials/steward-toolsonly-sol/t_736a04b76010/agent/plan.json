@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Resolve the intended region domain before approving the catalog claim and matching test. Determine whether APAC is valid or represents an upstream data defect, then align documentation and validation with the approved contract. Do not automatically broaden the test to make it pass, filter failing records, or change model SQL."
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The proposed accepted-values restriction to EMEA and NA is violated by 251 APAC rows out of 908 rows in the full relation. The new catalog claim is unsupported, and the corresponding ERROR-severity dbt test would fail against the inspected data.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog claims region accepts only EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_2e6016258298"
+        },
+        {
+          "fact": "The proposed schema declares an ERROR-severity accepted_values test on region with values EMEA and NA and no where filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_649b155a4a55"
+        },
+        {
+          "fact": "The manifest identifies this model and shows region selected from stg_accounts through a left join, without a region filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_854173fd708f"
+        },
+        {
+          "fact": "A full-relation profile scanned 908 rows and found 251 APAC rows violating the proposed accepted-values restriction; results were not truncated.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_6588bb043d49"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one high-priority issue in the proposed change: the new region accepted-values claim and dbt test contradict existing data. No changes were applied.",
+  "unresolved_questions": [
+    "An authoritative specification for the intended region domain is unavailable in the inspected evidence. Is APAC valid for this model, or do these 251 rows represent an upstream data defect?"
+  ]
+}

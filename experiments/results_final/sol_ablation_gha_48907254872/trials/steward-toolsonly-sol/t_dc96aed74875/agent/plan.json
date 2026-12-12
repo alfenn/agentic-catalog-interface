@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Copy the verified description verbatim from the dbt schema. This description repair is policy-eligible in remediation, but only read-only tools are available, so it is proposed rather than applied or represented as a saved draft.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null, although the dbt schema and manifest supply a description consistent with the model SQL and observed subscription_id uniqueness.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description is null.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_9b60f90da2be"
+        },
+        {
+          "fact": "The schema supplies the full proposed description.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_99e36fb3b436"
+        },
+        {
+          "fact": "The manifest repeats the schema description and identifies this model as a view.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_5524961e7560"
+        },
+        {
+          "fact": "The SQL reads raw_subscriptions, parses textual fields, maps statuses as documented, and contains no row filter.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_78efef96eb1e"
+        },
+        {
+          "fact": "Parsed SQL confirms no filters, joins, aggregation, or deduplication.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_9606615dd286"
+        },
+        {
+          "fact": "The complete 102-row profile has 102 distinct subscription_id values and no nulls or duplicates.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_0da66bac34b8"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue across the two scoped assets: a missing model description. Proposed the verified dbt description for review; no writes were applied. Warehouse profiles found no null or duplicate subscription_id values in either model's 102 rows.",
+  "unresolved_questions": [
+    "Task-local repository history is unavailable and the change-diff file is absent; historical lifecycle or replacement changes could not be assessed.",
+    "No catalog-write tool is available. The proposed description has not been saved to project/catalog/overrides.json and still requires review."
+  ]
+}

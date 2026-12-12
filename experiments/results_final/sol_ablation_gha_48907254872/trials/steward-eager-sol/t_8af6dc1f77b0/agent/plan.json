@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Confirm whether replacement is planned or effective and document canonical authority during coexistence. Propose corresponding canonical and lifecycle metadata changes only after that decision; do not automatically redirect dependencies or delete either model."
+      },
+      "asset": "model.helixops_saas.stg_payments",
+      "claim": "The proposed change declares this model replaced while retaining its canonical, active designation and its existing downstream consumer. The replacement is also introduced as canonical and active, leaving the intended canonical transition unclear.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The predecessor remains canonical=true and lifecycle=active, with replaced_by=model.helixops_saas.stg_payment_attempts.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_b4e07a5209f5"
+        },
+        {
+          "fact": "The predecessor remains enabled and has no deprecation date.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_bc754b060b8f"
+        },
+        {
+          "fact": "model.helixops_saas.int_invoice_finance still directly depends on this predecessor.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_1b7f3954172b"
+        },
+        {
+          "fact": "The proposed diff adds a canonical, active replacement and sets this predecessor's replaced_by without changing its canonical or lifecycle designation or migrating its consumer.",
+          "kind": "evidence_id",
+          "ref": "ev_repository_diff_or_history_a59d3a26b1b8"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One replacement-metadata ambiguity requires review. No catalog or SQL changes were applied.",
+  "unresolved_questions": [
+    "Is the replacement immediate or staged while model.helixops_saas.int_invoice_finance continues using model.helixops_saas.stg_payments?",
+    "Does the repository permit both predecessor and replacement to remain canonical during migration? Migration conventions were not available in the supplied evidence.",
+    "Repository ownership guidance was not available in the supplied evidence. No named owner can be established, and owner=unknown alone is not reported as an issue under the stated convention."
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the inner join is approved, replace the stale retention statement with this SQL-supported description. First confirm that excluding unmatched listings is intended; do not change SQL merely to match existing metadata. This proposal is not applied.",
+        "value": "A surrogate key is generated for each combination of LISTING_ID and HOST_ID. The model inner joins dim_listings to dim_hosts on HOST_ID, so the query includes only listings with a matching host."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says every listing is retained through a left join, but the proposed SQL uses an inner join on HOST_ID. The proposed query excludes listings without a matching host, contradicting the documented retention behavior.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description explicitly states that every listing is kept through a left join and that listings without matching hosts remain.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_bc126b611081"
+        },
+        {
+          "fact": "The proposed model selects from listings_cte INNER JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_9cce230992d5"
+        },
+        {
+          "fact": "Compiled SQL facts confirm an inner join on HOST_ID between the listing and host inputs.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_b0c70682ab04"
+        }
+      ],
+      "field": "description",
+      "impact": "high",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed all three scoped models. Found one high-priority catalog description mismatch introduced by the proposed join change. No changes were applied.",
+  "unresolved_questions": [
+    "Is excluding listings without matching hosts the intended behavior of the proposed change? Business approval evidence was not available.",
+    "How many listings would be excluded? The available column profiles do not measure unmatched HOST_ID values across the two inputs; no exclusion count is asserted."
+  ]
+}

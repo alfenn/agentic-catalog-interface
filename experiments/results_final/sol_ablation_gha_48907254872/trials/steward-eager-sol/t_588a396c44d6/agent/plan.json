@@ -1,0 +1,60 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align structured grain with the documented account-month output and verified current key. Grain writes are prohibited, so this is a review-only proposal; do not change SQL or remove records.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog declares invoice_month alone as the grain, but the model produces account-month rows. All six month keys repeat across 432 rows; the account_id and invoice_month tuple is unique and non-null in the current full relation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Structured grain is [invoice_month], while the description states one row per account_id and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_025271408b22"
+        },
+        {
+          "fact": "SQL selects account_id and invoice_month and groups by both together with account attributes.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_model_sql_d233cb7bb503"
+        },
+        {
+          "fact": "Parsed grouping includes account_id, account_name, segment, region, billing_country and invoice_month.",
+          "kind": "evidence_id",
+          "ref": "ev_parsed_sql_facts_4ce73ed20a5c"
+        },
+        {
+          "fact": "The model joins invoice finance with account staging and supplies model.helixops_saas.fct_monthly_revenue.",
+          "kind": "evidence_id",
+          "ref": "ev_lineage_15250c3ee6b4"
+        },
+        {
+          "fact": "Full-relation probe scanned 432 rows and found six duplicate invoice_month groups, containing 65\u201380 rows each.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_0e9632bdab63"
+        },
+        {
+          "fact": "Full-relation probe found 432 distinct account_id/invoice_month tuples in 432 rows, with no duplicate groups or null key rows.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_uniqueness_probe_26b408259695"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog issue: the declared grain of model.helixops_saas.int_monthly_revenue_prep omits account_id. Propose correction for review; no writes were performed. No other catalog defects were established in the four scoped assets.",
+  "unresolved_questions": [
+    "Repository change evidence was unavailable: get_change_diff could not find change.diff, and task-local history was absent. Historical ownership and lifecycle changes therefore could not be verified.",
+    "No named catalog owner was established from the available schema, manifest or project configuration. Existing owner=unknown values were not flagged; additional repository ownership documentation, if any, would be needed to replace them."
+  ]
+}

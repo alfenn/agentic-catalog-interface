@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Confirm the intended region domain and investigate the APAC mismatch before approving a corrected catalog claim and matching dbt validation. Observed values alone do not establish the intended business domain. Do not remove records or weaken validation merely to make the claim pass; column-claim writes are not permitted."
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog restricts region to EMEA and NA, but a full-relation profile found 630 APAC rows among 2,430 rows. The declared accepted-values claim is contradicted by current data and has no corresponding declared dbt test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog declares region accepted_values as EMEA and NA.",
+          "kind": "evidence_id",
+          "ref": "ev_catalog_metadata_253e31c83d01"
+        },
+        {
+          "fact": "No schema documentation or declared tests were found for this model.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_schema_d70d54acc83d"
+        },
+        {
+          "fact": "The manifest identifies this model and contains no column definitions or enforced model contract.",
+          "kind": "evidence_id",
+          "ref": "ev_dbt_manifest_a9a30a1b6042"
+        },
+        {
+          "fact": "A full scan of 2,430 rows found 630 APAC values violating the declared set; region has no nulls.",
+          "kind": "evidence_id",
+          "ref": "ev_bounded_data_profile_3a2bcef28260"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Identified one supported catalog hygiene issue: the region accepted-values claim excludes 630 observed APAC rows. Proposed review only; no catalog, SQL, or warehouse changes were applied. The supplied account_id profiles show no nulls or duplicates for the two models claiming those guarantees.",
+  "unresolved_questions": [
+    "Is APAC an intended region for model.helixops_saas.fct_daily_account_usage? An authoritative region-domain specification was not available in the inspected evidence.",
+    "Repository history was unavailable and the change-diff file was missing, preventing history-based lifecycle verification.",
+    "The inspected manifests, schema results, and dbt_project.yml name no catalog owner for the scoped models. Broader repository ownership documentation was not available from the attempted README read; owner values of unknown were therefore not treated as supported defects."
+  ]
+}
