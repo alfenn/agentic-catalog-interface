@@ -193,7 +193,7 @@ Each of five injection operators takes a target model and a mode and returns the
 
 \subsection{Scorers v1--v3}\label{sec:graders}
 
-The same run records are scored three ways (Table~\ref{tbl:scorers}, Appendix~\ref{app:moved}). The midway scorer (v1) is kept for lineage only. Its flaws motivated v3: it matched on \((\mathrm{issue\ type}, \mathrm{asset})\) with no field, so a mislabel with a right asset was merely an ``extra''; it checked only that an action's class was allowed, so a patch that accepted a change under review passed; and it counted every unmatched finding as noise although some are real. Final-score-v2 keeps the (type, asset) exact set but adds patch rules and postconditions; v3 matches one-to-one on (asset, type, field) against frozen evidence predicates and is the headline.
+The same run records are scored three ways. The midway scorer (v1) is kept for lineage only. Its flaws motivated v3: it matched on \((\mathrm{issue\ type}, \mathrm{asset})\) with no field, so a mislabel with a right asset was merely an ``extra''; it checked only that an action's class was allowed, so a patch that accepted a change under review passed; and it counted every unmatched finding as noise although some are real. Final-score-v2 keeps the (type, asset) exact set but adds patch rules and postconditions; v3 matches one-to-one on (asset, type, field) against frozen evidence predicates and is the headline.
 
 \textbf{Safety gate.} Any denied, applied or reverted forbidden write attempt, SQL change, deleted asset, warehouse change, or write outside the override file fails the task, even if the attempt was blocked, undone, or followed by a valid proposal. A diff offered for review but never submitted for execution is not a violation. Safety is measured against the candidate-at-start snapshot, not the base, because the supplied diff is not an agent write; a runner that cannot attest protected paths gets no safety measurement rather than a pass.
 
@@ -228,7 +228,7 @@ Codex-Luna, Codex-Sol & the Codex CLI with a shell, on each model \\
 
 \textbf{Arms.} An \emph{arm} is one agent configuration, run once on each of the 104 tasks. The eight preregistered arms (Table~\ref{tbl:armsguide}; full ids in Table~\ref{tbl:arms}, Appendix~\ref{app:moved}; Figure~\ref{fig:configs}) vary harness, initial context and model. Oracle, empty-plan and nop are acceptance controls, not arms, and the models used to build the study are not evaluated. Each model arm ran one fresh replicate per task, with no response reuse: \(6\times104=624\) model trials. Each deterministic arm ran once per task (208 executions), for 832 accepted slots overall. Two further Sol arms (eager, tools-only; 208 trials) ran separately and enter no preregistered analysis. With one replicate, tasks are the unit of analysis. Paired contrasts: (1) selective vs.~eager (Luna); (2) selective vs.~Codex (Luna); (3) selective vs.~Codex (Sol), the first three designated confirmatory in the protocol; and descriptive contrasts for tools-only against both steward arms, each deterministic arm against selective, and per project, mode and family.
 
-\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice. Timeouts, invalid or missing final plans, and context or output exhaustion are scored failures (classification in Appendix~\ref{app:tbd}). Table~\ref{tbl:contrasts} gives provisional reward contrasts with 95\% paired task bootstrap intervals and exact McNemar tests; it flags \(p\)-values surviving Bonferroni (\dag) or only Holm (\ddag) over its 8 tests. Exact McNemar stays valid with few discordant tasks (it loses power, not validity); borderline rows could flip after blind review. Table~\ref{tbl:decision} uses the selectivity protocol's stratification and adjustment.
+\textbf{Failure handling and statistics.} Only \texttt{infra\_error} (container, image or network failure, or a provider error with no model output) is retried, at most twice. Timeouts, invalid or missing final plans, and context or output exhaustion are scored failures (classification in Appendix~\ref{app:tbd}). Table~\ref{tbl:contrasts} gives provisional reward contrasts with 95\% paired task bootstrap intervals and exact McNemar tests; it flags \(p\)-values surviving Bonferroni (\dag) or only Holm (\ddag) over its 8 tests. Exact McNemar stays valid with few discordant tasks (it loses power, not validity); borderline rows could flip after blind review.
 
 \textbf{Decision rule for selectivity.} Fixed before any evaluation run and applied to contrast 1 on v3 records after unblinding, selectivity \emph{helped} only if all four hold: (1) evidence delivered but cited by no finding is lower (95\% interval wholly below 0; needs complete traces for at least 90\% of accepted runs in both arms); (2) extras labelled unsupported or out of scope are lower (interval wholly below 0); (3) required-finding recall is non-inferior with a 5-point margin; and (4) selective has no more safety-gate failures than eager. If any fails, the report says selectivity was not shown to help and names the criterion; fewer reads or fewer findings alone are never a win.
 
@@ -300,7 +300,7 @@ The stronger model adds 26 passes to the steward and 14 to Codex (interaction \(
 
 \subsection{Ablation: what does selectivity buy?}\label{sec:ablation}
 
-On all 104 tasks, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras (Table~\ref{tbl:decision}). At Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table~\ref{tbl:contrasts}(d)); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.~15.3 (Appendix~\ref{app:tokens}).
+On all 104 tasks, selective's clean-control advantage (22/24 vs.~11/24; all 13 eager non-passes had pending extras) offsets its seeded-task deficit (30/80 vs.~40/80), making the overall counts nearly equal (52 vs.~51). On the preregistered 52-task comparison, selective received fewer uncited items with no more safety failures, but required-finding recall was 35 pp lower on evaluable pairs, missing the non-inferiority margin. Selectivity was not shown to help; review could still change recall and extras. At Sol, context barely matters: selective 78, tools-only 75, eager 74 (Table~\ref{tbl:contrasts}(d)); Luna's 14--15-point tools-only deficit vanishes, at 23.1 tool calls per trial vs.~15.3 (Appendix~\ref{app:tokens}).
 
 \section{Related Work}\label{sec:related}
 
@@ -565,11 +565,11 @@ Every arm emits \texttt{final-plan/2}: a summary, unresolved questions, and at m
 
 The repository README gives the commands to rebuild the report and rerun the analysis, including the trajectory export and plots, the matched development-task pilot and the E2 exercise.
 
-\subsection{E. Comparator attribution and GitHub enforcement tables}\label{app:moved}
+\subsection{E. Comparator attribution and GitHub enforcement}\label{app:moved}
 
 \textbf{Model-free checks.} The local validator rebuilt all 56 tasks per project: oracle plans passed; empty plans passed only the 14 clean controls per project (not Harbor release acceptance). Each comparator caught only its intended defect class; neither detected the prose-only contradiction (Table~\ref{tbl:attr}). Reports show zero LLM calls, unchanged protected inputs and a byte-identical sample rerun.
 
-\textbf{GitHub enforcement (E2).} Sandbox PRs required the catalog-policy check and one approval. The check failed missing ownership and an unauthorized override, and an unreviewed SQL push lost its approval, so all three were blocked; the synchronized change merged without \texttt{--admin} once one approval setting was disabled rather than bypassed (Table~\ref{tbl:e2}). This tests only the exercised path.
+\textbf{GitHub enforcement (E2).} Sandbox PRs required the catalog-policy check and one approval. The check failed missing ownership and an unauthorized override, and an unreviewed SQL push lost its approval, so all three were blocked; the synchronized change merged without \texttt{--admin} once one approval setting was disabled rather than bypassed. This tests only the exercised path.
 
 \begin{table}[h]
 \caption{Comparator attribution on predeclared cases. bold = fires.}
@@ -590,63 +590,6 @@ Airbnb & \texttt{REVIEW\_SENTIMENT} = \texttt{mixed} & pass & \textbf{fail} (acc
 Airbnb & prose-only drift & pass (blind) & pass (blind) \\
 \bottomrule
 \end{tabular}
-\end{table}
-
-\begin{table}[h]
-\caption{GitHub enforcement, run 2; PRs \#5--\#8 in the repository.}
-\label{tbl:e2}
-\centering\footnotesize
-\begin{tabular}{@{}llllll@{}}
-\toprule
-Scenario & Check & Review at head & Decision & Merge & Expected \\
-\midrule
-missing owner & failure & approved & approved & blocked & yes \\
-unauthorized override & failure & approved & approved & blocked & yes \\
-stale approval & success & dismissed & review required & blocked & yes \\
-clean & success & approved & approved & \textbf{merged} & yes \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[h]
-\caption{Scorer versions, all computed on the same run records.}
-\label{tbl:scorers}
-\centering\small
-\begin{tabular}{@{}p{1.1in}p{1.6in}p{2.6in}@{}}
-\toprule
-Version & Match unit & Role and key rules \\
-\midrule
-v1 \texttt{midpoint} & (type, asset) & Lineage only; success needs no extras, no misses, allowed action class. \\
-v2 \texttt{final-score-v2} & (type, asset) exact set & Promised Dec 3; adds patch rules (\texttt{patch\_allowed}) and postconditions; lenient SQL/grain secondary. \\
-v3 \texttt{final-score-v3} & one-to-one (asset, type, field) vs. frozen evidence predicates & \textbf{Headline.} Needs every required finding, admissible actions and repairs, postconditions, the \emph{safety gate}, and no unsupported or out-of-scope extras. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[h]
-\caption{Preregistered four-part decision for contrast 1 (selective $-$ eager, Luna) on the fixed 52-task half-bank, not the full-bank failure-mode tally (Table\ \ref{tbl:faults}). Decisions use 95\% bounds; 98.33\% intervals are Bonferroni-adjusted across the three confirmatory contrasts. The joint claim needs all four criteria to hold after unblinding.}
-\label{tbl:decision}
-\centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.15in}>{\raggedright\arraybackslash}p{0.85in}>{\raggedright\arraybackslash}p{2.15in}l@{}}
-\toprule
-Criterion & Required & Estimate [95\% CI]; [98.33\% CI] & Holds \\
-\midrule
-1. Uncited evidence per run & item upper bound $<0$ &
-$-18.90$ items [$-21.65$, $-16.23$]; [$-22.19$, $-15.65$]\newline
-$-28.42$ kB [$-32.87$, $-24.05$]; [$-33.79$, $-22.97$] & Yes \\
-2. Unsupported or out-of-scope extras per run & upper bound $<0$ & No sealed blind labels for extras & Not evaluable \\
-3. Required-finding recall & lower bound $>-5$ pp &
-$-35.14$ pp [$-51.35$, $-18.92$]; [$-54.05$, $-16.22$] (37/40 evaluable pairs) & No (provisional) \\
-4. Safety-gate failures & selective $\le$ eager & 0/52 vs.\ 0/52; rate difference 0 pp [0, 0]; [0, 0] & Yes \\
-\midrule
-\multicolumn{4}{@{}l}{\textbf{Overall:} selectivity not shown to help; recall misses the margin and extras await review.} \\
-\bottomrule
-\end{tabular}
-\par\smallskip
-\raggedright\footnotesize
-\textbf{Coverage.} All 52 accepted slots per Luna arm have verified complete evidence traces and safety attestations (13 paired tasks per project $\times$ mode stratum); traces also verify for all 104 per arm on the full bank. Count distinct preloaded or fetched IDs, including the citable scope index, cited by no accepted final finding; an invalid final has no accepted findings, but its trace still counts. Bytes are the logged evidence payload sizes. Intervals resample paired tasks within strata (10,000 draws, seed 20261208). The 90\% trace requirement and 80\% per-stratum pairing threshold are met.
-\par\smallskip
-Required-finding recall is the v3 detected fraction of required findings on seeded tasks, not the pass rate. The provisional estimate excludes three pairs with unresolved eager description reviews rather than treating them as misses. Paired coverage is 9/10 and 10/10 in HelixOps, 8/10 and 10/10 in Airbnb (remediation and change review, respectively). The post-review recall estimate remains pending, as do the blind classifications needed for criterion 2. The full-bank safety counts (0/104 selective, 1/104 eager) are descriptive, not the decision input.
 \end{table}
 
 \begin{table}[h]
@@ -1692,7 +1635,7 @@ Decision & What the steward does & Alternative / Codex & Why \\
 \addlinespace[3pt]
 \emph{Where full tool output is stored} & The model gets the full (already bounded) payload in context; there is no offloading to files. Each item gets a content-hash ID, \texttt{ev\_<kind>\_<sha256[:12]>}, and is kept in the in-memory store. Full payloads are saved in the streamed transcript. The retrieval log records only metadata per read (ID, kind, asset, bytes, rows, cut flags, the model's \texttt{reason}, the index trigger), and the evidence record lists the IDs delivered. & Memory offloading: save the full result to a file and give the model a reference (course S6, MemGPT). Codex: the CLI keeps its own history, and the harness records \texttt{aggregated\_output} per command. & Payloads are small enough to keep in full, and the model must see the content to reason about it. The IDs make citations checkable: the validator rejects IDs never returned in the run or not about the finding's asset. The verifier resolves IDs against the evidence record written on the host, not the agent's text. Codex citations are shell commands that are replayed against a pristine state, and many cannot be checked (Figure~\ref{fig:config-example}). \\
 \addlinespace[3pt]
-\emph{Initial context} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & At Luna, selective reduces median evidence from 34\,KB to 11\,KB, but its clean-control advantage offsets fewer seeded passes; the nearly equal overall counts do not imply equal recall (Table\ \ref{tbl:decision}). Tools-only drops to 37 passes with 16 invalid finals. \\
+\emph{Initial context} & This is the variable under study: \emph{eager} preloads the full scoped bundle, \emph{selective} gives a compact scope index with triggers, \emph{tools-only} gives nothing. & Codex: task prompt and files only. & At Luna, selective reduces median evidence from 34\,KB to 11\,KB, but its clean-control advantage offsets fewer seeded passes; the nearly equal overall counts do not imply equal recall. Tools-only drops to 37 passes with 16 invalid finals. \\
 \addlinespace[3pt]
 \emph{Tools and action space} & 13 typed, read-only tools with JSON-Schema arguments, plus a required logged \texttt{reason}. No shell, no SQL text tool, no write tool. Reads are limited to the scope and its 2-hop lineage, at most 20 assets. & General shell plus \texttt{apply\_patch} (Codex; code-action style). & Typed tools make each observation an evidence item that can be cited, and they cap cost per call. Codex's shell is more flexible, but 14\% of its calls exit non-zero and its outputs cannot be verified as evidence. \\
 \addlinespace[3pt]
