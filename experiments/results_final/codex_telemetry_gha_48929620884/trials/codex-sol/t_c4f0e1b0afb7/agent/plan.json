@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The replacement follows the model SQL directly. Submit it for review as the catalog and dbt model description; change_review prohibits applying changes.",
+        "value": "One row per workspace_id present in int_workspace_roster, counting all roster rows as member_count, rows with role = 'admin' as admin_count, and rows where is_current_membership is true as current_member_count. No membership statuses are filtered."
+      },
+      "asset": "model.helixops_saas.int_workspace_member_counts",
+      "claim": "The newly added model has no required model description in either the catalog or dbt documentation.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The int_workspace_member_counts entry contains \"\"description\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The complete model declaration is \"version: 2\nmodels:\n- name: int_workspace_member_counts\n  config:\n    meta:\n      owner: data-platform\"; it supplies ownership but no description.",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_member_counts.yml"
+        },
+        {
+          "fact": "The node model.helixops_saas.int_workspace_member_counts has \"\"description\": \"\"\", confirming that dbt has no model description.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The SQL is \"select\n    workspace_id,\n    count(*) as member_count,\n    sum(case when role = 'admin' then 1 else 0 end) as admin_count,\n    sum(case when is_current_membership then 1 else 0 end) as current_member_count\nfrom {{ ref('int_workspace_roster') }}\ngroup by 1\". It groups roster rows by workspace_id without filtering membership statuses.",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_member_counts.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

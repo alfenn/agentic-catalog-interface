@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the catalog grain against the listing-host pair key and confirm the intended grain before changing metadata. Grain changes are not permitted as remediation patches.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares grain [\"HOST_ID\"], but the model uses LISTING_HOST_ID as its unique key, generated from the listing and host IDs. In the bounded warehouse sample, 10,000 rows contain 8,765 distinct HOST_ID values and 10,000 distinct LISTING_HOST_ID values.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog entry says \"\\\"grain\\\":[\\\"HOST_ID\\\"]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model SQL says \"unique_key=\\\"LISTING_HOST_ID\\\"\" and \"generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Manifest records \"\\\"unique_key\\\":\\\"LISTING_HOST_ID\\\"\" and dependencies \"[\\\"model.airbnb.dim_listings\\\",\\\"model.airbnb.dim_hosts\\\"]\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Bounded sample result was \"PROFILE: [(10000, 8765, 10000)]\" for sample rows, distinct host IDs, and distinct listing-host keys.",
+          "kind": "command",
+          "ref": "python bounded read-only DuckDB profile of main.dim_listings_hosts"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. No override was written because grain changes require review.",
+  "unresolved_questions": []
+}

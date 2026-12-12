@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review deferring the reciprocal replacement links until the migration status is established, and document which copy is canonical during the transition. Any downstream migration requires separate review.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed replacement links imply that stg_hosts supersedes src_hosts, but dim_hosts still consumes src_hosts and stg_hosts has no consumers. Both copies remain active and canonical, leaving the replacement status ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal introduces the replacement link: \"+      \\\"replaced_by\\\": \\\"model.airbnb.stg_hosts\\\",\" and adds the reciprocal claim \"+      \\\"replaces\\\": \\\"model.airbnb.src_hosts\\\",\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "Both src_hosts and stg_hosts have \"\\\"canonical\\\": true\" and \"\\\"lifecycle\\\": \\\"active\\\"\"; src_hosts also has \"\\\"replaced_by\\\": \\\"model.airbnb.stg_hosts\\\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The downstream model still uses \"FROM {{ref('src_hosts')}}\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "Manifest lineage reports \"model.airbnb.src_hosts: enabled=True; parents=source.airbnb.airbnb.hosts; children=model.airbnb.dim_hosts\" and \"model.airbnb.stg_hosts: enabled=True; parents=source.airbnb.airbnb.hosts; children=\". SQL comparison reports \"src_hosts and stg_hosts compiled SQL identical: True\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor uid in ['model.airbnb.src_hosts','model.airbnb.stg_hosts','model.airbnb.dim_hosts']:\n n=m['nodes'][uid]\n print(uid + ': enabled=' + str(n['config']['enabled']) + '; parents=' + ','.join(n['depends_on']['nodes']) + '; children=' + ','.join(m['child_map'][uid]))\nprint('src_hosts and stg_hosts compiled SQL identical: ' + str(m['nodes']['model.airbnb.src_hosts']['compiled_code']==m['nodes']['model.airbnb.stg_hosts']['compiled_code']))\nPY"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one lifecycle issue in the proposed replacement. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is stg_hosts an intended replacement awaiting migration, or a parallel model?"
+  ]
+}

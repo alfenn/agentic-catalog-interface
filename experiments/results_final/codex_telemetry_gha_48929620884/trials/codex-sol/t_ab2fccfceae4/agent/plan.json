@@ -1,0 +1,125 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended listing grain before approving this change. If one row per listing remains intended, review a SQL correction that selects reviews at that grain and retain the existing uniqueness test. If repeated listings are intentional, review the grain and uniqueness metadata together; no replacement key is established by this evidence.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The new join returns every matching review without aggregation or deduplication, contradicting the catalog grain of LISTING_ID and its uniqueness claim. A bounded sample contains 10,000 rows but only 246 distinct listing IDs.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds \"LEFT JOIN reviews_cte\" and \"ON src_listings_cte.LISTING_ID = reviews_cte.REVIEWED_LISTING_ID\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The dim_listings description promises \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\" Its grain is LISTING_ID and its LISTING_ID claims include \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dim_listings dependencies include \"model.airbnb.src_listings\" and \"model.airbnb.src_reviews\", confirming the new review lineage.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Parsed SQL projects \"SELECT LISTING_ID AS REVIEWED_LISTING_ID, REVIEW_DATE\" and joins reviews directly; it contains no aggregation, window selection, or deduplication.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"dim_listings (10000, 246)\"; counts are sampled rows and distinct listing IDs.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); q=\"SELECT count(*),count(DISTINCT {key}) FROM (SELECT {key} FROM main.{model} LIMIT 10000)\"; [(print(model,c.execute(q.format(model=model,key=key)).fetchone())) for model,key in [(\"dim_listings\",\"LISTING_ID\"),(\"dim_listings_hosts\",\"LISTING_HOST_ID\"),(\"src_listings\",\"LISTING_ID\")]]'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review downstream grain and LISTING_HOST_ID uniqueness alongside the upstream join decision. Preserve the intended listing-host relationship grain if confirmed, and verify uniqueness after the reviewed correction. Do not invent a replacement key or automatically change the host join.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "Repeated listing rows propagate through the host join and generate repeated LISTING_HOST_ID values. This contradicts the catalog grain and unique claim for that key; a bounded sample has 10,000 rows and only 324 distinct keys.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset declares grain LISTING_HOST_ID and \"unique\": true for that column. Its column description says \"This key is used to uniquely identify the relationship between a listing and its host.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dim_listings_hosts dependency list includes \"model.airbnb.dim_listings\" and \"model.airbnb.dim_hosts\", establishing the downstream propagation path.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The model reads \"FROM {{ref('dim_listings')}}\" and generates its key with \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\". Review identity is absent from the key.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Parsed SQL uses \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\" with no aggregation or deduplication, preserving repeated listing-host pairs.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"dim_listings_hosts (10000, 324)\"; counts are sampled rows and distinct listing-host keys.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); q=\"SELECT count(*),count(DISTINCT {key}) FROM (SELECT {key} FROM main.{model} LIMIT 10000)\"; [(print(model,c.execute(q.format(model=model,key=key)).fetchone())) for model,key in [(\"dim_listings\",\"LISTING_ID\"),(\"dim_listings_hosts\",\"LISTING_HOST_ID\"),(\"src_listings\",\"LISTING_ID\")]]'"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL as observed. Review it together with the intended-grain decision; if SQL changes during review, revise the description to match the approved implementation.",
+        "value": "Listing rows from src_listings left joined to every matching src_reviews row on LISTING_ID; listings with multiple reviews appear multiple times, and unmatched listings are retained. MINIMUM_NIGHTS of 0 is replaced with 1, PRICE_STR has '$' removed and is cast to NUMERIC, and LAST_REVIEW_DATE contains the joined review's REVIEW_DATE without selecting the latest review. Incremental model configured with unique_key LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The effective description still promises one row per listing and omits the new review join. LAST_REVIEW_DATE is a direct review-date projection, not a calculation of the latest review.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The current description is \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed model projects \"reviews_cte.REVIEW_DATE AS LAST_REVIEW_DATE\" and configures \"unique_key=\\\"LISTING_ID\\\"\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "Parsed SQL contains \"SELECT LISTING_ID AS REVIEWED_LISTING_ID, REVIEW_DATE\" and \"LEFT JOIN reviews_cte\". There is no MAX, grouping, or window operation selecting the latest review.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three findings: the review join breaks listing grain, propagates duplicate listing-host keys, and makes the listing description inaccurate. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Should dim_listings retain one row per listing and select the latest review, or intentionally return every matching review?"
+  ]
+}

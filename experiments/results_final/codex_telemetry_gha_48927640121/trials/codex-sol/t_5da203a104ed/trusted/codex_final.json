@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue. Proposed a description for review; no files or warehouse data were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "field": "description",
+      "claim": "The new model lacks a required description in both the effective catalog and dbt metadata.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_host_listing_counts entry contains \"\"description\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/_dim_host_listing_counts.yml",
+          "fact": "The complete model entry is \"- name: dim_host_listing_counts\n  config:\n    meta:\n      owner: reviews-insights\"; no description is declared."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The model.airbnb.dim_host_listing_counts node has \"\"description\": \"\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_host_listing_counts.sql",
+          "fact": "The SQL contains \"COUNT(*) AS LISTING_COUNT\" and \"COUNT(DISTINCT ROOM_TYPE) AS ROOM_TYPE_COUNT\", reads \"FROM {{ref('dim_listings')}}\", and groups by \"GROUP BY\n\tHOST_ID\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "One row per HOST_ID from dim_listings, with LISTING_COUNT equal to COUNT(*) and ROOM_TYPE_COUNT equal to COUNT(DISTINCT ROOM_TYPE).",
+        "rationale": "The proposed description directly reflects the SQL source, grouping, and aggregates. It requires review and has not been applied."
+      }
+    }
+  ]
+}

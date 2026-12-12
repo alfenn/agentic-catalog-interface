@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose restoring the owner named in the dbt schema and manifest; the proposed null value removes required catalog metadata.",
+        "value": "support-analytics"
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed catalog sets owner to null, while the dbt schema and manifest identify support-analytics as the owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"name\": \"int_invoice_finance\",\n      \"owner\": null,",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "meta:\n      owner: support-analytics",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_invoice_finance.yml"
+        },
+        {
+          "fact": "\"meta\": {\n      \"owner\": \"support-analytics\"\n    }",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "-      \"owner\": \"support-analytics\",\n+      \"owner\": null,",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

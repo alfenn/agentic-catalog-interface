@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose reviewing and removing the not_null claim and test: the model allows unresolved tickets to have null resolved_at, and the bounded profile found 43 nulls among 320 rows.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The proposed dbt test and catalog metadata claim resolved_at is non-null, although the model preserves missing resolution timestamps and the bounded warehouse profile contains nulls.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change adds the test and claim: \"          \"claims\": {\\n+            \"not_null\": true\\n+          }\" and \"+    - not_null\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The schema declares the test: \"    - not_null\".",
+          "kind": "file",
+          "ref": "project/models/staging/_stg_support_tickets.yml"
+        },
+        {
+          "fact": "The model maps the nullable resolved epoch to resolved_at and retains null resolution minutes when it is absent: \"    {{ epoch_to_timestamp('resolved_ts_epoch') }} as resolved_at,\" and \"        else null\\n    end as resolution_minutes,\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql"
+        },
+        {
+          "fact": "The manifest contains the model and test, with the test linked to stg_support_tickets: \"test.helixops_saas.not_null_stg_support_tickets_resolved_at.0a04e09cff\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned: \"[(320, 43)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb',read_only=True)\\nc.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute('select count(*) as checked_rows, count(*) filter (where resolved_at is null) as null_resolved_at from (select resolved_at from stg_support_tickets limit 10000)').fetchall())\\nPY"
+        },
+        {
+          "fact": "The catalog description says unresolved tickets have no resolved time: \"a ticket without a resolved time is flagged open.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported reliability claim in the proposed change. The new not_null test and catalog claim on resolved_at conflict with the model logic and bounded warehouse profile. No files were changed.",
+  "unresolved_questions": []
+}

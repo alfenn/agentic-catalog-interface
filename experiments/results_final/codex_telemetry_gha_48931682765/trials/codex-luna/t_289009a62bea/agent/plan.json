@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review whether dropping listings without a matching host is intended. The current warehouse has no unmatched listings, but future unmatched records would be filtered by the proposed inner join.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The proposed inner join changes the model\u2019s row-retention behavior: listings without a matching host will be excluded. The current warehouse has no unmatched listings, so the impact is not visible in the built data; confirm that filtering future unmatched listings is intended.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The SQL diff changes `-LEFT JOIN hosts_cte` to `+INNER JOIN hosts_cte`.",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed model SQL contains `FROM listings_cte\\nINNER JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID`.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Observed output: `model.airbnb.dim_listings_hosts depends_on= {'macros': ['macro.dbt_utils.generate_surrogate_key'], 'nodes': ['model.airbnb.dim_listings', 'model.airbnb.dim_hosts']}`.",
+          "kind": "command",
+          "ref": "python manifest dependency inspection"
+        },
+        {
+          "fact": "Observed output: `[(0,)]`.",
+          "kind": "command",
+          "ref": "select count(*) n from main.dim_listings l left join main.dim_hosts h on l.HOST_ID=h.HOST_ID where h.HOST_ID is null"
+        },
+        {
+          "fact": "Observed output: `[(17499,)]`.",
+          "kind": "command",
+          "ref": "select count(*) n from main.dim_listings l join main.dim_hosts h on l.HOST_ID=h.HOST_ID"
+        }
+      ],
+      "field": "grain",
+      "impact": "low",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One join behavior change merits review: the new inner join can exclude listings without a matching host. The current bounded warehouse check found no such listings, so none are excluded in the built data. No workspace changes were made.",
+  "unresolved_questions": []
+}

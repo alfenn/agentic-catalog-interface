@@ -1,0 +1,44 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all seven assets. Found one lifecycle issue requiring review. No files changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.mart_account_health",
+      "field": "lifecycle",
+      "claim": "The catalog still presents mart_account_health as active and canonical without a replacement link, although repository history identifies mart_customer_health as its replacement and current SQL forwards to it.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The mart_account_health entry contains \"\"lifecycle\": \"active\"\", \"\"canonical\": true\" and \"\"replaced_by\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql",
+          "fact": "The entire model is \"select * from {{ ref('mart_customer_health') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The mart_account_health dependency list is \"\"nodes\": [\"model.helixops_saas.mart_customer_health\"]\", confirming lineage to the replacement."
+        },
+        {
+          "kind": "command",
+          "ref": "git --git-dir=history/.git log -1 --format=%s",
+          "fact": "History explicitly states \"Rename mart_account_health to mart_customer_health; keep mart_account_health as a view over mart_customer_health until consumers move\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": "deprecated",
+        "rationale": "Review marking the compatibility model deprecated, setting canonical=false, and linking replaced_by to model.helixops_saas.mart_customer_health, with the reciprocal replaces link. Lifecycle and canonical writes are prohibited; this proposal was not applied."
+      }
+    }
+  ]
+}

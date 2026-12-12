@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the accepted-values metadata and corresponding schema test to account for APAC, which is present in the built model. Review the intended region domain before adopting the change.",
+        "value": [
+          "APAC",
+          "EMEA",
+          "NA"
+        ]
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "region is limited to EMEA and NA",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The schema test lists only these values: \"          - EMEA\\n          - NA\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_account_users.yml"
+        },
+        {
+          "fact": "The proposed catalog claim lists only these values: \"            \\\"accepted_values\\\": [\\n              \\\"EMEA\\\",\\n              \\\"NA\\\"\\n            ]\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The built manifest registers an accepted_values test for region with values EMEA and NA: \"test_metadata= {'name': 'accepted_values', 'kwargs': {'column_name': 'region', 'values': ['EMEA', 'NA'], 'model': \\\"{{ get_where_subquery(ref('int_account_users')) }}\\\"}, 'namespace': None}\"",
+          "kind": "command",
+          "ref": "python manifest inspection"
+        },
+        {
+          "fact": "The query `select region, count(*) as n from int_account_users group by 1 order by 1 limit 100` returned: \"[('APAC', 251), ('EMEA', 299), ('NA', 358)]\"",
+          "kind": "command",
+          "ref": "python DuckDB bounded profile"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported accepted-values claim: the proposed test and catalog claim exclude APAC, which appears in the built int_account_users data. No files were changed.",
+  "unresolved_questions": []
+}

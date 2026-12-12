@@ -1,0 +1,55 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported catalog claim. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: the workspace's .git directory is empty."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "columns.REVIEW_SENTIMENT.accepted_values",
+      "claim": "The catalog allows only neutral and positive sentiments, but negative values occur in the warehouse.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The daily model's sentiment claim is \"\"accepted_values\": [\n              \"neutral\",\n              \"positive\"\n            ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The daily sentiment documentation includes \"The sentiment of the review (e.g., positive, neutral, or negative).\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/schema.yml",
+          "fact": "The upstream fct_reviews accepted-values test specifies \"values: ['positive', 'negative', 'neutral']\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The upstream sentiment test records \"\"values\": [\"positive\", \"negative\", \"neutral\"]\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH sample AS (SELECT REVIEW_SENTIMENT FROM main.daily_agg_reviews LIMIT 10000) SELECT REVIEW_SENTIMENT, count(*) AS sampled_rows FROM sample GROUP BY REVIEW_SENTIMENT ORDER BY REVIEW_SENTIMENT LIMIT 10\").fetchall())'",
+          "fact": "The bounded 10,000-row sample returned \"[('negative', 2835), ('neutral', 3438), ('positive', 3727)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.REVIEW_SENTIMENT.accepted_values",
+        "value": [
+          "positive",
+          "negative",
+          "neutral"
+        ],
+        "rationale": "Include negative to match repository documentation, the upstream test, and observed data. Column-claim writes are prohibited, so this proposal was not applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote only the permitted in-scope description override. The complete replacement is supported by the join and aggregation SQL, parsed SQL facts, and warehouse results. This trial-local draft still requires review.",
+        "value": "Subscriptions and invoices are combined with a full outer join, so accounts with only one of them are kept. open_invoice_count counts invoices whose status is 'open' or 'past_due'."
+      },
+      "asset": "model.helixops_saas.int_account_billing_snapshot",
+      "claim": "The catalog incorrectly says open_invoice_count excludes past-due invoices; SQL and warehouse results show it includes them.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The base description states \"open_invoice_count counts only invoices whose status is 'open'; past-due invoices are not included.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL defines \"sum(case when invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count\" and preserves subscription-only and invoice-only accounts with \"full outer join latest_inv li on ls.account_id = li.account_id\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "Parsed SQL confirms \"SUM(CASE WHEN invoice_status IN ('open', 'past_due') THEN 1 ELSE 0 END) AS open_invoice_count\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport sqlglot\nfrom sqlglot import exp\np=Path('project/target/compiled/helixops_saas/models/intermediate/int_account_billing_snapshot.sql')\ntree=sqlglot.parse_one(p.read_text(),read='duckdb')\nfor node in tree.find_all(exp.Alias):\n if node.alias=='open_invoice_count': print('parsed_open_invoice_count:',node.sql(dialect='duckdb'))\nfor node in tree.find_all(exp.Join): print('parsed_join:',node.sql(dialect='duckdb'))\nPY"
+        },
+        {
+          "fact": "Output \"[('A1023', 1, 1)]\" and \"[('paid', 4), ('past_due', 1)]\" demonstrates a positive open_invoice_count despite no open-status invoices.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute(\"SELECT account_id, open_invoice_count, past_due_invoice_count FROM int_account_billing_snapshot WHERE account_id = 'A1023' LIMIT 1\").fetchall())\nprint(c.execute(\"SELECT invoice_status, count(*) FROM (SELECT invoice_status FROM int_invoice_finance WHERE account_id = 'A1023' LIMIT 10000) GROUP BY invoice_status ORDER BY invoice_status LIMIT 10\").fetchall())\nPY"
+        },
+        {
+          "fact": "The saved draft contains \"open_invoice_count counts invoices whose status is 'open' or 'past_due'.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all seven assets. Found one supported issue and wrote a verified description correction to project/catalog/overrides.json as a trial-local draft requiring review. Bounded key checks passed for all seven assets.",
+  "unresolved_questions": [
+    "Repository history could not be audited: the workspace .git directory is empty."
+  ]
+}

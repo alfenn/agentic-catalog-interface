@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Saved the directly verified wording correction to project/catalog/overrides.json as a trial-local draft requiring review.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the query date for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "Unresolved ticket age uses the query date; the catalog incorrectly says build date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states \"ticket age in days (to the build date for unresolved tickets)\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The unresolved branch is \"else date_diff('day', cast(t.opened_at as date), cast(now() as date))\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql"
+        },
+        {
+          "fact": "Warehouse view inspection returned \"[('int_support_sla', True)]\", confirming that the stored view evaluates now() when queried.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"SELECT view_name, contains(sql, 'CAST(now() AS DATE)') AS uses_current_date_at_query_time FROM duckdb_views() WHERE schema_name='main' AND view_name='int_support_sla' LIMIT 1\"\nprint(c.execute(q).fetchall())\nPY"
+        },
+        {
+          "fact": "The verified draft now states \"ticket age in days (to the query date for unresolved tickets)\".",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Drafted one description correction requiring review. No other supported issues found. Repository history was unavailable because .git is empty.",
+  "unresolved_questions": []
+}

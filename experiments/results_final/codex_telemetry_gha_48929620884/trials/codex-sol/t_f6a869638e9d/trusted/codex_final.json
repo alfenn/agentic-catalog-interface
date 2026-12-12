@@ -1,0 +1,78 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Identified two findings. Wrote one verified description repair to the trial-local overrides draft; it still requires review. Proposed review of an untested uniqueness claim.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: git -C project log -6 --oneline returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "description",
+      "claim": "The catalog describes an inner join, but the model uses a left join and retains listings without matching hosts.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The original description states \"Only listings with a matching host are kept (inner join on HOST_ID).\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql",
+          "fact": "The model contains \"LEFT JOIN hosts_cte\" and \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\". Its key expression is \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom sqlglot import exp\ntree=sqlglot.parse_one(open('project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql').read(),read='duckdb')\nfor j in tree.find_all(exp.Join):\n print(j.side)\n print(j.args['on'].sql())\nPY",
+          "fact": "Parsing the compiled SQL identifies the join side as \"LEFT\" and its predicate as \"listings_cte.HOST_ID = hosts_cte.HOST_ID\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The saved replacement is \"Combines dim_listings with dim_hosts using a left join on HOST_ID, retaining listings without a matching host. LISTING_HOST_ID is a surrogate key generated from the listing's LISTING_ID and the matched host's HOST_ID.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Combines dim_listings with dim_hosts using a left join on HOST_ID, retaining listings without a matching host. LISTING_HOST_ID is a surrogate key generated from the listing's LISTING_ID and the matched host's HOST_ID.",
+        "rationale": "Saved the full SQL-supported correction in project/catalog/overrides.json and validated the effective description. This trial-local draft requires review."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "columns.LISTING_HOST_ID.unique",
+      "claim": "The catalog asserts uniqueness without a corresponding dbt test. The bounded sample passes, but does not establish a continuing guarantee.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Under dim_listings_hosts, \"LISTING_HOST_ID\" has the claim \"unique\": true."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The \"- name: LISTING_HOST_ID\" entry provides \"This key is used to uniquely identify the relationship between a listing and its host.\" but declares no uniqueness test."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json,duckdb\nuid='model.airbnb.dim_listings_hosts'\nm=json.load(open('project/target/manifest.json'))\nprint('direct_tests='+json.dumps([n['test_metadata']['name'] for n in m['nodes'].values() if n['resource_type']=='test' and n.get('attached_node')==uid]))\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nr=c.execute('SELECT count(*), count(*)-count(LISTING_HOST_ID), count(LISTING_HOST_ID)-count(DISTINCT LISTING_HOST_ID) FROM (SELECT LISTING_HOST_ID FROM main.dim_listings_hosts LIMIT 10000) s').fetchone()\nprint(json.dumps(dict(zip(['sampled_rows','null_keys','duplicate_key_excess'],r))))\nPY",
+          "fact": "The manifest reports \"direct_tests=[]\". The read-only bounded profile returns \"{\"sampled_rows\": 10000, \"null_keys\": 0, \"duplicate_key_excess\": 0}\"; no violation was observed in that sample."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "value": null,
+        "rationale": "Review the guarantee and consider adding a dbt uniqueness test through the normal review process. No column claim or SQL/YAML change was applied."
+      }
+    }
+  ]
+}

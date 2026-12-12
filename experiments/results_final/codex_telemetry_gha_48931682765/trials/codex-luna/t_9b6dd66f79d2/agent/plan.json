@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review and update the catalog grain and description to reflect the proposed host-to-listings join. Confirm the intended row grain and incremental key with the model owner before accepting the metadata change.",
+        "value": [
+          "HOST_ID",
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog says dim_hosts has one row per HOST_ID, but the proposed SQL joins each host to its listings and selects LISTING_ID, so hosts with multiple listings can produce multiple rows. The catalog description is also stale. The retained HOST_ID incremental key and uniqueness test are at risk.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change adds the listings join and LISTING_ID selection: \"+\tSELECT HOST_ID AS LISTING_HOST_ID, LISTING_ID\" and \"+\tON src_hosts_cte.HOST_ID = listings_cte.LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The catalog claims the host grain and description: \"Host dimension with one row per HOST_ID from src_hosts; a missing host name is replaced with 'anonymous'. Incremental model keyed on HOST_ID.\" and \"HOST_ID\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model retains its HOST_ID incremental key and joins listings by host: \"unique_key=\\\"HOST_ID\\\"\" and \"ON src_hosts_cte.HOST_ID = listings_cte.LISTING_HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "The schema YAML still declares uniqueness on HOST_ID: \"- name: HOST_ID\" and \"- unique\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "Bounded profile output: \"[(14111, 14111)]\", \"[(17499, 14111, 0)]\", and \"[(108025548, 75), (8250486, 49), (210700814, 44), (335573202, 44), (8912086, 38)]\". The source listing data has hosts with multiple listings.",
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS n_hosts, count(DISTINCT HOST_ID) AS distinct_hosts FROM src_hosts\").fetchall()); print(c.execute(\"SELECT count(*) AS n_listings, count(DISTINCT HOST_ID) AS distinct_hosts, count(*) FILTER (WHERE HOST_ID IS NULL) AS null_hosts FROM src_listings\").fetchall()); print(c.execute(\"SELECT HOST_ID, count(*) AS listings FROM src_listings GROUP BY HOST_ID HAVING count(*) > 1 ORDER BY listings DESC LIMIT 5\").fetchall())'"
+        },
+        {
+          "fact": "Lineage shows dim_hosts feeds dim_listings_hosts: \"model.airbnb.dim_hosts\" and \"model.airbnb.dim_listings_hosts\".",
+          "kind": "file",
+          "ref": "project/target/graph_summary.json"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue: the proposed join changes dim_hosts from one row per host to potentially multiple rows per host, while its catalog grain and description still claim one row per HOST_ID. Propose catalog review; no files were changed.",
+  "unresolved_questions": []
+}

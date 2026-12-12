@@ -1,0 +1,41 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one canonical-status ambiguity requiring review. No owner or description repairs were warranted; overrides remain unchanged. Bounded warehouse samples showed no claim violations.",
+  "unresolved_questions": [
+    "Are both daily aggregates intentionally canonical, or should one supersede the other?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.agg_daily_reviews",
+      "field": "canonical",
+      "claim": "agg_daily_reviews and daily_agg_reviews implement identical queries but both remain active and canonical, without a documented replacement relationship.",
+      "impact": "medium",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The entries named \"agg_daily_reviews\" and \"daily_agg_reviews\" each contain \"canonical\": true, \"lifecycle\": \"active\", \"replaced_by\": null and \"replaces\": null."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nids=['model.airbnb.agg_daily_reviews','model.airbnb.daily_agg_reviews']\nprint('Identical compiled SQL:',m['nodes'][ids[0]]['compiled_code']==m['nodes'][ids[1]]['compiled_code'])\nfor uid in ids:\n print(uid,'enabled:',m['nodes'][uid]['config']['enabled'],'parents:',m['parent_map'][uid],'children:',m['child_map'][uid])\nPY",
+          "fact": "Manifest comparison returned \"Identical compiled SQL: True\". Lineage returned \"model.airbnb.agg_daily_reviews enabled: True parents: ['model.airbnb.fct_reviews'] children: []\" and \"model.airbnb.daily_agg_reviews enabled: True parents: ['model.airbnb.fct_reviews'] children: []\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show --stat --oneline HEAD",
+          "fact": "History reports \"e7b7306 Add agg_daily_reviews for the mart layer\" and \"2 files changed, 82 insertions(+)\". The commit adds the new model and catalog entry without changing the older model or establishing a replacement."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "canonical",
+        "value": null,
+        "rationale": "Confirm whether both assets should remain canonical and document their intended relationship. History does not establish replacement direction. Canonical and lifecycle writes are outside the permitted remediation fields; no change was applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Review adding APAC against the approved business domain. Column-claim writes are prohibited in remediation, so this proposal was not applied.",
+        "value": [
+          "APAC",
+          "EMEA",
+          "NA"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog permits only EMEA and NA, but the warehouse also contains 630 APAC rows, and the manifest contains no attached tests supporting this constraint.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The region claim lists \"\"accepted_values\": [\n              \"EMEA\",\n              \"NA\"\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The only model-directory schema file declares \"sources:\" with \"schema: main\"; it contains no model column constraints.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The read-only bounded profile returned \"[('APAC', 630), ('EMEA', 810), ('NA', 990)]\". Manifest inspection returned \"model_columns: {}\" and \"attached_tests: []\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('WITH bounded AS (SELECT region FROM main.fct_daily_account_usage LIMIT 10000) SELECT region, count(*) FROM bounded GROUP BY region ORDER BY region LIMIT 100').fetchall())\nm = json.load(open('project/target/manifest.json'))\nk = 'model.helixops_saas.fct_daily_account_usage'\nprint('model_columns:', m['nodes'][k]['columns'])\nprint('attached_tests:', [n['unique_id'] for n in m['nodes'].values() if n.get('resource_type') == 'test' and k in n.get('depends_on', {}).get('nodes', [])])\nPY"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported region constraint. Proposed review; no files changed. Descriptions and grains matched the SQL and bounded warehouse checks.",
+  "unresolved_questions": [
+    "Should APAC be included in the approved region domain? Observed values alone do not establish the complete business domain.",
+    "Repository history was unavailable: the workspace's .git directory contains no history."
+  ]
+}

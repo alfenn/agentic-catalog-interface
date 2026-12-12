@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One confirmed issue across the three scoped assets. Proposed a column-claim correction; no files changed because column-claim writes are prohibited.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git log returned \"fatal: not a git repository (or any of the parent directories): .git\". Historical lifecycle changes could not be assessed."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.dim_listings",
+      "field": "columns.UPDATED_AT.unique",
+      "claim": "The catalog claims UPDATED_AT is unique, but a bounded 10,000-row profile contains a duplicate non-null timestamp. No dbt uniqueness test supports this column.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "dim_listings contains \"\"UPDATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The declared tests are \"- name: dim_listings\n    columns:\n      - name: LISTING_ID\n        tests:\n          - unique\n          - not_null\n      - name: MINIMUM_NIGHTS\n        tests:\n          - test_positive_values\"; UPDATED_AT has no declared test."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest contains \"test.airbnb.unique_dim_listings_LISTING_ID.37e000fa6e\"; inspection of direct model tests found uniqueness only for LISTING_ID, with no UPDATED_AT test."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(UPDATED_AT)-count(DISTINCT UPDATED_AT) AS duplicate_nonnull_rows FROM (SELECT UPDATED_AT FROM main.dim_listings LIMIT 10000) AS sample\").fetchall()); print(c.execute(\"SELECT UPDATED_AT, count(*) AS occurrences FROM (SELECT UPDATED_AT FROM main.dim_listings LIMIT 10000) AS sample GROUP BY UPDATED_AT HAVING count(*) > 1 ORDER BY occurrences DESC, UPDATED_AT LIMIT 5\").fetchall()); c.close()'",
+          "fact": "Output \"[(10000, 1)]\" confirms one duplicate non-null value beyond distinct values; \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2)]\" identifies the repeated timestamp."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.UPDATED_AT.unique",
+        "value": false,
+        "rationale": "Correct the disproven uniqueness claim after review. Column-claim writes are prohibited in remediation, so this proposal was not applied."
+      }
+    }
+  ]
+}

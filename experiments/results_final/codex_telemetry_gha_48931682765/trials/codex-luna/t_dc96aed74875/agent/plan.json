@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Copied the verified dbt schema description into the trial-local override for this in-scope asset.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null, although dbt schema metadata provides a complete description that matches the model\u2019s staging SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_subscriptions entry contains \"description\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema description reads: \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/models/staging/_stg_subscriptions.yml"
+        },
+        {
+          "fact": "The parsed stg_subscriptions node has \"description\": \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Applied one verified description repair as a trial-local catalog override.",
+  "unresolved_questions": []
+}

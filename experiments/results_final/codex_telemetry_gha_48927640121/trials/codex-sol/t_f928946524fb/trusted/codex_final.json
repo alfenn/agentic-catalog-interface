@@ -1,0 +1,115 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Three findings: the proposed roster join breaks usage-level grain, leaves the workspace description stale, and misrepresents downstream workspace-day rollups. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Is membership-level expansion intentional, or should workspace usage retain one row per usage_id?"
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "field": "grain",
+      "claim": "Joining the membership-level roster by workspace_id repeats usage rows, violating the catalog's usage_id grain.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The model claims \"One row per usage_id (one workspace on one usage date)\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed replacement is \"+    select * from {{ ref('int_workspace_roster') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_daily_metrics.sql",
+          "fact": "The join is \"left join workspaces w using (workspace_id)\"; no aggregation or deduplication follows it."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_roster.sql",
+          "fact": "The roster selects \"m.membership_id,\" and \"m.workspace_id,\" from \"from memberships m\", establishing membership-level input."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The workspace metrics model's dependency list includes \"model.helixops_saas.int_workspace_roster\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,key in [('stg_accounts','account_id'),('stg_workspaces','workspace_id'),('stg_workspace_usage_daily','usage_id'),('int_workspace_roster','workspace_id'),('int_workspace_daily_metrics','usage_id')]:\n q=f'SELECT count(*) AS sampled_rows, count(DISTINCT {key}) AS distinct_keys, count(*) FILTER (WHERE {key} IS NULL) AS null_keys FROM (SELECT * FROM {table} LIMIT 10000)'\n print(table,c.execute(q).fetchall())\nprint('duplicate_usage_examples',c.execute('SELECT usage_id, workspace_id, count(*) AS copies FROM (SELECT * FROM int_workspace_daily_metrics LIMIT 10000) GROUP BY 1,2 HAVING count(*)>1 ORDER BY 1 LIMIT 5').fetchall())\nprint('roster_multiplicity',c.execute('SELECT workspace_id, count(*) AS memberships FROM (SELECT * FROM int_workspace_roster LIMIT 10000) GROUP BY 1 HAVING count(*)>1 ORDER BY 1 LIMIT 5').fetchall())\nPY",
+          "fact": "The bounded profiles returned \"stg_workspace_usage_daily [(5490, 5490, 0)]\", \"int_workspace_roster [(1071, 198, 0)]\", and \"int_workspace_daily_metrics [(10000, 2296, 0)]\". A duplicate example was \"('UD10000', 'W2042', 3)\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Resolve the intended join cardinality before approval. If workspace-level usage is intended, review a SQL correction; otherwise establish and document the expanded grain and reassess the usage_id uniqueness claim. No change is applied."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_workspace_daily_metrics",
+      "field": "description",
+      "claim": "The description names stg_workspaces as the joined relation and promises one row per usage_id, while the proposed SQL joins int_workspace_roster without collapsing membership rows.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description reads \"One row per usage_id (one workspace on one usage date) from stg_workspace_usage_daily, with workspace attributes from stg_workspaces and the workspace's account attributes from stg_accounts through left joins. No rows are filtered.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_daily_metrics.sql",
+          "fact": "The workspaces CTE uses \"select * from {{ ref('int_workspace_roster') }}\", followed by \"left join workspaces w using (workspace_id)\" and \"left join accounts a on w.account_id = a.account_id\". These joins preserve each matching roster row."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Usage rows from stg_workspace_usage_daily left-joined to int_workspace_roster on workspace_id and then to stg_accounts on the roster's account_id. Each usage row repeats for every matching roster row; usage rows without a match are retained. No rows are filtered.",
+        "rationale": "This replacement describes the proposed SQL. Review it together with the join-cardinality decision; a SQL correction could make this replacement unnecessary. No change is applied."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "field": "description",
+      "claim": "The description presents counts and sums as workspace-day rollups, but the proposed upstream join makes them membership-multiplied aggregates. Account/date grain remains intact.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description promises \"count of reporting workspace-days, sums of active users, projects run, API calls and alerts, and maximum and average storage\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql",
+          "fact": "The input is \"select * from {{ ref('int_workspace_daily_metrics') }}\". Expressions \"count(*) as workspace_days_reporting,\" and \"sum(active_users) as active_users,\" aggregate repeated input rows; \"avg(storage_gb) as avg_storage_gb\" also inherits their weighting."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq=\"\"\"WITH expected AS (\n SELECT w.account_id,u.usage_date,count(*) AS workspace_days,sum(u.active_users) AS active_users,sum(u.api_calls) AS api_calls\n FROM (SELECT * FROM stg_workspace_usage_daily LIMIT 10000) u\n LEFT JOIN (SELECT * FROM stg_workspaces LIMIT 10000) w USING(workspace_id)\n GROUP BY 1,2\n)\nSELECT e.account_id,e.usage_date,e.workspace_days AS expected_workspace_days,a.workspace_days_reporting AS proposed_workspace_days,e.active_users AS expected_active_users,a.active_users AS proposed_active_users,e.api_calls AS expected_api_calls,a.api_calls AS proposed_api_calls\nFROM expected e JOIN int_account_daily_usage a USING(account_id,usage_date)\nWHERE e.workspace_days<>a.workspace_days_reporting\nORDER BY 1,2 LIMIT 3\"\"\"\nprint([d[0] for d in c.execute(q).description])\nprint(c.fetchall())\nPY",
+          "fact": "Comparing a staging-workspace rollup with the proposed output returned \"('A1001', datetime.date(2025, 6, 1), 3, 9, 4, 11, 1048, 2774)\": workspace-days increased from 3 to 9, active users from 4 to 11, and API calls from 1048 to 2774."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "description",
+        "value": null,
+        "rationale": "Review the downstream description alongside the upstream join. If expansion is intentional, describe counts as joined input rows and sums and average storage as weighted by roster multiplicity. If workspace-day semantics are intended, review the upstream SQL correction before retaining the existing description. No change is applied."
+      }
+    }
+  ]
+}

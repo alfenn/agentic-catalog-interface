@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_at.not_null",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the contradicted non-null claim after review. Column-claim writes are prohibited in remediation, so this proposal was not applied.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "The catalog claims resolved_at is non-null, but 43 of 320 inspected rows contain null.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_support_tickets entry contains \"\"resolved_at\": {\n          \"description\": null,\n          \"claims\": {\n            \"not_null\": true\n          }\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema YAML declares \"- name: raw_support_tickets\" and contains only source declarations, without a model-level resolved_at constraint.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The model has \"\"columns\": {}\" and \"\"patch_path\": null\"; inspection found no attached test nodes.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "SQL explicitly accommodates unresolved tickets: \"case when {{ epoch_to_timestamp('resolved_ts_epoch') }} is null then true else false end as is_open_ticket\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"sampled_rows=320; null_resolved_at=43\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nr=c.execute('WITH bounded AS (SELECT resolved_at FROM main.stg_support_tickets LIMIT 10000) SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_at IS NULL) AS null_resolved_at FROM bounded').fetchone()\nprint('sampled_rows='+str(r[0])+'; null_resolved_at='+str(r[1]))\nc.close()\nPY"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one contradicted column claim. Proposed correction only; no files changed.",
+  "unresolved_questions": [
+    "Repository history is unavailable: the workspace .git directory is empty, so historical lifecycle changes could not be verified."
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Resolve the intended output grain before approval. If multiple months are intended, review how to expose their distinguishing key and document the verified grain; otherwise, request a separately reviewed SQL correction.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The account_id grain is violated: retaining three ranked revenue months and joining only on account_id produces multiple rows per account. invoice_month is not projected, so the output does not expose the month distinguishing these rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset declares \"\"grain\": [\n        \"account_id\"\n      ]\" and describes \"Mart table with one row per account_id from dim_accounts with billing, engagement, support (open and SLA-breached ticket counts) and latest-month revenue, plus account_health_score:\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed filter changes from \"-    where rn = 1\" to \"+    where rn <= 3\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The SQL ranks \"row_number() over (partition by account_id order by invoice_month desc) as rn\" and joins with \"left join latest_revenue lr using (account_id)\". Thus each retained month can match the same account.",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The bounded uniqueness probe returns \"[(248, 90)]\", meaning 248 rows for 90 distinct accounts. Manifest lineage returns \"parents=[\"model.helixops_saas.dim_accounts\", \"model.helixops_saas.int_account_billing_snapshot\", \"model.helixops_saas.int_account_engagement\", \"model.helixops_saas.int_support_sla\", \"model.helixops_saas.fct_monthly_revenue\"]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nfrom pathlib import Path\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT count(*), count(DISTINCT account_id) FROM (SELECT account_id FROM main.mart_account_health LIMIT 10000)').fetchall())\nm = json.loads(Path('project/target/manifest.json').read_text())\nu = 'model.helixops_saas.mart_account_health'\nprint('parents=' + json.dumps(m['nodes'][u]['depends_on']['nodes']))\nprint('columns=' + json.dumps(m['nodes'][u]['columns']))\nprint('tests=' + json.dumps([k for k, v in m['nodes'].items() if v['resource_type'] == 'test' and u in v.get('depends_on', {}).get('nodes', [])]))\nprint('schema_files=' + json.dumps([str(p) for p in Path('project/models').rglob('*.yml')]))\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.unique",
+        "operation": "request_review",
+        "rationale": "Resolve the grain regression before approving this uniqueness assertion. Retain the claim only after verification; if multiple rows per account are intentional, review an explicit metadata correction and appropriate key validation.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog claims account_id is unique, but the proposed built model contains duplicate account IDs.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The mart_account_health account_id claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema YAML defines \"sources:\n  - name: helixops_saas\n    schema: main\"; it contains source declarations rather than model uniqueness tests.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The bounded data profile returns \"[(248, 90)]\". Manifest inspection reports \"columns={}\" and \"tests=[]\"; schema discovery reports \"schema_files=[\"project/models/sources.yml\"]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nfrom pathlib import Path\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT count(*), count(DISTINCT account_id) FROM (SELECT account_id FROM main.mart_account_health LIMIT 10000)').fetchall())\nm = json.loads(Path('project/target/manifest.json').read_text())\nu = 'model.helixops_saas.mart_account_health'\nprint('parents=' + json.dumps(m['nodes'][u]['depends_on']['nodes']))\nprint('columns=' + json.dumps(m['nodes'][u]['columns']))\nprint('tests=' + json.dumps([k for k, v in m['nodes'].items() if v['resource_type'] == 'test' and u in v.get('depends_on', {}).get('nodes', [])]))\nprint('schema_files=' + json.dumps([str(p) for p in Path('project/models').rglob('*.yml')]))\nPY"
+        }
+      ],
+      "field": "columns.account_id.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "After confirming the intended grain, review a full description replacement accurately describing the retained invoice months, row multiplicity, and revenue semantics. The current latest-month description cannot accurately document the proposal.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The description promises one row per account and latest-month revenue, but the proposed SQL returns revenue from up to three ranked invoice months in separate rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states \"Mart table with one row per account_id from dim_accounts with billing, engagement, support (open and SLA-breached ticket counts) and latest-month revenue, plus account_health_score:\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The revenue CTE uses \"row_number() over (partition by account_id order by invoice_month desc) as rn\" with \"where rn <= 3\", while projecting \"lr.total_revenue_usd as latest_month_total_revenue_usd\". This retains up to three invoice months rather than exclusively the latest month.",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "Compiled SQL confirms \"where rn <= 3\" and \"left join latest_revenue lr using (account_id)\", so each selected month's revenue is emitted separately.",
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/mart_account_health.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three catalog issues arise from the proposed multi-month revenue join in mart_account_health. No files were changed.",
+  "unresolved_questions": [
+    "Is retaining up to three invoice months per account intentional? Confirm before approving changes to grain, description, or uniqueness metadata."
+  ]
+}

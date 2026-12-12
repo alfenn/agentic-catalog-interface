@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported issue and wrote a verified description correction as a trial-local draft. Review is still required.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git reported \"fatal: not a git repository (or any of the parent directories): .git\". Historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_hosts",
+      "field": "description",
+      "claim": "The catalog incorrectly states that missing host names remain null; SQL replaces them with 'anonymous'.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stale description is \"Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql",
+          "fact": "The expression \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\" substitutes 'anonymous' for null source names. Configuration contains \"materialized=\"incremental\"\" and \"unique_key=\"HOST_ID\"\", supporting the complete replacement description."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_hosts.sql",
+          "fact": "Compiled SQL also contains \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\", confirming the substitution."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The written draft contains \"Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source has no host name.\""
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Incremental model keyed on HOST_ID. HOST_NAME is set to 'anonymous' when the source has no host name.",
+        "rationale": "Wrote only the permitted description override. The complete replacement is supported by SQL configuration and the COALESCE expression; the draft requires review."
+      }
+    }
+  ]
+}

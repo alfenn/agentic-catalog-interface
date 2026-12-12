@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": "owner",
+        "operation": "report_only",
+        "rationale": "Report for owner review. The catalog owner is null, and available dbt metadata does not name an owner, so no owner value can be safely proposed or patched.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog owner is null, which is a documentation issue even when the repository does not name an owner.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry contains \"unique_id\": \"model.airbnb.src_hosts\" and \"owner\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema begins \"version: 2\\nmodels:\\n\\n### FACT ###\\n  - name: fct_reviews\"; it does not define src_hosts ownership.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "The command output includes \"name 'src_hosts'\\ndescription ''\\nmeta {}\"; the manifest has no owner metadata for this model.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\np=json.load(open('project/target/manifest.json'))\\nn=p['nodes']['model.airbnb.src_hosts']\\nfor k in ['name','description','meta','owner']:\\n if k in n: print(k,repr(n[k]))\\nPY"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue: src_hosts has a null owner. Its owner cannot be patched without repository evidence naming one.",
+  "unresolved_questions": [
+    "Who owns model.airbnb.src_hosts?"
+  ]
+}

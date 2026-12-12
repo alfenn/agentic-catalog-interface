@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_NAME.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose clearing the unsupported catalog guarantee and reviewing the proposed test's assumption before approval. Do not remove records or weaken tests to obtain a pass. This proposal has not been applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The proposed unique=true guarantee is false: 10,000 sampled rows contain only 9,826 distinct non-null listing names.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds the catalog guarantee: \"+        \"LISTING_NAME\": {\", \"+          \"claims\": {\", and \"+            \"unique\": true\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed schema declares \"- name: LISTING_NAME\\n    data_tests:\\n    - unique\".",
+          "kind": "file",
+          "ref": "project/models/source/_src_listings.yml"
+        },
+        {
+          "fact": "The manifest contains \"test.airbnb.unique_src_listings_LISTING_NAME.7f91dcbdfb\" with \"column_name\": \"LISTING_NAME\" and \"name\": \"unique\", confirming that the new test checks this column.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Observed output was \"[(10000, 9826)]\" and \"[('Airbnb Apartment', 28)]\", directly disproving uniqueness within a bounded sample.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nsample = '(SELECT LISTING_ID, LISTING_NAME FROM main.src_listings ORDER BY LISTING_ID LIMIT 10000)'\nprint(c.execute('SELECT count(*) AS sampled_rows, count(DISTINCT LISTING_NAME) AS distinct_names FROM ' + sample).fetchall())\nprint(c.execute(\"SELECT LISTING_NAME, count(*) AS occurrences FROM \" + sample + \" WHERE LISTING_NAME = 'Airbnb Apartment' GROUP BY LISTING_NAME LIMIT 1\").fetchall())\nPY"
+        }
+      ],
+      "field": "columns.LISTING_NAME.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed listing-name uniqueness guarantee is contradicted by bounded warehouse results. No files were changed.",
+  "unresolved_questions": []
+}

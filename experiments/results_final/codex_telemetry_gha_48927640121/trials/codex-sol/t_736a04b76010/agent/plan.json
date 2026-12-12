@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.region.accepted_values",
+        "operation": "request_review",
+        "rationale": "Resolve the intended region domain before approving this change, then reconcile the proposed catalog claim and test with that contract. Observed APAC rows establish a conflict, but do not justify weakening the test or removing records.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_account_users",
+      "claim": "The proposed EMEA/NA-only claim excludes 251 APAC rows among 908 current users; the newly added dbt test would fail.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog restriction is newly proposed: \"+            \"accepted_values\": [\n+              \"EMEA\",\n+              \"NA\"\n+            ]\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The new schema test restricts region: \"    - accepted_values:\n        arguments:\n          values:\n          - EMEA\n          - NA\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_account_users.yml"
+        },
+        {
+          "fact": "The manifest registers the corresponding test as \"test.helixops_saas.accepted_values_int_account_users_region__EMEA__NA.19d9c85d88\" with \"values\": [\"EMEA\", \"NA\"].",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[('APAC', 251), ('EMEA', 299), ('NA', 358)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT region, count(*) AS user_count FROM (SELECT region FROM int_account_users LIMIT 10000) GROUP BY region ORDER BY region').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.region.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed region restriction conflicts with current data. No files were changed.",
+  "unresolved_questions": [
+    "Is APAC permitted by the intended region contract for int_account_users?"
+  ]
+}

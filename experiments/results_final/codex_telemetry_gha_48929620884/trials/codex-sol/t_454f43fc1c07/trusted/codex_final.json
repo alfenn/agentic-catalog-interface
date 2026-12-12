@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all eight scoped assets. Found one supported issue and wrote a verified description correction to the trial-local override; review is still required.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git log returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.stg_accounts",
+      "field": "description",
+      "claim": "The catalog incorrectly states that source accounts flagged as deleted are retained; the SQL excludes them.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The existing description says \"Accounts flagged as deleted in the source are kept so that history stays complete.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql",
+          "fact": "The model filters source rows with \"where coalesce({{ bool_from_text('is_deleted_flag') }}, false) = false\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json, sqlglot; n=json.load(open(\"project/target/manifest.json\"))[\"nodes\"][\"model.helixops_saas.stg_accounts\"]; print(sqlglot.parse_one(n[\"compiled_code\"], read=\"duckdb\").args[\"where\"].sql(dialect=\"duckdb\"))'",
+          "fact": "Parsing the compiled SQL returned \"WHERE COALESCE(CASE WHEN LOWER(TRIM(CAST(is_deleted_flag AS TEXT))) IN ('y', 'yes', '1', 'true', 't') THEN TRUE WHEN LOWER(TRIM(CAST(is_deleted_flag AS TEXT))) IN ('n', 'no', '0', 'false', 'f') THEN FALSE ELSE NULL END, FALSE) = FALSE\", confirming that deleted accounts are excluded."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The saved draft contains \"Accounts flagged as deleted in the source are excluded.\" The rest of the existing description is preserved."
+        }
+      ],
+      "action": {
+        "class": "patch",
+        "operation": "update_catalog_field",
+        "field": "description",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts flagged as deleted in the source are excluded.",
+        "rationale": "Verified the full replacement against the model SQL, compiled SQL, macros, and bounded key profile. Wrote only this description to project/catalog/overrides.json as a trial-local draft requiring review."
+      }
+    }
+  ]
+}

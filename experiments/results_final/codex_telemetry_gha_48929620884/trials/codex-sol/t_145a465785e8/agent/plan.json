@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "request_review",
+        "rationale": "Withhold approval of the new catalog claim and matching test until the intended status contract is established. Review the proposed restriction against the existing archived-workspace behavior; do not filter records or weaken the test merely to make it pass.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed active-only accepted-values claim excludes 96 archived rows. The matching dbt test would fail against the current warehouse.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog addition includes \"+            \"accepted_values\": [\n+              \"active\"\n+            ]\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The new test specifies \"    - accepted_values:\n        arguments:\n          values:\n          - active\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_roster.yml"
+        },
+        {
+          "fact": "dbt registers \"\"test_metadata\": {\"name\": \"accepted_values\", \"kwargs\": {\"column_name\": \"workspace_status\", \"values\": [\"active\"], \"model\": \"{{ get_where_subquery(ref('int_workspace_roster')) }}\"}, \"namespace\": null}\" with \"\"severity\": \"ERROR\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The upstream status mapping explicitly permits archived: \"when lower(trim(ws_stat_cd)) in ('arch', 'archived', 'disabled') then 'archived'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "The read-only profile, bounded to 10000 input rows, returned \"[('active', 975), ('archived', 96)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT workspace_status, count(*) FROM (SELECT workspace_status FROM main.int_workspace_roster LIMIT 10000) s GROUP BY workspace_status ORDER BY workspace_status LIMIT 10000').fetchall())\nPY"
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One high-confidence issue in the proposed change: the active-only workspace-status claim contradicts existing data and introduces a failing error-severity test. No files were changed.",
+  "unresolved_questions": [
+    "What authoritative requirement supports restricting workspace_status to active when the existing model includes archived workspaces?"
+  ]
+}

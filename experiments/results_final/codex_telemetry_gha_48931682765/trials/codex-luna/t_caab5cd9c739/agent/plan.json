@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the catalog grain to [account_id, usage_date]. The policy permits changes to grain only as proposals for review.",
+        "value": [
+          "account_id",
+          "usage_date"
+        ]
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog grain lists only account_id, but the model has one row per account_id and usage_date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog grain excerpt: \"\\\"grain\\\": [\\n        \\\"account_id\\\"\\n      ]\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Catalog description excerpt: \"Mart table with one row per account_id and usage_date from int_account_daily_usage\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL selects both key columns: \"    u.account_id,\\n    a.account_name,\\n    a.segment,\\n    a.region,\\n    a.industry,\\n    u.usage_date,\"",
+          "kind": "file",
+          "ref": "project/models/marts/fct_daily_account_usage.sql"
+        },
+        {
+          "fact": "Upstream SQL groups by account and date: \"from daily\\ngroup by 1,7\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "Manifest lineage excerpt: \"\\\"unique_id\\\": \\\"model.helixops_saas.fct_daily_account_usage\\\"\" and \"\\\"nodes\\\": [\\\"model.helixops_saas.int_account_daily_usage\\\", \\\"model.helixops_saas.dim_accounts\\\"]\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "Observed output: \"daily key profile [(2430, 0, 0)]\" and \"daily same account multiple date sample [('A1001', 30), ('A1002', 30), ('A1003', 30)]\"",
+          "kind": "command",
+          "ref": "python bounded read-only DuckDB profile of int_account_daily_usage (UTC; at most 10000 rows)"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. The catalog records fct_daily_account_usage at account grain, while its description, SQL, upstream model, and warehouse data show account-date grain. No permitted catalog patch applies to grain, so this is proposed for review.",
+  "unresolved_questions": []
+}

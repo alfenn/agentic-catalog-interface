@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.resolved_month.not_null",
+        "operation": "request_review",
+        "rationale": "Review and remove the not-null claim and its dbt test, or establish a supported rule that excludes unresolved tickets before asserting this reliability claim.",
+        "value": false
+      },
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "claim": "resolved_month is not null for every support ticket.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds the claim and test: \"        \\\"resolved_month\\\": {\\n+          \\\"description\\\": null,\\n+          \\\"claims\\\": {\\n+            \\\"not_null\\\": true\\n+          }\\n         }\" and \"+    - not_null\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The dbt schema defines the test: \"  - name: resolved_month\\n    data_tests:\\n    - not_null\".",
+          "kind": "file",
+          "ref": "project/models/marts/_fct_support_tickets.yml"
+        },
+        {
+          "fact": "The model selects the field from the SLA model: \"    s.resolved_month\".",
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql"
+        },
+        {
+          "fact": "The field is derived from nullable resolution time: \"cast(date_trunc('month', cast(t.resolved_at as date)) as date) as resolved_month\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql"
+        },
+        {
+          "fact": "The manifest records the test against the model column: \"\\\"name\\\": \\\"not_null_fct_support_tickets_resolved_month\\\",\\n\\\"resource_type\\\": \\\"test\\\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded profile returned \"[(320, 43)]\", showing 43 null resolved_month values in the 320 sampled rows.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True)\\nc.execute(\\\"SET TimeZone='UTC'\\\")\\nprint(c.execute(\\\"select count(*) as sampled_rows, count(*) filter (where resolved_month is null) as null_resolved_months from (select resolved_month from fct_support_tickets limit 10000)\\\").fetchall())\\nPY"
+        }
+      ],
+      "field": "columns.resolved_month.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One evidence-backed reliability claim conflicts with the built data: the proposed not-null test for resolved_month fails for unresolved tickets. No files were changed.",
+  "unresolved_questions": []
+}

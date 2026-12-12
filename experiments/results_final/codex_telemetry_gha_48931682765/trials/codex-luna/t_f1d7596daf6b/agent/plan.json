@@ -1,0 +1,192 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.membership_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog guarantee or add dbt tests through the approved project change process; the current snapshot alone does not establish it.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The catalog marks membership_id as not_null and unique, but dbt has no attached tests to establish that guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry includes \"\\\"membership_id\\\": {\\n        \\\"claims\\\": {\\n          \\\"accepted_values\\\": null,\\n          \\\"not_null\\\": true,\\n          \\\"unique\\\": true\\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt schema file begins \"version: 2\\n\\nsources:\" and contains source declarations, not model test declarations.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "Manifest inspection output: \"model.helixops_saas.int_workspace_roster description='' columns={} tests=[]\".",
+          "kind": "command",
+          "ref": "python manifest inspection of attached tests"
+        },
+        {
+          "fact": "Warehouse output: \"int_workspace_roster\\n[(1071, 0, 1071, 0)]\" (rows, null keys, distinct keys, duplicate excess).",
+          "kind": "command",
+          "ref": "bounded DuckDB key profile"
+        }
+      ],
+      "field": "columns.membership_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.account_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog guarantee or add dbt tests through the approved project change process; the current snapshot alone does not establish it.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The catalog marks account_id as not_null and unique, but dbt has no attached tests to establish that guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry includes \"\\\"account_id\\\": {\\n      \\\"claims\\\": {\\n        \\\"accepted_values\\\": null,\\n        \\\"not_null\\\": true,\\n        \\\"unique\\\": true\\n      }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt schema file begins \"version: 2\\n\\nsources:\" and contains source declarations, not model test declarations.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "Manifest inspection output: \"model.helixops_saas.stg_accounts description='' columns={} tests=[]\".",
+          "kind": "command",
+          "ref": "python manifest inspection of attached tests"
+        },
+        {
+          "fact": "Warehouse output: \"stg_accounts\\n[(90, 0, 90, 0)]\" (rows, null keys, distinct keys, duplicate excess).",
+          "kind": "command",
+          "ref": "bounded DuckDB key profile"
+        }
+      ],
+      "field": "columns.account_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.user_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog guarantee or add dbt tests through the approved project change process; the current snapshot alone does not establish it.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_users",
+      "claim": "The catalog marks user_id as not_null and unique, but dbt has no attached tests to establish that guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry includes \"\\\"user_id\\\": {\\n      \\\"claims\\\": {\\n        \\\"accepted_values\\\": null,\\n        \\\"not_null\\\": true,\\n        \\\"unique\\\": true\\n      }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt schema file begins \"version: 2\\n\\nsources:\" and contains source declarations, not model test declarations.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "Manifest inspection output: \"model.helixops_saas.stg_users description='' columns={} tests=[]\".",
+          "kind": "command",
+          "ref": "python manifest inspection of attached tests"
+        },
+        {
+          "fact": "Warehouse output: \"stg_users\\n[(908, 0, 908, 0)]\" (rows, null keys, distinct keys, duplicate excess).",
+          "kind": "command",
+          "ref": "bounded DuckDB key profile"
+        }
+      ],
+      "field": "columns.user_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.membership_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog guarantee or add dbt tests through the approved project change process; the current snapshot alone does not establish it.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_workspace_memberships",
+      "claim": "The catalog marks membership_id as not_null and unique, but dbt has no attached tests to establish that guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry includes \"\\\"membership_id\\\": {\\n      \\\"claims\\\": {\\n        \\\"accepted_values\\\": null,\\n        \\\"not_null\\\": true,\\n        \\\"unique\\\": true\\n      }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt schema file begins \"version: 2\\n\\nsources:\" and contains source declarations, not model test declarations.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "Manifest inspection output: \"model.helixops_saas.stg_workspace_memberships description='' columns={} tests=[]\".",
+          "kind": "command",
+          "ref": "python manifest inspection of attached tests"
+        },
+        {
+          "fact": "Warehouse output: \"stg_workspace_memberships\\n[(1071, 0, 1071, 0)]\" (rows, null keys, distinct keys, duplicate excess).",
+          "kind": "command",
+          "ref": "bounded DuckDB key profile"
+        }
+      ],
+      "field": "columns.membership_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_id.not_null",
+        "operation": "request_review",
+        "rationale": "Review whether to retain the catalog guarantee or add dbt tests through the approved project change process; the current snapshot alone does not establish it.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog marks workspace_id as not_null and unique, but dbt has no attached tests to establish that guarantee.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry includes \"\\\"workspace_id\\\": {\\n      \\\"claims\\\": {\\n        \\\"accepted_values\\\": null,\\n        \\\"not_null\\\": true,\\n        \\\"unique\\\": true\\n      }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dbt schema file begins \"version: 2\\n\\nsources:\" and contains source declarations, not model test declarations.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "Manifest inspection output: \"model.helixops_saas.stg_workspaces description='' columns={} tests=[]\".",
+          "kind": "command",
+          "ref": "python manifest inspection of attached tests"
+        },
+        {
+          "fact": "Warehouse output: \"stg_workspaces\\n[(198, 0, 198, 0)]\" (rows, null keys, distinct keys, duplicate excess).",
+          "kind": "command",
+          "ref": "bounded DuckDB key profile"
+        }
+      ],
+      "field": "columns.workspace_id.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found five unsupported catalog reliability claims. The bounded warehouse snapshot shows no null or duplicate keys, but dbt declares no attached tests for these models, so it does not establish ongoing guarantees. No overrides were written; each claim is proposed for review.",
+  "unresolved_questions": []
+}

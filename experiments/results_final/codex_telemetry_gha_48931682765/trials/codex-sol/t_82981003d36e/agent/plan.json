@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "canonical",
+        "operation": "request_review",
+        "rationale": "Review the intended canonical model and migration stage, then propose consistent canonical and lifecycle metadata. Retain the existing dependency until its migration is separately reviewed.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The replacement links identify dim_listing_hosts as the successor, but both models remain active, canonical, and enabled. The existing relationship test still references dim_listings_hosts, leaving the migration status ambiguous.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposal adds \"\\\"replaces\\\": \\\"model.airbnb.dim_listings_hosts\\\"\" and changes the predecessor to \"+      \\\"replaced_by\\\": \\\"model.airbnb.dim_listing_hosts\\\",\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "Both listing-host entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Manifest lineage reports \"model.airbnb.dim_listing_hosts enabled=True children=[]\" and \"model.airbnb.dim_listings_hosts enabled=True children=['test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nfor name in ['dim_listing_hosts','dim_listings_hosts']:\n u='model.airbnb.'+name\n print(u, 'enabled='+str(m['nodes'][u]['config']['enabled']), 'children='+str(m['child_map'][u]))\nPY"
+        },
+        {
+          "fact": "The existing relationship test retains \"to: ref('dim_listings_hosts')\".",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        }
+      ],
+      "field": "canonical",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_HOST_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review adding a dbt uniqueness test and obtaining full-model validation before treating this claim as verified. Preserve existing tests and records.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listing_hosts",
+      "claim": "The new catalog entry asserts uniqueness, but the model has no attached uniqueness test. A clean bounded sample does not establish a model-wide guarantee, and an incremental unique_key configuration does not validate source uniqueness.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The new \"LISTING_HOST_ID\" claims include \"+            \"not_null\": true,\" and \"+            \"unique\": true\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The documented listing-host model is \"- name: dim_listings_hosts\"; its key has the description \"A surrogate key generated for each unique combination of `LISTING_ID` and `HOST_ID`.\" The proposed dim_listing_hosts has no schema entry.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest check returned \"direct_unique_tests: []\". The bounded read-only profile returned \"sample_rows, null_keys, duplicate_excess: (10000, 0, 0)\", which shows no sampled violation but does not verify all rows.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json, duckdb\nm=json.load(open('project/target/manifest.json'))\nu='model.airbnb.dim_listing_hosts'\nprint('direct_unique_tests:', [n['name'] for n in m['nodes'].values() if n['resource_type']=='test' and u in n['depends_on']['nodes'] and n.get('test_metadata',{}).get('name')=='unique'])\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('sample_rows, null_keys, duplicate_excess:', c.execute('SELECT count(*), count(*)-count(LISTING_HOST_ID), count(LISTING_HOST_ID)-count(DISTINCT LISTING_HOST_ID) FROM (SELECT LISTING_HOST_ID FROM main.dim_listing_hosts LIMIT 10000) s').fetchone())\nPY"
+        }
+      ],
+      "field": "columns.LISTING_HOST_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Two findings require review: ambiguous replacement status and an untested uniqueness claim on the proposed model. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Should both listing-host models remain canonical during migration, and what marks completion of the replacement?"
+  ]
+}

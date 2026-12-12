@@ -1,0 +1,123 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align grain with the SQL, lineage, declared key tests, and observed records. Grain writes are prohibited, so this proposal was not applied.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares HOST_ID grain, but the model preserves listing records and multiple listings share a host.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings entry declares \"\"grain\": [\n        \"HOST_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model configures \"unique_key=\"LISTING_ID\"\" and reads \"FROM {{ref('src_listings')}}\". Its final projection preserves LISTING_ID without grouping, deduplication, or joins.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "The listing key has explicit tests: \"- name: LISTING_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The bounded uniqueness probe returned \"(sampled_rows, distinct_listing_ids, distinct_host_ids)= (10000, 10000, 8765)\"; HOST_ID is demonstrably nonunique.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('(sampled_rows, distinct_listing_ids, distinct_host_ids)=',c.execute('SELECT count(*), count(DISTINCT LISTING_ID), count(DISTINCT HOST_ID) FROM (SELECT LISTING_ID, HOST_ID FROM main.dim_listings LIMIT 10000) s').fetchone())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_ID.unique",
+        "operation": "request_review",
+        "rationale": "Review the guarantee's validation source before retaining an unconditional claim. No failure is asserted and no column metadata was changed.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog asserts uniqueness without a corresponding dbt test or model constraint. A clean bounded sample does not establish table-wide uniqueness.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The src_listings LISTING_ID claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The table model selects \"ID AS LISTING_ID\" and configures \"unique_key=\"LISTING_ID\"\"; the projection performs no deduplication.",
+          "kind": "file",
+          "ref": "project/models/source/src_listings.sql"
+        },
+        {
+          "fact": "Schema enumeration contains no src_listings model declaration. Manifest output is \"src_listings child_map=[\"model.airbnb.dim_listings\"]\" and \"src_listings constraints=[]\", with no attached uniqueness test.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json,yaml\nfrom pathlib import Path\nfor p in sorted(Path('project/models').rglob('*.yml')):\n d=yaml.safe_load(p.read_text()) or {}\n print(str(p), 'models='+json.dumps([x['name'] for x in d.get('models',[])]))\nm=json.load(open('project/target/manifest.json'))\nprint('src_listings child_map='+json.dumps(m['child_map']['model.airbnb.src_listings']))\nprint('src_listings constraints='+json.dumps(m['nodes']['model.airbnb.src_listings'].get('constraints',[])))\nPY"
+        },
+        {
+          "fact": "The profile returned \"src_listings (sampled_rows, null_keys, duplicate_nonnull_keys)= (10000, 0, 0)\". No duplicate was observed within the bounded sample.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,col in [('src_listings','LISTING_ID'),('dim_listings_hosts','LISTING_HOST_ID')]:\n sql=f'SELECT count(*), count(*)-count({col}), count({col})-count(DISTINCT {col}) FROM (SELECT {col} FROM main.{table} LIMIT 10000) s'\n print(table, '(sampled_rows, null_keys, duplicate_nonnull_keys)=',c.execute(sql).fetchone())\nPY"
+        }
+      ],
+      "field": "columns.LISTING_ID.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.LISTING_ID.not_null",
+        "operation": "request_review",
+        "rationale": "Confirm an authoritative validation source for the non-null guarantee. No null failure is asserted; column-claim writes are prohibited.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "The catalog asserts non-nullability without a corresponding dbt test or enforced warehouse constraint. The bounded profile is clean but cannot establish a general guarantee.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The src_listings LISTING_ID claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Schema enumeration contains no src_listings model declaration. Manifest output is \"src_listings child_map=[\"model.airbnb.dim_listings\"]\" and \"src_listings constraints=[]\", with no attached not-null test.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json,yaml\nfrom pathlib import Path\nfor p in sorted(Path('project/models').rglob('*.yml')):\n d=yaml.safe_load(p.read_text()) or {}\n print(str(p), 'models='+json.dumps([x['name'] for x in d.get('models',[])]))\nm=json.load(open('project/target/manifest.json'))\nprint('src_listings child_map='+json.dumps(m['child_map']['model.airbnb.src_listings']))\nprint('src_listings constraints='+json.dumps(m['nodes']['model.airbnb.src_listings'].get('constraints',[])))\nPY"
+        },
+        {
+          "fact": "The profile returned \"src_listings (sampled_rows, null_keys, duplicate_nonnull_keys)= (10000, 0, 0)\". No null was observed within the bounded sample.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,col in [('src_listings','LISTING_ID'),('dim_listings_hosts','LISTING_HOST_ID')]:\n sql=f'SELECT count(*), count(*)-count({col}), count({col})-count(DISTINCT {col}) FROM (SELECT {col} FROM main.{table} LIMIT 10000) s'\n print(table, '(sampled_rows, null_keys, duplicate_nonnull_keys)=',c.execute(sql).fetchone())\nPY"
+        },
+        {
+          "fact": "Constraint enumeration returned \"[]\" and column metadata included \"('src_listings', 'LISTING_ID', 'YES')\", indicating nullable warehouse metadata.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nsql=\"SELECT table_name, constraint_type, constraint_column_names FROM duckdb_constraints() WHERE schema_name='main' AND table_name IN ('src_listings','dim_listings_hosts') LIMIT 100\"\nprint(sql);print(c.execute(sql).fetchall())\nsql=\"SELECT table_name, column_name, is_nullable FROM information_schema.columns WHERE table_schema='main' AND ((table_name='src_listings' AND column_name='LISTING_ID') OR (table_name='dim_listings_hosts' AND column_name='LISTING_HOST_ID')) LIMIT 100\"\nprint(sql);print(c.execute(sql).fetchall())\nPY"
+        }
+      ],
+      "field": "columns.LISTING_ID.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Confirmed one grain mismatch and identified two unverified reliability claims for review. No files changed: these fields are outside the permitted remediation scope.",
+  "unresolved_questions": [
+    "Repository history is unavailable: git reported \"fatal: not a git repository (or any of the parent directories): .git\".",
+    "Are src_listings key guarantees validated outside this repository? Bounded probes found no violations."
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all seven assets. Found one missing-owner issue requiring review; no files changed. SQL comparisons and bounded warehouse key checks supported no additional findings.",
+  "unresolved_questions": [
+    "Who owns dim_accounts? The repository names no catalog owner.",
+    "Repository history could not be inspected: git log returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.helixops_saas.dim_accounts",
+      "field": "owner",
+      "claim": "The effective owner is null, which violates the catalog convention. No repository evidence supports assigning a named owner.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_accounts entry contains \"\"owner\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override contains \"\"assets\": {}\", so the null owner remains effective."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The schema declares \"sources:\" and \"  - name: helixops_saas\"; it supplies no model owner."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nn=m['nodes']['model.helixops_saas.dim_accounts']\nprint(json.dumps({k:n[k] for k in ('unique_id','meta','columns','patch_path')},sort_keys=True))\nPY",
+          "fact": "Manifest inspection returned \"{\"columns\": {}, \"meta\": {}, \"patch_path\": null, \"unique_id\": \"model.helixops_saas.dim_accounts\"}\", providing no model owner or schema patch."
+        },
+        {
+          "kind": "command",
+          "ref": "rg -n -i '\\bowners?\\s*[:=]' project/models project/macros project/dbt_project.yml; rg --files project/models -g '*.yml' -g '*.yaml'",
+          "fact": "The only output was \"project/models/sources.yml\"; no owner declarations were found."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "owner",
+        "value": null,
+        "rationale": "Ask a reviewer to identify the responsible owner. Without a repository-backed owner, the rules permit proposal or reporting only; no override was written."
+      }
+    }
+  ]
+}

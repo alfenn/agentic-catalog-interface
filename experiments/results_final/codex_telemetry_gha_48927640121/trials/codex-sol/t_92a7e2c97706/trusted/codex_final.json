@@ -1,0 +1,51 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Reviewed all five assets. Found one lifecycle inconsistency requiring review. No supported owner or description repairs were needed; no files were changed.",
+  "unresolved_questions": [
+    "Should the older usage model become noncanonical and deprecated now, or remain active during a documented migration of mart_account_360?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "field": "lifecycle",
+      "claim": "The older usage model remains active and canonical despite an explicit replacement relationship. Both models are enabled, and mart_account_360 still depends on the older model, leaving the replacement transition unresolved.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The older model's entry contains \"\"name\": \"fct_daily_account_usage\"\", \"\"canonical\": true\", \"\"lifecycle\": \"active\"\", and \"\"replaced_by\": \"model.helixops_saas.fct_account_usage_daily\"\". The replacement is also active and canonical."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override file contains \"\"assets\": {}\", so no override resolves the conflicting lifecycle metadata."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history log --oneline --all",
+          "fact": "History records \"2c86671 Introduce fct_account_usage_daily to replace fct_daily_account_usage\", directly establishing replacement intent."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The child map contains \"\"model.helixops_saas.fct_daily_account_usage\": [\"model.helixops_saas.mart_account_360\"]\" and \"\"model.helixops_saas.fct_account_usage_daily\": []\", showing that the downstream mart still uses the older model."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The latest_usage CTE reads \"from {{ ref('fct_daily_account_usage') }} u\", confirming the remaining dependency in source SQL."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Review the replacement transition, agree the older model's lifecycle and canonical status, and plan migration of its remaining consumer. Lifecycle, canonical, and SQL writes are outside the permitted remediation fields; this proposal was not applied."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "Report the reliability claim for review. The remediation policy permits catalog patches only for description or owner, and this claim is not eligible for an automatic change.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks HOST_ID as both not-null and unique, but dbt has no corresponding tests for src_hosts. The current warehouse profile passes, but does not establish ongoing enforcement.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"\\\"HOST_ID\\\": {\\n          \\\"claims\\\": {\\n            \\\"accepted_values\\\": null,\\n            \\\"not_null\\\": true,\\n            \\\"unique\\\": true\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"  - name: dim_hosts\\n    columns:\\n      - name: HOST_ID\\n        tests:\\n          - unique\\n          - not_null\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "\"description='' columns=[]\\ntests=[]\"",
+          "kind": "command",
+          "ref": "python -c \"import json; m=json.load(open('project/target/manifest.json')); n=m['nodes']['model.airbnb.src_hosts']; print('description='+repr(n.get('description'))+' columns='+repr(list(n.get('columns',{})))); print('tests='+repr([x['unique_id'] for x in m['nodes'].values() if x.get('resource_type')=='test' and 'src_hosts' in x.get('unique_id','')]))\""
+        },
+        {
+          "fact": "\"src_hosts [(14111, 14111, 14111)]\\nsrc_hosts []\"",
+          "kind": "command",
+          "ref": "python - <<'PY' ... warehouse profile query on raw_hosts.ID, src_hosts.HOST_ID, and dim_hosts.HOST_ID ... PY"
+        }
+      ],
+      "field": "columns.HOST_ID.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed both scoped catalog entries. The src_hosts catalog asserts HOST_ID reliability without dbt tests to enforce it; the bounded warehouse profile currently passes.",
+  "unresolved_questions": []
+}

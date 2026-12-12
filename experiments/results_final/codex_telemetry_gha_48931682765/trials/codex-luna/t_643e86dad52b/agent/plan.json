@@ -1,0 +1,91 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review whether grouping should use the date cast or whether the catalog grain and key should include the raw timestamp. The current warehouse has no duplicate keys, so this remains a potential mismatch.",
+        "value": null
+      },
+      "asset": "model.airbnb.agg_daily_reviews",
+      "claim": "The catalog declares DATE_SENTIMENT_ID as the grain, but the SQL groups on raw REVIEW_DATE while generating the key from REVIEW_DATE::DATE. Since REVIEW_DATE is a TIMESTAMP upstream, distinct timestamps on the same date and sentiment could produce repeated keys. The current warehouse profile found no repeated keys.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The asset declares the grain as \"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ] and the key claim as \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL generates the key with `REVIEW_DATE::DATE` and groups by `REVIEW_DATE` and `REVIEW_SENTIMENT`.",
+          "kind": "file",
+          "ref": "project/models/agg/agg_daily_reviews.sql"
+        },
+        {
+          "fact": "The observed schema output includes `('REVIEW_DATE', 'TIMESTAMP', 'YES', None, None, None)`.",
+          "kind": "command",
+          "ref": "python read-only DuckDB DESCRIBE main.fct_reviews"
+        },
+        {
+          "fact": "The observed profile was `(0, 0, None)` for `(duplicate_key_groups, extra_rows, max_per_key)`.",
+          "kind": "command",
+          "ref": "python read-only DuckDB uniqueness profile for main.agg_daily_reviews"
+        },
+        {
+          "fact": "The manifest lists `\"nodes\": [\n      \"model.airbnb.fct_reviews\"\n    ]` as this model's dependency.",
+          "kind": "command",
+          "ref": "python read-only inspection of manifest node dependencies"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review whether grouping should use the date cast or whether the catalog grain and key should include the raw timestamp. The current warehouse has no duplicate keys, so this remains a potential mismatch.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog declares DATE_SENTIMENT_ID as the grain, but the SQL groups on raw REVIEW_DATE while generating the key from REVIEW_DATE::DATE. Since REVIEW_DATE is a TIMESTAMP upstream, distinct timestamps on the same date and sentiment could produce repeated keys. The current warehouse profile found no repeated keys.",
+      "confidence": "medium",
+      "evidence": [
+        {
+          "fact": "The asset declares the grain as \"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ] and the key claim as \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL generates the key with `REVIEW_DATE::DATE` and groups by `REVIEW_DATE` and `REVIEW_SENTIMENT`.",
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql"
+        },
+        {
+          "fact": "The observed schema output includes `('REVIEW_DATE', 'TIMESTAMP', 'YES', None, None, None)`.",
+          "kind": "command",
+          "ref": "python read-only DuckDB DESCRIBE main.fct_reviews"
+        },
+        {
+          "fact": "The observed profile was `(0, 0, None)` for `(duplicate_key_groups, extra_rows, max_per_key)`.",
+          "kind": "command",
+          "ref": "python read-only DuckDB uniqueness profile for main.daily_agg_reviews"
+        },
+        {
+          "fact": "The manifest lists `\"nodes\": [\n      \"model.airbnb.fct_reviews\"\n    ]` as this model's dependency.",
+          "kind": "command",
+          "ref": "python read-only inspection of manifest node dependencies"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found a potential grain mismatch in both daily review aggregates: their catalog grain and generated key use date and sentiment, but the SQL groups by the raw review timestamp and sentiment. The current warehouse profile shows no duplicate keys. No catalog changes were made.",
+  "unresolved_questions": []
+}

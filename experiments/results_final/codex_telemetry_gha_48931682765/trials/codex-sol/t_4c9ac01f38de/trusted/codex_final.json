@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed resolved_at non-null guarantee contradicts intentionally unresolved tickets. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "field": "columns.resolved_at.not_null",
+      "claim": "The proposed universal non-null guarantee is contradicted by 43 of 320 profiled tickets. All 43 are flagged open, consistent with the SQL's explicit handling of unresolved tickets. The proposed unconditional not_null test would fail on these records.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed catalog addition contains \"+        \"resolved_at\": {\" and \"+            \"not_null\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/_stg_support_tickets.yml",
+          "fact": "The proposed schema declares \"- name: resolved_at\n    data_tests:\n    - not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest registers \"test.helixops_saas.not_null_stg_support_tickets_resolved_at.0a04e09cff\" with \"column_name\": \"resolved_at\" and \"severity\": \"ERROR\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql",
+          "fact": "The SQL explicitly flags missing resolution timestamps: \"case when {{ epoch_to_timestamp('resolved_ts_epoch') }} is null then true else false end as is_open_ticket\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH s AS (SELECT resolved_at, is_open_ticket FROM main.stg_support_tickets LIMIT 10000) SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE resolved_at IS NULL) AS null_resolved_at, count(*) FILTER (WHERE resolved_at IS NULL AND is_open_ticket) AS null_resolved_at_flagged_open FROM s\").fetchall()); c.close()'",
+          "fact": "The bounded read-only profile returned \"[(320, 43, 43)]\": sampled rows, null resolution timestamps, and null resolution timestamps flagged open."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.resolved_at.not_null",
+        "value": null,
+        "rationale": "Review the proposed guarantee and test against the intended treatment of unresolved tickets before approval. The current data and SQL do not support a universal non-null claim. Preserve the records and resolve the intended contract without weakening tests merely to obtain a pass."
+      }
+    }
+  ]
+}

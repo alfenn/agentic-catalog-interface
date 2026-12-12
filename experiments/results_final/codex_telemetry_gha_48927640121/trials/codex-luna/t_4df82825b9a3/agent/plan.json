@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Review and update the catalog description to reflect that open_invoice_count now includes past-due invoices; no catalog write is permitted in change_review.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog says open_invoice_count counts only invoices with status 'open', but the proposed SQL counts both 'open' and 'past_due'.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"Invoices of all statuses are included. open_invoice_count counts only invoices whose status is 'open'; past-due invoices are counted separately.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"+    sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "\"compiled_sql_contains_new_predicate: True\" and \"compiled_sql_count_expression: sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "command",
+          "ref": "python - <<'PY' [read project/target/manifest.json and print the scoped model's dependencies and compiled count expression]"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog description that no longer matches the proposed SQL. No files were changed.",
+  "unresolved_questions": []
+}

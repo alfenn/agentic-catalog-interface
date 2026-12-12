@@ -1,0 +1,76 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose updating the monthly model description to account for the added ROOM_TYPE grouping; the replacement wording needs review.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog description says monthly counts are keyed by month, year, and sentiment, but the changed SQL also groups rows by ROOM_TYPE. The description no longer describes the model's output grain.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"description\": \"Review counts per sentiment and calendar month (MONTH_YEAR, MONTH, YEAR) from fct_reviews, keyed by DATE_SENTIMENT_ID, a surrogate key of month, year and sentiment. Incremental runs process only reviews from the current month and year.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"ROOM_TYPE,MONTH_YEAR,\\n\\tMONTH,\\n\\tYEAR,\\n\\tDATE_SENTIMENT_ID\"",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review the intended key and grain after the new ROOM_TYPE grouping; the duplicate key evidence shows the current configuration does not uniquely identify output rows.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "Adding ROOM_TYPE to the grouping creates multiple rows for a month and sentiment, but DATE_SENTIMENT_ID still hashes only month, year, and sentiment. The built relation has repeated IDs, conflicting with the catalog grain and configured uniqueness test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"{{dbt_utils.generate_surrogate_key(['CAST(EXTRACT(MONTH FROM REVIEW_DATE) AS TEXT)',\\n\\t\\t\\t\\t\\t\\t\\t   'CAST(EXTRACT(YEAR FROM REVIEW_DATE) AS TEXT)',\\n\\t\\t\\t\\t\\t\\t\\t   'REVIEW_SENTIMENT'])}} AS DATE_SENTIMENT_ID\"",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "\"ROOM_TYPE,MONTH_YEAR,\\n\\tMONTH,\\n\\tYEAR,\\n\\tDATE_SENTIMENT_ID\"",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "\"depends_on\": {\"macros\": [\"macro.dbt_utils.generate_surrogate_key\", \"macro.dbt.is_incremental\"], \"nodes\": [\"model.airbnb.fct_reviews\", \"model.airbnb.dim_listings\"]}",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "\"- name: DATE_SENTIMENT_ID\\n        tests:\\n          - unique\\n          - not_null\"",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "\"[(1169, 398, 771)]\"",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb', read_only=True)\\nc.execute(\\\"SET TimeZone='UTC'\\\")\\nprint(c.execute(\\\"SELECT COUNT(*) AS rows, COUNT(DISTINCT DATE_SENTIMENT_ID) AS keys, COUNT(*) - COUNT(DISTINCT DATE_SENTIMENT_ID) AS duplicate_key_rows FROM monthly_agg_reviews\\\").fetchall())\\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed change. It adds room type to monthly aggregation rows while leaving the catalog description and surrogate key definition unchanged. No files were modified.",
+  "unresolved_questions": []
+}

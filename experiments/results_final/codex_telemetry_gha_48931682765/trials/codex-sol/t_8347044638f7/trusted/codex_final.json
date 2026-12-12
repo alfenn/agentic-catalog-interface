@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one description issue in the proposed model. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.int_account_seat_utilization",
+      "field": "description",
+      "claim": "The description promises seats from the latest subscription, but the upstream SQL prioritizes active subscriptions before recency. A newer non-active subscription can therefore be bypassed.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The proposed catalog description is \"Contracted seats from the latest subscription next to active users, one row per account.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_account_seat_utilization.yml",
+          "fact": "The dbt description repeats \"description: Contracted seats from the latest subscription next to active users, one row per account.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql",
+          "fact": "The subscription ranking uses \"order by case when subscription_status = 'active' then 0 else 1 end, start_date desc, subscription_id desc\" and selects \"select * from sub_ranked where rn = 1\". Thus active status takes precedence over chronological recency."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_seat_utilization.sql",
+          "fact": "The model obtains seats through \"select account_id, contracted_seats from {{ ref('int_account_billing_snapshot') }}\". Its population follows \"from billing b\nleft join engagement e using (account_id)\", and its calculation is \"case when b.contracted_seats > 0 then round(coalesce(e.active_user_count, 0) / b.contracted_seats, 4) end as seat_utilization\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_engagement.sql",
+          "fact": "The numerator derives from \"sum(case when user_status = 'active' then 1 else 0 end) as active_user_count\", identifying active users by status."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "One row per account_id present in int_account_billing_snapshot, left-joined to int_account_engagement. Contracted seats come from the subscription ranked active first, then by start_date descending and subscription_id descending. active_user_count counts users with active status; missing engagement counts become 0. seat_utilization is active_user_count divided by contracted_seats, rounded to four decimal places when contracted_seats is positive, and null otherwise.",
+        "rationale": "Propose this replacement for the catalog and matching dbt description so the subscription selection and utilization semantics match the SQL. Change-review mode permits proposals only."
+      }
+    }
+  ]
+}

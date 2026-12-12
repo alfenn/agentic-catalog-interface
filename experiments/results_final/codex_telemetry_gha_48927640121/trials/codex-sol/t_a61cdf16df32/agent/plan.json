@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the description with the proposed SQL while preserving the verified materialization and key details. Submit this replacement for review; change_review prohibits applying it.",
+        "value": "Incremental model keyed on HOST_ID. HOST_NAME is passed through unchanged from src_hosts, including null values."
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The catalog promises an 'anonymous' fallback for missing host names, but the proposed SQL passes HOST_NAME through unchanged.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states \"Incremental model keyed on HOST_ID. Hosts without a name are labelled 'anonymous' in HOST_NAME.\" No catalog overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposal removes \"COALESCE(HOST_NAME,'anonymous') AS HOST_NAME\" and replaces it with \"HOST_NAME\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "Configuration contains \"materialized=\"incremental\"\" and \"unique_key=\"HOST_ID\"\"; the SELECT directly projects \"HOST_NAME\" from the src_hosts CTE.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "The compiled projection is \"SELECT\n\tHOST_ID ,\n\tHOST_NAME ,\n\tIS_SUPERHOST ,\n\tCREATED_AT ,\n\tUPDATED_AT\nFROM\n\tsrc_hosts_cte\", confirming that no fallback expression is applied.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_hosts.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

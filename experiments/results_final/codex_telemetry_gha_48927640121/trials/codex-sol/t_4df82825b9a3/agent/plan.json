@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the SQL change is approved, update the description to match its verified predicates. This is a review proposal only.",
+        "value": "Account name, segment, region and billing country come from stg_accounts through a left join. Invoices of all statuses are included. open_invoice_count counts invoices whose status is 'open' or 'past_due'; past_due_invoice_count counts only invoices whose status is 'past_due', so past-due invoices are included in both counts."
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The description says open_invoice_count excludes past-due invoices, but the proposed SQL includes them. Consumers could incorrectly add the overlapping counts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description states: \"open_invoice_count counts only invoices whose status is 'open'; past-due invoices are counted separately.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed replacement is: \"+    sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The predicates overlap: \"sum(case when f.invoice_status in ('open', 'past_due') then 1 else 0 end) as open_invoice_count,\" and \"sum(case when f.invoice_status = 'past_due' then 1 else 0 end) as past_due_invoice_count,\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "Parsed SQL confirms \"SUM(CASE WHEN f.invoice_status IN ('open', 'past_due') THEN 1 ELSE 0 END) AS open_invoice_count\". Read-only bounded profiles returned \"invoice_status_counts: [('open', 7), ('paid', 422), ('past_due', 3)]\" and \"prep_open_and_past_due_totals: [(10, 3)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nfrom pathlib import Path\nimport duckdb\nimport sqlglot\nsql = Path('project/target/compiled/helixops_saas/models/intermediate/int_monthly_revenue_prep.sql').read_text()\nast = sqlglot.parse_one(sql, read='duckdb')\nfor expression in ast.expressions:\n    if expression.alias in ('open_invoice_count', 'past_due_invoice_count'):\n        print(expression.sql(dialect='duckdb'))\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('invoice_status_counts:', c.execute('SELECT invoice_status, count(*) FROM (SELECT invoice_status FROM main.int_invoice_finance LIMIT 10000) s GROUP BY invoice_status ORDER BY invoice_status LIMIT 100').fetchall())\nprint('prep_open_and_past_due_totals:', c.execute('SELECT sum(open_invoice_count), sum(past_due_invoice_count) FROM (SELECT open_invoice_count, past_due_invoice_count FROM main.int_monthly_revenue_prep LIMIT 10000) s').fetchall())\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog description issue in the proposed change. Correction proposed for review; no files changed.",
+  "unresolved_questions": []
+}

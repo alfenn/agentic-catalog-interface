@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.segment.accepted_values",
+        "operation": "propose_metadata_change",
+        "rationale": "Include the SQL-supported and observed enterprise value. Column-claim writes are prohibited in remediation mode; this proposal was not applied.",
+        "value": [
+          "enterprise",
+          "mid_market",
+          "smb"
+        ]
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog restricts segment to mid_market and smb, but enterprise is explicitly supported by staging SQL and appears in 21 warehouse rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The segment claim lists \"\"accepted_values\": [\n              \"mid_market\",\n              \"smb\"\n            ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The segment mapping explicitly includes \"when 'enterprise' then 'enterprise'\".",
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql"
+        },
+        {
+          "fact": "The schema file declares \"sources:\n  - name: helixops_saas\" and contains no model column tests.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The model has \"\"columns\": {}\" and \"\"patch_path\": null\"; the manifest contains no test nodes.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The bounded read-only profile returned \"[('enterprise', 21), ('mid_market', 37), ('smb', 32)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute(\"SELECT segment, count(*) AS row_count FROM (SELECT segment FROM mart_account_health LIMIT 10000) AS sample GROUP BY segment ORDER BY segment LIMIT 100\").fetchall())\nPY"
+        }
+      ],
+      "field": "columns.segment.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported column claim. Proposed a correction; no files changed.",
+  "unresolved_questions": [
+    "Repository history could not be audited: git reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The SQL uses now() for unresolved tickets and the manifest marks the model as a view. Updated the catalog wording to reflect query-time evaluation.",
+        "value": "One row per ticket_id from stg_support_tickets with account and workspace attributes (left joins), a first-response SLA target by priority (urgent 30, high 60, medium 240, otherwise 1440 minutes) and whether the first response met it, ticket age in days (to the current date when queried for unresolved tickets), and opened and resolved months."
+      },
+      "asset": "model.helixops_saas.int_support_sla",
+      "claim": "The catalog says unresolved-ticket age runs to the build date, but the model is a view and calculates age using now(), so the date is evaluated when queried.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description includes: \"ticket age in days (to the build date for unresolved tickets)\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Unresolved-ticket expression: \"else date_diff('day', cast(t.opened_at as date), cast(now() as date))\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql"
+        },
+        {
+          "fact": "Observed manifest output: \"{\\\"materialized\\\": \\\"view\\\", \\\"description\\\": \\\"\\\"}\"",
+          "kind": "command",
+          "ref": "python manifest inspection"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Corrected the unresolved-ticket age wording for int_support_sla in the trial-local catalog overrides. No other supported issues were found in scope.",
+  "unresolved_questions": []
+}

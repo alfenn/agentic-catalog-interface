@@ -1,0 +1,136 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Three findings require review for src_hosts. No supported owner or description repair was needed; no files were changed.",
+  "unresolved_questions": [
+    "Is src_hosts intentionally deprecated while dim_hosts still depends on it?",
+    "Should src_hosts HOST_ID reliability claims be qualified or supported by dedicated tests?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.src_hosts",
+      "field": "lifecycle",
+      "claim": "The catalog marks src_hosts deprecated, but it remains enabled and directly feeds the active dim_hosts model. History records the deprecation without a corresponding dependency migration.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "src_hosts has \"lifecycle\": \"deprecated\" and \"replaced_by\": null; dim_hosts has \"lifecycle\": \"active\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql",
+          "fact": "The current dependency remains \"FROM {{ref('src_hosts')}}\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.src_hosts\"; n=m[\"nodes\"][u]; print(json.dumps({\"asset\":u,\"enabled\":n[\"config\"][\"enabled\"],\"columns\":n[\"columns\"],\"children\":m[\"child_map\"][u],\"tests\":[t[\"name\"] for t in m[\"nodes\"].values() if t[\"resource_type\"]==\"test\" and u in t[\"depends_on\"][\"nodes\"]]}))'",
+          "fact": "Manifest inspection returned \"\"enabled\": true\" and \"\"children\": [\"model.airbnb.dim_hosts\"]\"."
+        },
+        {
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show HEAD --",
+          "fact": "Commit d9bad62 says \"Deprecate src_hosts\" and changes only catalog metadata, including \"-      \\\"lifecycle\\\": \\\"active\\\",\" and \"+      \\\"lifecycle\\\": \\\"deprecated\\\",\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "lifecycle",
+        "value": null,
+        "rationale": "Review the deprecation transition and document the continuing dependency or intended replacement. History confirms intentional deprecation, so continued use does not justify automatically restoring active status. Lifecycle writes are prohibited."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_hosts",
+      "field": "columns.HOST_ID.unique",
+      "claim": "The catalog asserts HOST_ID uniqueness without a corresponding source-model test or enforced constraint. The bounded sample passes but cannot establish a model-wide guarantee.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_hosts HOST_ID claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The host uniqueness test is attached to the downstream model: \"- name: dim_hosts\" with \"- unique\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The raw host source declaration contains \"- name: hosts\" and \"identifier: raw_hosts\", with no column tests declared."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.src_hosts\"; n=m[\"nodes\"][u]; print(json.dumps({\"asset\":u,\"enabled\":n[\"config\"][\"enabled\"],\"columns\":n[\"columns\"],\"children\":m[\"child_map\"][u],\"tests\":[t[\"name\"] for t in m[\"nodes\"].values() if t[\"resource_type\"]==\"test\" and u in t[\"depends_on\"][\"nodes\"]]}))'",
+          "fact": "For src_hosts, inspection returned \"\"columns\": {}\" and \"\"tests\": []\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/source/src_hosts.sql",
+          "fact": "The model uses \"materialized=\"table\"\" and \"unique_key=\"HOST_ID\"\"; the unique_key configuration does not enforce uniqueness for this table materialization."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE HOST_ID IS NULL) AS null_host_ids, count(DISTINCT HOST_ID) AS distinct_host_ids FROM (SELECT HOST_ID FROM main.src_hosts LIMIT 10000)\").fetchall()); c.close()'",
+          "fact": "Read-only profiling returned \"[(10000, 0, 10000)]\": 10,000 sampled rows and 10,000 distinct HOST_ID values."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.HOST_ID.unique",
+        "value": null,
+        "rationale": "Review whether to qualify the catalog claim or support it with a dedicated test. No duplicates were observed in the sample. Column-claim and test writes are prohibited."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_hosts",
+      "field": "columns.HOST_ID.not_null",
+      "claim": "The catalog asserts HOST_ID non-nullability without a corresponding source-model test or enforced constraint. The bounded sample contains no nulls but cannot establish a model-wide guarantee.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_hosts HOST_ID claims include \"\"not_null\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The host non-null test is attached to the downstream model: \"- name: dim_hosts\" with \"- not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The raw host source declaration contains \"- name: hosts\" and \"identifier: raw_hosts\", with no column tests declared."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.airbnb.src_hosts\"; n=m[\"nodes\"][u]; print(json.dumps({\"asset\":u,\"enabled\":n[\"config\"][\"enabled\"],\"columns\":n[\"columns\"],\"children\":m[\"child_map\"][u],\"tests\":[t[\"name\"] for t in m[\"nodes\"].values() if t[\"resource_type\"]==\"test\" and u in t[\"depends_on\"][\"nodes\"]]}))'",
+          "fact": "For src_hosts, inspection returned \"\"columns\": {}\" and \"\"tests\": []\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(*) FILTER (WHERE HOST_ID IS NULL) AS null_host_ids, count(DISTINCT HOST_ID) AS distinct_host_ids FROM (SELECT HOST_ID FROM main.src_hosts LIMIT 10000)\").fetchall()); c.close()'",
+          "fact": "Read-only profiling returned \"[(10000, 0, 10000)]\": 10,000 sampled rows and zero null HOST_ID values."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.HOST_ID.not_null",
+        "value": null,
+        "rationale": "Review whether to qualify the catalog claim or support it with a dedicated test. No nulls were observed in the sample. Column-claim and test writes are prohibited."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Review this replacement alongside the unapproved SQL change so the catalog accurately describes its proposed behavior. This proposal has not been applied.",
+        "value": "Staging view of raw_plans with one row per plan_id. Parses list price, included seats, workspace cap and plan rank from text, and derives billing_cycle (annual or monthly) from the billing cadence and plan_family (starter, growth, otherwise enterprise) from the plan name. No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_plans",
+      "claim": "The catalog says deprecated plans are excluded, but the proposed SQL removes that filter and includes all raw_plans rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_plans description states \"Plans flagged as deprecated are excluded.\" No catalog overrides are present.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposal removes \"-where coalesce({{ bool_from_text('deprecated_flag') }}, false) = false\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The source CTE reads \"select * from {{ source('helixops_saas', 'raw_plans') }}\" and the final query ends with \"from src\" without a filter.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_plans.sql"
+        },
+        {
+          "fact": "Parsing the proposed compiled SQL reports \"WHERE clauses: 0\", confirming that deprecated rows are no longer excluded.",
+          "kind": "command",
+          "ref": "python -c 'import json,sqlglot; m=json.load(open(\"project/target/manifest.json\")); t=sqlglot.parse_one(m[\"nodes\"][\"model.helixops_saas.stg_plans\"][\"compiled_code\"],read=\"duckdb\"); print(\"WHERE clauses:\", len(list(t.find_all(sqlglot.exp.Where)))); print(\"Source tables:\", [x.sql() for x in t.find_all(sqlglot.exp.Table)])'"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog description mismatch in the proposed change. No files were changed; bounded read-only probes found no grain or uniqueness violations in either scoped model.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found two catalog hygiene issues in the proposed rename. No files were changed. Bounded checks found no null or duplicate keys in the sampled rows.",
+  "unresolved_questions": [
+    "Should dim_listings_hosts remain a compatibility view, and which lifecycle and replacement metadata should describe that relationship?"
+  ],
+  "findings": [
+    {
+      "issue_type": "lifecycle_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "canonical",
+      "claim": "Both names remain canonical and active even though the proposed change moves the implementation into dim_listing_hosts and makes dim_listings_hosts a pass-through view.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "Both model entries contain \"\"canonical\": true\" and \"\"lifecycle\": \"active\"\", with \"\"replaced_by\": null\" and \"\"replaces\": null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The old model changes from \"-\t\tmaterialized=\"incremental\" ,\" to \"+\t\tmaterialized=\"view\" ,\" and adds \"+select * from {{ ref('dim_listing_hosts') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The old model's dependency is \"\"nodes\": [\"model.airbnb.dim_listing_hosts\"]\"; its downstream relationship test remains identified by \"test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "canonical",
+        "value": false,
+        "rationale": "For review alongside the proposed rename, mark the forwarding view noncanonical and confirm the intended lifecycle and replacement links while retaining its existing dependency."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.dim_listings_hosts",
+      "field": "description",
+      "claim": "The description still attributes the join and surrogate-key generation directly to this model, whose proposed SQL now only selects from dim_listing_hosts.",
+      "impact": "low",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states \"This model combines listing information with host details by joining the `dim_listings` and `dim_hosts` tables.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql",
+          "fact": "The query is \"select * from {{ ref('dim_listing_hosts') }}\". Its SELECT has one upstream relation and performs no join or key generation."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql",
+          "fact": "Compiled SQL confirms the direct projection: \"select * from \"warehouse\".\"main\".\"dim_listing_hosts\"\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "View selecting all columns from dim_listing_hosts. The upstream model joins dim_listings to dim_hosts on HOST_ID, computes the greater listing and host UPDATED_AT timestamp, and generates LISTING_HOST_ID.",
+        "rationale": "Review this replacement description with the proposed change so the catalog accurately identifies the view and the upstream implementation."
+      }
+    }
+  ]
+}

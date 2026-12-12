@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The complete replacement is directly supported by the source and compiled SQL. Written only to project/catalog/overrides.json as a draft requiring review.",
+        "value": "Aggregates int_workspace_daily_metrics by account_id and usage_date without filtering rows. active_users is the sum of active_users across those input rows."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog describes active_users as the highest workspace count, but the model sums active_users by account_id and usage_date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The original description states: \"No rows are filtered. active_users is the highest daily active-user count of any single workspace in the account.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL contains \"sum(active_users) as active_users,\" and \"group by 1,7\". Positions 1 and 7 select account_id and usage_date; there is no WHERE or HAVING filter.",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "Compiled SQL reads \"select * from \"warehouse\".\"main\".\"int_workspace_daily_metrics\"\" and computes \"sum(active_users) as active_users,\" grouped by \"group by 1,7\", confirming the input and aggregation.",
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "The saved replacement is \"Aggregates int_workspace_daily_metrics by account_id and usage_date without filtering rows. active_users is the sum of active_users across those input rows.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all four assets. Corrected one description in the trial-local override; review is still required. Bounded warehouse checks supported the correction. Repository history was unavailable.",
+  "unresolved_questions": []
+}

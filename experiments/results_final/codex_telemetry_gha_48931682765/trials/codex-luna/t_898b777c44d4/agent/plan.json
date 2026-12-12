@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "request_review",
+        "rationale": "Review and remove the CREATED_AT uniqueness claim and its dbt unique test; the built data contains duplicate timestamps, so the claim is unsupported.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "CREATED_AT is unique in src_hosts.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed schema adds the test: \"  - name: CREATED_AT\\n    data_tests:\\n    - unique\"",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "The proposed catalog metadata adds this claim: \"        \\\"CREATED_AT\\\": {\\n          \\\"description\\\": null,\\n          \\\"claims\\\": {\\n            \\\"unique\\\": true\\n          }\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The manifest registers the uniqueness test on the model and column: \"\\\"name\\\": \\\"unique_src_hosts_CREATED_AT\\\", \\\"resource_type\\\": \\\"test\\\", \\\"test_metadata\\\": {\\\"kwargs\\\": {\\\"column_name\\\": \\\"CREATED_AT\\\"}, \\\"name\\\": \\\"unique\\\"}\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The profile output is \"[(14111, 14109, 0)]\" and the duplicate timestamp query returned \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2), (datetime.datetime(2021, 11, 8, 20, 44, 8), 2)]\"",
+          "kind": "command",
+          "ref": "python DuckDB read-only bounded profile: SELECT COUNT(*), COUNT(DISTINCT CREATED_AT), COUNT(*)-COUNT(CREATED_AT) FROM main.src_hosts; then SELECT CREATED_AT, COUNT(*) FROM main.src_hosts GROUP BY CREATED_AT HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT 10"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported uniqueness claim introduced for src_hosts.CREATED_AT. The proposed dbt test and catalog claim conflict with duplicate timestamps in the built warehouse; request review to remove the uniqueness claim and test.",
+  "unresolved_questions": []
+}

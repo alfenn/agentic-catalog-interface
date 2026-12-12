@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Audited all five assets. Found one false uniqueness claim requiring review. No files changed.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: git reported \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "field": "columns.full_name.unique",
+      "claim": "The catalog claims full_name is unique, but 1,071 roster rows contain only 673 distinct non-null names.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The roster column entry contains \"\"full_name\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json,pathlib; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.int_workspace_roster\"; n=m[\"nodes\"][u]; print(json.dumps({\"asset\":u,\"columns\":n[\"columns\"],\"tests\":[k for k,v in m[\"nodes\"].items() if v[\"resource_type\"]==\"test\" and u in v[\"depends_on\"][\"nodes\"]],\"schema_files\":sorted(str(p) for p in pathlib.Path(\"project/models\").rglob(\"*.yml\"))},sort_keys=True))'",
+          "fact": "Schema inventory and manifest inspection returned \"{\"asset\": \"model.helixops_saas.int_workspace_roster\", \"columns\": {}, \"schema_files\": [\"project/models/sources.yml\"], \"tests\": []}\"; no model column declaration or supporting test is registered."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The schema file declares sources, beginning \"version: 2\n\nsources:\", rather than model column constraints."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"SELECT count(*) AS sampled_rows, count(full_name) AS nonnull_names, count(DISTINCT full_name) AS distinct_names, count(DISTINCT membership_id) AS distinct_memberships FROM (SELECT full_name, membership_id FROM main.int_workspace_roster LIMIT 10000) s\").fetchall())'",
+          "fact": "The read-only, UTC, 10,000-row-bounded profile returned \"[(1071, 1071, 673, 1071)]\": names repeat while membership IDs remain distinct."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.full_name.unique",
+        "value": false,
+        "rationale": "Correct the disproven uniqueness claim after review. Column-claim writes are prohibited in remediation, so this proposal was not applied."
+      }
+    }
+  ]
+}

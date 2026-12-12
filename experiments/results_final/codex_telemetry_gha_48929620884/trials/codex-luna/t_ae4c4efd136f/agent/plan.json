@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "owner",
+        "operation": "update_catalog_field",
+        "rationale": "Applied the repository-declared owner as a trial-local catalog override.",
+        "value": "product-analytics"
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog owner was null even though the dbt schema names product-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"owner\": null, \"replaced_by\": null, \"replaces\": null, \"type\": \"model\", \"unique_id\": \"model.helixops_saas.int_monthly_revenue_prep\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"meta:\\n      owner: product-analytics\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_monthly_revenue_prep.yml"
+        },
+        {
+          "fact": "\"model.helixops_saas.int_monthly_revenue_prep\": {\\n      \"owner\": \"product-analytics\"\\n    }",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the four scoped catalog entries against dbt metadata and model SQL. Patched the verified owner for int_monthly_revenue_prep in the trial-local overrides file.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,56 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.workspace_status.accepted_values",
+        "operation": "request_review",
+        "rationale": "Review the proposed accepted-values assertion and catalog claim. The bounded profile shows archived rows, so the active-only claim is unsupported; determine the intended allowed values before updating either metadata or tests.",
+        "value": [
+          "active"
+        ]
+      },
+      "asset": "model.helixops_saas.int_workspace_roster",
+      "claim": "The proposed test and catalog claim assert that workspace_status can only be active, but the model includes archived rows.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"workspace_status\": {\\n          \"description\": null,\\n          \"claims\": {\\n            \"accepted_values\": [\\n              \"active\"\\n            ]",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"values:\\n          - active\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_workspace_roster.yml"
+        },
+        {
+          "fact": "\"    w.workspace_status,\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_workspace_roster.sql"
+        },
+        {
+          "fact": "\"when lower(trim(ws_stat_cd)) in ('arch', 'archived', 'disabled') then 'archived'\"",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "\"test.helixops_saas.accepted_values_int_workspace_roster_workspace_status__active.2ae4b05668\": [\"model.helixops_saas.int_workspace_roster\"]",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "\"[('active', 975), ('archived', 96)]\"",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('select workspace_status, count(*) as n from int_workspace_roster group by 1 order by 1 limit 10000').fetchall())\""
+        }
+      ],
+      "field": "columns.workspace_status.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported hygiene issue: the proposed accepted-values test and catalog claim allow only active workspace statuses, while the built model contains archived workspaces too. No files were changed.",
+  "unresolved_questions": []
+}

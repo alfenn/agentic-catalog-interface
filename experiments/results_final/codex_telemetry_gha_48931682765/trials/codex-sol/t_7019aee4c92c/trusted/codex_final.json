@@ -1,0 +1,47 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported column claim. Proposed review; no files changed. No supported description or owner repairs were needed.",
+  "unresolved_questions": [
+    "Should Hotel room be added to the approved ROOM_TYPE domain?",
+    "Repository history was unavailable; historical lifecycle changes could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.airbnb.src_listings",
+      "field": "columns.ROOM_TYPE.accepted_values",
+      "claim": "The catalog's accepted-values claim excludes Hotel room, which appears in 57 rows of a bounded 10,000-row warehouse sample. No dbt test enforces this domain.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "ROOM_TYPE claims \"\"accepted_values\": [\n              \"Entire home/apt\",\n              \"Private room\",\n              \"Shared room\"\n            ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override contains \"\"assets\": {}\", so the base claim remains effective."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb,json,pathlib,yaml\nprint('schema entries:',[(str(p),x) for p in pathlib.Path('project/models').rglob('*.yml') for x in (yaml.safe_load(p.read_text()) or {}).get('models',[]) if x['name']=='src_listings'])\nm=json.load(open('project/target/manifest.json'))\nprint('manifest tests:',[x['name'] for x in m['nodes'].values() if x['resource_type']=='test' and 'model.airbnb.src_listings' in x['depends_on']['nodes']])\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT ROOM_TYPE,count(*) FROM (SELECT ROOM_TYPE FROM main.src_listings LIMIT 10000) GROUP BY ROOM_TYPE ORDER BY ROOM_TYPE LIMIT 10000').fetchall())\nPY",
+          "fact": "Schema and manifest inspection returned \"schema entries: []\" and \"manifest tests: []\". The bounded read-only profile returned \"[('Entire home/apt', 5376), ('Hotel room', 57), ('Private room', 4457), ('Shared room', 110)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "columns.ROOM_TYPE.accepted_values",
+        "value": [
+          "Entire home/apt",
+          "Private room",
+          "Shared room",
+          "Hotel room"
+        ],
+        "rationale": "Propose including the observed Hotel room value, subject to domain-owner review. Column-claim writes are prohibited; this proposal was not applied."
+      }
+    }
+  ]
+}

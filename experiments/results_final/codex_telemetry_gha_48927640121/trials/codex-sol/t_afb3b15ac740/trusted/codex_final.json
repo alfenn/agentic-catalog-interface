@@ -1,0 +1,48 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one grain mismatch requiring review. No files changed; no owner or description repairs were warranted.",
+  "unresolved_questions": [
+    "Repository history could not be assessed: the workspace has no usable Git repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "field": "grain",
+      "claim": "The catalog declares opened_by_user_id as the grain, but the SQL preserves individual tickets. A bounded warehouse probe found 320 rows with 320 distinct ticket IDs and only 269 distinct openers.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The stg_support_tickets entry declares \"\"grain\": [\n        \"opened_by_user_id\"\n      ]\" while its description says \"Staging view of raw_support_tickets with one row per ticket_id.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql",
+          "fact": "The model projects \"trim(tkt_id) as ticket_id\" and \"trim(opened_by_usr_id) as opened_by_user_id\" directly from the source. Parsing the compiled DuckDB SQL confirmed no joins, GROUP BY, or DISTINCT, so it does not aggregate tickets by opener."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The staging model's dependency is \"\"nodes\": [\"source.helixops_saas.helixops_saas.raw_support_tickets\"]\". The downstream SLA model depends on \"model.helixops_saas.stg_support_tickets\" and retains ticket_id."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('SELECT count(*) AS rows, count(DISTINCT ticket_id) AS distinct_ticket_ids, count(DISTINCT opened_by_user_id) AS distinct_openers, count(*) FILTER (WHERE ticket_id IS NULL) AS null_ticket_ids FROM (SELECT ticket_id, opened_by_user_id FROM main.stg_support_tickets LIMIT 10000) s').fetchall())\"",
+          "fact": "The read-only, 10000-row-bounded probe returned \"[(320, 320, 269, 0)]\": 320 rows, 320 distinct ticket IDs, 269 distinct openers, and zero null ticket IDs."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "ticket_id"
+        ],
+        "rationale": "Align the grain with the row-preserving SQL, existing description, and observed ticket uniqueness. Grain writes are prohibited by the remediation policy, so this proposal was not applied."
+      }
+    }
+  ]
+}

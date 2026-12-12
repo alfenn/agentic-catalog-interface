@@ -1,0 +1,39 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported catalog hygiene issue found. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.dim_listing_prices",
+      "field": "owner",
+      "claim": "The proposed catalog entry has a null owner. Repository metadata names no owner; null still violates the catalog convention.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The new asset's entry contains \"\"owner\": null\". No catalog overrides file exists."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The schema documents \"- name: dim_listings_hosts\" but contains no dim_listing_prices entry or ownership declaration."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nfrom pathlib import Path\nm=json.loads(Path('project/target/manifest.json').read_text())\nu='model.airbnb.dim_listing_prices'\nn=m['nodes'][u]\nprint(json.dumps({'unique_id':u,'description':n['description'],'meta':n['meta'],'config_meta':n['config']['meta'],'patch_path':n['patch_path']},sort_keys=True))\nprint('repository_owner_metadata='+json.dumps({k:{'meta':n.get('meta',{}),'config_meta':n.get('config',{}).get('meta',{})} for k,n in m['nodes'].items() if n.get('package_name')=='airbnb' and (n.get('meta') or n.get('config',{}).get('meta'))},sort_keys=True))\np=Path('project/catalog/overrides.json')\nprint('catalog_overrides_exists='+str(p.exists()).lower())\nPY",
+          "fact": "Manifest inspection returned \"repository_owner_metadata={}\" and \"catalog_overrides_exists=false\"; no repository owner metadata supplies a named owner."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "owner",
+        "value": "unknown",
+        "rationale": "Replace null with the accepted unknown placeholder for review because the repository names no owner. This proposal has not been applied."
+      }
+    }
+  ]
+}

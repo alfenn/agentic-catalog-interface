@@ -1,0 +1,56 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Request explicit review of the changed listing-retention contract and its downstream relationship before approving the proposal. The current data checks do not establish that future listings will always have matching hosts.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The proposal changes listing retention from a left join to an inner join. Updating the description documents this change but does not establish approval of the narrower population. Currently unmatched listings were not observed.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed SQL replaces \"-LEFT JOIN hosts_cte\" with \"+INNER JOIN hosts_cte\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The revised description explicitly states \"Only listings with a matching host are kept (inner join on HOST_ID).\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model reads \"FROM {{ref('dim_listings')}}\" and \"FROM {{ref('dim_hosts')}}\", then applies \"INNER JOIN hosts_cte\" with \"ON listings_cte.HOST_ID = hosts_cte.HOST_ID\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Manifest lineage includes \"model.airbnb.dim_listings\" and \"model.airbnb.dim_hosts\" as inputs, and downstream relationship test \"test.airbnb.relationships_fct_reviews_LISTING_ID__LISTING_ID__ref_dim_listings_hosts_.6821547684\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The fct_reviews relationship targets \"to: ref('dim_listings_hosts')\" on \"field: LISTING_ID\", making retained listing coverage relevant downstream.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "Parsing returned \"parsed_join=INNER JOIN hosts_cte ON listings_cte.HOST_ID = hosts_cte.HOST_ID\". Bounded key probes returned \"dim_hosts sampled_rows,null_keys,duplicate_keys=(10000, 0, 0)\", \"dim_listings sampled_rows,null_keys,duplicate_keys=(10000, 0, 0)\", and \"dim_listings_hosts sampled_rows,null_keys,duplicate_keys=(10000, 0, 0)\". The unmatched-listing check returned \"unmatched_listings=[]\"; actual row loss is not demonstrated.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb,sqlglot\nfrom sqlglot import exp\nsql=open('project/target/compiled/airbnb/models/dim/dim_listings_hosts.sql').read()\ntree=sqlglot.parse_one(sql,read='duckdb')\nfor j in tree.find_all(exp.Join): print('parsed_join='+j.sql(dialect='duckdb'))\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor table,key in [('dim_hosts','HOST_ID'),('dim_listings','LISTING_ID'),('dim_listings_hosts','LISTING_HOST_ID')]:\n q=f'SELECT count(*),count(*)-count({key}),count({key})-count(DISTINCT {key}) FROM (SELECT {key} FROM main.{table} LIMIT 10000) s'\n print(table+' sampled_rows,null_keys,duplicate_keys='+str(c.execute(q).fetchone()))\nq='SELECT l.LISTING_ID,l.HOST_ID FROM main.dim_listings l WHERE NOT EXISTS (SELECT 1 FROM main.dim_hosts h WHERE h.HOST_ID=l.HOST_ID) LIMIT 10'\nprint('unmatched_listings='+str(c.execute(q).fetchall()))\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One join-contract change requires review. The revised catalog description matches the proposed SQL. No current unmatched listings were found, and no files were changed.",
+  "unresolved_questions": [
+    "Is excluding listings without a matching host an approved change to the model's population and downstream review relationship?"
+  ]
+}

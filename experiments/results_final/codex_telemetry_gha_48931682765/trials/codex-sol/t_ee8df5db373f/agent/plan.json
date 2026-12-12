@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "If the proposed SQL is approved, update the description to reflect its unfiltered source population. This proposal has not been applied.",
+        "value": "Staging view of raw_workspaces with one row per workspace_id. Maps status to archived or active and environment tier to sandbox or prod, and converts creation and deactivation epochs to timestamps. No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL removes that filter.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The model description states: \"Soft-deleted workspaces are excluded.\" No overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change removes: \"-where coalesce({{ bool_from_text('soft_delete_ind') }}, false) = false\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed model ends with \"from src\" and has no WHERE clause.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        },
+        {
+          "fact": "DuckDB's SQL parser returned: \"{\"parse_error\": false, \"where\": null, \"source_where\": null, \"source\": \"raw_workspaces\"}\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb,json,pathlib\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nsql=pathlib.Path('project/target/compiled/helixops_saas/models/staging/stg_workspaces.sql').read_text()\np=json.loads(c.execute('SELECT json_serialize_sql(?)',[sql]).fetchone()[0])\nn=p['statements'][0]['node']; src=n['cte_map']['map'][0]['value']['query']['node']\nprint(json.dumps({'parse_error':p['error'],'where':n['where_clause'],'source_where':src['where_clause'],'source':src['from_table']['table_name']}))\nPY"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported catalog description mismatch. No files were changed.",
+  "unresolved_questions": []
+}

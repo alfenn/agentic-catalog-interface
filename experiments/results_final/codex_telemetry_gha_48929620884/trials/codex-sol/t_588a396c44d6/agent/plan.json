@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Align the catalog grain with its description, SQL aggregation, and observed uniqueness. Grain writes are prohibited by the remediation policy, so this proposal requires review and was not applied.",
+        "value": [
+          "account_id",
+          "invoice_month"
+        ]
+      },
+      "asset": "model.helixops_saas.int_monthly_revenue_prep",
+      "claim": "The catalog declares invoice_month alone as the grain, but SQL and warehouse results support account_id plus invoice_month.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset's grain is \"[\n        \"invoice_month\"\n      ]\", while its description begins \"One row per account_id and invoice_month, aggregating int_invoice_finance:\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL selects \"f.account_id,\" and \"f.invoice_month,\" and aggregates with \"group by 1,2,3,4,5,6\". Its lineage includes \"select * from {{ ref('int_invoice_finance') }}\" and \"select * from {{ ref('stg_accounts') }}\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_monthly_revenue_prep.sql"
+        },
+        {
+          "fact": "The downstream revenue mart consumes this model through \"select * from {{ ref('int_monthly_revenue_prep') }}\".",
+          "kind": "file",
+          "ref": "project/models/marts/fct_monthly_revenue.sql"
+        },
+        {
+          "fact": "Parsed SQL produced \"grouped expressions: ['f.account_id', 'a.account_name', 'a.segment', 'a.region', 'a.billing_country', 'f.invoice_month']\". The bounded read-only probe returned \"rows=432 distinct_months=6 distinct_account_months=432\", demonstrating repeated months and unique account/month pairs in the observed rows.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, sqlglot\nfrom pathlib import Path\nsql = Path('project/target/compiled/helixops_saas/models/intermediate/int_monthly_revenue_prep.sql').read_text()\nnode = sqlglot.parse_one(sql, read='duckdb')\nprint('grouped expressions:', [node.expressions[int(x.this)-1].sql() for x in node.args['group'].expressions])\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nrows = c.execute('SELECT account_id, invoice_month FROM main.int_monthly_revenue_prep LIMIT 10000').fetchall()\nprint(f'rows={len(rows)} distinct_months={len({r[1] for r in rows})} distinct_account_months={len(set(rows))}')\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain mismatch. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history was unavailable: the workspace has no usable Git metadata, so historical lifecycle changes could not be verified."
+  ]
+}

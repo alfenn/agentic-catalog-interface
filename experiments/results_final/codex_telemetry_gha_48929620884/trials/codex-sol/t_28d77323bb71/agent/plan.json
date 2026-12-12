@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote the exact verified dbt description to project/catalog/overrides.json as a trial-local draft requiring review.",
+        "value": "Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog description is null. The dbt schema and manifest provide an identical description supported by the model SQL.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings entry contains \"\"description\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model description is \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "nodes.model.airbnb.dim_listings.description is \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "SQL includes \"WHEN MINIMUM_NIGHTS = 0 THEN 1\", \"REPLACE(PRICE_STR,'$','')::NUMERIC AS PRICE\", \"materialized=\"incremental\"\" and \"unique_key=\"LISTING_ID\"\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "The draft replacement is \"Listing dimension with one row per LISTING_ID from src_listings; a MINIMUM_NIGHTS of 0 is replaced with 1 and the text price has '$' removed and is cast to NUMERIC. Incremental model keyed on LISTING_ID.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Audited all three assets and repaired one missing description in the trial-local draft override. The repair requires review. Bounded warehouse samples showed no key violations; repository history was unavailable because .git is empty.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The warehouse contains Hotel room, contradicting the catalog\u2019s accepted-values claim. The policy permits patches only to description or owner, and the schema and manifest do not establish a corrected accepted-values list, so report for review without changing the catalog.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_listings",
+      "claim": "ROOM_TYPE is limited to Entire home/apt, Private room, and Shared room.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_listings catalog entry lists accepted values: \"accepted_values\": [\"Entire home/apt\", \"Private room\", \"Shared room\"].",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema file\u2019s model tests apply to fct_reviews and dim_listings; the excerpt for dim_listings is \"- name: dim_listings\" and no src_listings ROOM_TYPE accepted_values test is declared.",
+          "kind": "file",
+          "ref": "project/models/schema.yml"
+        },
+        {
+          "fact": "The manifest output includes \"model.airbnb.src_listings description= '' columns= []\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\np=json.load(open('project/target/manifest.json'))\nfor uid in ['model.airbnb.src_listings','model.airbnb.dim_listings']:\n n=p['nodes'][uid]\n print(uid, 'description=',repr(n.get('description')), 'columns=', sorted(n.get('columns',{})))\nPY"
+        },
+        {
+          "fact": "The bounded profile output is \"[('Entire home/apt', 9890), ('Private room', 7233), ('Shared room', 211), ('Hotel room', 165)]\"; Hotel room is absent from the catalog\u2019s accepted values.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute(\"SELECT ROOM_TYPE, count(*) AS n FROM main.src_listings GROUP BY ROOM_TYPE ORDER BY n DESC LIMIT 20\").fetchall())\nPY"
+        }
+      ],
+      "field": "columns.ROOM_TYPE.accepted_values",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported catalog reliability claim for src_listings; no permitted catalog field repair was supported.",
+  "unresolved_questions": []
+}

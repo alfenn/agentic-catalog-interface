@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The SQL cutoff includes the build date and six preceding dates. Updated the wording to match that verified window; the override is a trial-local draft that still requires review.",
+        "value": "One row per account_id combining user counts by status and the latest login (from int_account_users), workspace counts (from int_account_workspaces) and usage rollups (from int_account_daily_usage) through full outer joins. avg_active_users_7d averages only usage dates within the seven-date window ending on the build date (the build date and six preceding dates); the *_30d columns aggregate all usage rows with no date filter."
+      },
+      "asset": "model.helixops_saas.int_account_engagement",
+      "claim": "The description says avg_active_users_7d uses dates before the build date, but the SQL includes the build date and the six preceding dates.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog says: \"avg_active_users_7d averages only usage dates within the 7 days before the build date\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The SQL condition is: \"usage_date >= cast(now() as date) - interval 6 day\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_engagement.sql"
+        },
+        {
+          "fact": "Observed SQL excerpt: \"avg(case when usage_date >= cast(now() as date) - interval 6 day then active_users end) as avg_active_use\".",
+          "kind": "command",
+          "ref": "python -c \"from pathlib import Path; s=Path('project/models/intermediate/int_account_engagement.sql').read_text(); i=s.index('avg(case when usage_date >='); print(s[i:i+105])\""
+        },
+        {
+          "fact": "The trial-local override says: \"avg_active_users_7d averages only usage dates within the seven-date window ending on the build date (the build date and six preceding dates)\".",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "low",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Corrected one verified description mismatch in a trial-local catalog override.",
+  "unresolved_questions": []
+}

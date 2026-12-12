@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Request review of the old model's lifecycle and canonical metadata against the replacement history and remaining downstream reference. No catalog change was applied.",
+        "value": "deprecated"
+      },
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "claim": "The catalog marks this model active and canonical even though the catalog and repository history identify it as replaced by model.helixops_saas.fct_account_usage_daily.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The entry says \"\\\"lifecycle\\\": \\\"active\\\"\" and \"\\\"replaced_by\\\": \\\"model.helixops_saas.fct_account_usage_daily\\\"\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The history diff records \"Introduce fct_account_usage_daily to replace fct_daily_account_usage\" and adds the new model with \"\\\"replaces\\\": \\\"model.helixops_saas.fct_daily_account_usage\\\"\".",
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show 2c86671 -- catalog/catalog.json"
+        },
+        {
+          "fact": "The manifest output includes \"model.helixops_saas.fct_daily_account_usage\" as a dependency of mart_account_360, showing the replaced model remains referenced.",
+          "kind": "command",
+          "ref": "python - (read project/target/manifest.json node model.helixops_saas.mart_account_360 depends_on.nodes)"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported lifecycle inconsistency. The catalog marks the replaced usage model active; request review to reconcile its lifecycle metadata with the recorded replacement.",
+  "unresolved_questions": []
+}

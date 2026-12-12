@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed change and found a supported ticket-grain/join issue. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "grain",
+      "claim": "Joining tickets to subscription history by account_id can multiply each ticket for accounts with multiple subscriptions. This conflicts with the cataloged one-row-per-ticket grain and can inflate downstream ticket counts and averages.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "\"select account_id, plan_name, plan_family, support_tier from {{ ref('int_subscription_history') }}\" and \"left join billing b using (account_id)\" show the changed billing source and account-level join."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_subscription_history.sql",
+          "fact": "\"s.subscription_id,\" followed by \"s.account_id,\" shows subscription history retains subscription-level rows with account_id."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "\"Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.\""
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY' ... read project/target/manifest.json node dependencies ... PY",
+          "fact": "\"model.helixops_saas.fct_support_tickets depends_on.nodes= ['model.helixops_saas.int_support_sla', 'model.helixops_saas.int_subscription_history']\" confirms the proposed lineage now uses subscription history."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY' ... read-only DuckDB count queries ... PY",
+          "fact": "\"select count(*) as rows, count(distinct account_id) as accounts, count(*)-count(distinct account_id) as excess from int_subscription_history\" returned \"[(102, 90, 12)]\"; \"select count(*) as duplicated_accounts from (select account_id from int_subscription_history group by account_id having count(*) > 1)\" returned \"[(12,)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": null,
+        "rationale": "Request review of the join change and restore one billing row per account for this fact, or otherwise confirm the intended grain and update downstream ticket rollups accordingly. Change review forbids applying catalog or SQL writes."
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Review replacing HOST_ID with the configured listing-host key. SQL and bounded observations support this candidate, but the sample does not establish warehouse-wide uniqueness. Grain writes are prohibited, so this proposal was not applied.",
+        "value": [
+          "LISTING_HOST_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog declares HOST_ID as the grain, but multiple listing-host records share a host. A bounded sample contains 38 distinct listings and listing-host keys for HOST_ID 8250486.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings_hosts entry declares \"\"grain\": [\n        \"HOST_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "There are no effective overrides: \"{\"version\": \"2.0\", \"project\": \"airbnb\", \"assets\": {}}\".",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        },
+        {
+          "fact": "The SQL contains \"LEFT JOIN hosts_cte\n\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\" and \"{{dbt_utils.generate_surrogate_key(['listings_cte.LISTING_ID','hosts_cte.HOST_ID'])}} AS LISTING_HOST_ID\". Parsing confirms a left join on HOST_ID and a surrogate key derived from listing and host IDs.",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "The model's upstream lineage is \"\"nodes\": [\"model.airbnb.dim_listings\", \"model.airbnb.dim_hosts\"]\" and its configuration contains \"\"unique_key\": \"LISTING_HOST_ID\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The read-only probe of at most 10,000 rows returned \"[(8250486, 38, 38, 38)]\", disproving uniqueness of HOST_ID.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT HOST_ID, count(*) AS rows, count(DISTINCT LISTING_ID) AS listings, count(DISTINCT LISTING_HOST_ID) AS listing_host_ids FROM (SELECT * FROM main.dim_listings_hosts LIMIT 10000) s GROUP BY HOST_ID HAVING count(*) > 1 ORDER BY rows DESC, HOST_ID LIMIT 1').fetchall())\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain mismatch across the three scoped assets. Proposed a correction; no files changed.",
+  "unresolved_questions": [
+    "Repository history is unavailable: git reported \"fatal: not a git repository (or any of the parent directories): .git\". Historical lifecycle changes could not be verified."
+  ]
+}

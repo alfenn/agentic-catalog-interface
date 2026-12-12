@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The claim is disproven by the built warehouse, and the schema and manifest show no UPDATED_AT uniqueness test. The policy permits only proposing or reporting reliability-claim issues, so report the unsupported claim without changing the catalog.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog marks UPDATED_AT as unique.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The dim_listings column entry contains \"UPDATED_AT\": {\"description\": null, \"claims\": {\"unique\": true}}.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The dim_listings schema lists tests for LISTING_ID and MINIMUM_NIGHTS; it has no UPDATED_AT test. Excerpt: \"  - name: dim_listings\\n    columns:\\n      - name: LISTING_ID\\n        tests:\\n          - unique\\n          - not_null\\n      - name: MINIMUM_NIGHTS\\n        tests:\\n          - test_positive_values\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "Manifest output: \"test nodes: ['relationships:LISTING_ID', 'unique:LISTING_ID', 'not_null:LISTING_ID', 'test_positive_values:MINIMUM_NIGHTS']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\np=json.load(open('project/target/manifest.json'))\\nuid='model.airbnb.dim_listings'\\nprint('manifest node:', uid)\\nprint('test nodes:', [t['test_metadata']['name'] + ':' + t['test_metadata']['kwargs'].get('column_name','') for t in p['nodes'].values() if t.get('resource_type')=='test' and uid in t.get('depends_on',{}).get('nodes',[])])\\nPY"
+        },
+        {
+          "fact": "Bounded warehouse profile output: \"[(17499, 17497, 2)]\"; duplicate timestamp output: \"[(datetime.datetime(2021, 10, 23, 11, 59, 22), 2), (datetime.datetime(2021, 11, 8, 20, 44, 8), 2)]\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb',read_only=True)\\nc.execute(\"SET TimeZone='UTC'\")\\nprint(c.execute(\"select count(*) as row_count, count(distinct UPDATED_AT) as distinct_updated_at, count(*) - count(distinct UPDATED_AT) as duplicate_rows from main.dim_listings\").fetchall())\\nprint(c.execute(\"select UPDATED_AT, count(*) as occurrences from main.dim_listings group by UPDATED_AT having count(*) > 1 order by UPDATED_AT limit 10\").fetchall())\\nPY"
+        }
+      ],
+      "field": "columns.UPDATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in scope: dim_listings claims UPDATED_AT is unique, but the warehouse contains duplicate timestamps and dbt has no corresponding test. No catalog override was written because reliability-claim changes are not patchable under the policy.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "propose_metadata_change",
+        "rationale": "Propose changing the catalog grain to LISTING_ID: the model config and bounded warehouse probe support it, while the grain field cannot be patched under the remediation write policy.",
+        "value": [
+          "LISTING_ID"
+        ]
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog declares LISTING_NAME as the grain, while the model uses LISTING_ID as its incremental unique key. The warehouse probe found 307 repeated listing names, so LISTING_NAME does not identify one row per listing.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog entry declares \"grain\": [\"LISTING_NAME\"] and lists LISTING_ID claims with \"not_null\": true and \"unique\": true.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model config contains \"unique_key=\"LISTING_ID\"\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "Manifest reports \"depends_on {\\\"macros\\\": [], \\\"nodes\\\": [\\\"model.airbnb.src_listings\\\"]}\" and config \"unique_key\": \"LISTING_ID\".",
+          "kind": "command",
+          "ref": "python extraction of project/target/manifest.json node model.airbnb.dim_listings"
+        },
+        {
+          "fact": "Observed output: \"dim_listings (17499, 17499, 17499)\" and \"name duplicates (307,)\".",
+          "kind": "command",
+          "ref": "python duckdb read-only aggregate on main.dim_listings: SELECT COUNT(*) n, COUNT(LISTING_ID) nonnull, COUNT(DISTINCT LISTING_ID) distinct_n; SELECT COUNT(*) FROM (SELECT LISTING_NAME FROM main.dim_listings GROUP BY LISTING_NAME HAVING COUNT(*)>1)"
+        }
+      ],
+      "field": "grain",
+      "impact": "medium",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog grain mismatch. No catalog override was written because remediation policy does not allow grain changes.",
+  "unresolved_questions": []
+}

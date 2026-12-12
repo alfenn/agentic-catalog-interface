@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "request_review",
+        "rationale": "Review and supply an owner if one can be identified. No owner is named in the repository, so proposing \"unknown\" as a replacement is not supported.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed catalog entry has a null owner, which is a documentation issue. The repository provides no named owner to replace it with.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The new asset entry contains \"owner\": null,",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema declarations include \"  - name: dim_listings\"; there is no declaration for dim_host_listing_counts naming an owner.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest contains \"\\\"model.airbnb.dim_host_listing_counts\\\": {\\\"database\\\": \\\"warehouse\\\", \\\"schema\\\": \\\"main\\\", \\\"name\\\": \\\"dim_host_listing_counts\\\"\"; it identifies the model but provides no named owner.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

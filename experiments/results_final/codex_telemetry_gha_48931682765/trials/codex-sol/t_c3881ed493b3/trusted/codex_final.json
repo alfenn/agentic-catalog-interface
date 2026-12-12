@@ -1,0 +1,46 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one supported metadata drift issue. No files or warehouse data were changed.",
+  "unresolved_questions": [
+    "Should REVIEW_TOTALS count review rows or distinct listings? Confirm the intended metric before approving the SQL and description changes."
+  ],
+  "findings": [
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.airbnb.daily_agg_reviews",
+      "field": "description",
+      "claim": "The catalog and dbt documentation describe review counts, but the proposed SQL counts distinct non-null listing IDs within each group.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The effective catalog description states \"REVIEW_TOTALS counts reviews (one per review row) for each date and sentiment.\" No overrides file is present."
+        },
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed expression is \"COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS\", replacing \"COUNT(*) AS REVIEW_TOTALS\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/daily_agg_reviews.sql",
+          "fact": "SQL contains \"COUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS\" and \"WHERE REVIEW_DATE = CURRENT_DATE\". Parsed compiled SQL confirms \"GROUP BY REVIEW_DATE, REVIEW_SENTIMENT, DATE_SENTIMENT_ID\": the measure counts distinct listings within the existing groups."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml",
+          "fact": "The model description still says \"This model aggregates the total number of reviews and their sentiment for each day.\" The REVIEW_TOTALS description says \"The total count of reviews for a specific sentiment on a given date.\""
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "description",
+        "value": "Incremental aggregation of fct_reviews grouped by REVIEW_DATE, REVIEW_SENTIMENT and DATE_SENTIMENT_ID. REVIEW_TOTALS counts distinct non-null LISTING_ID values within each group. The output REVIEW_DATE is cast to DATE, and DATE_SENTIMENT_ID is generated from REVIEW_SENTIMENT and REVIEW_DATE::DATE. Incremental runs include only rows where REVIEW_DATE = CURRENT_DATE.",
+        "rationale": "If the distinct-listing metric is approved, review this replacement and align the dbt model and REVIEW_TOTALS column descriptions with it. The proposal describes the current proposed SQL; it has not been applied."
+      }
+    }
+  ]
+}

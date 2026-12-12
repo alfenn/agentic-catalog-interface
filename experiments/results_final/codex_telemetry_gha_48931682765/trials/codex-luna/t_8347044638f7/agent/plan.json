@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "The SQL supports this wording, while the current phrase \"latest subscription\" does not reflect the billing snapshot's active-first ranking. Change review mode denies catalog writes, so this is a proposal only.",
+        "value": "Account-level contracted seats from the billing snapshot alongside active user counts from account engagement. Seat utilization is active user count divided by contracted seats when contracted seats are positive."
+      },
+      "asset": "model.helixops_saas.int_account_seat_utilization",
+      "claim": "The description says contracted seats come from the latest subscription, but the referenced billing snapshot ranks active subscriptions ahead of inactive ones, then sorts by start date. The description also omits that the model calculates seat utilization.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry says \"\\\"description\\\": \\\"Contracted seats from the latest subscription next to active users, one row per account.\\\"\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Subscription ranking uses \"order by case when subscription_status = 'active' then 0 else 1 end, start_date desc, subscription_id desc\" and selects contracted seats with \"ls.contracted_seats\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_billing_snapshot.sql"
+        },
+        {
+          "fact": "The model reads \"select account_id, contracted_seats from {{ ref('int_account_billing_snapshot') }}\", joins engagement with \"left join engagement e using (account_id)\", and calculates \"case when b.contracted_seats > 0 then round(coalesce(e.active_user_count, 0) / b.contracted_seats, 4) end as seat_utilization\".",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_seat_utilization.sql"
+        },
+        {
+          "fact": "The command output shows the billing order clause \"order by case when subscription_status = 'active' then 0 else 1 end, start_date desc, subscription_id desc\" and the calculation \"case when b.contracted_seats > 0 then round(coalesce(e.active_user_count, 0) / b.contracted_seats, 4) end as seat_utilization\".",
+          "kind": "command",
+          "ref": "rg -n -C 3 \"subscription_status = 'active'|start_date desc|contracted_seats|active_user_count|left join engagement|seat_utilization\" project/models/intermediate/int_account_billing_snapshot.sql project/models/intermediate/int_account_engagement.sql project/models/intermediate/int_account_seat_utilization.sql project/models/intermediate/_int_account_seat_utilization.yml project/catalog/catalog.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Reviewed the proposed catalog change for the three scoped models. Found one supported description drift; no files were changed.",
+  "unresolved_questions": []
+}

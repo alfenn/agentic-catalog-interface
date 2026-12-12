@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the repository-documented owner. This is a proposal requiring review; change_review permits no writes.",
+        "value": "support-analytics"
+      },
+      "asset": "model.helixops_saas.int_invoice_finance",
+      "claim": "The proposed null owner violates the catalog convention; the repository explicitly names support-analytics.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The asset has \"\"name\": \"int_invoice_finance\"\" and \"\"owner\": null\". No catalog overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model declaration \"- name: int_invoice_finance\" specifies \"owner: support-analytics\" under config.meta.",
+          "kind": "file",
+          "ref": "project/models/intermediate/_int_invoice_finance.yml"
+        },
+        {
+          "fact": "The model's manifest metadata contains \"\"meta\": {\"owner\": \"support-analytics\"}\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The proposed change replaces \"-      \"owner\": \"support-analytics\",\" with \"+      \"owner\": null,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed change removes a documented owner. Propose restoring it for review. No files were changed.",
+  "unresolved_questions": []
+}

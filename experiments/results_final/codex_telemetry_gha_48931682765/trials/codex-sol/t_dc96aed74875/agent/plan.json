@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Wrote only this permitted field to project/catalog/overrides.json. The full replacement exactly matches the schema and manifest and agrees with SQL and bounded warehouse checks. The draft requires review.",
+        "value": "Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered."
+      },
+      "asset": "model.helixops_saas.stg_subscriptions",
+      "claim": "The catalog description is null; the dbt schema and manifest provide matching, verified replacement text.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The stg_subscriptions entry contains \"\"description\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema documents \"(unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/models/staging/_stg_subscriptions.yml"
+        },
+        {
+          "fact": "The model description is \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The SQL contains \"else 'canceled'\" and ends with \"from src\", with no row filter.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_subscriptions.sql"
+        },
+        {
+          "fact": "The draft now contains \"Staging view of raw_subscriptions with one row per subscription_id. Parses start and end dates, committed seats and discount percentage from text, and maps status to active, upgraded or canceled (unrecognized statuses become canceled). No rows are filtered.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one issue and wrote a verified description repair to the trial-local draft. Review is still required. No supported issue was found for int_subscription_history.",
+  "unresolved_questions": [
+    "Repository history could not be audited: .git is empty and git log reports no repository."
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "report",
+        "field": null,
+        "operation": "report_only",
+        "rationale": "The dbt model preserves null resolution timestamps and the built warehouse contains 43 such rows. Reliability claims are report-or-propose only under the policy, so the catalog claim was not patched.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_support_tickets",
+      "claim": "resolved_at is not null",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog entry contains `\"resolved_at\": { \"description\": null, \"claims\": { \"not_null\": true } }`.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The model passes through the nullable source value: `{{ epoch_to_timestamp('resolved_ts_epoch') }} as resolved_at`.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_support_tickets.sql"
+        },
+        {
+          "fact": "The support ticket source section names `raw_support_tickets`; it contains no schema test for `resolved_at`.",
+          "kind": "file",
+          "ref": "project/models/sources.yml"
+        },
+        {
+          "fact": "The manifest inspection returned `columns= {}` and `tests= []` for `model.helixops_saas.stg_support_tickets`.",
+          "kind": "command",
+          "ref": "python -c '...inspect manifest nodes for stg_support_tickets...'"
+        },
+        {
+          "fact": "The bounded query returned `[(320, 43)]`: 43 of 320 rows have null `resolved_at`.",
+          "kind": "command",
+          "ref": "python -c '...read-only DuckDB query: select count(*) as rows, count(*) filter (where resolved_at is null) as null_resolved_at from main.stg_support_tickets...'"
+        }
+      ],
+      "field": "columns.resolved_at.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one unsupported non-null claim on the staging model. No catalog override was written because reliability claims cannot be patched under the remediation policy.",
+  "unresolved_questions": []
+}

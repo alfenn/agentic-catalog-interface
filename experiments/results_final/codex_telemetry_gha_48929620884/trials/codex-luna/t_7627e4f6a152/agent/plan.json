@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.IS_SUPERHOST.not_null",
+        "operation": "request_review",
+        "rationale": "Review and remove or otherwise resolve the proposed not_null claim; the built data contains nulls and neither the dbt schema nor manifest records a corresponding test.",
+        "value": null
+      },
+      "asset": "model.airbnb.dim_hosts",
+      "claim": "The proposed catalog change claims IS_SUPERHOST is not null, but the built model contains null values for this column.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The diff adds the claim: \"+          \"claims\": {\n+            \"not_null\": true\n+          }\" for IS_SUPERHOST.",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The dim_hosts schema lists tests only for HOST_ID: \"  - name: dim_hosts\n    columns:\n      - name: HOST_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The manifest output lists only HOST_ID under dim_hosts columns: \"columns: ['HOST_ID']\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport json\nm=json.load(open('project/target/manifest.json'))\nn=m['nodes']['model.airbnb.dim_hosts']\nprint('columns:',list(n.get('columns',{})))\nprint('description:',repr(n.get('description')))\nPY"
+        },
+        {
+          "fact": "The bounded profile returned 15 null IS_SUPERHOST values among 14111 dim_hosts rows: \"(15, 14111)\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint(c.execute('SELECT count(*) FILTER (WHERE IS_SUPERHOST IS NULL), count(*) FROM dim_hosts').fetchone())\nPY"
+        }
+      ],
+      "field": "columns.IS_SUPERHOST.not_null",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were changed.",
+  "unresolved_questions": []
+}

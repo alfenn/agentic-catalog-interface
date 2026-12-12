@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "Request review of the model and REVIEW_TOTALS descriptions so they accurately reflect the distinct-listing aggregation shown in the proposed SQL. The metric\u2019s intended business meaning is not established by the available evidence, so no replacement wording is proposed.",
+        "value": null
+      },
+      "asset": "model.airbnb.daily_agg_reviews",
+      "claim": "The catalog says REVIEW_TOTALS counts reviews, but the proposed SQL counts distinct LISTING_ID values for each date and sentiment.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"+\\tCOUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,\"",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "\"description\": \"It is an incremental model that processes new data daily. A surrogate key is generated based on the review sentiment and review date to ensure uniqueness. The model only processes reviews from the current date when running incrementally. REVIEW_TOTALS counts reviews (one per review row) for each date and sentiment.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"REVIEW_TOTALS\": {\\n          \"claims\": {\\n            \"accepted_values\": null,\\n            \"not_null\": null,\\n            \"unique\": null\\n          },\\n          \"description\": \"The total count of reviews for a specific sentiment on a given date.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"compiled_code\": \"\\n\\nWITH review_cte AS (\\n\\tSELECT *\\n\\tFROM \\\"warehouse\\\".\\\"main\\\".\\\"fct_reviews\\\"\\n)\\n\\nSELECT\\n\\tCOUNT(DISTINCT LISTING_ID) AS REVIEW_TOTALS ,\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. The daily aggregate now counts distinct listing IDs, while the catalog still describes REVIEW_TOTALS as a count of reviews. No files were changed.",
+  "unresolved_questions": []
+}

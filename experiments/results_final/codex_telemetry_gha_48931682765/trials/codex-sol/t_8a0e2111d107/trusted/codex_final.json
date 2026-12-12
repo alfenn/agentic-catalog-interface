@@ -1,0 +1,157 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Four related findings: the proposed subscription-history join duplicates tickets, contradicts catalog claims, and inflates downstream ticket counts. No files were changed.",
+  "unresolved_questions": [
+    "Should tickets retain current billing attributes, or should they include subscription history? Review this intent before approving SQL or metadata changes."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "grain",
+      "claim": "Joining subscription history on account_id without selecting one subscription multiplies ticket rows, violating the documented ticket_id grain.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "change.diff",
+          "fact": "The proposed replacement is \"+    select account_id, plan_name, plan_family, support_tier from {{ ref('int_subscription_history') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/fct_support_tickets.sql",
+          "fact": "The billing CTE selects subscription-history rows without aggregation or ranking; the outer join is \"left join billing b using (account_id)\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The catalog promises \"Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.\""
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.fct_support_tickets\"; print(m[\"nodes\"][u][\"depends_on\"][\"nodes\"]); print(m[\"child_map\"][u]); print(\"columns:\",m[\"nodes\"][u][\"columns\"]); print(\"tests:\",[k for k,v in m[\"nodes\"].items() if v[\"resource_type\"]==\"test\" and u in v[\"depends_on\"][\"nodes\"]])'",
+          "fact": "Manifest lineage shows \"['model.helixops_saas.int_support_sla', 'model.helixops_saas.int_subscription_history']\" and downstream consumer \"['model.helixops_saas.mart_account_360']\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT count(*), count(DISTINCT ticket_id) FROM (SELECT ticket_id FROM main.fct_support_tickets LIMIT 10000)\").fetchall())'",
+          "fact": "The bounded read-only probe returns \"[(368, 320)]\": 368 rows for 320 distinct tickets."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "grain",
+        "value": null,
+        "rationale": "Review the intended subscription selection and resulting grain before approval. Do not infer a replacement business key or automatically change the join."
+      }
+    },
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "columns.ticket_id.unique",
+      "claim": "The catalog's ticket_id uniqueness claim is contradicted by the proposed built state.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The fct_support_tickets ticket_id claims include \"\"unique\": true\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The repository's sole model-directory YAML declares \"sources:\" and \"- name: raw_support_tickets\"; it contains no model-level ticket uniqueness test."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); u=\"model.helixops_saas.fct_support_tickets\"; print(m[\"nodes\"][u][\"depends_on\"][\"nodes\"]); print(m[\"child_map\"][u]); print(\"columns:\",m[\"nodes\"][u][\"columns\"]); print(\"tests:\",[k for k,v in m[\"nodes\"].items() if v[\"resource_type\"]==\"test\" and u in v[\"depends_on\"][\"nodes\"]])'",
+          "fact": "Manifest inspection returns \"columns: {}\" and \"tests: []\" for this model."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT count(*), count(DISTINCT ticket_id) FROM (SELECT ticket_id FROM main.fct_support_tickets LIMIT 10000)\").fetchall())'",
+          "fact": "The bounded profile returns \"[(368, 320)]\", disproving uniqueness."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.ticket_id.unique",
+        "value": null,
+        "rationale": "Resolve the join regression and validate the intended uniqueness contract before approving this claim; do not remove records or weaken tests."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "description",
+      "claim": "The description names the current billing snapshot, but the proposed SQL reads unfiltered subscription history and can return multiple plans per ticket.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The description states \"Mart table with one row per ticket_id from int_support_sla, adding the account's current plan name, plan family and support tier from int_account_billing_snapshot.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_support_tickets.sql",
+          "fact": "The billing source is \"select account_id, plan_name, plan_family, support_tier from {{ ref('int_subscription_history') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/fct_support_tickets.sql",
+          "fact": "The compiled billing projection is \"select account_id, plan_name, plan_family, support_tier from \"warehouse\".\"main\".\"int_subscription_history\"\"; its CTE has no current-subscription filter or ranking."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "description",
+        "value": null,
+        "rationale": "Reconcile the description with the approved subscription-selection behavior. If history is intentional, document its source and multiplicity explicitly."
+      }
+    },
+    {
+      "issue_type": "sql_metadata_drift",
+      "asset": "model.helixops_saas.mart_account_360",
+      "field": "description",
+      "claim": "The promised lifetime ticket counts now count duplicated fact rows, inflating support metrics while account_id remains unique.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The mart description promises \"lifetime ticket counts and averages from fct_support_tickets.\""
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_360.sql",
+          "fact": "The support rollup uses \"count(*) as lifetime_ticket_count\" and \"sum(case when is_open_ticket then 1 else 0 end) as open_ticket_count\" from \"{{ ref('fct_support_tickets') }}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/compiled/helixops_saas/models/marts/mart_account_360.sql",
+          "fact": "The compiled rollup reads \"from \"warehouse\".\"main\".\"fct_support_tickets\"\" and applies \"group by 1\", counting all joined rows per account without ticket deduplication."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\",read_only=True); c.execute(\"SET TimeZone=UTC\"); print(c.execute(\"SELECT (SELECT count(*) FROM (SELECT * FROM main.int_support_sla LIMIT 10000) WHERE account_id = chr(65)||1037), lifetime_ticket_count, open_ticket_count FROM (SELECT * FROM main.mart_account_360 LIMIT 10000) WHERE account_id = chr(65)||1037\").fetchall())'",
+          "fact": "For A1037, the bounded comparison returns \"[(4, 8, 2)]\": four source tickets versus eight reported lifetime tickets and two reported open tickets."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "description",
+        "value": null,
+        "rationale": "Include downstream support metrics in the join review and revalidate them before approval. Changing the description alone would not restore ticket-count semantics."
+      }
+    }
+  ]
+}

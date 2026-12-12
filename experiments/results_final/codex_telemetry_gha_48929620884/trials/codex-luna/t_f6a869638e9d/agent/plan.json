@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The replacement corrects the join behavior using the model SQL and retains the catalog\u2019s supported timestamp and surrogate-key details. The override was written to project/catalog/overrides.json as a trial-local draft.",
+        "value": "This model joins dim_listings to dim_hosts on HOST_ID with a LEFT JOIN, retaining listings without a matching host. UPDATED_AT is the greater of the listing and host update timestamps, and LISTING_HOST_ID is a surrogate key generated from LISTING_ID and HOST_ID."
+      },
+      "asset": "model.airbnb.dim_listings_hosts",
+      "claim": "The catalog says only listings with a matching host are kept by an inner join; the model uses a left join, which retains listings without a matching host.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says: \"A surrogate key is generated for each unique combination of `LISTING_ID` and `HOST_ID`. Only listings with a matching host are kept (inner join on HOST_ID).\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model SQL says: \"FROM listings_cte\\nLEFT JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings_hosts.sql"
+        },
+        {
+          "fact": "Manifest raw model SQL includes: \"FROM listings_cte\\nLEFT JOIN hosts_cte\\n\\tON listings_cte.HOST_ID = hosts_cte.HOST_ID\"",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Corrected one supported catalog description mismatch with a trial-local override. No other issues were included.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The model SQL groups by account_id and usage_date, sums the listed usage measures across input rows, and takes max and average storage_gb. Drafted this verified correction in the permitted trial-local overrides file.",
+        "value": "One row per account_id and usage_date, aggregating workspace-level usage from int_workspace_daily_metrics. workspace_days_reporting counts workspace-day rows; active_users, projects_run, api_calls, and alerts_sent are summed across workspaces; max_storage_gb is the maximum and avg_storage_gb is the average storage_gb across workspace rows."
+      },
+      "asset": "model.helixops_saas.int_account_daily_usage",
+      "claim": "The catalog says active_users is the highest daily active-user count from any single workspace, but the model sums active_users across workspace rows for each account and usage date.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog excerpt: \"No rows are filtered. active_users is the highest daily active-user count of any single workspace in the account.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "SQL excerpt: \"count(*) as workspace_days_reporting,\\n    sum(active_users) as active_users,\\n    sum(projects_run) as projects_run,\\n    sum(api_calls) as api_calls,\\n    sum(alerts_sent) as alerts_sent,\\n    max(storage_gb) as max_storage_gb,\\n    avg(storage_gb) as avg_storage_gb\\nfrom daily\\ngroup by 1,7\"",
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql"
+        },
+        {
+          "fact": "Observed output: \"int_account_daily_usage [(2430, 2430)]\"; the bounded warehouse query found 2,430 rows and 2,430 distinct (account_id, usage_date) pairs.",
+          "kind": "command",
+          "ref": "python read-only inspection of catalog and SQL"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Patched the trial-local description for int_account_daily_usage to match its SQL aggregation. The draft still requires review.",
+  "unresolved_questions": []
+}

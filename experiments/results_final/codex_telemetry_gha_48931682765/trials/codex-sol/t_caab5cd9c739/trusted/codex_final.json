@@ -1,0 +1,54 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one catalog grain mismatch. Proposed a correction for review; no files changed.",
+  "unresolved_questions": [
+    "Repository history was unavailable: git reported \"fatal: not a git repository (or any of the parent directories): .git\". Lifecycle history could not be verified."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.helixops_saas.fct_daily_account_usage",
+      "field": "grain",
+      "claim": "The catalog lists account_id alone, but SQL aggregation, lineage, and a bounded warehouse probe support account_id plus usage_date.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The asset's grain is \"[\\n        \"account_id\"\\n      ]\", while its description states \"one row per account_id and usage_date\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_account_daily_usage.sql",
+          "fact": "The first and seventh selected expressions are \"account_id\" and \"usage_date\"; \"group by 1,7\" aggregates at their combined grain."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/fct_daily_account_usage.sql",
+          "fact": "The fact selects \"u.account_id,\" and \"u.usage_date,\" from the usage input and adds attributes through \"left join accounts a using (account_id)\" without further aggregation."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); print(json.dumps(m[\"nodes\"][\"model.helixops_saas.fct_daily_account_usage\"][\"depends_on\"][\"nodes\"]))'; cat project/catalog/overrides.json",
+          "fact": "Manifest lineage is \"[\"model.helixops_saas.int_account_daily_usage\", \"model.helixops_saas.dim_accounts\"]\". Overrides contain \"\"assets\": {}\", so no override corrects the base grain."
+        },
+        {
+          "kind": "command",
+          "ref": "python -c 'import duckdb; c=duckdb.connect(\"warehouse.duckdb\", read_only=True); c.execute(\"SET TimeZone=\\x27UTC\\x27\"); print(c.execute(\"WITH b AS (SELECT account_id, usage_date FROM fct_daily_account_usage LIMIT 10000) SELECT count(*) AS rows, count(DISTINCT account_id) AS accounts, count(DISTINCT (account_id, usage_date)) AS account_dates FROM b\").fetchall())'",
+          "fact": "The bounded read-only probe returned \"[(2430, 81, 2430)]\": 2,430 rows, 81 distinct accounts, and 2,430 distinct account/date pairs."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "account_id",
+          "usage_date"
+        ],
+        "rationale": "Align the catalog grain with SQL and observed uniqueness. Grain writes are prohibited by the remediation policy, so this proposal was not applied."
+      }
+    }
+  ]
+}

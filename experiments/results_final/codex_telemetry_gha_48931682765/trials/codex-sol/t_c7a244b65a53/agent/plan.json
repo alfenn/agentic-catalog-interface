@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Replace the null owner with the convention's accepted placeholder because the repository names no owner. This proposal requires review and has not been applied.",
+        "value": "unknown"
+      },
+      "asset": "model.airbnb.dim_host_listing_counts",
+      "claim": "The proposed asset has a null owner. No repository evidence identifies a named owner, so the accepted placeholder is \"unknown\".",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The new asset contains \"\"unique_id\": \"model.airbnb.dim_host_listing_counts\"\" and \"\"owner\": null\". No overrides file exists.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The schema declares \"- name: dim_hosts\", \"- name: dim_listings\", and \"- name: dim_listings_hosts\"; it has no declaration or owner metadata for dim_host_listing_counts.",
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml"
+        },
+        {
+          "fact": "The dim_host_listing_counts node has \"\"meta\": {}\", \"\"patch_path\": null\", and \"\"description\": \"\"\"; neither model metadata nor configuration metadata names an owner.",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        }
+      ],
+      "field": "owner",
+      "impact": "low",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog hygiene issue. No files were changed; bounded checks found no additional issues.",
+  "unresolved_questions": []
+}

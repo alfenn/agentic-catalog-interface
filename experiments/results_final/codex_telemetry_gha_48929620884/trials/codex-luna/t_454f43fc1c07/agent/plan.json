@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "The replacement retains the catalog\u2019s existing description and corrects its deleted-account claim to match the model filter.",
+        "value": "Staging view of raw_accounts with one row per account_id. Trims identifiers and labels, maps segment to enterprise, mid_market or smb and account status to active or churned (unrecognized statuses become active), and converts the creation epoch to a timestamp. Accounts flagged as deleted in the source are excluded."
+      },
+      "asset": "model.helixops_saas.stg_accounts",
+      "claim": "The catalog says source accounts flagged as deleted are kept, but the model filters them out.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "Catalog description says: \"Accounts flagged as deleted in the source are kept so that history stays complete.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Model SQL ends with: \"where coalesce({{ bool_from_text('is_deleted_flag') }}, false) = false\"",
+          "kind": "file",
+          "ref": "project/models/staging/stg_accounts.sql"
+        },
+        {
+          "fact": "Manifest raw_code output: \"where coalesce({{ bool_from_text('is_deleted_flag') }}, false) = false\"",
+          "kind": "command",
+          "ref": "python -c 'import json; print(json.load(open(\"project/target/manifest.json\"))[\"nodes\"][\"model.helixops_saas.stg_accounts\"][\"raw_code\"].splitlines()[-1])'"
+        },
+        {
+          "fact": "The trial-local override says: \"Accounts flagged as deleted in the source are excluded.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Patched the scoped stg_accounts description in project/catalog/overrides.json to say deleted accounts are excluded, matching the model SQL.",
+  "unresolved_questions": []
+}

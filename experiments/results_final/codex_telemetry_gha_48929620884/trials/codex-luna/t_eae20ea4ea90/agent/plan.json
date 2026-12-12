@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Review whether the intended output grain should remain one row per account_id and the SQL should select only the latest revenue row, or whether the model grain and revenue column semantics should change. In change_review, SQL and catalog writes are not allowed.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.mart_account_health",
+      "claim": "The catalog says this model has one row per account_id, but the proposed latest_revenue CTE keeps up to three revenue rows per account and joins them to the account row. The bounded warehouse probe shows 248 rows for 90 accounts, with repeated account IDs, supporting a grain mismatch.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The changed SQL contains \"where rn <= 3\" in latest_revenue, then \"left join latest_revenue lr using (account_id)\".",
+          "kind": "file",
+          "ref": "project/models/marts/mart_account_health.sql"
+        },
+        {
+          "fact": "The catalog entry says \"\\\"grain\\\":[\\\"account_id\\\"]\" and describes \"one row per account_id\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The bounded query output is \"[(248, 90)]\" and includes duplicate groups such as \"('A1010', 3)\".",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport duckdb\\nc=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\")\\nprint(c.execute('select count(*) as rows, count(distinct account_id) as accounts from mart_account_health').fetchall())\\nprint(c.execute('select account_id,count(*) n from mart_account_health group by account_id having count(*)>1 order by n desc limit 20').fetchall())\\nPY"
+        },
+        {
+          "fact": "The manifest lineage output is \"['model.helixops_saas.dim_accounts', 'model.helixops_saas.fct_monthly_revenue', 'model.helixops_saas.int_account_billing_snapshot', 'model.helixops_saas.int_account_engagement', 'model.helixops_saas.int_support_sla']\"; fct_monthly_revenue is an input to the changed CTE.",
+          "kind": "command",
+          "ref": "python - <<'PY'\\nimport json\\nm=json.load(open('project/target/manifest.json'))\\nprint(m['parent_map']['model.helixops_saas.mart_account_health'])\\nPY"
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported grain drift in the proposed mart_account_health change. No files were changed.",
+  "unresolved_questions": []
+}

@@ -1,0 +1,58 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one demonstrated grain mismatch. Proposed its correction for review; no files were changed.",
+  "unresolved_questions": [
+    "Lifecycle history could not be verified: `git log -8 --oneline` returned \"fatal: not a git repository (or any of the parent directories): .git\"."
+  ],
+  "findings": [
+    {
+      "issue_type": "grain_or_join_drift",
+      "asset": "model.airbnb.dim_listings",
+      "field": "grain",
+      "claim": "The catalog declares LISTING_NAME as the grain, but names repeat in the warehouse sample. SQL configuration and dbt tests identify LISTING_ID as the intended key.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The dim_listings entry declares \"\"grain\": [\n        \"LISTING_NAME\"\n      ]\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql",
+          "fact": "The model configures \"unique_key=\"LISTING_ID\"\" and reads from \"FROM {{ref('src_listings')}}\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/dim/dim.yml",
+          "fact": "The intended identifier has explicit tests: \"- name: LISTING_ID\n        tests:\n          - unique\n          - not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The dim_listings dependency list contains \"model.airbnb.src_listings\", confirming its source lineage."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport sqlglot\nfrom sqlglot import exp\np='project/target/compiled/airbnb/models/dim/dim_listings.sql'\ns=sqlglot.parse_one(open(p).read(),read='duckdb')\nprint('dim_listings SQL tables:',[t.sql() for t in s.find_all(exp.Table)])\nprint('dim_listings output columns:',s.named_selects)\nprint('dim_listings DISTINCT:',bool(s.args.get('distinct')),'GROUP BY:',bool(s.args.get('group')))\nPY",
+          "fact": "Parsed SQL reports \"dim_listings output columns: ['LISTING_ID', 'LISTING_NAME', 'MINIMUM_NIGHTS', 'HOST_ID', 'ROOM_TYPE', 'PRICE', 'CREATED_AT', 'UPDATED_AT']\" and \"dim_listings DISTINCT: False GROUP BY: False\"; it does not consolidate rows by listing name."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc=duckdb.connect('warehouse.duckdb',read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nfor t,k in [('dim_listings','LISTING_NAME'),('dim_listings','LISTING_ID'),('src_listings','LISTING_ID'),('dim_listings_hosts','LISTING_HOST_ID')]:\n print(t,k,c.execute(f'SELECT count(*), count(*)-count({k}), count({k})-count(DISTINCT {k}) FROM (SELECT {k} FROM main.{t} LIMIT 10000)').fetchone())\nPY",
+          "fact": "Output \"dim_listings LISTING_NAME (10000, 0, 174)\" shows 174 duplicate non-null name occurrences beyond distinct names. \"dim_listings LISTING_ID (10000, 0, 0)\" shows no null or duplicate IDs in the bounded sample; this sample alone does not establish warehouse-wide uniqueness."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "propose_metadata_change",
+        "field": "grain",
+        "value": [
+          "LISTING_ID"
+        ],
+        "rationale": "Align the catalog grain with the configured key, explicit dbt tests, and observed duplicate names. Grain writes are prohibited in remediation, so this proposal was not applied."
+      }
+    }
+  ]
+}

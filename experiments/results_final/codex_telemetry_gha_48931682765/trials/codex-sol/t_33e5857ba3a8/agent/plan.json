@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "owner",
+        "operation": "propose_metadata_change",
+        "rationale": "Restore the repository-declared owner for review. Change-review mode permits proposals only.",
+        "value": "host-experience"
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed change clears the catalog owner even though dbt explicitly names host-experience.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_hosts catalog entry contains \"\"owner\": null\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The src_hosts model configuration explicitly declares \"owner: host-experience\".",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "The model.airbnb.src_hosts node preserves the configured owner as \"\"owner\": \"host-experience\"\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The proposed diff removes \"-      \"owner\": \"host-experience\",\" and adds \"+      \"owner\": null,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        }
+      ],
+      "field": "owner",
+      "impact": "medium",
+      "issue_type": "missing_required_metadata"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog ownership regression. No files were changed.",
+  "unresolved_questions": []
+}

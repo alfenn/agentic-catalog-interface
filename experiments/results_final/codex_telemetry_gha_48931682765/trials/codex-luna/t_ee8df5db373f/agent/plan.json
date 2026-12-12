@@ -1,0 +1,39 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "request_review",
+        "rationale": "Review whether the proposed SQL should retain the soft-delete filter or whether the catalog description should be revised to match the intended model behavior.",
+        "value": null
+      },
+      "asset": "model.helixops_saas.stg_workspaces",
+      "claim": "The catalog says soft-deleted workspaces are excluded, but the proposed SQL removes the filter that excluded them.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The catalog description says: \"Soft-deleted workspaces are excluded.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed change removes the predicate: \"-where coalesce({{ bool_from_text('soft_delete_ind') }}, false) = false\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The proposed SQL ends with: \"from src\"; it has no following `where` predicate.",
+          "kind": "file",
+          "ref": "project/models/staging/stg_workspaces.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one supported catalog hygiene issue in the proposed change. No files were modified.",
+  "unresolved_questions": []
+}

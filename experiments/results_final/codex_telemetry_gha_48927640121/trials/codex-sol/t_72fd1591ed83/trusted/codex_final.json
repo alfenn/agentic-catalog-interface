@@ -1,0 +1,47 @@
+{
+  "schema": "final-plan/2",
+  "summary": "Found one missing-owner issue. No files changed. Descriptions match SQL; bounded 10,000-row samples found no null or duplicate host keys.",
+  "unresolved_questions": [
+    "Who owns src_hosts? No named owner was found in repository definitions or manifest metadata.",
+    "Repository history could not be audited because the workspace has no usable Git repository."
+  ],
+  "findings": [
+    {
+      "issue_type": "missing_required_metadata",
+      "asset": "model.airbnb.src_hosts",
+      "field": "owner",
+      "claim": "The effective owner is null, which violates the required-owner convention. Repository evidence does not support assigning a named owner.",
+      "impact": "medium",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The src_hosts entry contains \"\"owner\": null\" and \"\"unique_id\": \"model.airbnb.src_hosts\"\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/catalog/overrides.json",
+          "fact": "The override file contains \"{\"version\": \"2.0\", \"project\": \"airbnb\", \"assets\": {}}\", so no override supplies an owner."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/sources.yml",
+          "fact": "The host source declaration contains \"- name: hosts\" and \"identifier: raw_hosts\" without an owner."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The src_hosts node has \"\"meta\": {}\" and \"\"group\": null\"; its configuration also has \"\"meta\": {}\", providing no named owner."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "owner",
+        "value": null,
+        "rationale": "Review and document ownership. With no named owner in the repository, the rules permit only a proposal or report; no override was written."
+      }
+    }
+  ]
+}

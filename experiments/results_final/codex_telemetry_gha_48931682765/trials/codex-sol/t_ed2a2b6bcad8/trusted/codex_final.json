@@ -1,0 +1,49 @@
+{
+  "schema": "final-plan/2",
+  "summary": "One supported issue: the proposed resolved_month non-null claim contradicts unresolved tickets. No files were changed.",
+  "unresolved_questions": [],
+  "findings": [
+    {
+      "issue_type": "unsupported_reliability_claim",
+      "asset": "model.helixops_saas.fct_support_tickets",
+      "field": "columns.resolved_month.not_null",
+      "claim": "The proposed unconditional non-null claim is false: 43 of 320 tickets have null resolved_month values, all corresponding to unresolved tickets. The new dbt test would flag these records.",
+      "impact": "high",
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "project/catalog/catalog.json",
+          "fact": "The proposed catalog adds \"\"resolved_month\": {\n          \"description\": null,\n          \"claims\": {\n            \"not_null\": true\n          }\n        }\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/marts/_fct_support_tickets.yml",
+          "fact": "The schema declares \"  - name: resolved_month\n    data_tests:\n    - not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/target/manifest.json",
+          "fact": "The manifest registers \"test.helixops_saas.not_null_fct_support_tickets_resolved_month.c31b34a61c\" with \"column_name\": \"resolved_month\" and \"name\": \"not_null\"."
+        },
+        {
+          "kind": "file",
+          "ref": "project/models/intermediate/int_support_sla.sql",
+          "fact": "The month derives directly from the nullable resolution timestamp: \"cast(date_trunc('month', cast(t.resolved_at as date)) as date) as resolved_month\"."
+        },
+        {
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nprint('rows, null_months, unresolved_nulls')\nprint(c.execute('SELECT count(*), count(*) FILTER (WHERE resolved_month IS NULL), count(*) FILTER (WHERE resolved_month IS NULL AND resolved_at IS NULL AND is_open_ticket) FROM (SELECT resolved_month, resolved_at, is_open_ticket FROM main.fct_support_tickets LIMIT 10000) s').fetchall())\nPY",
+          "fact": "The bounded read-only profile returned \"rows, null_months, unresolved_nulls\n[(320, 43, 43)]\"."
+        }
+      ],
+      "action": {
+        "class": "propose",
+        "operation": "request_review",
+        "field": "columns.resolved_month.not_null",
+        "value": null,
+        "rationale": "Review the proposed unconditional guarantee before approval. Document resolved_month as nullable for unresolved tickets. Resolve the new test's intended contract without removing failing records or weakening an existing test merely to pass. No change is applied."
+      }
+    }
+  ]
+}

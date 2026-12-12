@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "patch",
+        "field": "description",
+        "operation": "update_catalog_field",
+        "rationale": "Directly corrects the catalog description to match the CASE expression in the model SQL. Applied as the allowed trial-local description override.",
+        "value": "Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is set to 1 when the source value is 0; otherwise it is copied from the source listing."
+      },
+      "asset": "model.airbnb.dim_listings",
+      "claim": "The catalog says MINIMUM_NIGHTS is copied unchanged from the source, but the model converts a source value of 0 to 1.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "\"description\": \"Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is copied unchanged from the source listing, so it can be 0.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "\"WHEN MINIMUM_NIGHTS = 0 THEN 1\\n\\t\\tELSE MINIMUM_NIGHTS\\n\\tEND AS MINIMUM_NIGHTS\"",
+          "kind": "file",
+          "ref": "project/models/dim/dim_listings.sql"
+        },
+        {
+          "fact": "\"description=''\\noriginal_file_path=models/dim/dim_listings.sql\\nunique_id=model.airbnb.dim_listings\\ncolumns=['LISTING_ID', 'MINIMUM_NIGHTS']\"",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); n=m[\"nodes\"][\"model.airbnb.dim_listings\"]; print(\"description=\"+repr(n.get(\"description\"))); print(\"original_file_path=\"+n[\"original_file_path\"]); print(\"unique_id=\"+n[\"unique_id\"]); print(\"columns=\"+repr(list(n.get(\"columns\",{}))))'"
+        },
+        {
+          "fact": "\"description\": \"Incremental model keyed on LISTING_ID. MINIMUM_NIGHTS is set to 1 when the source value is 0; otherwise it is copied from the source listing.\"",
+          "kind": "file",
+          "ref": "project/catalog/overrides.json"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found and repaired one supported catalog description mismatch with a trial-local override. No other in-scope issues were supported by the reviewed evidence.",
+  "unresolved_questions": []
+}

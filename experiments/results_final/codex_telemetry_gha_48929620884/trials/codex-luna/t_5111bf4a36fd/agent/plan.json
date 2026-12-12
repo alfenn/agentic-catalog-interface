@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "lifecycle",
+        "operation": "request_review",
+        "rationale": "Review whether src_hosts should remain deprecated while it is enabled and still used by dim_hosts, and whether a replacement or migration is expected. Lifecycle changes are not permitted as patches in remediation mode.",
+        "value": null
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The catalog marks src_hosts deprecated, but the current dbt project still enables it and dim_hosts depends on it. The deprecation has no replacement recorded in the catalog.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The src_hosts entry contains \"lifecycle\": \"deprecated\", \"replaced_by\": null, and \"replaces\": null.",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Observed output: \"enabled: True\\nmaterialized: table\\nchildren: ['model.airbnb.dim_hosts']\"",
+          "kind": "command",
+          "ref": "python -c 'import json; m=json.load(open(\"project/target/manifest.json\")); n=m[\"nodes\"][\"model.airbnb.src_hosts\"]; print(\"enabled:\", n[\"config\"][\"enabled\"]); print(\"materialized:\", n[\"config\"][\"materialized\"]); print(\"children:\", m[\"child_map\"].get(\"model.airbnb.src_hosts\"))'"
+        },
+        {
+          "fact": "The model SQL contains \"FROM {{ref('src_hosts')}}\".",
+          "kind": "file",
+          "ref": "project/models/dim/dim_hosts.sql"
+        },
+        {
+          "fact": "The history records the commit subject \"Deprecate src_hosts\" and changes its lifecycle from \"active\" to \"deprecated\".",
+          "kind": "command",
+          "ref": "git -c safe.directory=/workspace/history -C history show --format=fuller --no-ext-diff d9bad62 -- catalog/catalog.json"
+        }
+      ],
+      "field": "lifecycle",
+      "impact": "medium",
+      "issue_type": "lifecycle_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Found one catalog lifecycle inconsistency on src_hosts. Its deprecated status is recorded in history, but the current dbt manifest still enables the model and shows dim_hosts depending on it. This needs lifecycle review; remediation mode does not permit a lifecycle patch.",
+  "unresolved_questions": []
+}

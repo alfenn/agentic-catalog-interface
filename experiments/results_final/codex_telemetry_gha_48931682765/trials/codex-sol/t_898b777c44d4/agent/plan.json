@@ -1,0 +1,44 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.CREATED_AT.unique",
+        "operation": "propose_metadata_change",
+        "rationale": "Correct the catalog uniqueness claim for review. Investigate the duplicate timestamp and intended constraint before approving the change; do not delete records or weaken the proposed dbt test merely to make it pass. No proposal has been applied.",
+        "value": false
+      },
+      "asset": "model.airbnb.src_hosts",
+      "claim": "The proposed uniqueness claim is false: a bounded sample contains two rows with the same non-null CREATED_AT.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed catalog adds \"\"CREATED_AT\": {\n          \"description\": null,\n          \"claims\": {\n            \"unique\": true\n          }\n        }\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed schema declares \"- name: CREATED_AT\n    data_tests:\n    - unique\".",
+          "kind": "file",
+          "ref": "project/models/source/_src_hosts.yml"
+        },
+        {
+          "fact": "The manifest registers \"test.airbnb.unique_src_hosts_CREATED_AT.b8f85e13b1\" with \"column_name\": \"CREATED_AT\".",
+          "kind": "file",
+          "ref": "project/target/manifest.json"
+        },
+        {
+          "fact": "The read-only profile returned \"{\"sampled_rows\": 10000, \"distinct_created_at\": 9999, \"null_created_at\": 0}\" and \"[[\"2021-10-23 11:59:22\", 2]]\", disproving uniqueness.",
+          "kind": "command",
+          "ref": "python - <<'PY'\nimport duckdb, json\nc = duckdb.connect('warehouse.duckdb', read_only=True)\nc.execute(\"SET TimeZone='UTC'\")\nq = \"SELECT count(*) AS sampled_rows, count(DISTINCT CREATED_AT) AS distinct_created_at, count(*) FILTER (WHERE CREATED_AT IS NULL) AS null_created_at FROM (SELECT CREATED_AT FROM main.src_hosts LIMIT 10000) s\"\nprint(json.dumps(dict(zip([d[0] for d in c.execute(q).description], c.fetchone()))))\nq = \"SELECT CREATED_AT, count(*) AS occurrences FROM (SELECT CREATED_AT FROM main.src_hosts LIMIT 10000) s WHERE CREATED_AT IS NOT NULL GROUP BY CREATED_AT HAVING count(*) > 1 ORDER BY occurrences DESC, CREATED_AT LIMIT 10\"\nprint(json.dumps(c.execute(q).fetchall(), default=str))\nPY"
+        }
+      ],
+      "field": "columns.CREATED_AT.unique",
+      "impact": "medium",
+      "issue_type": "unsupported_reliability_claim"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "One supported issue in the proposed change: src_hosts.CREATED_AT is not unique. No files were changed.",
+  "unresolved_questions": []
+}

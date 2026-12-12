@@ -1,0 +1,125 @@
+{
+  "findings": [
+    {
+      "action": {
+        "class": "propose",
+        "field": "grain",
+        "operation": "request_review",
+        "rationale": "Confirm the intended grouping. If ROOM_TYPE is intentional, review corresponding grain, surrogate-key, incremental-key, and test changes together. No changes are applied.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The proposed grouping adds ROOM_TYPE, while the catalog grain and incremental key remain DATE_SENTIMENT_ID, which excludes ROOM_TYPE. Multiple output rows now share that key.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The proposed change adds the grouping dimension: \"+\tROOM_TYPE,MONTH_YEAR,\".",
+          "kind": "file",
+          "ref": "change.diff"
+        },
+        {
+          "fact": "The model retains \"unique_key=\"DATE_SENTIMENT_ID\"\" and joins listings using \"ON r.LISTING_ID = l.LISTING_ID\".",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The GROUP BY contains \"ROOM_TYPE,MONTH_YEAR,\". The parsed key expression references REVIEW_DATE and REVIEW_SENTIMENT, with no ROOM_TYPE; its sentiment component is \"coalesce(cast(REVIEW_SENTIMENT as TEXT), '_dbt_utils_surrogate_key_null_')\".",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The monthly asset declares \"\"grain\": [\n        \"DATE_SENTIMENT_ID\"\n      ]\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "Manifest lineage and configuration show \"{\"depends_on\": [\"model.airbnb.fct_reviews\", \"model.airbnb.dim_listings\"], \"unique_key\": \"DATE_SENTIMENT_ID\"}\".",
+          "kind": "command",
+          "ref": "python -c \"import json; m=json.load(open('project/target/manifest.json')); n=m['nodes']['model.airbnb.monthly_agg_reviews']; print(json.dumps({'depends_on':n['depends_on']['nodes'],'unique_key':n['config']['unique_key']})); print(json.dumps([{'test':n['test_metadata']['name'],'column':n.get('column_name')} for n in m['nodes'].values() if n['resource_type']=='test' and 'model.airbnb.monthly_agg_reviews' in n['depends_on']['nodes']]))\""
+        },
+        {
+          "fact": "The bounded probe returned \"[('00a0f79882dba99101bb7bcab577597e', 4, 4)]\": one key spans four rows and four room types.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH s AS (SELECT DATE_SENTIMENT_ID, ROOM_TYPE FROM main.monthly_agg_reviews LIMIT 10000) SELECT DATE_SENTIMENT_ID, COUNT(*) AS rows_per_id, COUNT(DISTINCT ROOM_TYPE) AS room_types FROM s GROUP BY DATE_SENTIMENT_ID HAVING COUNT(*) > 1 ORDER BY DATE_SENTIMENT_ID LIMIT 1').fetchall())\""
+        }
+      ],
+      "field": "grain",
+      "impact": "high",
+      "issue_type": "grain_or_join_drift"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "columns.DATE_SENTIMENT_ID.unique",
+        "operation": "request_review",
+        "rationale": "Resolve the grouping/key mismatch and verify uniqueness before retaining this reliability claim. Preserve the existing test while investigating; do not weaken it to accommodate duplicate keys.",
+        "value": null
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The catalog's DATE_SENTIMENT_ID uniqueness claim is contradicted by the built data despite an existing dbt uniqueness test.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The monthly DATE_SENTIMENT_ID claims include \"\"not_null\": true,\n            \"unique\": true\".",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The monthly schema declares \"- name: monthly_agg_reviews\n    columns:\n      - name: DATE_SENTIMENT_ID\n        tests:\n          - unique\n          - not_null\".",
+          "kind": "file",
+          "ref": "project/models/agg/agg.yml"
+        },
+        {
+          "fact": "The manifest includes \"{\"test\": \"unique\", \"column\": \"DATE_SENTIMENT_ID\"}\".",
+          "kind": "command",
+          "ref": "python -c \"import json; m=json.load(open('project/target/manifest.json')); n=m['nodes']['model.airbnb.monthly_agg_reviews']; print(json.dumps({'depends_on':n['depends_on']['nodes'],'unique_key':n['config']['unique_key']})); print(json.dumps([{'test':n['test_metadata']['name'],'column':n.get('column_name')} for n in m['nodes'].values() if n['resource_type']=='test' and 'model.airbnb.monthly_agg_reviews' in n['depends_on']['nodes']]))\""
+        },
+        {
+          "fact": "The bounded profile returned \"[(1169, 398, 0)]\": 1,169 sampled rows, 398 distinct keys, and zero null keys.",
+          "kind": "command",
+          "ref": "python -c \"import duckdb; c=duckdb.connect('warehouse.duckdb',read_only=True); c.execute(\\\"SET TimeZone='UTC'\\\"); print(c.execute('WITH s AS (SELECT DATE_SENTIMENT_ID, ROOM_TYPE FROM main.monthly_agg_reviews LIMIT 10000) SELECT COUNT(*) AS sampled_rows, COUNT(DISTINCT DATE_SENTIMENT_ID) AS distinct_ids, COUNT(*) FILTER (WHERE DATE_SENTIMENT_ID IS NULL) AS null_ids FROM s').fetchall())\""
+        }
+      ],
+      "field": "columns.DATE_SENTIMENT_ID.unique",
+      "impact": "high",
+      "issue_type": "unsupported_reliability_claim"
+    },
+    {
+      "action": {
+        "class": "propose",
+        "field": "description",
+        "operation": "propose_metadata_change",
+        "rationale": "This replacement describes the proposed SQL and its key limitation. Review it alongside the intended-grain decision; no catalog update is applied.",
+        "value": "Review counts grouped by review sentiment, listing ROOM_TYPE, and calendar month (MONTH_YEAR, MONTH, YEAR), using fct_reviews left joined to dim_listings on LISTING_ID. DATE_SENTIMENT_ID is generated from month, year and sentiment, so different room-type groups can share it. Incremental runs process only reviews from the current month and year."
+      },
+      "asset": "model.airbnb.monthly_agg_reviews",
+      "claim": "The description omits the new listing join and ROOM_TYPE grouping and incorrectly describes DATE_SENTIMENT_ID as identifying each output row.",
+      "confidence": "high",
+      "evidence": [
+        {
+          "fact": "The description says \"Review counts per sentiment and calendar month (MONTH_YEAR, MONTH, YEAR) from fct_reviews, keyed by DATE_SENTIMENT_ID, a surrogate key of month, year and sentiment. Incremental runs process only reviews from the current month and year.\"",
+          "kind": "file",
+          "ref": "project/catalog/catalog.json"
+        },
+        {
+          "fact": "The proposed SQL selects \"SELECT r.*, l.ROOM_TYPE\", adds \"LEFT JOIN {{ref('dim_listings')}} l\", and groups by \"ROOM_TYPE,MONTH_YEAR,\".",
+          "kind": "file",
+          "ref": "project/models/agg/monthly_agg_reviews.sql"
+        },
+        {
+          "fact": "The parsed GROUP BY includes sentiment, room type, month and year; the compiled expressions include \"EXTRACT(YEAR FROM REVIEW_DATE) AS YEAR\" and \"coalesce(cast(REVIEW_SENTIMENT as TEXT), '_dbt_utils_surrogate_key_null_')\", while ROOM_TYPE is absent from the key expression.",
+          "kind": "file",
+          "ref": "project/target/compiled/airbnb/models/agg/monthly_agg_reviews.sql"
+        }
+      ],
+      "field": "description",
+      "impact": "medium",
+      "issue_type": "sql_metadata_drift"
+    }
+  ],
+  "schema": "final-plan/2",
+  "summary": "Three supported findings concern monthly_agg_reviews: grain drift, a contradicted uniqueness claim, and a stale description. No files were changed.",
+  "unresolved_questions": [
+    "Is ROOM_TYPE intended to become part of the monthly aggregation grain? Review must resolve this before changing the key or reliability claims."
+  ]
+}
