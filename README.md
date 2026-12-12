@@ -1,102 +1,133 @@
-# Catalog steward: midpoint handoff
+# Agentic catalog interface
 
-# TODO: DELETE ALL NOTES AND TEMP FILES TO CLEAN UP REPO BEFORE SUBMISSION
+Code, data and results for the CS 329Z final project **Effective Harness Design for Agentic Data-Catalog Hygiene**. The project asks whether a purpose-built catalog steward agent keeps dbt catalog metadata more correct and safer than a general coding agent (OpenAI's Codex CLI) given the same access, and whether fetching evidence selectively, instead of preloading it, helps.
 
-This prototype investigates whether an evidence-grounded steward can repair catalog hygiene debt and review dbt changes more safely and completely than a general-purpose coding agent (OpenAI's Codex CLI) given the same task and data access. It uses a local dbt/DuckDB fixture, not a hosted catalog. The frozen ten-episode midpoint configuration is in [experiments/configs/midpoint_v1.yaml](experiments/configs/midpoint_v1.yaml); the episode definitions and expected outcomes are in [data/episodes/manifest.yaml](data/episodes/manifest.yaml). See the [recorded-demo runbook](docs/midpoint_demo.md) and the [demo video script and commands](writeups/midway_report/demo/demo_script.md).
+- **Paper:** [writeups/final_report/report/report.pdf](writeups/final_report/report/report.pdf) (source [report.md](writeups/final_report/report/report.md))
+- **Demo slides:** [writeups/final_report/demo/slides.pdf](writeups/final_report/demo/slides.pdf), script in [DEMO_NOTES.md](writeups/final_report/demo/DEMO_NOTES.md)
+- **Evaluation protocol and deviations:** [design/final_evaluation_protocol.md](design/final_evaluation_protocol.md)
+- **Results:** [experiments/results_final/](experiments/results_final/README.md), with the 104-task summary in [full104/](experiments/results_final/full104/README.md)
 
-## Setup and configuration
+## What is in the repository
 
-Prerequisites: `uv`, `make`, and Python 3.11 or newer (`uv sync` selects or downloads a suitable interpreter if the system Python is older). No dbt installation is needed; dbt Core and dbt-duckdb come from the lockfile. From the repository root:
+| Path | Contents |
+|---|---|
+| [src/catalog_steward/](src/catalog_steward/) | The steward agent ([final_steward.py](src/catalog_steward/final_steward.py)), its tools and validator, the grader ([grading.py](src/catalog_steward/grading.py)), the task generator ([ade/](src/catalog_steward/ade/)), the deterministic comparators, and the Harbor launcher and Codex relay ([harbor/](src/catalog_steward/harbor/)) |
+| [experiments/ade_suite/](experiments/ade_suite/) | The two ADE-bench dbt projects (Airbnb, HelixOps SaaS): pinned sources, baseline catalogs, project images, task lists, and the GitHub Actions wave scripts and spend projections |
+| [experiments/final_harbor_eval/](experiments/final_harbor_eval/README.md) | Browsable view of the 104 evaluation tasks and 8 development tasks, and the bundle preparation used in CI |
+| [experiments/results_final/](experiments/results_final/README.md) | Every evaluation run: summaries, matrix plans, and each accepted trial's run record, final plan, trajectory and grade |
+| [experiments/analysis/](experiments/analysis/) | Scripts that turn the run records into the paper's tables and figures |
+| [experiments/configs/](experiments/configs/) | Frozen agent configurations ([final_steward.yaml](experiments/configs/final_steward.yaml) for the final arms) |
+| [design/](design/) | Evaluation protocol, schemas, comparator rules and the hygiene contract |
+| [writeups/](writeups/) | Proposal, midway report, final report and demo |
+| [tests/](tests/) | Unit and regression tests ([tests/final/](tests/final/) covers the final evaluation) |
+| [docs/midpoint.md](docs/midpoint.md) | The midpoint prototype (ten local episodes) and its commands, kept for the midway report |
 
-```sh
-make setup
-make doctor
-make contract
-make episodes
-make test
-```
+## Setup
 
-`make setup` copies `.env.example` to `.env` only if missing and runs `uv sync`. For an existing setup, `make sync` installs from the lockfile with `uv sync --locked`. `.env` is ignored by Git; keep credentials there or in the environment and never commit them. The configuration reads:
+Prerequisites:
 
-- `OPENROUTER_API_KEY`: required for live calls; leave empty for local deterministic work.
-- `CATALOG_STEWARD_MODEL` (default `openai/gpt-6-luna`), `CATALOG_STEWARD_REASONING_EFFORT` (`low`), and `CATALOG_STEWARD_BUDGET_USD` (`10`): model and cost controls.
-- `CATALOG_STEWARD_EVAL_SLICE` (empty) and `CATALOG_STEWARD_EVAL_CONCURRENCY` (`2`): reserved evaluation settings. `make doctor` reports them, but the current midpoint evaluation CLI reads neither: it iterates its selected episodes and conditions serially; use its `--episodes` option to select a subset.
-- `CATALOG_STEWARD_CACHE_DIR` (`.lm_cache`), `CATALOG_STEWARD_RESULTS_DIR` (`experiments/results`), `CATALOG_STEWARD_DBT_PROJECT_DIR` (`data/fixtures/dbt_catalog`), and `CATALOG_STEWARD_WAREHOUSE_PATH` (`.artifacts/catalog.duckdb`): local paths. The cache and results directories affect the Make targets; episode workspaces use their own project and warehouse paths. The evaluation CLI writes to `<CATALOG_STEWARD_RESULTS_DIR>/<UTC timestamp>` by default; use `--output` to choose another location.
+- [uv](https://docs.astral.sh/uv/) and `make`. `uv` installs Python and every locked dependency, including dbt Core and dbt-duckdb.
+- Python 3.12 or newer for the Harbor group (`uv` downloads it if needed); the core package needs 3.11.
+- To run evaluations: Docker (Docker Desktop on macOS, or Docker Engine on Linux arm64) and the GitHub CLI (`gh`), signed in.
+- To build the paper and slides: a TeX distribution with `latexmk` (for example MacTeX or TeX Live).
+- For paid model runs: an OpenRouter API key. Nothing else in this README needs one.
 
-`make doctor-live` checks that live configuration includes a key; it does not prove the provider accepts it. Without a key it prints the one-line error `error: OPENROUTER_API_KEY is required for live model calls; ...` and exits non-zero. `make test` excludes tests marked `live`; `make test-live` and `make test-all` explicitly include paid or external tests, which are skipped when no key is set. `PYTEST_ARGS` can narrow a Make test invocation.
-
-## Contract and episodes
-
-[design/hygiene_contract.yaml](design/hygiene_contract.yaml) defines five issue types, required evidence, allowed actions and verification. `make contract` validates and summarizes it. Scope is at most 20 assets, two lineage hops, five findings, and 10,000 probe rows. Patches require direct evidence and review; semantic or organizational decisions are proposals, and insufficient or conflicting evidence calls for a report. The policy forbids deleting assets, live catalog mutation, access-policy changes, invented business semantics, and unbounded queries. See [design/research_contract.md](design/research_contract.md) for the research scope.
-
-```sh
-make episodes-check
-make fixture EPISODE=rem_daily_revenue_filter_drift
-make evidence EPISODE=rem_daily_revenue_filter_drift ASSET=daily_revenue
-```
-
-`episodes-check` builds every episode in temporary directories. `fixture` resets and builds the named episode under `.runs/<episode_id>`; it replaces an existing directory only when its marker matches that episode, so preserve anything needed from an earlier run first. The workspace contains `before/`, `project/`, `input.diff`, `episode.json`, `warehouse.duckdb`, and `dbt_build.log`; dbt artifacts are under `project/target/`. The evidence command resets the same workspace again (without building for SQL evidence) and prints parsed SQL facts for the selected asset, replacing the previous build artifacts. A change episode can be inspected with:
+From the repository root:
 
 ```sh
-make fixture EPISODE=change_daily_revenue_filter
-make evidence EPISODE=change_daily_revenue_filter ASSET=daily_revenue
+make setup                      # copies .env.example to .env if missing, then uv sync
+uv sync --locked --all-groups   # adds the harbor, gx and report dependency groups
+make doctor                     # checks the non-live configuration
+make test                       # deterministic tests (no network, no model calls)
 ```
 
-## Steward and evaluation
+Put credentials in `.env` (ignored by Git) or in the environment, never in a commit. `OPENROUTER_API_KEY` is read only for live calls. The other settings in [.env.example](.env.example) have working defaults.
 
-The first two commands need a valid OpenRouter credential, and the steward can incur charges; `make costs` only reads the local ledger and prints `No LLM calls recorded yet.` before any live call:
+## Reproduce the paper from the committed results
+
+No network, Docker or model calls are needed. Each step reads only committed files.
 
 ```sh
-make doctor-live
-make steward EPISODE=rem_daily_revenue_filter_drift
-make costs
+# 104-task, eight-arm summary, subgroup statistics and paired contrasts
+uv run python -m experiments.analysis.full104.summarize
+uv run python -m experiments.analysis.full104.stats
+# Preregistered selectivity decision (selective vs. eager Luna)
+uv run --locked python -m experiments.analysis.full104.selectivity
+# Sol context ablation (eager-, selective- and tools-only-Sol)
+uv run python -m experiments.analysis.full104.sol_ablation
+# Tool use, returned volume and resend-aware cost
+PYTHONPATH=. uv run --group report python -m experiments.analysis.full104.tool_usage
+PYTHONPATH=. uv run --group report python -m experiments.analysis.full104.resend_cost
+# Codex per-tool-result cost from the telemetry rerun
+uv run --group report python experiments/analysis/codex_telemetry/tool_cost.py
+# Figures, then the paper (prints the page where the main text ends)
+uv run --group report python writeups/final_report/report/make_figures_full104.py
+uv run --group report python writeups/final_report/report/make_figures_tokens.py
+uv run --group report python writeups/final_report/report/build_report.py
 ```
 
-The steward resets and builds the episode again, prints its result as JSON, and writes a plan and any generated patch artifacts under `.runs/steward/<workspace token>/artifacts/`; the workspace directory is printed first. Workspace directories that a model can see are named by an opaque, deterministic token rather than the episode ID, because episode IDs name the expected finding. Without a key it exits non-zero with a one-line `OPENROUTER_API_KEY is required` error before resetting or building anything. Inspect the evidence, findings, verification and any proposal before treating the run as successful. Output can vary with model behavior.
+Each output folder's README lists its files and the command that regenerates them. `git diff` after a rerun should show no changes. The paper source is `report.md`; `report.tex` and `report.pdf` are generated from it.
+
+The demo slides build with:
 
 ```sh
-make pilot-static
-make pilot
+latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex
 ```
 
-`pilot-static` runs only the non-model baseline; `pilot` runs static, generic and steward conditions and requires paid live calls. Both use the frozen configuration and write timestamped directories under `experiments/results/`, with `summary.json`, per-episode condition JSON and copied artifacts; the path is printed on the last line. Timestamped directories (`experiments/results/2*/`) are ignored by Git; copy a run to a named folder, such as `experiments/results/midpoint_v1_static/`, to check it in. Episode workspaces for an evaluation run are kept under `.runs/evaluation/<output directory name>/<workspace token>/`, one per episode and condition. `--live` checks for `OPENROUTER_API_KEY` before any reset or build: without one `make pilot` exits non-zero with a one-line error and writes nothing. The evaluation CLI supports a smaller, separately recorded run, for example:
+## Run the evaluation
+
+All 104 evaluation tasks run on GitHub Actions (free arm64 runners) through [heldout-matrix.yml](.github/workflows/heldout-matrix.yml). The task bundle, the pinned verifier and the project images are published as the release [heldout-bundle-taskbank5-c4fix2-8a63d19f](https://github.com/alfenn/agentic-catalog-interface/releases/tag/heldout-bundle-taskbank5-c4fix2-8a63d19f), and every job checks them against their SHA-256 digests.
+
+1. **Model-free smoke** (no key, no spend):
+
+   ```sh
+   gh workflow run heldout-matrix.yml --ref main \
+     -f bundle_tag=heldout-bundle-taskbank5-c4fix2-8a63d19f -f package=taskbank-5 \
+     -f task_list=experiments/ade_suite/taskbank/heldout_smoke1.json \
+     -f arms=oracle -f shards=1 -f concurrency=1 -f canary=false
+   ```
+
+2. **Paid arms.** Set the repository secret `OPENROUTER_API_KEY`. Commit a spend projection for the wave, following the `experiments/ade_suite/gha/projection_*.json` files: `prior_key_spend_usd` must be at least the key's current usage, and the projected maximum must fit under the $150 cap. Then dispatch with the matching `key_spend_usd`. For example, the Codex telemetry rerun's first wave was:
+
+   ```sh
+   gh workflow run heldout-matrix.yml --ref main \
+     -f bundle_tag=heldout-bundle-taskbank5-c4fix2-8a63d19f -f package=taskbank-5 \
+     -f task_list=experiments/ade_suite/taskbank/heldout_first24.json \
+     -f arms=codex-luna,codex-sol -f canary=true \
+     -f canary_task_list=experiments/ade_suite/taskbank/heldout_canary_11_24.json \
+     -f shards=20 -f concurrency=2 -f replicates=1 \
+     -f key_spend_usd=38 -f cap_usd=150 \
+     -f budget_projection=experiments/ade_suite/gha/projection_codex_telemetry_w1_1_24.json
+   ```
+
+   The workflow refuses to start if provider usage is above `key_spend_usd`. It runs a Codex canary first when one is selected, then the shards, then a merge job that replays every trial offline and writes the `heldout-combined` artifact. Arms: `steward-{eager,selective,toolsonly}-luna`, `steward-{eager,selective,toolsonly}-sol`, `codex-luna`, `codex-sol`, `ci-rules`, `gx-only`, plus the controls `oracle`, `empty-plan` and `nop`. Waves run one at a time because each needs the updated key spend. See [experiments/ade_suite/gha/README.md](experiments/ade_suite/gha/README.md) for the inputs and budget rules.
+
+3. **Archive a run.** Download the artifact (`gh run download <run-id> -n heldout-combined`), copy the summaries and each accepted trial's records into `experiments/results_final/<name>_gha_<run-id>/` in the same layout as the existing run folders, and add the run to [experiments/results_final/README.md](experiments/results_final/README.md).
+
+To run a single condition locally with Docker instead, prepare the bundle as in [experiments/final_harbor_eval/README.md](experiments/final_harbor_eval/README.md) and use the launcher, for example on the dev tasks:
 
 ```sh
-uv run python -m catalog_steward.evaluation --conditions static --episodes rem_daily_revenue_filter_drift,change_daily_revenue_filter --output .runs/demo-static
+uv run --group harbor --group gx python -m catalog_steward.harbor.launch run \
+  --dataset <bundle>/taskbank-5/harbor_dev/airbnb --condition ci-rules --out .runs/dev-ci-rules
 ```
 
-Add `--live` and select `generic` or `steward` in `--conditions` only when ready for paid calls. Evaluation uses the model and `reasoning_effort` pinned in its frozen config (version `1.2.0`, prompt versions `generic-hygiene-v3` and `specialized-steward-v3`), rather than the standalone steward's environment settings, and records model, temperature, max tokens, max turns and reasoning effort as `run_settings` in `summary.json` and each result file. Both model conditions share one reply protocol: a final answer whose `content` is a JSON object is serialized canonically, a malformed reply gets an error naming what was received, and a final answer that fails plan validation is sent back once for repair before it counts as an error. Each result records `protocol_rejections` and `repair_used`, and `summary.json` totals them per condition under `by_condition`. The midway report's steward condition comes from one run, [`experiments/results/midpoint_v1_2_pilot/`](experiments/results/midpoint_v1_2_pilot/summary.json): all three pilot conditions on the ten episodes under config `1.2.0`, one sample per episode. The report compares it with the [Codex baseline](#codex-baseline), not with the pilot's static and generic conditions. To run a new sample without overwriting the saved pilot, choose a new empty output directory, for example
+Model arms also need `--budget-path` and `--budget-projection`, Codex arms need `--codex-relay`, and the evaluation tasks need `--allow-held-out` (`launch run --help` lists every option). The Codex relay and its telemetry (per-turn cost, token usage, and each tool result sent to the model) are documented in [CODEX_RELAY.md](src/catalog_steward/harbor/CODEX_RELAY.md).
+
+## Rebuild the tasks and images
+
+The task bank is generated from the two pinned ADE-bench projects:
 
 ```sh
-uv run python -m catalog_steward.evaluation --conditions static,generic,steward --live --output .runs/new-midpoint-pilot
+make ade-resources                              # fetch and verify the pinned projects and databases
+make ade-images PLATFORMS="linux/arm64"         # build and check the project images
+uv run python -m catalog_steward.ade.taskbank --help
+uv run python -m catalog_steward.ade.harbor_pack --help
 ```
 
-The saved pilot made 30 runs with 0 errors in about 8.5 minutes and cost $0.0172 in model spend ($0.0244 for all paid calls in the project, as `make costs` reports). Four of its 20 model records are cache replays of the earlier `1.2.0` preliminary run on the two demo episodes. The pilot's episode successes are static 4/10, generic 5/10 and steward 5/10 under fixture-level scoring; read them with the [manual audit](experiments/results/midpoint_v1_2_pilot/analysis.md), which bounds what they support. `make report` rebuilds the report's figures and table from this saved folder and the saved Codex baseline by default, without model calls. A new paid run is a fresh sample and need not reproduce these exact outputs; the response cache is not included in a checkout. The older [static-only run](experiments/results/midpoint_v1_static/summary.json) predates config `1.1.0` and is kept for history.
+[experiments/ade_suite/images/README.md](experiments/ade_suite/images/README.md) and [experiments/final_harbor_eval/README.md](experiments/final_harbor_eval/README.md) give the full build, packaging and release steps. Released bundles are never overwritten; a new bundle gets a new tag.
 
-The model wrapper caches responses and records spend under the cache directory. `make costs` summarizes its ledger. The budget checks recorded spend before a cache miss, so a call can cross the threshold; it is not a provider-side hard cap. Use a small episode selection, inspect the ledger, and set a suitable budget before live runs.
+## Notes
 
-## Codex baseline
-
-The Codex baseline gives OpenAI's Codex CLI the steward's task: the same trigger, asset scope, hygiene contract (issue types, required evidence, allowed and forbidden actions), five-finding cap and patch surface (the five catalog fields in `catalog/overrides.json`). It also gets the same inputs and data access: a freshly built fixture with the dbt project, its `target/` artifacts, the DuckDB warehouse and, for change review, the diff. It does not get the steward's evidence bundle, plan validator, executor or verifier; those are what the comparison tests. The frozen configuration is [experiments/configs/codex_baseline_v1.yaml](experiments/configs/codex_baseline_v1.yaml) (Codex CLI 0.167.0, prompt `codex-hygiene-v1`, output schema [design/codex_plan.schema.json](design/codex_plan.schema.json), sandbox `workspace-write`, scorer `midpoint-score-v1`). It defines two conditions: `codex-matched` (`gpt-6-luna`, low reasoning effort, the steward pilot's model and effort) and `codex-frontier` (`gpt-6.1-sol`, medium effort).
-
-Prerequisites: the Codex CLI 0.167.0 on `PATH`, logged in (`codex login`; runs use that account's quota, not OpenRouter), plus `uv`. dbt, DuckDB and Python for Codex come from a separate tool environment at `~/.cache/catalog-steward/codex-tools`, outside the repository, so nothing on Codex's `PATH` points at the labelled repository. The runner creates it on first use with the dbt-core, dbt-duckdb and duckdb versions pinned in `uv.lock`, and reuses it afterwards. To create it and check it, and to check dbt and DuckDB inside the Codex sandbox (one short Codex call):
-
-```sh
-uv run python -m catalog_steward.codex_baseline --check-tools
-uv run python -m catalog_steward.codex_baseline --check-codex-sandbox
-```
-
-Run one condition at a time into a new, empty output directory:
-
-```sh
-uv run python -m catalog_steward.codex_baseline --condition codex-matched --jobs 3 --output .runs/codex-baseline
-uv run python -m catalog_steward.codex_baseline --condition codex-frontier --jobs 3 --output .runs/codex-baseline
-```
-
-`--episodes a,b` selects a subset, and `--keep-workspaces` keeps the temporary workspaces for inspection. Each run builds its episode in a new temporary directory outside the repository with an opaque name. It removes the episode file, marker, pre-change copy and build log, checks that no episode ID or repository path remains anywhere in the workspace, and invokes `codex exec` with a minimal environment. Codex's personal settings, rules, hooks, connectors, plugins, memories and web search are disabled, and it runs a non-login shell. After Codex exits, the harness diffs the project, re-runs the steward's patch verification (the catalog field equals the declared value and `dbt parse` succeeds) on the final workspace, fails any edit outside the override file or any undeclared override change, flags commands that leave the workspace or touch label material, and scores the converted plan with the unchanged scorer. Evidence validity for Codex means that cited files exist in the workspace and cited commands were actually run. Results land in `<output>/<episode_id>/<condition>.json` (result, score, run settings, flags). Artifacts go in `<output>/<episode_id>/<condition>_artifacts/` (prompt, event stream, stderr, final answer, workspace diff, verification log, CLI version), and `<output>/summary.json` holds per-condition totals. No cost is recorded. A failed or malformed run is saved as an error, not dropped. A new run is a fresh sample and need not reproduce the saved outputs.
-
-The saved runs are the [paired check](experiments/results/codex_baseline_v1_paired_check/README.md) on two episodes, which validated the adapter, and the [frozen ten-episode run](experiments/results/codex_baseline_v1/README.md) of both conditions, with its [trace audit](experiments/results/codex_baseline_v1/analysis.md). The earlier [two-case Codex runs](experiments/results/codex_midway_two_case/README.md) used a different model and a prompt without the contract, and are superseded.
-
-## Midpoint limitations
-
-The checked-in pilot is one sample per episode on ten author-built fixtures, so it supports per-episode observations, not a general or statistical comparison. Its [audit](experiments/results/midpoint_v1_2_pilot/analysis.md) records the main caveats: only the steward receives the evidence bundle, per-issue action rules and a plan validator, so call counts and unsafe-action rates are not like-for-like; the scorer matches exact issue labels and checks action classes, not episode postconditions or episode-specific unsafe actions; evidence validity only checks that cited IDs resolve, so it missed a generic run built on invented tool output; steward patch verification confirms the written value and `dbt parse`, not semantic correctness; and both clean controls contain real gaps that the labels do not anticipate. The Codex baseline has the same one-sample limit. Its [trace audit](experiments/results/codex_baseline_v1/analysis.md) finds that the steward did not win on episode success (5/10, against 6/10 for codex-matched and 7/10 for codex-frontier), and records where the labels and the scorer are disputable. The fixture is a small local study, not evidence of production performance. Hosted integrations, broader study coverage, and automatic destructive or business-semantic decisions remain outside the midpoint scope.
+- Results are provisional: unmatched extra findings score 0 until blind review, which has not run. Each model arm ran once per task.
+- The Codex telemetry rerun ([codex_telemetry/](experiments/results_final/codex_telemetry/README.md)) is a second Codex sample for measuring per-tool-result cost; the paper's Codex pass rates come from the original runs.
+- The catalog-policy GitHub check ([catalog-policy.yml](.github/workflows/catalog-policy.yml), [experiments/ci_enforcement/](experiments/ci_enforcement/README.md)) runs the `ci-rules` comparator on opted-in dbt projects in pull requests.
