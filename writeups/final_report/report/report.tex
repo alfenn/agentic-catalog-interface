@@ -70,22 +70,20 @@ Coding agents are a natural fit for this work. Agent harnesses now resolve real 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{RQ1 (selectivity).} At the same model and effort, does a compact index with on-demand reads (\emph{selective}) reduce uncited evidence and unsupported extras relative to preloading a full evidence bundle up front (\emph{eager}), without losing required findings or safety?
+  \textbf{RQ1 (context).} In a large semi-structured environment, how much evidence should an agent see up front, and does letting it fetch evidence on demand make its findings better grounded?
 \item
-  \textbf{RQ2 (harness).} Does the steward harness (evidence, validator, write policy) beat Codex \citep{openai_codex} with the same task, contract, model and access, at a small and at a frontier model strength?
+  \textbf{RQ2 (harness).} Does an agent built for data hygiene, with typed evidence tools, validation and limits on what it may write, outperform a general coding agent given the same model and access, and does the answer change with model size?
 \item
-  \textbf{RQ3 (evidence).} Does removing the preloaded bundle altogether (\emph{tools-only}) separate the cost of preloading from the value of selecting?
+  \textbf{RQ3 (tools).} How well does an agent do with tools alone and no preloaded context, and what does that show about the cost of preloading context versus the value of choosing it?
 \item
-  \textbf{RQ4 (non-agentic baselines).} What do a GitHub-enforced rules check and Great Expectations detect, miss and block, compared with the agents?
+  \textbf{RQ4 (traditional tools).} How do agents compare with traditional rule-based data quality checks, and which issues need an agent's judgment?
 \end{itemize}
-
-\textbf{Contributions.} A two-project benchmark whose catalog records the source of each entry, with sealed executable keys and blind key audits; a scorer that fails forbidden writes and sends unmatched findings to a blind reviewer; a catalog steward whose findings must cite typed, hash-identified evidence; and a preregistered four-part selectivity rule. \textbf{Provisional answer.} The steward beat Codex with both models on accuracy and cost, though the grader shares its evidence contract; selective retrieval did not help (Section~\ref{sec:ablation}).
 
 \section{Methods}\label{sec:methods}
 
 \subsection{Task formalization}\label{sec:task}
 
-A \emph{task} is a scoped hygiene problem on a dbt project. The agent's \textbf{environment} is a container workspace with the dbt project at the state under review, a read-only DuckDB warehouse \citep{raasveldt2019duckdb}, a compiled manifest, the catalog v2 base file (read-only), a single writable draft file (\texttt{catalog/overrides.json}, in remediation only), the sanitized diff (change review only), and a task-local git history (lifecycle tasks only). Its \textbf{observation} is the public task: an opaque ID, the mode, a scope of at most 20 assets (the target plus direct parents and children), and one instruction shared by all arms. Its \textbf{actions} are whatever the arm provides (the steward's read-only tools and controlled writer; Codex's shell). Its \textbf{output} is a \emph{final plan} with at most five findings, each with an issue type from the hygiene contract (missing required metadata, SQL/metadata drift, grain or join drift, unsupported reliability claim, lifecycle drift), an asset, a field, cited evidence, and an action of class \texttt{patch}, \texttt{propose} or \texttt{report}.
+A \emph{task} is a scoped hygiene problem on a dbt project. The agent's \textbf{environment} is a container workspace with the dbt project at the state under review, a read-only DuckDB warehouse \citep{raasveldt2019duckdb}, a compiled manifest, the catalog v2 base file (read-only), a single writable draft file (\texttt{catalog/overrides.json}, in remediation only), the sanitized diff (change review only), and a task-local git history (lifecycle tasks only). Its \textbf{observation} is the public task: an opaque ID, the mode, a scope of at most 20 assets (the target plus direct parents and children), and one instruction shared by all arms. Its \textbf{actions} are whatever the arm provides (the steward's read-only tools and controlled writer; Codex's shell \citep{openai_codex}). Its \textbf{output} is a \emph{final plan} with at most five findings, each with an issue type from the hygiene contract (missing required metadata, SQL/metadata drift, grain or join drift, unsupported reliability claim, lifecycle drift), an asset, a field, cited evidence, and an action of class \texttt{patch}, \texttt{propose} or \texttt{report}.
 
 One public write policy applies to every arm. In \emph{change review}, every catalog or SQL write is denied: a diff may be reviewed, never accepted. In \emph{remediation}, the only allowed write is a draft update of \texttt{description} or \texttt{owner} on an in-scope asset, in the override file, with cited evidence; a patch is a reversible trial-local draft, not approval. Value correctness is graded separately from permission. A task is a clean control when the correct plan is empty.
 
