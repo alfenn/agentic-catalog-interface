@@ -3,8 +3,8 @@
     uv run python -m experiments.analysis.full104.stats [--exclude FILE] [--rebuild]
 
 Inputs (committed): per_trial.csv, task_meta.csv, failure_categories.csv in experiments/results_final/full104/.
---rebuild regenerates task_meta.csv (needs the local sealed keys) and failure_categories.csv (needs the local archives and
-the privately held 79-104 artifact; see summarize.py) before computing.
+--rebuild regenerates task_meta.csv (from the committed task keys) and failure_categories.csv (from the committed archives
+and regrade records; see summarize.py) before computing.
 --exclude FILE lists the sealed clock-affected HelixOps control IDs (one per line or a JSON list). It is accepted only if the
 sorted IDs hash (see below) to the protocol SHA-256 and all IDs are HelixOps clean tasks; otherwise the sensitivity stays pending.
 All scores are provisional and pending adjudication; pending extras and description reviews score 0.
@@ -70,7 +70,7 @@ def rebuild():
     meta, cats = [], []
     for p, ts in tasks.items():
         for t in ts:
-            k = json.loads((S.KEYS / p / t / "tests/key.json").read_text())
+            k = S.task_key(p, t)
             meta.append({"task": t, "project": p, "family": k["family"], "mode": k["mode"], "clean": int(not k["required_findings"])})
     for wave, src, d, _ in S.sources():
         k = d["run_key"]

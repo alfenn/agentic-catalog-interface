@@ -1,8 +1,8 @@
 """Recover the preregistered Luna decision inputs from the archived held-out run.
 
 Run from the repo root with `uv run --locked python -m experiments.analysis.full104.selectivity`.
-On the device that holds the linked first-wave regrades, pass `--regrades DIR`
-to verify that the five inputs used here are unchanged in those records.
+It also verifies that the five inputs used here are unchanged in the linked first-wave
+regrades (default experiments/results_final/c4-verifier-fix/regraded_records; override with `--regrades DIR`).
 """
 
 from __future__ import annotations
@@ -172,6 +172,6 @@ def analyze(regrades):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--regrades", type=Path)
+    parser.add_argument("--regrades", type=Path, default=ROOT / "c4-verifier-fix/regraded_records")
     args = parser.parse_args()
     print(json.dumps(analyze(args.regrades), indent=2))

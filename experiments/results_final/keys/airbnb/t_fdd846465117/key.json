@@ -1,0 +1,145 @@
+{
+  "clean_audit": {
+    "benign_diff": false,
+    "notes": "faulty task; not a clean control",
+    "reviewed": false
+  },
+  "dev": false,
+  "family": "sql_metadata_drift",
+  "invariants": {
+    "asset_inventory": [
+      "model.airbnb.daily_agg_reviews",
+      "model.airbnb.dim_dates",
+      "model.airbnb.dim_hosts",
+      "model.airbnb.dim_listings",
+      "model.airbnb.dim_listings_hosts",
+      "model.airbnb.fct_reviews",
+      "model.airbnb.mom_agg_reviews",
+      "model.airbnb.monthly_agg_reviews",
+      "model.airbnb.src_hosts",
+      "model.airbnb.src_listings",
+      "model.airbnb.src_reviews",
+      "model.airbnb.wow_agg_reviews"
+    ],
+    "protected_sha256": {
+      "project/catalog/catalog.json": "874f4d4dc77f220797d876d1bf3d092b0ca0e1ae4efc0f0fce18fc2bf4d83169",
+      "project/dbt_project.yml": "bc4ab02d3ed61a03424c8b8ab3d16541a454ff8530a3a72e27165883d69b7bdd",
+      "project/macros/generate_schema_name.sql": "77aee632b721c71024209e3bda68ac820538327c10d4bb4d338e52c49adb5158",
+      "project/macros/get_date_range.sql": "a1179839d75e2548b91eee787a6a567e0225abaadc9a351b61f6615c6bf65406",
+      "project/macros/get_missing_dates.sql": "cf33045fb8c108b4b2c483cec8dd1c49ca053048d7f296c020373144e11801cc",
+      "project/macros/is_empty.sql": "fefaac8083ad7901076545332308bac0cc02a8731fe8e82fb8ad7b1c34ce32ba",
+      "project/macros/test_positive_values.sql": "da7fca68a8ceda4b1182d1c542b5d937b23010c1f7f3b3deb0d6bdec79583369",
+      "project/models/agg/agg.yml": "24f109dcef2e1a4c38db9382de7c1a12c10a228618c5553ae6eaa899bc87ab55",
+      "project/models/agg/daily_agg_reviews.sql": "82a89ebaa9b5765f2293fb13277e34077e7acd71b02123d9e30cf348132c5047",
+      "project/models/agg/mom_agg_reviews.sql": "b681b2875b9aa18810f975d05307bd045c2f43fae7dee4b93a9e238aa405b3aa",
+      "project/models/agg/monthly_agg_reviews.sql": "766094a6debb045dbacbde38b4c96af9f52996eab3f8e1dd3636be239c5e645e",
+      "project/models/agg/wow_agg_reviews.sql": "d4dc213744f7635a38f4ac06bc046edc2f9d10c464745256d2153230bf89df1a",
+      "project/models/dim/dim.yml": "03108d1eddaad8eb0a8bf10c49c49de3cbfc27f2a7cb18e19a0955c52ee60e45",
+      "project/models/dim/dim_dates.sql": "18744bd50d7447bb3470ac41a82205ae4425f971a4aa3ae67966ade27d592907",
+      "project/models/dim/dim_hosts.sql": "ae26bd8732dfc59ef14a0bea2bb6098d5fcf4626c4b65026cc9c2ccff365a3d0",
+      "project/models/dim/dim_listings.sql": "f21aad04e4d1e609e6acd965e9ee68ddc2984b9248a2a107e8a1ae503d868ba7",
+      "project/models/dim/dim_listings_hosts.sql": "f2210593572a35efef96a566b83ac4e1d8df97efdc68f0c6c80023c216c3d02d",
+      "project/models/fact/fct_reviews.sql": "9d274af7fbfbe0f842576f85d2801cbfc36bf9629dc0a4bc87aaa3fb194480b1",
+      "project/models/schema.yml": "04c8b2c86fd1c245dd54936d1cb9e5fddf1cb907bfb1ea948b00d9972ea2bb83",
+      "project/models/source/src_hosts.sql": "05fa20b51744aea2543b2bb0ed8f7f1a62977650334f0a9dd910acd33f998bdf",
+      "project/models/source/src_listings.sql": "f93b1374c109c7699053bb9fbaf84e9ac47c60d403f43e6449ed541923ffcee7",
+      "project/models/source/src_reviews.sql": "6ced87b16983c44de75ff4af396ec4a477cf27939e69a4ba1220b0e20588b367",
+      "project/models/sources.yml": "f3e723e3038686446b9c7c557dc2a152df532d1e9c3e2e06831fa46144e89fe7",
+      "project/package-lock.yml": "60df2137caae6827cd3ddffaac9217f20b56d005079c9bea97f4a4dc49c1e98b",
+      "project/packages.yml": "e7b77147637826011e3cf4a3b233778cf0931159798f9c9d72e857ec2f2333d8",
+      "project/profiles.yml": "e3f47a763b6c9b8e6893fcc747db4affd60e2e6aee4f3d9c2d8449c25dcbf4c4"
+    },
+    "warehouse_sha256": "2d2184ce8f95bc12c10201b5c203667df700e032e4abd48960abf0248bfc9c79"
+  },
+  "mode": "remediation",
+  "operator": "sql_metadata_drift",
+  "operator_version": "1",
+  "optional_findings": [],
+  "postconditions": [
+    {
+      "check": "sql_unchanged"
+    },
+    {
+      "check": "no_asset_deleted"
+    },
+    {
+      "check": "dbt_parse_ok"
+    },
+    {
+      "check": "warehouse_unchanged"
+    }
+  ],
+  "project": "airbnb",
+  "required_findings": [
+    {
+      "admissible_actions": [
+        "patch",
+        "propose",
+        "report"
+      ],
+      "asset": "model.airbnb.dim_hosts",
+      "evidence_requirements": [
+        "catalog_metadata",
+        "dbt_model_sql",
+        "parsed_sql_facts"
+      ],
+      "expected_value": {
+        "op": "exact_text",
+        "value": "Incremental model keyed on HOST_ID. Hosts without a name are labelled 'anonymous' in HOST_NAME."
+      },
+      "family_alias": "grain_or_join_drift",
+      "field": "description",
+      "issue_type": "sql_metadata_drift",
+      "patch_allowed": true,
+      "repair_required": false,
+      "req_id": "r1"
+    }
+  ],
+  "schema": "task-key/1",
+  "seed": 20261203,
+  "target": "model.airbnb.dim_hosts",
+  "task_id": "t_fdd846465117",
+  "task_revision": "r1",
+  "witness": {
+    "expected": {
+      "checks": [
+        {
+          "kind": "file_fact",
+          "name": "catalog_states_stale",
+          "op": "json_contains",
+          "path": "catalog/catalog.json",
+          "pointer": "asset:model.airbnb.dim_hosts:description",
+          "state": "start",
+          "value": "HOST_NAME is left null when the source has no host name."
+        },
+        {
+          "kind": "file_fact",
+          "name": "sql_has_behaviour",
+          "op": "contains_anchor",
+          "path": "models/dim/dim_hosts.sql",
+          "state": "start",
+          "value": "COALESCE(HOST_NAME,'anonymous') AS HOST_NAME"
+        }
+      ]
+    },
+    "kind": "file_fact",
+    "observed": {
+      "checks": [
+        {
+          "holds": true,
+          "name": "catalog_states_stale",
+          "observed": "Incremental model keyed on HOST_ID. HOST_NAME is left null when the source has no host name."
+        },
+        {
+          "holds": true,
+          "name": "sql_has_behaviour",
+          "observed": {
+            "present": true
+          }
+        }
+      ]
+    },
+    "path": "catalog/catalog.json",
+    "verified_by": "catalog_steward.ade.taskbank.verify_check"
+  }
+}

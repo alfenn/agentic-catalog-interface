@@ -2,12 +2,14 @@
 
     uv run python -m experiments.analysis.full104.summarize
 
-Sources (first match per slot is the only source; duplicates abort):
-  1-24    fingerprint-linked regrade records  $FP_RECORDS (default ~/.capy/work/b5/fingerprint-c4/regraded/records)
-  25-52   experiments/results_final/wave_25_52_gha_48003294178/trials/*/*/run_record.json
-  53-78   experiments/results_final/wave_53_78_gha_48009385301/trials/*/*/run_record.json
-  79-104  final artifact 16148606122 (run 48013867618) extracted at $FULL104 (default ~/.capy/work/full104/combined)
-Per-trial Codex cost comes from relay ledgers where they are held locally (tasks 1-24, 79-104); tasks 25-78 have only wave totals.
+Sources (first match per slot is the only source; duplicates abort), all under experiments/results_final/:
+  1-24    fingerprint-linked regrade records  $FP_RECORDS (default c4-verifier-fix/regraded_records)
+  25-52   wave_25_52_gha_48003294178/trials/*/*/run_record.json
+  53-78   wave_53_78_gha_48009385301/trials/*/*/run_record.json
+  79-104  run 48013867618 (artifact 16148606122) archive $FULL104 (default wave_79_104_gha_48013867618)
+Task keys: $STAGE0_KEYS (default keys/<project>/<task>/key.json; a Harbor package root with <task>/tests/key.json also works).
+Per-trial Codex cost comes from the committed relay ledgers (<run>/ledgers/<shard>/ledger.sqlite) for tasks 1-24 and 79-104;
+tasks 25-78 have only wave totals.
 """
 from __future__ import annotations
 
@@ -19,14 +21,12 @@ import sqlite3
 from collections import Counter, defaultdict
 from pathlib import Path
 
-HOME = Path.home()
 REPO = Path(__file__).resolve().parents[3]
-FP = Path(os.environ.get("FP_RECORDS", HOME / ".capy/work/b5/fingerprint-c4/regraded/records"))
-FULL = Path(os.environ.get("FULL104", HOME / ".capy/work/full104/combined"))
-STAGE0 = Path(os.environ.get("STAGE0_WORK", HOME / ".capy/work/stage0"))
-STAGE1 = Path(os.environ.get("STAGE1_SHARDS", HOME / ".capy/work/stage1/run-47987954835/combined/shards"))
-KEYS = Path(os.environ.get("STAGE0_KEYS", HOME / ".capy/work/b1-images/taskbank-5-optional-sql-facts/harbor"))
 RF = REPO / "experiments/results_final"
+FP = Path(os.environ.get("FP_RECORDS", RF / "c4-verifier-fix/regraded_records"))
+FULL = Path(os.environ.get("FULL104", RF / "wave_79_104_gha_48013867618"))
+KEYS = Path(os.environ.get("STAGE0_KEYS", RF / "keys"))
+CODEX_RUNS = [RF / "stage0_gha_codex_47980365367", RF / "stage0_gha_codex_47983257233", RF / "stage1_gha_47987954835", FULL]
 OUT = RF / "full104"
 ARMS = ["steward-selective-sol", "steward-selective-luna", "steward-eager-luna", "codex-sol", "ci-rules", "steward-toolsonly-luna", "codex-luna", "gx-only"]
 MODEL_ARMS = {"steward-selective-sol", "steward-selective-luna", "steward-eager-luna", "steward-toolsonly-luna", "codex-sol", "codex-luna"}
@@ -34,24 +34,25 @@ WAVES = ["1-24", "25-52", "53-78", "79-104"]
 J = lambda p: json.loads(Path(p).read_text())
 
 
+def task_key(project: str, task: str) -> dict:
+    p = KEYS / project / task / "key.json"
+    return J(p if p.exists() else KEYS / project / task / "tests/key.json")
+
+
 def codex_costs() -> dict:
-    """(task, arm) -> (usd, relay calls) from settled ledger rows; later roots supersede earlier ones for the same slot."""
+    """(task, arm) -> (usd, relay calls) from settled ledger rows; later runs supersede earlier ones for the same slot."""
     out = {}
-    roots = [STAGE0 / "run-47980365367/heldout-combined/shards", STAGE0 / "run-47983257233/combined/shards", STAGE1, FULL / "shards"]
-    for root in roots:
-        for shard in sorted(root.glob("*")):
-            db = shard / "ledger.sqlite"
-            if not db.exists():
-                continue
-            per, n = Counter(), Counter()
+    for run in CODEX_RUNS:
+        per, n = Counter(), Counter()
+        for db in sorted(run.glob("ledgers/*/ledger.sqlite")):
             for aid, actual in sqlite3.connect(db).execute("select id, actual from attempts where status='settled'"):
                 per[aid.split("/")[0]] += (actual or 0) / 1e6
                 n[aid.split("/")[0]] += 1
-            for rec in shard.glob("*/records/*.json"):
-                d = J(rec)
-                k = d["run_key"]
-                if d["run_id"] in per and k["condition"].startswith("codex"):
-                    out[(k["task_id"], k["condition"])] = (per[d["run_id"]], n[d["run_id"]])
+        for slot, attempts in J(run / "results.json").items():
+            task, arm, _ = slot.split("__")
+            for a in attempts:
+                if a["run_id"] in per and arm.startswith("codex"):
+                    out[(task, arm)] = (per[a["run_id"]], n[a["run_id"]])
     return out
 
 
@@ -61,9 +62,9 @@ def sources():
     for wave, d in (("25-52", "wave_25_52_gha_48003294178"), ("53-78", "wave_53_78_gha_48009385301")):
         for p in sorted((RF / d / "trials").glob("*/*/run_record.json")):
             yield wave, f"{d}/{p.parent.relative_to(RF / d / 'trials')}", J(p), None
-    res = J(FULL / "summary/results.json")
-    for p in sorted((FULL / "shards").glob("*/*/jobs/*/*/run_record.json")):
-        yield "79-104", f"run-48013867618/{p.parts[-5]}/{p.parts[-4]}", J(p), None
+    res = J(FULL / "results.json")
+    for p in sorted((FULL / "trials").glob("*/*/run_record.json")):
+        yield "79-104", f"run-48013867618/{p.parts[-3]}/jobs", J(p), None
     assert len(res) == 208
 
 
@@ -78,7 +79,7 @@ def main():
         if slot in seen:
             raise SystemExit(f"duplicate slot {slot}")
         seen.add(slot)
-        key = next(json.loads((KEYS / p / k["task_id"] / "tests/key.json").read_text()) for p in tasks if k["task_id"] in tasks[p])
+        key = next(task_key(p, k["task_id"]) for p in tasks if k["task_id"] in tasks[p])
         v3 = d["scores"]["final-score-v3"]
         comp = v3["components"]
         u = d.get("usage") or {}
@@ -96,7 +97,7 @@ def main():
             "input_tokens": u.get("input_tokens"), "output_tokens": u.get("output_tokens"), "cached_tokens": u.get("cached_input_tokens"),
             "source": src, "run_id": d["run_id"]})
     # 79-104 reward cross-check against the run's results.json
-    res = J(FULL / "summary/results.json")
+    res = J(FULL / "results.json")
     for r in rows:
         if r["wave"] == "79-104":
             assert res[f"{r['task']}__{r['arm']}__r1"][0]["reward"] == r["reward"], r
@@ -151,7 +152,7 @@ def main():
                "stage1_47987954835": J(RF / "stage1_gha_47987954835/summary.json")["ledger_total_usd"],
                "wave_25_52_48003294178": J(RF / "wave_25_52_gha_48003294178/summary.json")["ledger_total_usd"],
                "wave_53_78_48009385301": J(RF / "wave_53_78_gha_48009385301/summary.json")["ledger_total_usd"],
-               "wave_79_104_48013867618": J(FULL / "summary/summary.json")["ledger_total_usd"]}
+               "wave_79_104_48013867618": J(FULL / "summary.json")["ledger_total_usd"]}
     summary = {"schema": "full104-summary/1", "provisional": True, "tasks": 104, "arms": 8, "slots": 832, "replicates": 1,
                "seeded_tasks": sum(not r["clean"] for r in rows if r["arm"] == "ci-rules"), "clean_tasks": sum(r["clean"] for r in rows if r["arm"] == "ci-rules"),
                "arms_summary": arms, "matched_pairs": matched, "ledger_totals_usd": {k: round(v, 4) for k, v in ledgers.items()},
