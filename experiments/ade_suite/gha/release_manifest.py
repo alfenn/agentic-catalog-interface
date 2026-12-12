@@ -22,7 +22,7 @@ PINNED = {
 }
 CONDITIONS = frozenset({
     "steward-eager-luna", "steward-toolsonly-luna", "steward-selective-luna",
-    "steward-selective-sol", "codex-luna", "codex-sol", "ci-rules", "gx-only",
+    "steward-selective-sol", "steward-eager-sol", "steward-toolsonly-sol", "codex-luna", "codex-sol", "ci-rules", "gx-only",
     "oracle", "empty-plan", "nop",
 })
 

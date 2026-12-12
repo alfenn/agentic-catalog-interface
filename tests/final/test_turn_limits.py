@@ -74,6 +74,8 @@ def test_final_config_has_no_turn_cap_and_one_shared_agent_cap() -> None:
         "steward-toolsonly-luna",
         "steward-selective-luna",
         "steward-selective-sol",
+        "steward-eager-sol",
+        "steward-toolsonly-sol",
     }
     assert {arm["model"] for arm in config["arms"].values()} == {"openai/gpt-6-luna", "openai/gpt-6.1-sol"}
 

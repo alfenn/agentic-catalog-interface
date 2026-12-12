@@ -51,6 +51,8 @@ def condition_args(condition: str, overlay: Path | None) -> list[str]:
         "steward-toolsonly-luna": ("toolsonly", "openai/gpt-6-luna", "low"),
         "steward-selective-luna": ("selective", "openai/gpt-6-luna", "low"),
         "steward-selective-sol": ("selective", "openai/gpt-6.1-sol", "medium"),
+        "steward-eager-sol": ("eager", "openai/gpt-6.1-sol", "medium"),
+        "steward-toolsonly-sol": ("toolsonly", "openai/gpt-6.1-sol", "medium"),
     }
     if condition in steward:
         arm, model, effort = steward[condition]
@@ -367,7 +369,7 @@ class Launcher:
                 self.log({"event": "missing_disk", "slot": slot.name, "attempt": attempt})
                 rows.append({"status": "missing_disk", "attempt_started": False})
                 break
-            budget = self.budget if slot.condition in records.MODEL_CONDITIONS else None
+            budget = self.budget if slot.condition in records.PAID_CONDITIONS else None
             attempt_id = None
             if slot.condition in CODEX_CONDITIONS:
                 from catalog_steward.harbor import codex
@@ -486,13 +488,13 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         slots = shard_slots(slots, shard, getattr(args, "shard_offset", 0))
     if not slots:
         raise ValueError("no Harbor tasks were selected")
-    if args.command == "preflight" or (args.condition in records.MODEL_CONDITIONS and not args.allow_held_out):
+    if args.command == "preflight" or (args.condition in records.PAID_CONDITIONS and not args.allow_held_out):
         for slot in slots:
             key = json.loads((Path(slot.task_dir) / "tests/key.json").read_text(encoding="utf-8"))
             if key.get("dev") is not True:
                 raise ValueError("non-dev task selected; held-out model jobs require --allow-held-out after all gates pass")
     reservation_usd = cap = turn_reservation_usd = max_turns = None
-    if args.condition in records.MODEL_CONDITIONS and args.command == "run":
+    if args.condition in records.PAID_CONDITIONS and args.command == "run":
         from catalog_steward.final_steward import load_final_config
         from catalog_steward.matrix_budget import MatrixBudget, key_headroom_usd
 
@@ -506,7 +508,9 @@ def execute(args: argparse.Namespace, *, budget: AttemptBudget | None = None) ->
         planned = projection["planned_slots_by_arm"]
         if (projection.get("allowed") is not True or projection.get("cap_usd") != cap
                 or projection.get("headroom_usd") != headroom
-                or set(reserves) != set(planned) or set(reserves) != set(records.MODEL_CONDITIONS)
+                or set(reserves) != set(planned) or args.condition not in planned
+                or not set(reserves) <= set(records.PAID_CONDITIONS)
+                or (args.condition in records.MODEL_CONDITIONS and set(reserves) != set(records.MODEL_CONDITIONS))
                 or any(type(amount) not in (int, float) or not math.isfinite(amount) or amount <= 0
                        for amount in reserves.values())
                 or any(type(count) is not int or count < 1 for count in planned.values())
