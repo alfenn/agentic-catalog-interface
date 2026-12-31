@@ -3,7 +3,6 @@
 **Is the Gap an Interface Gap? An Agent Tool Interface for Data Catalogs**
 
 - **Proposal:** [PDF](Agentic_Data_Lake_Metadata_Discovery___project_proposal.pdf)
-- **Feedback:** [feedback.md](feedback.md)
 - **Course requirements:** [requirements.md](requirements.md)
 
 ## Summary

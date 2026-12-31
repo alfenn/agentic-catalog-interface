@@ -4,7 +4,6 @@
 
 - **Report:** [report.pdf](report.pdf), with an [appendix](appendix.pdf)
 - **Demo slides:** [demo/slides.pdf](demo/slides.pdf)
-- **Feedback:** [feedback.md](feedback.md)
 
 ## Summary
 

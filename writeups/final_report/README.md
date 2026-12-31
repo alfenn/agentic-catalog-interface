@@ -4,7 +4,6 @@
 
 - **Paper:** [report.pdf](report/report.pdf)
 - **Demo slides:** [final_demo_slides.pdf](demo/final_demo_slides.pdf)
-- **Feedback:** [feedback.md](feedback.md)
 
 ## Summary
 
