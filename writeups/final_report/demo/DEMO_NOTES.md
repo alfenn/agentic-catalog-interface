@@ -2,7 +2,9 @@
 
 Format (from `writeups/final_report/final_demo_spec.pdf`): **7 minutes** presentation, then **3 minutes** Q&A (at least one staff question). All team members are encouraged to speak. The rubric scores clarity (define terms, motivate before solving), craft (one idea per slide, figures over prose) and substance (show results and artifacts, not a narrated timeline).
 
-Deck: `writeups/final_report/demo/slides.pdf` (14 main slides + 5 backup). Build from repo root:
+**Final deck:** `writeups/final_report/demo/final_demo_slides.pdf` (24 slides, exported from Google Slides). The notes below, including all slide numbers, were written for the earlier LaTeX deck.
+
+Earlier LaTeX deck: `writeups/final_report/demo/slides.pdf` (14 main slides + 5 backup). Build from repo root:
 
 ```bash
 latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex

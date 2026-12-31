@@ -3,7 +3,7 @@
 Code, data and results for the CS 329Z final project **Effective Harness Design for Agentic Data-Catalog Hygiene**. The project asks whether a purpose-built catalog steward agent keeps dbt catalog metadata more correct and safer than a general coding agent (OpenAI's Codex CLI) given the same access, and whether fetching evidence selectively, instead of preloading it, helps.
 
 - **Paper:** [writeups/final_report/report/report.pdf](writeups/final_report/report/report.pdf) (source [report.md](writeups/final_report/report/report.md))
-- **Demo slides:** [writeups/final_report/demo/slides.pdf](writeups/final_report/demo/slides.pdf), script in [DEMO_NOTES.md](writeups/final_report/demo/DEMO_NOTES.md)
+- **Final demo slides:** [writeups/final_report/demo/final_demo_slides.pdf](writeups/final_report/demo/final_demo_slides.pdf) (earlier LaTeX deck: [slides.pdf](writeups/final_report/demo/slides.pdf), with its script in [DEMO_NOTES.md](writeups/final_report/demo/DEMO_NOTES.md))
 - **Evaluation protocol and deviations:** [design/final_evaluation_protocol.md](design/final_evaluation_protocol.md)
 - **Results:** [experiments/results_final/](experiments/results_final/README.md), with the 104-task summary in [full104/](experiments/results_final/full104/README.md)
 
@@ -68,7 +68,7 @@ uv run --group report python writeups/final_report/report/build_report.py
 
 Each output folder's README lists its files and the command that regenerates them. `git diff` after a rerun should show no changes. The paper source is `report.md`; `report.tex` and `report.pdf` are generated from it.
 
-The demo slides build with:
+The final demo slides are a PDF export from Google Slides, so they have no build step. The earlier LaTeX deck builds with:
 
 ```sh
 latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex
