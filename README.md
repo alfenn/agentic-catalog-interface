@@ -1,9 +1,10 @@
 # Agentic catalog interface
 
-Code, data and results for the CS 329Z final project **Effective Harness Design for Agentic Data-Catalog Hygiene**. The project asks whether a purpose-built catalog steward agent keeps dbt catalog metadata more correct and safer than a general coding agent (OpenAI's Codex CLI) given the same access, and whether fetching evidence selectively, instead of preloading it, helps.
+Code, data and results for the final project **Effective Harness Design for Agentic Data-Catalog Hygiene**, built for Stanford's [CS 329Z: Engineering AI Agents](https://cs329z.stanford.edu/). The project asks whether a purpose-built catalog steward agent keeps dbt catalog metadata more correct and safer than a general coding agent (OpenAI's Codex CLI) given the same access, and whether fetching evidence selectively, instead of preloading it, helps.
 
-- **Paper:** [writeups/final_report/report/report.pdf](writeups/final_report/report/report.pdf) (source [report.md](writeups/final_report/report/report.md))
-- **Final demo slides:** [writeups/final_report/demo/final_demo_slides.pdf](writeups/final_report/demo/final_demo_slides.pdf) (earlier LaTeX deck: [slides.pdf](writeups/final_report/demo/slides.pdf), with its script in [DEMO_NOTES.md](writeups/final_report/demo/DEMO_NOTES.md))
+- **Paper:** [writeups/final_report/report/report.pdf](writeups/final_report/report/report.pdf)
+- **Final demo slides:** [writeups/final_report/demo/final_demo_slides.pdf](writeups/final_report/demo/final_demo_slides.pdf)
+- **All writeups and course feedback:** [writeups/](writeups/README.md)
 - **Evaluation protocol and deviations:** [design/final_evaluation_protocol.md](design/final_evaluation_protocol.md)
 - **Results:** [experiments/results_final/](experiments/results_final/README.md), with the 104-task summary in [full104/](experiments/results_final/full104/README.md)
 
@@ -18,7 +19,7 @@ Code, data and results for the CS 329Z final project **Effective Harness Design 
 | [experiments/analysis/](experiments/analysis/) | Scripts that turn the run records into the paper's tables and figures |
 | [experiments/configs/](experiments/configs/) | Frozen agent configurations ([final_steward.yaml](experiments/configs/final_steward.yaml) for the final arms) |
 | [design/](design/) | Evaluation protocol, schemas, comparator rules and the hygiene contract |
-| [writeups/](writeups/) | Proposal, midway report, final report and demo |
+| [writeups/](writeups/) | Proposal, midway report, final report and demo, with [links to the PDFs and the feedback on each](writeups/README.md) |
 | [tests/](tests/) | Unit and regression tests ([tests/final/](tests/final/) covers the final evaluation) |
 | [docs/midpoint.md](docs/midpoint.md) | The midpoint prototype (ten local episodes) and its commands, kept for the midway report |
 
@@ -29,7 +30,7 @@ Prerequisites:
 - [uv](https://docs.astral.sh/uv/) and `make`. `uv` installs Python and every locked dependency, including dbt Core and dbt-duckdb.
 - Python 3.12 or newer for the Harbor group (`uv` downloads it if needed); the core package needs 3.11.
 - To run evaluations: Docker (Docker Desktop on macOS, or Docker Engine on Linux arm64) and the GitHub CLI (`gh`), signed in.
-- To build the paper and slides: a TeX distribution with `latexmk` (for example MacTeX or TeX Live).
+- To build the paper: a TeX distribution with `latexmk` (for example MacTeX or TeX Live).
 - For paid model runs: an OpenRouter API key. Nothing else in this README needs one.
 
 From the repository root:
@@ -66,13 +67,9 @@ uv run --group report python writeups/final_report/report/make_figures_tokens.py
 uv run --group report python writeups/final_report/report/build_report.py
 ```
 
-Each output folder's README lists its files and the command that regenerates them. `git diff` after a rerun should show no changes. The paper source is `report.md`; `report.tex` and `report.pdf` are generated from it.
+Each output folder's README lists its files and the command that regenerates them. `git diff` after a rerun should show no changes.
 
-The final demo slides are a PDF export from Google Slides, so they have no build step. The earlier LaTeX deck builds with:
-
-```sh
-latexmk -pdf -cd -quiet -interaction=nonstopmode writeups/final_report/demo/slides.tex
-```
+The final demo slides are a PDF export from Google Slides, so they have no build step.
 
 ## Run the evaluation
 
