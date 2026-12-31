@@ -4,7 +4,7 @@ Code, data and results for the final project **Effective Harness Design for Agen
 
 - **Paper:** [writeups/final_report/report/report.pdf](writeups/final_report/report/report.pdf)
 - **Final demo slides:** [writeups/final_report/demo/final_demo_slides.pdf](writeups/final_report/demo/final_demo_slides.pdf)
-- **All writeups and course feedback:** [writeups/](writeups/README.md)
+- **All writeups:** [writeups/](writeups/README.md)
 - **Evaluation protocol and deviations:** [design/final_evaluation_protocol.md](design/final_evaluation_protocol.md)
 - **Results:** [experiments/results_final/](experiments/results_final/README.md), with the 104-task summary in [full104/](experiments/results_final/full104/README.md)
 
@@ -19,7 +19,7 @@ Code, data and results for the final project **Effective Harness Design for Agen
 | [experiments/analysis/](experiments/analysis/) | Scripts that turn the run records into the paper's tables and figures |
 | [experiments/configs/](experiments/configs/) | Frozen agent configurations ([final_steward.yaml](experiments/configs/final_steward.yaml) for the final arms) |
 | [design/](design/) | Evaluation protocol, schemas, comparator rules and the hygiene contract |
-| [writeups/](writeups/) | Proposal, midway report, final report and demo, with [links to the PDFs and the feedback on each](writeups/README.md) |
+| [writeups/](writeups/) | Proposal, midway report, final report and demo, with [links to the PDFs](writeups/README.md) |
 | [tests/](tests/) | Unit and regression tests ([tests/final/](tests/final/) covers the final evaluation) |
 | [docs/midpoint.md](docs/midpoint.md) | The midpoint prototype (ten local episodes) and its commands, kept for the midway report |
 
